@@ -296,6 +296,7 @@ export const settings = {
     copied: "Kopiert",
     copyLink: "Link kopieren",
     owner: "Inhaber",
+    you: "Du",
     newPin: "Neue PIN",
     savePin: "PIN speichern",
     newPasswordAtLeastCharacters: "Neues Passwort (mindestens {value} Zeichen)",
@@ -604,85 +605,57 @@ export const settings = {
     openTestPdf: "Test-PDF öffnen",
   },
   features: {
-    sensorsAndClimate: "Sensoren und Klima",
-    itsOnTurningItOffHides:
-      "Eingeschaltet. Ausschalten blendet Klima unter Standorte und Sensoren unter Einstellungen aus.",
-    itsOffTurningItOnBrings:
-      "Ausgeschaltet. Einschalten bringt Klima unter Standorte und Sensoren unter Einstellungen zurück.",
-    whileItsOffReadingsThatSensors:
-      "Solange es aus ist, werden Messwerte von Sensoren abgewiesen.",
-    placesMap: "Standortkarte",
-    itsOnTurningItOffHides2:
-      "Eingeschaltet. Ausschalten blendet den Kartenschritt beim Anlegen eines Standorts, die Karte auf jeder Standortseite und Karte unter Einstellungen mit den Satellitenbildern aus.",
-    itsOffTurningItOnBrings2:
-      "Ausgeschaltet. Einschalten bringt den Kartenschritt beim Anlegen eines Standorts, die Karte auf jeder Standortseite und Karte unter Einstellungen mit den Satellitenbildern zurück.",
-    plantPassports: "Britische Pflanzenpässe",
-    itsOnTurningItOffHides3:
-      "Eingeschaltet. Ausschalten blendet aus: Pässe auf Schalen, das Ausstellen von Pässen, eingegangene Pässe, „Pflanzenpässe“ in der Seitenleiste, Pflanzengesundheitskontrolle und Lieferungen unter „+ Neu“, Xylella-Prüfungen, Passnummern von Lieferanten und die Erinnerung an die Verlängerung der Zulassung.",
-    itsOffTurningItOnBrings3:
-      "Ausgeschaltet. Einschalten bringt zurück: Pässe auf Schalen, das Ausstellen von Pässen, eingegangene Pässe, „Pflanzenpässe“ in der Seitenleiste, Pflanzengesundheitskontrolle und Lieferungen unter „+ Neu“, Xylella-Prüfungen, Passnummern von Lieferanten und die Erinnerung an die Verlängerung der Zulassung.",
+    features: "Funktionen",
+    switchOffWhatTheNurseryDoesnt:
+      "Schalte aus, was die Gärtnerei nicht nutzt, dann sieht es niemand mehr. Erfasste Daten gehen nicht verloren, und du kannst es jederzeit wieder einschalten.",
+    on: "An",
+    off: "Aus",
+    growing: "Anbau",
+    buyingAndSelling: "Einkauf und Verkauf",
+    placesAndTools: "Standorte und Hilfsmittel",
     motherPlants: "Mutterpflanzen",
-    itsOnTurningItOffHides4:
-      "Eingeschaltet. Ausschalten blendet Mutterpflanzen unter Pflanzen und die Wahl einer Mutterpflanze für Stecklinge unter Neue Charge aus.",
-    itsOffTurningItOnBrings4:
-      "Ausgeschaltet. Einschalten bringt Mutterpflanzen unter Pflanzen und die Wahl einer Mutterpflanze für Stecklinge unter Neue Charge zurück.",
-    mothersAlreadyRecordedStillShowOn:
-      "Bereits erfasste Mutterpflanzen werden bei ihren Chargen weiter angezeigt.",
+    motherPlantsAbout:
+      "Die Pflanzen, von denen du Stecklinge nimmst, und die Chargen, die daraus entstanden sind.",
     jobs: "Aufgaben",
-    itsOnTurningItOffHides5:
-      "Eingeschaltet. Ausschalten blendet die fälligen Aufgaben unter Arbeit erfassen, die Liste aller Aufgaben und die Erinnerung an überfällige Aufgaben aus.",
-    itsOffTurningItOnBrings5:
-      "Ausgeschaltet. Einschalten bringt die fälligen Aufgaben unter Arbeit erfassen, die Liste aller Aufgaben und die Erinnerung an überfällige Aufgaben zurück.",
-    tradeInvoices: "Kundenrechnungen",
-    itsOnTurningItOffHides6:
-      "Eingeschaltet. Ausschalten blendet Kundenrechnungen unter Verkauf, die Erinnerung an überfällige Rechnungen und berechnete Pflanzen unter Lieferungen aus.",
-    itsOffTurningItOnBrings6:
-      "Ausgeschaltet. Einschalten bringt Kundenrechnungen unter Verkauf, die Erinnerung an überfällige Rechnungen und berechnete Pflanzen unter Lieferungen zurück.",
-    supplierInvoices: "Lieferantenrechnungen",
-    itsOnTurningItOffHides7:
-      "Eingeschaltet. Ausschalten blendet Lieferantenrechnungen unter Einkauf und offene Beträge bei Lieferanten aus.",
-    itsOffTurningItOnBrings7:
-      "Ausgeschaltet. Einschalten bringt Lieferantenrechnungen unter Einkauf und offene Beträge bei Lieferanten zurück.",
+    jobsAbout:
+      "Was wann zu tun ist, mit einer Erinnerung, wenn eine Aufgabe überfällig ist.",
     batchPhotos: "Chargenfotos",
-    itsOnTurningItOffHides8:
-      "Eingeschaltet. Ausschalten blendet die Fotoleiste auf Schalen, unter Charge bearbeiten und im Verfolgungsbericht aus.",
-    itsOffTurningItOnBrings8:
-      "Ausgeschaltet. Einschalten bringt die Fotoleiste auf Schalen, unter Charge bearbeiten und im Verfolgungsbericht zurück.",
-    askHortiplannerAi: "Hortiplanner fragen (KI)",
-    itsOnTurningItOffHides9:
-      "Eingeschaltet. Ausschalten blendet „Hortiplanner fragen“ überall und KI-Assistent unter Einstellungen aus.",
-    itsOffTurningItOnBrings9:
-      "Ausgeschaltet. Einschalten bringt „Hortiplanner fragen“ überall und KI-Assistent unter Einstellungen zurück.",
-    itAlsoNeedsAnOpenrouterKey:
-      "Dort muss außerdem ein OpenRouter-Schlüssel eingetragen sein, bevor jemand fragen kann.",
-    costs: "Kosten",
-    itsOnTurningItOffHides10:
-      "Eingeschaltet. Ausschalten blendet aus: Kosten und Erlöse auf jeder Schale, die Frage nach den Kosten für Saatgut oder Pflanzen auf der Schale und unter Neue Charge, Fehlende Kosten, was die Pflanzen gekostet und eingebracht haben unter Zahlen, die Topfkosten unter Saatgutlager, Topfgrößen und die Erinnerung an Chargen ohne Kosten.",
-    itsOffTurningItOnBrings10:
-      "Ausgeschaltet. Einschalten bringt zurück: Kosten und Erlöse auf jeder Schale, die Frage nach den Kosten für Saatgut oder Pflanzen auf der Schale und unter Neue Charge, Fehlende Kosten, was die Pflanzen gekostet und eingebracht haben unter Zahlen, die Topfkosten unter Saatgutlager, Topfgrößen und die Erinnerung an Chargen ohne Kosten.",
-    whileItsOffACostAlready:
-      "Kosten, die schon auf einem Handy warten, werden beim Senden trotzdem gespeichert, auch wenn dies aus ist.",
+    batchPhotosAbout: "Fotos jeder Charge, während sie wächst.",
+    plantPassports: "Britische Pflanzenpässe",
+    plantPassportsAbout:
+      "Pässe, Pflanzengesundheitskontrollen und Lieferungen, für Gärtnereien in England und Wales.",
+    plantPassportsWhileOff:
+      "Deine Spritzaufzeichnungen bleiben erhalten. Sie stehen unter Pflanzen in der Behandlungsliste.",
     salesFromTrays: "Verkauf aus Schalen",
-    itsOnTurningItOffHides11:
-      "Eingeschaltet. Ausschalten blendet „Verkauft“ auf der Schale aus.",
-    itsOffTurningItOnBrings11:
-      "Ausgeschaltet. Einschalten bringt „Verkauft“ auf der Schale zurück.",
-    salesAlreadyRecordedStillShowIn:
-      "Bereits erfasste Verkäufe bleiben im Verlauf der Schale und im Verfolgungsbericht sichtbar. Ein Verkauf, der auf einem Handy wartet, wird beim Senden trotzdem gespeichert.",
+    salesFromTraysAbout:
+      "Pflanzen erfassen, die du direkt aus einer Schale verkaufst.",
+    tradeInvoices: "Kundenrechnungen",
+    tradeInvoicesAbout:
+      "Rechnungen für deine Geschäftskunden, mit einer Erinnerung, wenn eine überfällig ist.",
+    supplierInvoices: "Lieferantenrechnungen",
+    supplierInvoicesAbout:
+      "Was du gekauft hast, was es gekostet hat und was du noch schuldest.",
+    costs: "Kosten",
+    costsAbout: "Was jede Charge kostet und wie viel sie einbringt.",
+    placesMap: "Standortkarte",
+    placesMapAbout:
+      "Eine Karte der Gärtnerei, die zeigt, wo jeder Standort ist.",
+    sensorsAndClimate: "Sensoren und Klima",
+    sensorsAndClimateAbout:
+      "Temperatur und Luftfeuchte an jedem Standort, gesendet von deinen Sensoren.",
+    sensorsAndClimateWhileOff: "Neue Messwerte werden nicht gespeichert.",
     sharedDevices: "Gemeinsame Geräte",
-    itsOnTurningItOffHides12:
-      "Eingeschaltet. Ausschalten blendet Gemeinsame Geräte unter Einstellungen und die PINs für gemeinsame Geräte unter Mein Konto und Team aus.",
-    itsOffTurningItOnBrings12:
-      "Ausgeschaltet. Einschalten bringt Gemeinsame Geräte unter Einstellungen und die PINs für gemeinsame Geräte unter Mein Konto und Team zurück.",
-    whileItsOffADeviceAlready:
-      "Solange es aus ist, zeigt ein schon eingerichtetes gemeinsames Gerät die normale Anmeldung.",
+    sharedDevicesAbout:
+      "Ein Handy oder Tablet, das mehrere Personen nutzen, jede mit eigener PIN.",
+    sharedDevicesWhileOff:
+      "Bereits eingerichtete gemeinsame Geräte verlangen jetzt eine normale Anmeldung.",
+    askHortiplannerAi: "Hortiplanner fragen (KI)",
+    askHortiplannerAiAbout:
+      "Beantwortet Fragen zu deinen Pflanzen und Aufzeichnungen. Dafür brauchst du einen OpenRouter-Schlüssel, den du in den Einstellungen unter KI-Assistent einträgst.",
+    askHortiplannerAiWhileOff:
+      "KI-Assistent erscheint in den Einstellungen, sobald du dies einschaltest.",
     thatCouldntBeChangedPleaseTry:
       "Das konnte nicht geändert werden. Bitte versuche es noch einmal.",
-    features: "Funktionen",
-    turnOffWhatTheNurseryDoesnt:
-      "Schalte aus, was die Gärtnerei nicht nutzt. Es ist dann überall und für alle ausgeblendet, bis du es wieder einschaltest. Erfasste Daten gehen nicht verloren.",
-    theseRulesAreForNurseries:
-      "Diese Regeln gelten für Gärtnereien in England und Wales. Deine Spritzaufzeichnungen bleiben immer erhalten. Solange dies aus ist, stehen sie unter Pflanzen in der Behandlungsliste.",
     passportsHeldByPlantHealthHold:
       "Pflanzenpässe lassen sich nicht ausschalten, solange Pflanzen gesperrt sind. Im Pflanzengesundheitsregister siehst du, welche es sind. Ist die Sperre aufgehoben, kannst du dies ausschalten.",
   },
@@ -1440,37 +1413,52 @@ export const settings = {
   },
   privacy: {
     yourDataAndPrivacy: "Deine Daten und Datenschutz",
-    whatHortiplannerKeepsAboutPeopleWho:
-      "Was Hortiplanner über Menschen speichert, die in der Gärtnerei arbeiten, warum, wer es sehen kann und wie lange es bleibt.",
-    whatHortiplannerKeepsAboutYou: "Was Hortiplanner über dich speichert",
-    hortiplannerKeepsYourNameTheWay:
-      "Hortiplanner speichert deinen Namen, wie du dich anmeldest (zum Beispiel Passwort-Hash, Passkey, PIN-Hash für gemeinsame Geräte oder die Verbindung zum Team-Login) und ein Bild oder eine Anmeldemelodie, falls für dein Konto eines hinzugefügt wurde.",
-    whenYouRecordDailyNurseryWork:
-      "Wenn du die tägliche Arbeit erfasst, speichert Hortiplanner, wer jede Arbeit, Umstellung, Zählung, Behandlung, Pflanzengesundheitskontrolle oder Passaufzeichnung eingetragen hat und wann.",
-    ifYouUseAskHortiplannerWhile:
-      "Wenn du unter deinem eigenen Namen angemeldet bist und „Hortiplanner fragen“ nutzt, werden deine Gespräche nur für dich gespeichert, damit du darauf zurückkommen kannst. Der Server hält auch fest, was jede Frage gekostet hat und wann sie gestellt wurde.",
-    whyItIsKeptAndWho: "Warum es gespeichert wird und wer es sehen kann",
-    nurseryRecordsAreKeptSoThe:
-      "Die Aufzeichnungen werden aufbewahrt, damit das Team weiß, was mit jeder Kultur passiert ist, und damit die Gärtnerei ihre Pflanzen zurückverfolgen und die Pflanzengesundheitsregeln einhalten kann.",
-    colleaguesSignedInOnRecognisedDevices:
-      "Kollegen, die auf erkannten und gemeinsamen Geräten angemeldet sind, sehen deinen Namen und dein Bild neben deiner Arbeit. Nur der Inhaber kann Teamkonten verwalten, Geschäftszahlen sehen oder die Gesamtkosten von „Hortiplanner fragen“ einsehen.",
-    nobodyElseInHortiplannerCanRead:
-      "Niemand sonst kann in Hortiplanner deine gespeicherten Gespräche lesen, auch der Inhaber nicht. Hortiplanner selbst fügt keine Namen aus dem Team hinzu, wenn es einen externen KI-Anbieter anspricht. Was jemand in eine Frage oder Arbeitsnotiz schreibt, kann aber mitgesendet werden.",
-    howLongItIsKept: "Wie lange es gespeichert wird",
-    savedAskHortiplannerConversationsAreRemoved:
-      "Gespeicherte Gespräche werden automatisch ein Jahr nach deiner letzten Nachricht darin gelöscht. Du kannst einzelne oder alle schon früher in „Hortiplanner fragen“ löschen.",
-    outgoingEmailDeliveryLogsAreRemoved:
-      "Protokolle über gesendete E-Mails werden nach 90 Tagen automatisch gelöscht.",
-    nurseryWorkRecordsAndPlantHealth:
-      "Arbeitsaufzeichnungen und Protokolle zur Rückverfolgung der Pflanzengesundheit bleiben dauerhaft Teil der Geschichte der Gärtnerei. Datenbanksicherungen können ältere Kopien enthalten, solange die Gärtnerei die Sicherungen aufbewahrt.",
-    whenYouLeaveOrWantDetails:
-      "Wenn du gehst oder Angaben gelöscht haben möchtest",
-    whenTheOwnerMarksYouAs:
-      "Wenn der Inhaber einträgt, dass du gegangen bist, werden Passwort, PIN für gemeinsame Geräte, Passkeys, Verbindung zum Team-Login, Bild, Anmeldemelodie und alle API-Token sofort gelöscht. Offene Sitzungen enden innerhalb einer Minute.",
-    afterYouHaveLeftTheOwner:
-      "Danach kann der Inhaber unter Team auch deine persönlichen Angaben entfernen. Dabei werden deine gespeicherten Gespräche gelöscht und dein Name durch eine neutrale Bezeichnung ersetzt, außer gesetzlich vorgeschriebene Aufzeichnungen zu Pflanzengesundheit, Behandlungen, Lieferungen oder britischen Pflanzenpässen verlangen, dass er bleibt.",
-    ifYouHaveAQuestionAbout:
-      "Wenn du eine Frage zu deinen Daten hast oder etwas berichtigt oder gelöscht haben möchtest, sprich bitte mit dem Inhaber der Gärtnerei.",
+    whatHortiplannerKeepsAboutYou:
+      "Was Hortiplanner über dich speichert, wer es sehen kann und wie lange es bleibt.",
+    whatsKept: "Was gespeichert wird",
+    whoCanSeeIt: "Wer es sehen kann",
+    howLongItsKept: "Wie lange es bleibt",
+    everyoneWhoWorksHere: "Alle, die hier arbeiten",
+    everyoneButTheTune:
+      "Alle, die hier arbeiten, aber nur du und der Inhaber können die Melodie abspielen",
+    keptForGood: "Dauerhaft",
+    yourNamePictureAndTune: "Dein Name, Bild und deine Anmeldemelodie",
+    yourPictureAndTuneGo:
+      "Bild und Melodie werden gelöscht, wenn du gehst. Dein Name bleibt bei deiner Arbeit stehen.",
+    howYouSignIn: "Wie du dich anmeldest, etwa mit Passwort, Passkey oder PIN",
+    theOwnerSeesWhichWays:
+      "Der Inhaber sieht, welche Wege du nutzt. Niemand kann dein Passwort oder deine PIN nachsehen.",
+    untilYouLeave: "Bis du gehst",
+    theWorkYouRecord: "Die Arbeit, die du erfasst, und wann",
+    forGoodSoTheNursery:
+      "Dauerhaft, damit die Gärtnerei ihre Pflanzen zurückverfolgen kann",
+    yourAskConversations: "Deine Gespräche mit Hortiplanner",
+    onlyYou: "Nur du. Der Inhaber kann sie nicht lesen.",
+    aYearAfterYouLastAdd:
+      "Ein Jahr, nachdem du zuletzt etwas geschrieben hast, höchstens 100 davon. Du kannst sie früher löschen.",
+    whatYourQuestionsCost:
+      "Was deine Fragen an Hortiplanner kosten und wann du gefragt hast",
+    youAndTheOwner: "Du und der Inhaber",
+    emailsHortiplannerSends:
+      "An wen Hortiplanner E-Mails gesendet hat, wann und mit welchem Betreff",
+    theOwner: "Der Inhaber",
+    ninetyDays: "90 Tage",
+    whenYouLeave: "Wenn du gehst",
+    youreSignedOutEverywhere:
+      "Du wirst innerhalb einer Minute überall abgemeldet.",
+    yourPictureTuneAndEveryWay:
+      "Dein Bild, deine Melodie und alle deine Anmeldewege werden sofort gelöscht. Von dir erstellte API-Token funktionieren nicht mehr.",
+    youCanAskTheOwner:
+      "Wenn du gegangen bist, kannst du den Inhaber bitten, deine Angaben zu entfernen. Dann werden deine Gespräche gelöscht und dein Name verschwindet von deiner Arbeit.",
+    yourNameStaysIfItsOn:
+      "Wenn du einen Pass, eine Pflanzengesundheitskontrolle, eine Behandlung oder eine Lieferung erfasst hast, bleibt dein Name bei deiner ganzen Arbeit stehen. Dort muss erkennbar sein, wer den Eintrag gemacht hat.",
+    goodToKnow: "Gut zu wissen",
+    askHortiplannerUsesAnOutside:
+      "Hortiplanner fragen sendet deine Fragen und Fotos an eine externe KI-Firma. Dein Name wird nicht hinzugefügt, aber es können Arbeitsnotizen mit Namen gesendet werden.",
+    backupsCanHoldOlderCopies:
+      "Alte Sicherungen können deine Angaben noch enthalten, bis die Gärtnerei diese Sicherungen löscht.",
+    ifSomethingsWrong:
+      "Wenn etwas nicht stimmt oder du eine Frage hast, wende dich an den Inhaber der Gärtnerei.",
   },
   sensors: {
     sensorsCouldntBeLoadedJustNow:

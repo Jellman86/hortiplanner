@@ -619,6 +619,7 @@ button.person-button {
 
 .person-heading {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.65rem;
 }
@@ -2077,9 +2078,41 @@ button.place-row.quiet {
   }
 }
 
-/* Features: a card for each part of Hortiplanner, side by side where there's room. */
-.feature-list {
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 26rem), 1fr));
+/* Features: a card for each part of Hortiplanner, two side by side where there's room. */
+@container page (min-width: 44rem) {
+  .feature-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Your data and privacy: a table once each column has room to be read. */
+@container page (min-width: 44rem) {
+  .kept-head,
+  .kept-list > li {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0 1.5rem;
+  }
+
+  .kept-head {
+    padding-bottom: 0.6rem;
+    border-bottom: 1px solid var(--line);
+    color: var(--muted);
+    font-size: 0.9rem;
+  }
+
+  .kept-list > li:first-child {
+    padding-top: 0.85rem;
+  }
+
+  .kept-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
 }
 
 /* The bar along the top: flat icon controls on the dark spruce phone bar, and unified bordered buttons on a desk. */
@@ -3119,12 +3152,25 @@ button.place-row.quiet {
     overflow-wrap: anywhere;
   }
 
-  .feature-switch label,
+  .feature-switch {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .feature-switch strong,
+  .feature-about {
+    grid-column: 1 / -1;
+  }
+
+  .feature-switch .switch {
+    grid-row: 1;
+    grid-column: 2;
+    justify-self: end;
+  }
+
   .alert-card-head {
     flex-wrap: wrap;
   }
 
-  .feature-switch label > span,
   .alert-card-copy {
     flex: 1 1 100%;
     min-width: 0;

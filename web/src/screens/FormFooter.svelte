@@ -158,11 +158,12 @@
     }
     syncFloating();
     const frame = requestAnimationFrame(syncFloating);
-    let focusedAt = -Infinity;
+    let keepClearUntil = 0;
     const onScroll = () => {
       syncFloating();
-      // Safari scrolls by itself a moment after a field is chosen, which can put it behind the bar again.
-      if (performance.now() - focusedAt < 400 && document.activeElement) {
+      // Safari scrolls by itself a moment after a field is chosen, which can put it behind the bar again. A slow
+      // phone takes longer over it, so this waits two seconds, or until somebody moves the page themselves.
+      if (performance.now() < keepClearUntil && document.activeElement) {
         keepClear(document.activeElement);
       }
     };
@@ -170,9 +171,12 @@
     window.addEventListener("resize", onScroll, { passive: true });
     // A step slides into place, so where the bar sits is only known once it has stopped.
     document.addEventListener("animationend", onScroll);
+    const movedByHand = () => (keepClearUntil = 0);
+    window.addEventListener("pointerdown", movedByHand, { passive: true });
+    window.addEventListener("wheel", movedByHand, { passive: true });
     const form = footerEl.parentElement;
     const onFocus = ({ target }: FocusEvent) => {
-      focusedAt = performance.now();
+      keepClearUntil = performance.now() + 2_000;
       requestAnimationFrame(() => keepClear(target as Element));
     };
     form?.addEventListener("focusin", onFocus);
@@ -187,6 +191,8 @@
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", onScroll);
       document.removeEventListener("animationend", onScroll);
+      window.removeEventListener("pointerdown", movedByHand);
+      window.removeEventListener("wheel", movedByHand);
       form?.removeEventListener("focusin", onFocus);
       ro?.disconnect();
     };

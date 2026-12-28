@@ -318,6 +318,7 @@ export const settings = {
     copied: "Skopiowano",
     copyLink: "Kopiuj link",
     owner: "Właściciel",
+    you: "Ty",
     newPin: "Nowy PIN",
     savePin: "Zapisz PIN",
     newPasswordAtLeastCharacters: "Nowe hasło (co najmniej {value} znaków)",
@@ -630,85 +631,55 @@ export const settings = {
     openTestPdf: "Otwórz próbny PDF",
   },
   features: {
-    sensorsAndClimate: "Czujniki i klimat",
-    itsOnTurningItOffHides:
-      "Włączone. Wyłączenie ukryje Klimat w części Miejsca i Czujniki w Ustawieniach.",
-    itsOffTurningItOnBrings:
-      "Wyłączone. Włączenie przywróci Klimat w części Miejsca i Czujniki w Ustawieniach.",
-    whileItsOffReadingsThatSensors:
-      "Gdy funkcja jest wyłączona, odczyty wysyłane przez czujniki są odrzucane.",
-    placesMap: "Mapa miejsc",
-    itsOnTurningItOffHides2:
-      "Włączone. Wyłączenie ukryje krok z mapą przy dodawaniu miejsca, mapę na stronie każdego miejsca oraz Mapę w Ustawieniach ze zdjęciami satelitarnymi.",
-    itsOffTurningItOnBrings2:
-      "Wyłączone. Włączenie przywróci krok z mapą przy dodawaniu miejsca, mapę na stronie każdego miejsca oraz Mapę w Ustawieniach ze zdjęciami satelitarnymi.",
-    plantPassports: "Brytyjskie paszporty roślin",
-    itsOnTurningItOffHides3:
-      "Włączone. Wyłączenie ukryje paszporty na skrzynkach, ich wydawanie, otrzymane paszporty, Paszporty roślin na pasku bocznym, kontrolę zdrowia roślin i wysyłki pod + Nowe, kontrole Xylella, numery paszportów dostawców oraz przypomnienie o odnowieniu upoważnienia.",
-    itsOffTurningItOnBrings3:
-      "Wyłączone. Włączenie przywróci paszporty na skrzynkach, ich wydawanie, otrzymane paszporty, Paszporty roślin na pasku bocznym, kontrolę zdrowia roślin i wysyłki pod + Nowe, kontrole Xylella, numery paszportów dostawców oraz przypomnienie o odnowieniu upoważnienia.",
+    features: "Funkcje",
+    switchOffWhatTheNurseryDoesnt:
+      "Wyłącz to, z czego szkółka nie korzysta, a nikt tego nie zobaczy. Żadne zapisy nie przepadną i w każdej chwili możesz to włączyć ponownie.",
+    on: "Wł.",
+    off: "Wył.",
+    growing: "Uprawa",
+    buyingAndSelling: "Zakupy i sprzedaż",
+    placesAndTools: "Miejsca i narzędzia",
     motherPlants: "Rośliny mateczne",
-    itsOnTurningItOffHides4:
-      "Włączone. Wyłączenie ukryje Rośliny mateczne w części Rośliny i wybór rośliny matecznej dla sadzonek w Nowej partii.",
-    itsOffTurningItOnBrings4:
-      "Wyłączone. Włączenie przywróci Rośliny mateczne w części Rośliny i wybór rośliny matecznej dla sadzonek w Nowej partii.",
-    mothersAlreadyRecordedStillShowOn:
-      "Zapisane już rośliny mateczne nadal widać przy ich partiach.",
+    motherPlantsAbout:
+      "Rośliny, z których pobierasz sadzonki, i partie, które z nich powstały.",
     jobs: "Zadania",
-    itsOnTurningItOffHides5:
-      "Włączone. Wyłączenie ukryje zadania do wykonania w Zapisz pracę, listę wszystkich zadań i przypomnienie o spóźnionych zadaniach.",
-    itsOffTurningItOnBrings5:
-      "Wyłączone. Włączenie przywróci zadania do wykonania w Zapisz pracę, listę wszystkich zadań i przypomnienie o spóźnionych zadaniach.",
-    tradeInvoices: "Faktury sprzedaży",
-    itsOnTurningItOffHides6:
-      "Włączone. Wyłączenie ukryje Faktury sprzedaży w części Sprzedaż, przypomnienie o zaległych fakturach i zafakturowane rośliny w Wysyłkach.",
-    itsOffTurningItOnBrings6:
-      "Wyłączone. Włączenie przywróci Faktury sprzedaży w części Sprzedaż, przypomnienie o zaległych fakturach i zafakturowane rośliny w Wysyłkach.",
-    supplierInvoices: "Faktury od dostawców",
-    itsOnTurningItOffHides7:
-      "Włączone. Wyłączenie ukryje Faktury od dostawców w części Zakupy i kwoty należne dostawcom.",
-    itsOffTurningItOnBrings7:
-      "Wyłączone. Włączenie przywróci Faktury od dostawców w części Zakupy i kwoty należne dostawcom.",
+    jobsAbout:
+      "Co i kiedy trzeba zrobić, z przypomnieniem, gdy zadanie się spóźnia.",
     batchPhotos: "Zdjęcia partii",
-    itsOnTurningItOffHides8:
-      "Włączone. Wyłączenie ukryje pasek zdjęć na skrzynkach, w Edytuj partię i w raporcie śledzenia.",
-    itsOffTurningItOnBrings8:
-      "Wyłączone. Włączenie przywróci pasek zdjęć na skrzynkach, w Edytuj partię i w raporcie śledzenia.",
-    askHortiplannerAi: "Zapytaj Hortiplanner (AI)",
-    itsOnTurningItOffHides9:
-      "Włączone. Wyłączenie ukryje wszędzie Zapytaj Hortiplanner i Asystenta AI w Ustawieniach.",
-    itsOffTurningItOnBrings9:
-      "Wyłączone. Włączenie przywróci wszędzie Zapytaj Hortiplanner i Asystenta AI w Ustawieniach.",
-    itAlsoNeedsAnOpenrouterKey:
-      "Zanim ktokolwiek zada pytanie, potrzebny jest tam też klucz OpenRouter.",
-    costs: "Koszty",
-    itsOnTurningItOffHides10:
-      "Włączone. Wyłączenie ukryje Koszty i wpływy na każdej skrzynce, pytanie o koszt nasion lub roślin partii na skrzynce i w Nowej partii, Koszty do uzupełnienia, koszt i dochód z roślin w Wynikach, koszt przesadzania w Magazynie nasion, Rozmiary doniczek oraz przypomnienie o partiach bez kosztu.",
-    itsOffTurningItOnBrings10:
-      "Wyłączone. Włączenie przywróci Koszty i wpływy na każdej skrzynce, pytanie o koszt nasion lub roślin partii na skrzynce i w Nowej partii, Koszty do uzupełnienia, koszt i dochód z roślin w Wynikach, koszt przesadzania w Magazynie nasion, Rozmiary doniczek oraz przypomnienie o partiach bez kosztu.",
-    whileItsOffACostAlready:
-      "Gdy funkcja jest wyłączona, koszt czekający już na telefonie i tak zapisze się po wysłaniu.",
+    batchPhotosAbout: "Zdjęcia każdej partii w trakcie wzrostu.",
+    plantPassports: "Brytyjskie paszporty roślin",
+    plantPassportsAbout:
+      "Paszporty, kontrole zdrowia roślin i wysyłki, dla szkółek w Anglii i Walii.",
+    plantPassportsWhileOff:
+      "Twoje zapisy oprysków są nadal przechowywane. Są na Liście zabiegów w części Rośliny.",
     salesFromTrays: "Sprzedaż ze skrzynek",
-    itsOnTurningItOffHides11:
-      "Włączone. Wyłączenie ukryje Sprzedano na skrzynce.",
-    itsOffTurningItOnBrings11:
-      "Wyłączone. Włączenie przywróci Sprzedano na skrzynce.",
-    salesAlreadyRecordedStillShowIn:
-      "Zapisana już sprzedaż nadal jest widoczna w historii skrzynki i w raporcie śledzenia, a sprzedaż czekająca na telefonie i tak zapisze się po wysłaniu.",
+    salesFromTraysAbout: "Zapisuj rośliny sprzedane prosto ze skrzynki.",
+    tradeInvoices: "Faktury sprzedaży",
+    tradeInvoicesAbout:
+      "Faktury dla klientów hurtowych, z przypomnieniem o zaległych.",
+    supplierInvoices: "Faktury od dostawców",
+    supplierInvoicesAbout:
+      "Co kupiono, ile to kosztowało i ile jeszcze trzeba zapłacić.",
+    costs: "Koszty",
+    costsAbout: "Ile kosztuje uprawa każdej partii i ile przynosi.",
+    placesMap: "Mapa miejsc",
+    placesMapAbout: "Mapa szkółki, która pokazuje, gdzie jest każde miejsce.",
+    sensorsAndClimate: "Czujniki i klimat",
+    sensorsAndClimateAbout:
+      "Temperatura i wilgotność w każdym miejscu, przesyłane przez czujniki.",
+    sensorsAndClimateWhileOff: "Nowe odczyty nie są zapisywane.",
     sharedDevices: "Wspólne urządzenia",
-    itsOnTurningItOffHides12:
-      "Włączone. Wyłączenie ukryje Wspólne urządzenia w Ustawieniach oraz PIN-y do wspólnych urządzeń w Moim koncie i Personelu.",
-    itsOffTurningItOnBrings12:
-      "Wyłączone. Włączenie przywróci Wspólne urządzenia w Ustawieniach oraz PIN-y do wspólnych urządzeń w Moim koncie i Personelu.",
-    whileItsOffADeviceAlready:
-      "Gdy funkcja jest wyłączona, urządzenie ustawione jako wspólne pokazuje zwykłe logowanie.",
+    sharedDevicesAbout:
+      "Telefon lub tablet, z którego korzysta kilka osób, każda z własnym kodem PIN.",
+    sharedDevicesWhileOff:
+      "Urządzenia ustawione wcześniej jako wspólne proszą teraz o zwykłe logowanie.",
+    askHortiplannerAi: "Zapytaj Hortiplanner (AI)",
+    askHortiplannerAiAbout:
+      "Odpowiada na pytania o rośliny i zapisy. Potrzebny jest klucz OpenRouter, który dodasz w Ustawieniach, w części Asystent AI.",
+    askHortiplannerAiWhileOff:
+      "Asystent AI pojawi się w Ustawieniach, gdy to włączysz.",
     thatCouldntBeChangedPleaseTry:
       "Nie udało się tego zmienić. Spróbuj ponownie.",
-    features: "Funkcje",
-    turnOffWhatTheNurseryDoesnt:
-      "Wyłącz to, z czego szkółka nie korzysta, żeby nikt tego nie widział. Jest wtedy ukryte wszędzie i dla wszystkich, dopóki nie włączysz tego ponownie. Żadne zapisy nie przepadną.",
-    theseRulesAreForNurseries:
-      "Te zasady dotyczą szkółek w Anglii i Walii. Twoje zapisy oprysków są zawsze przechowywane. Gdy ta funkcja jest wyłączona, znajdziesz je na Liście zabiegów w części Rośliny.",
     passportsHeldByPlantHealthHold:
       "Nie można wyłączyć paszportów roślin, dopóki jakieś rośliny są objęte blokadą fitosanitarną. Otwórz Rejestr fitosanitarny, aby sprawdzić które. Po zakończeniu blokady można je wyłączyć.",
   },
@@ -1449,36 +1420,52 @@ export const settings = {
   },
   privacy: {
     yourDataAndPrivacy: "Twoje dane i prywatność",
-    whatHortiplannerKeepsAboutPeopleWho:
-      "Co Hortiplanner przechowuje o osobach pracujących w szkółce, dlaczego, kto to widzi i jak długo.",
-    whatHortiplannerKeepsAboutYou: "Co Hortiplanner przechowuje o Tobie",
-    hortiplannerKeepsYourNameTheWay:
-      "Hortiplanner przechowuje Twoje imię i nazwisko, sposób logowania (na przykład skrót hasła, klucz dostępu, skrót kodu PIN wspólnych urządzeń lub powiązanie z logowaniem pracowniczym) oraz zdjęcie lub melodię logowania dodane do Twojego konta.",
-    whenYouRecordDailyNurseryWork:
-      "Gdy zapisujesz codzienną pracę, Hortiplanner zachowuje, kto i kiedy zapisał każdą pracę, przeniesienie, liczenie, zabieg, kontrolę zdrowia roślin lub paszport.",
-    ifYouUseAskHortiplannerWhile:
-      "Jeśli korzystasz z „Zapytaj Hortiplanner” na własnym koncie, rozmowy są zachowane tylko dla Ciebie, żeby można było do nich wrócić. Serwer zapisuje też, ile kosztowało każde pytanie i kiedy je zadano.",
-    whyItIsKeptAndWho: "Dlaczego to jest przechowywane i kto to widzi",
-    nurseryRecordsAreKeptSoThe:
-      "Zapisy szkółki są przechowywane po to, by zespół wiedział, co działo się z każdą uprawą, a szkółka mogła prześledzić swoje rośliny i spełnić wymogi zdrowia roślin.",
-    colleaguesSignedInOnRecognisedDevices:
-      "Osoby zalogowane na rozpoznanych i wspólnych urządzeniach widzą Twoje imię i zdjęcie przy Twojej pracy. Tylko właściciel może zarządzać kontami personelu, widzieć wyniki firmy i łączny koszt „Zapytaj Hortiplanner”.",
-    nobodyElseInHortiplannerCanRead:
-      "Nikt inny w Hortiplannerze nie może czytać Twoich zapisanych rozmów, nawet właściciel. Hortiplanner sam nie dodaje nazwisk personelu, gdy korzysta z zewnętrznego dostawcy AI, ale to, co ktoś wpisze w pytaniu lub notatce z pracy, może zostać wysłane.",
-    howLongItIsKept: "Jak długo jest przechowywane",
-    savedAskHortiplannerConversationsAreRemoved:
-      "Zapisane rozmowy są usuwane automatycznie rok po ostatnim wpisie. Możesz też wcześniej usunąć dowolną z nich lub wszystkie w „Zapytaj Hortiplanner”.",
-    outgoingEmailDeliveryLogsAreRemoved:
-      "Dzienniki wysyłki e-maili są usuwane automatycznie po 90 dniach.",
-    nurseryWorkRecordsAndPlantHealth:
-      "Zapisy pracy i śledzenia zdrowia roślin pozostają w stałej historii szkółki, a kopie zapasowe bazy danych mogą zawierać wcześniejsze wersje tak długo, jak szkółka je przechowuje.",
-    whenYouLeaveOrWantDetails: "Gdy odchodzisz lub chcesz usunąć dane",
-    whenTheOwnerMarksYouAs:
-      "Gdy właściciel zaznaczy, że już tu nie pracujesz, Twoje hasło, kod PIN wspólnych urządzeń, klucze dostępu, powiązanie z logowaniem pracowniczym, zdjęcie, melodia logowania i tokeny API są od razu usuwane, a otwarte sesje kończą się w ciągu minuty.",
-    afterYouHaveLeftTheOwner:
-      "Po Twoim odejściu właściciel może też usunąć Twoje dane osobowe w sekcji Personel. Usuwa to zapisane rozmowy i zastępuje Twoje nazwisko neutralnym określeniem, chyba że przepisy wymagają zachowania go w zapisach zdrowia roślin, zabiegów, wysyłek lub brytyjskich paszportów roślin.",
-    ifYouHaveAQuestionAbout:
-      "Jeśli masz pytanie o swoje dane albo chcesz coś poprawić lub usunąć, porozmawiaj z właścicielem szkółki.",
+    whatHortiplannerKeepsAboutYou:
+      "Co Hortiplanner przechowuje o Tobie, kto to widzi i jak długo to zostaje.",
+    whatsKept: "Co jest przechowywane",
+    whoCanSeeIt: "Kto to widzi",
+    howLongItsKept: "Jak długo",
+    everyoneWhoWorksHere: "Wszyscy, którzy tu pracują",
+    everyoneButTheTune:
+      "Wszyscy, którzy tu pracują, ale melodię mogą odtworzyć tylko Ty i właściciel",
+    keptForGood: "Na stałe",
+    yourNamePictureAndTune: "Twoje nazwisko, zdjęcie i melodia",
+    yourPictureAndTuneGo:
+      "Zdjęcie i melodia znikają, gdy odejdziesz. Nazwisko zostaje przy Twojej pracy.",
+    howYouSignIn:
+      "Jak się logujesz, na przykład hasłem, kluczem dostępu lub kodem PIN",
+    theOwnerSeesWhichWays:
+      "Właściciel widzi, z jakich sposobów korzystasz. Nikt nie może sprawdzić Twojego hasła ani kodu PIN.",
+    untilYouLeave: "Do Twojego odejścia",
+    theWorkYouRecord: "Praca, którą zapisujesz, i kiedy",
+    forGoodSoTheNursery:
+      "Na stałe, żeby szkółka mogła prześledzić swoje rośliny",
+    yourAskConversations: "Twoje rozmowy z Hortiplannerem",
+    onlyYou: "Tylko Ty. Właściciel nie może ich czytać.",
+    aYearAfterYouLastAdd:
+      "Rok od ostatniego wpisu, najwyżej 100 rozmów. Możesz je usunąć wcześniej.",
+    whatYourQuestionsCost:
+      "Ile kosztują Twoje pytania do Hortiplannera i kiedy zostały zadane",
+    youAndTheOwner: "Ty i właściciel",
+    emailsHortiplannerSends:
+      "Do kogo Hortiplanner wysłał e-mail, kiedy i z jakim tematem",
+    theOwner: "Właściciel",
+    ninetyDays: "90 dni",
+    whenYouLeave: "Gdy odejdziesz",
+    youreSignedOutEverywhere: "W ciągu minuty wszędzie nastąpi wylogowanie.",
+    yourPictureTuneAndEveryWay:
+      "Zdjęcie, melodia i wszystkie Twoje sposoby logowania są od razu usuwane. Utworzone przez Ciebie tokeny API przestają działać.",
+    youCanAskTheOwner:
+      "Po odejściu możesz poprosić właściciela o usunięcie Twoich danych. Usuwa to Twoje rozmowy i nazwisko przy Twojej pracy.",
+    yourNameStaysIfItsOn:
+      "Jeśli masz zapisany paszport, kontrolę zdrowia roślin, zabieg lub wysyłkę, nazwisko zostaje przy całej Twojej pracy. Te zapisy muszą pokazywać, kto je zrobił.",
+    goodToKnow: "Warto wiedzieć",
+    askHortiplannerUsesAnOutside:
+      "Zapytaj Hortiplanner wysyła Twoje pytania i zdjęcia do zewnętrznej firmy AI. Nie dodaje Twojego nazwiska, ale może wysłać notatki z pracy, w których są nazwiska.",
+    backupsCanHoldOlderCopies:
+      "Stare kopie zapasowe mogą nadal zawierać Twoje dane, dopóki szkółka ich nie usunie.",
+    ifSomethingsWrong:
+      "Jeśli coś się nie zgadza albo masz pytanie, porozmawiaj z właścicielem szkółki.",
   },
   sensors: {
     sensorsCouldntBeLoadedJustNow:

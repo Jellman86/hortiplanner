@@ -62,7 +62,7 @@
     use:tooltip={tip(i18n.m.nav.brand, helpCopy.sidebar.brand)}
     onclick={onHome}
   >
-    <AppLogo class="brand-icon" size={32} />
+    <AppLogo plain class="brand-icon" size={32} />
     <span class="nav-text">{i18n.m.nav.brand}</span>
   </button>
 

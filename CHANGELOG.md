@@ -8,7 +8,7 @@ All notable changes to Hortiplanner are recorded in this file.
 
 - **Get your nursery ready:** new owners see a card with six short steps, from the nursery's name to printing the first label. New staff see a short welcome instead.
 - **Plants you're already growing:** you can put in trays and pots that were there before you had Hortiplanner, even if you don't know when they were started.
-- **A new icon:** a letter H with a seedling growing from it. It replaces the ten pictures you could choose from in **My account**.
+- **A new icon:** a letter H with a seedling growing from it. It replaces the ten pictures you could choose from in **My account**. On dark green bars and dark pages, the H is shown without its green square.
 - **Unfinished batches are kept:** if you leave **Start a batch** part way, your answers are still there when you come back.
 - **Scanning comes first on phones.** If the camera won't start, the screen says why and lets you type the code or search instead.
 - **Search is more forgiving.** It finds botanical names, small spelling mistakes and short tray codes such as `15`.
@@ -68,7 +68,9 @@ All notable changes to Hortiplanner are recorded in this file.
 - **Climate** warns you about frost, heat and sensors that have gone quiet.
 - **Jobs** can repeat on a date each year, and can be shown to the owner only.
 - **More than one owner:** you can make someone else an owner too.
-- **Your data and privacy** explains what is kept about each person. Personal details can be removed when someone leaves.
+- **Your data and privacy** shows what is kept about you, who can see it and how long it stays, in one short table. Personal details can be removed when someone leaves.
+- **Staff** marks your own account with **You**.
+- **Features** shows **On** or **Off** inside each switch, with one line about what it's for.
 - **Sign out everywhere** signs you out of every other device.
 - **Safer sign-in:** common passwords are refused, and important changes ask for your password again.
 

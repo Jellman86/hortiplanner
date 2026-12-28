@@ -3079,7 +3079,7 @@
       <header class="topbar" bind:this={topbar}>
         <span class="topbar-brand-text">
           <!-- On a phone, Record in the bar at the bottom goes back to Record work. -->
-          <AppLogo class="brand-icon brand-icon-sm" size={28} />
+          <AppLogo plain class="brand-icon brand-icon-sm" size={28} />
           <span class="topbar-name">{i18n.m.nav.brand}</span>
         </span>
         {#if wide}

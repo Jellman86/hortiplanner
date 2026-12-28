@@ -1,18 +1,36 @@
 <script lang="ts">
   // The app's icon, drawn here rather than fetched, so it's sharp at any size and still shows with no signal. The same
   // drawing for home screens and browser tabs is in scripts/app-icon/icon.svg.
-  let { size, class: className = "" }: { size: number; class?: string } =
-    $props();
+  let {
+    size,
+    plain = false,
+    class: className = "",
+  }: {
+    size: number;
+    /** The letter by itself, for the dark green bars, where a green square behind it would look like a patch. */
+    plain?: boolean;
+    class?: string;
+  } = $props();
 </script>
 
 <svg
   class={["app-logo", className]}
-  viewBox="76 76 360 360"
+  viewBox={plain ? "106 106 300 300" : "76 76 360 360"}
   width={size}
   height={size}
   aria-hidden="true"
 >
-  <rect x="76" y="76" width="360" height="360" rx="80" fill="#23402a" />
+  {#if !plain}
+    <!-- See-through on dark pages, for the same reason. -->
+    <rect
+      x="76"
+      y="76"
+      width="360"
+      height="360"
+      rx="80"
+      fill="var(--logo-square)"
+    />
+  {/if}
   <g fill="#f5f2e9">
     <path
       d="M112 120H230V134C210 136 200 146 200 166V346C200 366 210 376 230 378V392H112V378C132 376 142 366 142 346V166C142 146 132 136 112 134Z"

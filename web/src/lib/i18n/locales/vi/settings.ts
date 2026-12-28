@@ -259,6 +259,7 @@ export const settings = {
     copied: "Đã sao chép",
     copyLink: "Sao chép liên kết",
     owner: "Chủ vườn",
+    you: "Bạn",
     newPin: "PIN mới",
     savePin: "Lưu mã PIN",
     newPasswordAtLeastCharacters: "Mật khẩu mới (ít nhất {value} ký tự)",
@@ -559,84 +560,52 @@ export const settings = {
     openTestPdf: "Mở PDF in thử",
   },
   features: {
-    sensorsAndClimate: "Cảm biến và khí hậu",
-    itsOnTurningItOffHides:
-      "Đang bật. Khi tắt, mục Khí hậu trong Vị trí và Cảm biến trong Cài đặt sẽ ẩn đi.",
-    itsOffTurningItOnBrings:
-      "Đang tắt. Khi bật, mục Khí hậu trong Vị trí và Cảm biến trong Cài đặt sẽ hiện lại.",
-    whileItsOffReadingsThatSensors:
-      "Khi tắt, số đo do cảm biến gửi đến sẽ bị từ chối.",
-    placesMap: "Bản đồ vị trí",
-    itsOnTurningItOffHides2:
-      "Đang bật. Khi tắt, bước bản đồ khi thêm vị trí, bản đồ trên trang từng vị trí và mục Bản đồ trong Cài đặt cùng ảnh vệ tinh sẽ ẩn đi.",
-    itsOffTurningItOnBrings2:
-      "Đang tắt. Khi bật, bước bản đồ khi thêm vị trí, bản đồ trên trang từng vị trí và mục Bản đồ trong Cài đặt cùng ảnh vệ tinh sẽ hiện lại.",
-    plantPassports: "Hộ chiếu thực vật Vương quốc Anh",
-    itsOnTurningItOffHides3:
-      "Đang bật. Khi tắt, những phần sau sẽ ẩn đi: hộ chiếu trên khay, việc cấp hộ chiếu, hộ chiếu nhận được, mục Hộ chiếu thực vật ở thanh bên, kiểm tra sức khỏe cây và lô giao hàng trong + Mới, kiểm tra Xylella, số hộ chiếu của nhà cung cấp và lời nhắc gia hạn ủy quyền.",
-    itsOffTurningItOnBrings3:
-      "Đang tắt. Khi bật, những phần sau sẽ hiện lại: hộ chiếu trên khay, việc cấp hộ chiếu, hộ chiếu nhận được, mục Hộ chiếu thực vật ở thanh bên, kiểm tra sức khỏe cây và lô giao hàng trong + Mới, kiểm tra Xylella, số hộ chiếu của nhà cung cấp và lời nhắc gia hạn ủy quyền.",
-    motherPlants: "Cây mẹ",
-    itsOnTurningItOffHides4:
-      "Đang bật. Khi tắt, mục Cây mẹ trong Cây và phần chọn cây mẹ cho cành giâm trong Lô cây mới sẽ ẩn đi.",
-    itsOffTurningItOnBrings4:
-      "Đang tắt. Khi bật, mục Cây mẹ trong Cây và phần chọn cây mẹ cho cành giâm trong Lô cây mới sẽ hiện lại.",
-    mothersAlreadyRecordedStillShowOn:
-      "Cây mẹ đã ghi vẫn hiện ở các lô của nó.",
-    jobs: "Công việc",
-    itsOnTurningItOffHides5:
-      "Đang bật. Khi tắt, công việc đến hạn trong Ghi nhận công việc, danh sách mọi công việc và lời nhắc việc trễ sẽ ẩn đi.",
-    itsOffTurningItOnBrings5:
-      "Đang tắt. Khi bật, công việc đến hạn trong Ghi nhận công việc, danh sách mọi công việc và lời nhắc việc trễ sẽ hiện lại.",
-    tradeInvoices: "Hóa đơn bán hàng",
-    itsOnTurningItOffHides6:
-      "Đang bật. Khi tắt, mục Hóa đơn bán hàng trong Bán hàng, lời nhắc hóa đơn quá hạn và cây đã xuất hóa đơn trong Lô giao hàng sẽ ẩn đi.",
-    itsOffTurningItOnBrings6:
-      "Đang tắt. Khi bật, mục Hóa đơn bán hàng trong Bán hàng, lời nhắc hóa đơn quá hạn và cây đã xuất hóa đơn trong Lô giao hàng sẽ hiện lại.",
-    supplierInvoices: "Hóa đơn nhà cung cấp",
-    itsOnTurningItOffHides7:
-      "Đang bật. Khi tắt, mục Hóa đơn nhà cung cấp trong Mua hàng và số tiền còn nợ nhà cung cấp sẽ ẩn đi.",
-    itsOffTurningItOnBrings7:
-      "Đang tắt. Khi bật, mục Hóa đơn nhà cung cấp trong Mua hàng và số tiền còn nợ nhà cung cấp sẽ hiện lại.",
-    batchPhotos: "Ảnh lô cây",
-    itsOnTurningItOffHides8:
-      "Đang bật. Khi tắt, dải ảnh trên khay, trong Sửa lô cây và trên báo cáo truy xuất sẽ ẩn đi.",
-    itsOffTurningItOnBrings8:
-      "Đang tắt. Khi bật, dải ảnh trên khay, trong Sửa lô cây và trên báo cáo truy xuất sẽ hiện lại.",
-    askHortiplannerAi: "Hỏi Hortiplanner (AI)",
-    itsOnTurningItOffHides9:
-      "Đang bật. Khi tắt, Hỏi Hortiplanner ở mọi nơi và Trợ lý AI trong Cài đặt sẽ ẩn đi.",
-    itsOffTurningItOnBrings9:
-      "Đang tắt. Khi bật, Hỏi Hortiplanner ở mọi nơi và Trợ lý AI trong Cài đặt sẽ hiện lại.",
-    itAlsoNeedsAnOpenrouterKey:
-      "Ở đó cũng cần có khóa OpenRouter thì mới hỏi được.",
-    costs: "Chi phí",
-    itsOnTurningItOffHides10:
-      "Đang bật. Khi tắt, những phần sau sẽ ẩn đi: Chi phí và doanh thu trên từng khay, câu hỏi về giá hạt hoặc cây của lô trên khay và trong Lô cây mới, Chi phí cần bổ sung, chi phí và tiền thu từ cây trong Số liệu, chi phí sang chậu trong Kho hạt giống, Cỡ chậu và lời nhắc lô chưa có chi phí.",
-    itsOffTurningItOnBrings10:
-      "Đang tắt. Khi bật, những phần sau sẽ hiện lại: Chi phí và doanh thu trên từng khay, câu hỏi về giá hạt hoặc cây của lô trên khay và trong Lô cây mới, Chi phí cần bổ sung, chi phí và tiền thu từ cây trong Số liệu, chi phí sang chậu trong Kho hạt giống, Cỡ chậu và lời nhắc lô chưa có chi phí.",
-    whileItsOffACostAlready:
-      "Khi tắt, chi phí đang chờ sẵn trên điện thoại vẫn được lưu khi gửi đi.",
-    salesFromTrays: "Bán từ khay",
-    itsOnTurningItOffHides11:
-      "Đang bật. Khi tắt, nút Đã bán trên khay sẽ ẩn đi.",
-    itsOffTurningItOnBrings11:
-      "Đang tắt. Khi bật, nút Đã bán trên khay sẽ hiện lại.",
-    salesAlreadyRecordedStillShowIn:
-      "Các lần bán đã ghi vẫn hiện trong lịch sử từng khay và trên báo cáo truy xuất, còn lần bán đang chờ trên điện thoại vẫn được lưu khi gửi đi.",
-    sharedDevices: "Thiết bị dùng chung",
-    itsOnTurningItOffHides12:
-      "Đang bật. Khi tắt, Thiết bị dùng chung trong Cài đặt và PIN thiết bị dùng chung trong Tài khoản của tôi và Nhân sự sẽ ẩn đi.",
-    itsOffTurningItOnBrings12:
-      "Đang tắt. Khi bật, Thiết bị dùng chung trong Cài đặt và PIN thiết bị dùng chung trong Tài khoản của tôi và Nhân sự sẽ hiện lại.",
-    whileItsOffADeviceAlready:
-      "Khi tắt, thiết bị đã đặt làm thiết bị dùng chung sẽ hiện màn hình đăng nhập thông thường.",
-    thatCouldntBeChangedPleaseTry: "Không thay đổi được. Hãy thử lại.",
     features: "Tính năng",
-    turnOffWhatTheNurseryDoesnt:
-      "Hãy tắt những gì vườn ươm không dùng để không ai thấy. Chúng được ẩn ở mọi nơi, với mọi người, cho đến khi bật lại. Không hồ sơ nào bị mất.",
-    theseRulesAreForNurseries:
-      "Các quy định này dành cho vườn ươm ở Anh và xứ Wales. Hồ sơ phun thuốc của bạn luôn được giữ. Khi mục này tắt, bạn xem chúng ở Danh sách xử lý trong mục Cây.",
+    switchOffWhatTheNurseryDoesnt:
+      "Hãy tắt những gì vườn ươm không dùng, sẽ không ai thấy chúng nữa. Không hồ sơ nào bị mất và bạn có thể bật lại bất cứ lúc nào.",
+    on: "Bật",
+    off: "Tắt",
+    growing: "Trồng trọt",
+    buyingAndSelling: "Mua và bán",
+    placesAndTools: "Vị trí và công cụ",
+    motherPlants: "Cây mẹ",
+    motherPlantsAbout:
+      "Những cây bạn lấy cành giâm và các lô cây có từ mỗi cây.",
+    jobs: "Công việc",
+    jobsAbout: "Việc cần làm và khi nào, kèm lời nhắc nếu có việc bị trễ.",
+    batchPhotos: "Ảnh lô cây",
+    batchPhotosAbout: "Ảnh của từng lô cây khi lớn lên.",
+    plantPassports: "Hộ chiếu thực vật Vương quốc Anh",
+    plantPassportsAbout:
+      "Hộ chiếu, kiểm tra sức khỏe cây và các đợt giao hàng, dành cho vườn ươm ở Anh và xứ Wales.",
+    plantPassportsWhileOff:
+      "Hồ sơ phun thuốc của bạn vẫn được giữ. Bạn xem ở Danh sách xử lý trong mục Cây.",
+    salesFromTrays: "Bán từ khay",
+    salesFromTraysAbout: "Ghi lại cây bạn bán thẳng từ khay.",
+    tradeInvoices: "Hóa đơn bán hàng",
+    tradeInvoicesAbout:
+      "Hóa đơn cho khách mua buôn, kèm lời nhắc khi có hóa đơn quá hạn.",
+    supplierInvoices: "Hóa đơn nhà cung cấp",
+    supplierInvoicesAbout: "Bạn đã mua gì, giá bao nhiêu và còn nợ bao nhiêu.",
+    costs: "Chi phí",
+    costsAbout: "Trồng mỗi lô tốn bao nhiêu và thu được bao nhiêu.",
+    placesMap: "Bản đồ vị trí",
+    placesMapAbout: "Bản đồ vườn ươm cho biết từng vị trí nằm ở đâu.",
+    sensorsAndClimate: "Cảm biến và khí hậu",
+    sensorsAndClimateAbout:
+      "Nhiệt độ và độ ẩm ở từng vị trí, do cảm biến của bạn gửi về.",
+    sensorsAndClimateWhileOff: "Số đo mới không được lưu.",
+    sharedDevices: "Thiết bị dùng chung",
+    sharedDevicesAbout:
+      "Điện thoại hoặc máy tính bảng nhiều người dùng, mỗi người có PIN riêng.",
+    sharedDevicesWhileOff:
+      "Các thiết bị đã đặt làm thiết bị dùng chung giờ yêu cầu đăng nhập bình thường.",
+    askHortiplannerAi: "Hỏi Hortiplanner (AI)",
+    askHortiplannerAiAbout:
+      "Trả lời câu hỏi về cây và hồ sơ của bạn. Cần có khóa OpenRouter, thêm ở mục Trợ lý AI trong Cài đặt.",
+    askHortiplannerAiWhileOff:
+      "Mục Trợ lý AI sẽ hiện trong Cài đặt khi bạn bật tính năng này.",
+    thatCouldntBeChangedPleaseTry: "Không thay đổi được. Hãy thử lại.",
     passportsHeldByPlantHealthHold:
       "Không thể tắt hộ chiếu thực vật khi còn cây đang bị tạm giữ kiểm dịch. Hãy mở Sổ kiểm dịch thực vật để xem cây nào. Khi hết tạm giữ, bạn có thể tắt.",
   },
@@ -1343,36 +1312,52 @@ export const settings = {
   },
   privacy: {
     yourDataAndPrivacy: "Dữ liệu và quyền riêng tư của bạn",
-    whatHortiplannerKeepsAboutPeopleWho:
-      "Hortiplanner lưu gì về những người làm việc ở vườn ươm, vì sao lưu, ai xem được và lưu trong bao lâu.",
-    whatHortiplannerKeepsAboutYou: "Hortiplanner lưu gì về bạn",
-    hortiplannerKeepsYourNameTheWay:
-      "Hortiplanner lưu tên của bạn, cách bạn đăng nhập (như mã băm mật khẩu, khóa truy cập, mã băm PIN thiết bị dùng chung hoặc liên kết đăng nhập nhân viên), và ảnh hoặc nhạc chuông đăng nhập được thêm cho tài khoản.",
-    whenYouRecordDailyNurseryWork:
-      "Khi bạn ghi công việc hằng ngày, Hortiplanner lưu ai đã ghi từng công việc, lần di chuyển, lần đếm, lần xử lý, lần kiểm tra sức khỏe cây hoặc hộ chiếu, và vào lúc nào.",
-    ifYouUseAskHortiplannerWhile:
-      "Nếu bạn dùng “Hỏi Hortiplanner” khi đăng nhập bằng tài khoản của mình, các cuộc trò chuyện chỉ được giữ cho riêng bạn để bạn có thể xem lại. Máy chủ cũng ghi chi phí và thời điểm của từng câu hỏi.",
-    whyItIsKeptAndWho: "Vì sao lưu và ai xem được",
-    nurseryRecordsAreKeptSoThe:
-      "Hồ sơ vườn ươm được giữ để cả nhóm biết đã làm gì với từng loại cây, và để vườn truy xuất được cây của mình và tuân thủ quy định kiểm dịch thực vật.",
-    colleaguesSignedInOnRecognisedDevices:
-      "Đồng nghiệp đăng nhập trên thiết bị đã được nhận biết và thiết bị dùng chung sẽ thấy tên và ảnh của bạn bên cạnh công việc của bạn. Chỉ chủ vườn mới quản lý được tài khoản nhân sự, xem số liệu kinh doanh hoặc tổng chi phí của “Hỏi Hortiplanner”.",
-    nobodyElseInHortiplannerCanRead:
-      "Không ai khác trong Hortiplanner đọc được các cuộc trò chuyện đã lưu của bạn, kể cả chủ vườn. Hortiplanner không tự thêm tên nhân viên khi gọi nhà cung cấp AI bên ngoài, nhưng những gì ai đó gõ vào câu hỏi hoặc ghi chú công việc có thể được gửi đi.",
-    howLongItIsKept: "Lưu trong bao lâu",
-    savedAskHortiplannerConversationsAreRemoved:
-      "Các cuộc trò chuyện đã lưu tự động bị xóa một năm sau lần cuối bạn viết thêm, và bạn có thể xóa bất kỳ hoặc tất cả sớm hơn trong “Hỏi Hortiplanner”.",
-    outgoingEmailDeliveryLogsAreRemoved:
-      "Nhật ký gửi email tự động bị xóa sau 90 ngày.",
-    nurseryWorkRecordsAndPlantHealth:
-      "Hồ sơ công việc và truy xuất kiểm dịch thực vật là một phần lịch sử lâu dài của vườn ươm, và bản sao lưu cơ sở dữ liệu có thể chứa các bản cũ chừng nào vườn ươm còn giữ chúng.",
-    whenYouLeaveOrWantDetails: "Khi bạn nghỉ việc hoặc muốn xóa thông tin",
-    whenTheOwnerMarksYouAs:
-      "Khi chủ vườn đánh dấu bạn đã nghỉ, mật khẩu, PIN thiết bị dùng chung, khóa truy cập, liên kết đăng nhập nhân viên, ảnh, nhạc chuông đăng nhập và mọi token API đều bị xóa ngay, còn các phiên đang mở sẽ kết thúc trong vòng một phút.",
-    afterYouHaveLeftTheOwner:
-      "Sau khi bạn nghỉ, chủ vườn cũng có thể xóa thông tin cá nhân của bạn trong mục Nhân sự. Khi đó các cuộc trò chuyện đã lưu bị xóa và tên bạn được thay bằng một nhãn trung tính, trừ khi luật yêu cầu giữ lại trong hồ sơ kiểm dịch, xử lý, giao hàng hoặc hộ chiếu thực vật Vương quốc Anh.",
-    ifYouHaveAQuestionAbout:
-      "Nếu bạn có câu hỏi về dữ liệu của mình, hoặc muốn sửa hay xóa thông tin nào, hãy trao đổi với chủ vườn.",
+    whatHortiplannerKeepsAboutYou:
+      "Hortiplanner lưu gì về bạn, ai xem được và lưu trong bao lâu.",
+    whatsKept: "Những gì được lưu",
+    whoCanSeeIt: "Ai xem được",
+    howLongItsKept: "Lưu trong bao lâu",
+    everyoneWhoWorksHere: "Mọi người làm việc ở đây",
+    everyoneButTheTune:
+      "Mọi người làm việc ở đây, nhưng chỉ bạn và chủ vườn nghe được nhạc chuông",
+    keptForGood: "Lâu dài",
+    yourNamePictureAndTune: "Tên, ảnh và nhạc chuông của bạn",
+    yourPictureAndTuneGo:
+      "Ảnh và nhạc chuông bị xóa khi bạn nghỉ. Tên bạn vẫn ở lại trên công việc đã ghi.",
+    howYouSignIn:
+      "Cách bạn đăng nhập, chẳng hạn bằng mật khẩu, khóa truy cập hoặc PIN",
+    theOwnerSeesWhichWays:
+      "Chủ vườn thấy bạn dùng cách nào. Không ai tra được mật khẩu hay PIN của bạn.",
+    untilYouLeave: "Cho đến khi bạn nghỉ",
+    theWorkYouRecord: "Công việc bạn ghi lại và thời điểm",
+    forGoodSoTheNursery: "Lâu dài, để vườn ươm truy xuất được cây của mình",
+    yourAskConversations: "Các cuộc trò chuyện của bạn với Hortiplanner",
+    onlyYou: "Chỉ bạn. Chủ vườn không đọc được.",
+    aYearAfterYouLastAdd:
+      "Một năm sau lần cuối bạn nhắn thêm, tối đa 100 cuộc. Bạn có thể xóa sớm hơn.",
+    whatYourQuestionsCost:
+      "Chi phí các câu hỏi của bạn cho Hortiplanner và thời điểm bạn hỏi",
+    youAndTheOwner: "Bạn và chủ vườn",
+    emailsHortiplannerSends:
+      "Hortiplanner đã gửi email cho ai, khi nào và tiêu đề gì",
+    theOwner: "Chủ vườn",
+    ninetyDays: "90 ngày",
+    whenYouLeave: "Khi bạn nghỉ",
+    youreSignedOutEverywhere:
+      "Bạn được đăng xuất ở mọi nơi trong vòng một phút.",
+    yourPictureTuneAndEveryWay:
+      "Ảnh, nhạc chuông và mọi cách đăng nhập của bạn bị xóa ngay. Các token API bạn đã tạo ngừng hoạt động.",
+    youCanAskTheOwner:
+      "Sau khi nghỉ, bạn có thể nhờ chủ vườn xóa thông tin của mình. Khi đó các cuộc trò chuyện bị xóa và tên bạn được gỡ khỏi công việc đã ghi.",
+    yourNameStaysIfItsOn:
+      "Nếu bạn đã ghi hộ chiếu, lần kiểm tra sức khỏe cây, lần xử lý hoặc đợt giao hàng, tên bạn vẫn được giữ trên mọi công việc của bạn. Các hồ sơ đó cần cho biết ai đã làm.",
+    goodToKnow: "Nên biết",
+    askHortiplannerUsesAnOutside:
+      "Hỏi Hortiplanner gửi câu hỏi và ảnh của bạn cho một công ty AI bên ngoài. Tên bạn không được thêm vào, nhưng ghi chú công việc có tên người có thể được gửi đi.",
+    backupsCanHoldOlderCopies:
+      "Bản sao lưu cũ có thể vẫn chứa thông tin của bạn cho đến khi vườn ươm xóa các bản đó.",
+    ifSomethingsWrong:
+      "Nếu có gì sai hoặc bạn có câu hỏi, hãy hỏi chủ vườn ươm.",
   },
   sensors: {
     sensorsCouldntBeLoadedJustNow:

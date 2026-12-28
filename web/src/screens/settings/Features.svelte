@@ -1,7 +1,19 @@
 <script lang="ts">
+  import CalendarCheck from "@lucide/svelte/icons/calendar-check";
+  import Camera from "@lucide/svelte/icons/camera";
+  import FileText from "@lucide/svelte/icons/file-text";
+  import HandCoins from "@lucide/svelte/icons/hand-coins";
+  import MapIcon from "@lucide/svelte/icons/map";
+  import PoundSterling from "@lucide/svelte/icons/pound-sterling";
+  import ReceiptText from "@lucide/svelte/icons/receipt-text";
+  import Scissors from "@lucide/svelte/icons/scissors";
+  import ShieldCheck from "@lucide/svelte/icons/shield-check";
+  import Sparkles from "@lucide/svelte/icons/sparkles";
+  import Tablet from "@lucide/svelte/icons/tablet";
+  import Thermometer from "@lucide/svelte/icons/thermometer";
   import PageHeader from "../PageHeader.svelte";
   import {
-    featureInfo,
+    featureGroups,
     isOn,
     loadFeatures,
     setFeature,
@@ -13,6 +25,21 @@
   // Parts of Hortiplanner a nursery may not use. Off hides them everywhere for everyone; their records are kept, so
   // turning one back on brings it all back.
   let { onBack }: { onBack: () => void } = $props();
+
+  const icons: Record<Feature, typeof MapIcon> = {
+    Assistant: Sparkles,
+    BatchPhotos: Camera,
+    BenchStations: Tablet,
+    Climate: Thermometer,
+    Costs: PoundSterling,
+    Invoices: ReceiptText,
+    Jobs: CalendarCheck,
+    MotherPlants: Scissors,
+    Passports: ShieldCheck,
+    PlacesMap: MapIcon,
+    Purchases: FileText,
+    TraySales: HandCoins,
+  };
 
   let busy = $state<Feature | null>(null);
   let problem = $state("");
@@ -38,34 +65,52 @@
 <main>
   <PageHeader title={i18n.m.settings.features.features} />
   <p class="muted">
-    {i18n.m.settings.features.turnOffWhatTheNurseryDoesnt}
+    {i18n.m.settings.features.switchOffWhatTheNurseryDoesnt}
   </p>
   {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
 
-  <ul class="plain-list feature-list">
-    {#each featureInfo as item (item.feature)}
-      {@const on = isOn(item.feature)}
-      <li class="card feature-switch">
-        <label>
-          <input
-            type="checkbox"
-            role="switch"
-            checked={on}
-            aria-describedby="feature-{item.feature}"
-            disabled={busy !== null}
-            onchange={(event) => toggle(event.currentTarget, item.feature)}
-          />
-          <span class="stack tight">
-            <strong>{item.label}</strong>
-            <span class="muted" id="feature-{item.feature}">
-              {on ? item.whileOn : item.whileOff}
-              {item.note ?? ""}
-            </span>
-          </span>
-        </label>
-      </li>
-    {/each}
-  </ul>
+  {#each featureGroups as group (group.features[0].feature)}
+    <section class="stack tight feature-group">
+      <h2 class="form-heading">{group.heading}</h2>
+      <ul class="plain-list feature-list">
+        {#each group.features as item (item.feature)}
+          {@const on = isOn(item.feature)}
+          {@const Icon = icons[item.feature]}
+          <li>
+            <label class="card feature-switch" class:off={!on}>
+              <span class="feature-icon" aria-hidden="true">
+                <Icon size={20} />
+              </span>
+              <strong id="feature-{item.feature}-name">{item.label}</strong>
+              <span class="switch">
+                <input
+                  type="checkbox"
+                  role="switch"
+                  checked={on}
+                  aria-labelledby="feature-{item.feature}-name"
+                  aria-describedby="feature-{item.feature}"
+                  disabled={busy !== null}
+                  onchange={(event) =>
+                    toggle(event.currentTarget, item.feature)}
+                />
+                <!-- Both words take up room, so the switch is the same size either way in every language. -->
+                <span class="switch-words" aria-hidden="true">
+                  <span class="switch-on">{i18n.m.settings.features.on}</span>
+                  <span class="switch-off">{i18n.m.settings.features.off}</span>
+                </span>
+              </span>
+              <span class="muted feature-about" id="feature-{item.feature}">
+                {item.about}
+                {#if !on && item.whileOff}
+                  <span class="feature-while-off">{item.whileOff}</span>
+                {/if}
+              </span>
+            </label>
+          </li>
+        {/each}
+      </ul>
+    </section>
+  {/each}
 
   <button class="back mobile-only" onclick={onBack}>
     {i18n.m.common.back}
