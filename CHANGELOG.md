@@ -8,7 +8,7 @@ All notable changes to Hortiplanner are recorded in this file.
 
 - **Get your nursery ready:** new owners see a card with six short steps, from the nursery's name to printing the first label. New staff see a short welcome instead.
 - **Plants you're already growing:** you can put in trays and pots that were there before you had Hortiplanner, even if you don't know when they were started.
-- **A new icon:** a letter H with a seedling growing from it. It replaces the ten pictures you could choose from in **My account**.
+- **A new icon:** a letter H with a seedling growing from it. It replaces the ten pictures you could choose from in **My account**. On dark green bars and dark pages, the H is shown without its green square.
 - **Unfinished batches are kept:** if you leave **Start a batch** part way, your answers are still there when you come back.
 - **Scanning comes first on phones.** If the camera won't start, the screen says why and lets you type the code or search instead.
 - **Search is more forgiving.** It finds botanical names, small spelling mistakes and short tray codes such as `15`.

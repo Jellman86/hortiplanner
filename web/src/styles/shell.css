@@ -49,19 +49,17 @@
   white-space: nowrap;
 }
 
-/* The chosen botanical icon sits directly on the deep spruce chrome with a gentle natural shadow, with no pasted-on white square. */
+/* The H sits straight on the dark green bar, with nothing behind it. */
 .brand-icon {
   display: block;
   flex: none;
-  width: 2.15rem;
-  height: 2.15rem;
-  object-fit: contain;
-  filter: drop-shadow(0 2px 5px rgb(0 0 0 / 34%));
+  width: 1.9rem;
+  height: 1.9rem;
 }
 
 .brand-icon-sm {
-  width: min(1.85rem, 32px);
-  height: min(1.85rem, 32px);
+  width: min(1.6rem, 28px);
+  height: min(1.6rem, 28px);
 }
 
 .with-sidebar .content {
@@ -350,6 +348,7 @@
     transition: opacity 0.12s ease;
   }
 
+  .sidebar .brand svg,
   .sidebar button:hover:not(:disabled) svg,
   .sidebar button[aria-current="page"] svg {
     opacity: 1;

@@ -52,6 +52,7 @@
   --sidebar-line: rgb(255 255 255 / 12%);
   --sidebar-active: #f5f2e9;
   --sidebar-active-text: #16261a;
+  --logo-square: #23402a;
   --paper: #ffffff;
   --paper-edge: 0 0 0 1px rgb(24 38 28 / 15%), 0 6px 18px rgb(24 38 28 / 14%);
   --packet-paper: #ece2cb;
@@ -177,6 +178,7 @@
     --sidebar-line: rgb(255 255 255 / 11%);
     --sidebar-active: #273e2d;
     --sidebar-active-text: #f3f6ec;
+    --logo-square: transparent;
     --paper: #ffffff;
     --paper-edge: 0 0 0 1px rgb(0 0 0 / 42%), 0 6px 18px rgb(0 0 0 / 38%);
     --packet-paper: #2b251b;
@@ -240,6 +242,7 @@
   --sidebar-line: rgb(255 255 255 / 11%);
   --sidebar-active: #273e2d;
   --sidebar-active-text: #f3f6ec;
+  --logo-square: transparent;
   --paper: #ffffff;
   --paper-edge: 0 0 0 1px rgb(0 0 0 / 42%), 0 6px 18px rgb(0 0 0 / 38%);
   --packet-paper: #2b251b;
