@@ -187,7 +187,7 @@ To give someone a PIN, open **Settings**, press **Staff**, and press **New PIN**
 ### When someone leaves
 
 1. Open **Settings** and press **Staff**.
-2. Press **Mark as left** under their name, then **OK**.
+2. Press **Mark as left** under their name, then **OK**. Your own card says **You**, and you can't mark yourself as left.
 
 They can't sign in any more. The work they recorded stays, with their name on it.
 
@@ -196,6 +196,8 @@ You'll find them later under **People who have left**. If they ask you to remove
 ## Hide what you don't use
 
 1. Open **Settings** and press **Features**.
-2. Press the switch beside anything the nursery doesn't need, such as **Sensors and climate**.
+2. Press the switch beside anything the nursery doesn't need, such as **Sensors and climate**. It changes from **On** to **Off**.
 
 It disappears for everyone. Nothing you've recorded is lost, and it all comes back if you switch it on again. While **Sensors and climate** is off, readings that sensors send in aren't kept.
+
+[Turn parts on or off](../setup/configuration.md#turn-parts-on-or-off) lists what each switch hides.

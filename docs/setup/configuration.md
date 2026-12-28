@@ -14,7 +14,7 @@ Everyone can change these for themselves, under **My account**:
 - Set a PIN for a shared phone or tablet, and press **Save PIN**.
 - If you've lost a phone, press **Sign out everywhere**.
 
-**Your data and privacy** explains what Hortiplanner keeps about you, why, and for how long.
+**Your data and privacy** lists what Hortiplanner keeps about you, who can see it and how long it stays. It also says what happens to it when you leave.
 
 ## How people sign in
 
@@ -32,11 +32,28 @@ You may be asked for your password again when you change something important, su
 ## Turn parts on or off
 
 1. Open **Settings** and press **Features**.
-2. Press a switch.
+2. Press a switch. It says **On** or **Off**.
 
-You can hide **Sensors and climate**, **Places map**, **UK plant passports**, **Mother plants**, **Jobs**, **Trade invoices**, **Supplier invoices**, **Batch photos**, **Ask Hortiplanner (AI)**, **Costs**, **Sales from trays** and **Shared devices**. Nothing you've recorded is lost, and it comes back when you switch it on again. While **Sensors and climate** is off, readings that sensors send in aren't kept.
+Switching something off hides it for everyone. Nothing you've recorded is lost, and it comes back when you switch it on again.
 
-**UK plant passports** holds everything that follows the rules in England and Wales. If your nursery is somewhere else, switch it off. You can use the rest, but money is always in pounds, and you'll need to follow your own country's rules yourself.
+| Switch | What's hidden when it's off |
+| --- | --- |
+| **Mother plants** | **Mother plants** under **Plants**, and choosing a mother for cuttings. Batches still show the mother they came from. |
+| **Jobs** | The jobs list, jobs due on **Record work**, and the reminder about late jobs. |
+| **Batch photos** | Photos of batches on trays, on the plant's page, in a new batch, in **Edit batch** and on the trace report. You can still add a picture of the plant itself. |
+| **UK plant passports** | Passports, the **Plant passports** pages, plant health checks, consignments, _Xylella_ checks, suppliers' passport numbers and the reminder to renew your authorisation. Your spray records move to **Treatments list**, under **Plants**. |
+| **Sales from trays** | **Sold** on a tray. Sales you've already recorded still show in the tray's history. |
+| **Trade invoices** | **Trade invoices**, what customers owe you, the reminder about overdue invoices, and invoiced plants in **Consignments**. **Customers** goes too if **UK plant passports** is also off. |
+| **Supplier invoices** | **Supplier invoices**, and what you've spent and what you owe suppliers under **Money**. |
+| **Costs** | Costs on trays, on seed, in a new batch and on the trace report. **Costs to fill in**, and the reminder about batches with no cost. The cost of potting in **Pot sizes**, and what plants cost and made under **Figures**. |
+| **Places map** | The map on each place's page, the map step when you add a place, and **Map** in **Settings**. |
+| **Sensors and climate** | **Climate** under **Places**, **Sensors** in **Settings**, and warnings about frost, heat and sensors that have gone quiet. New readings from your sensors aren't kept. |
+| **Shared devices** | **Shared devices** in **Settings**, and the PINs for them. Devices already set up as shared ask for an ordinary sign-in. |
+| **Ask Hortiplanner (AI)** | **Ask Hortiplanner** everywhere, reading seed packets and invoices with AI, and **AI assistant** in **Settings**. |
+
+If someone recorded a sale or a cost on a phone with no signal, it's still saved when the phone sends it, even if you've since switched that part off.
+
+**UK plant passports** holds everything that follows the rules in England and Wales. If your nursery is somewhere else, switch it off. You can use the rest, but money is always in pounds, and you'll need to follow your own country's rules yourself. You can't switch it off while any plants are on a plant health hold.
 
 ## Email & alerts
 

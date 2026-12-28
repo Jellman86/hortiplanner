@@ -232,6 +232,7 @@ export const settings = {
     copied: "已复制",
     copyLink: "复制链接",
     owner: "负责人",
+    you: "您",
     newPin: "新 PIN",
     savePin: "保存 PIN",
     newPasswordAtLeastCharacters: "新密码（至少 {value} 个字符）",
@@ -504,78 +505,46 @@ export const settings = {
     openTestPdf: "打开测试 PDF",
   },
   features: {
-    sensorsAndClimate: "传感器与温湿度",
-    itsOnTurningItOffHides:
-      "已开启。关闭后将隐藏“区域与位置”下的“温湿度”和“设置”中的“传感器”。",
-    itsOffTurningItOnBrings:
-      "已关闭。开启后将恢复“区域与位置”下的“温湿度”和“设置”中的“传感器”。",
-    whileItsOffReadingsThatSensors: "关闭期间，传感器发来的读数会被拒收。",
-    placesMap: "位置平面图",
-    itsOnTurningItOffHides2:
-      "已开启。关闭后将隐藏添加位置时的平面图步骤、每个位置页面上的平面图，以及“设置”中的“平面图”及其卫星图片。",
-    itsOffTurningItOnBrings2:
-      "已关闭。开启后将恢复添加位置时的平面图步骤、每个位置页面上的平面图，以及“设置”中的“平面图”及其卫星图片。",
-    plantPassports: "英国植物护照",
-    itsOnTurningItOffHides3:
-      "已开启。关闭后将隐藏：托盘上的护照、签发护照、收到的护照、侧边栏的“植物护照”、“+ 新建”中的植物健康检查和发货单、Xylella 核查、供应商护照编号以及授权续期提醒。",
-    itsOffTurningItOnBrings3:
-      "已关闭。开启后将恢复：托盘上的护照、签发护照、收到的护照、侧边栏的“植物护照”、“+ 新建”中的植物健康检查和发货单、Xylella 核查、供应商护照编号以及授权续期提醒。",
-    motherPlants: "母株",
-    itsOnTurningItOffHides4:
-      "已开启。关闭后将隐藏“植物”下的“母株”，以及“新建批次”中为插条选择母株的选项。",
-    itsOffTurningItOnBrings4:
-      "已关闭。开启后将恢复“植物”下的“母株”，以及“新建批次”中为插条选择母株的选项。",
-    mothersAlreadyRecordedStillShowOn: "已记录的母株仍会显示在其批次中。",
-    jobs: "作业计划",
-    itsOnTurningItOffHides5:
-      "已开启。关闭后将隐藏“记录作业”中的到期作业、所有作业的列表和逾期作业提醒。",
-    itsOffTurningItOnBrings5:
-      "已关闭。开启后将恢复“记录作业”中的到期作业、所有作业的列表和逾期作业提醒。",
-    tradeInvoices: "销售发票",
-    itsOnTurningItOffHides6:
-      "已开启。关闭后将隐藏“销售”下的“销售发票”、逾期发票提醒和“发货单”中已开票的植物。",
-    itsOffTurningItOnBrings6:
-      "已关闭。开启后将恢复“销售”下的“销售发票”、逾期发票提醒和“发货单”中已开票的植物。",
-    supplierInvoices: "供应商发票",
-    itsOnTurningItOffHides7:
-      "已开启。关闭后将隐藏“采购”下的“供应商发票”和应付供应商的款项。",
-    itsOffTurningItOnBrings7:
-      "已关闭。开启后将恢复“采购”下的“供应商发票”和应付供应商的款项。",
-    batchPhotos: "批次照片",
-    itsOnTurningItOffHides8:
-      "已开启。关闭后将隐藏托盘上、“编辑批次”中和追溯报告上的照片条。",
-    itsOffTurningItOnBrings8:
-      "已关闭。开启后将恢复托盘上、“编辑批次”中和追溯报告上的照片条。",
-    askHortiplannerAi: "询问 Hortiplanner（AI）",
-    itsOnTurningItOffHides9:
-      "已开启。关闭后将隐藏各处的“询问 Hortiplanner”和“设置”中的“AI 助手”。",
-    itsOffTurningItOnBrings9:
-      "已关闭。开启后将恢复各处的“询问 Hortiplanner”和“设置”中的“AI 助手”。",
-    itAlsoNeedsAnOpenrouterKey: "还需要在那里填写 OpenRouter 密钥，才能提问。",
-    costs: "成本",
-    itsOnTurningItOffHides10:
-      "已开启。关闭后将隐藏：每个托盘上的“成本与收益”、托盘上和“新建批次”中询问批次种子或植物成本的问题、“待补成本”、“经营统计”中植物的成本与收入、“种子库”中的上盆成本、“花盆规格”，以及无成本批次提醒。",
-    itsOffTurningItOnBrings10:
-      "已关闭。开启后将恢复：每个托盘上的“成本与收益”、托盘上和“新建批次”中询问批次种子或植物成本的问题、“待补成本”、“经营统计”中植物的成本与收入、“种子库”中的上盆成本、“花盆规格”，以及无成本批次提醒。",
-    whileItsOffACostAlready: "关闭期间，手机上已在等待的成本仍会在发送时保存。",
-    salesFromTrays: "从托盘销售",
-    itsOnTurningItOffHides11: "已开启。关闭后将隐藏托盘上的“售出”。",
-    itsOffTurningItOnBrings11: "已关闭。开启后将恢复托盘上的“售出”。",
-    salesAlreadyRecordedStillShowIn:
-      "已记录的销售仍会显示在每个托盘的历史和追溯报告中，手机上等待的销售也会在发送时保存。",
-    sharedDevices: "共用设备",
-    itsOnTurningItOffHides12:
-      "已开启。关闭后将隐藏“设置”中的“共用设备”，以及“我的账号”和“员工”中的共用设备 PIN。",
-    itsOffTurningItOnBrings12:
-      "已关闭。开启后将恢复“设置”中的“共用设备”，以及“我的账号”和“员工”中的共用设备 PIN。",
-    whileItsOffADeviceAlready:
-      "关闭期间，已设为共用设备的设备会显示普通登录界面。",
-    thatCouldntBeChangedPleaseTry: "无法更改。请重试。",
     features: "功能开关",
-    turnOffWhatTheNurseryDoesnt:
-      "关闭苗圃不用的功能，这样就没有人会看到。在重新开启之前，它对所有人在所有地方都隐藏。已有记录不会丢失。",
-    theseRulesAreForNurseries:
-      "这些规定适用于英格兰和威尔士的苗圃。您的喷药记录始终保留。关闭期间，可在“植物”下的“施药施肥列表”中查看。",
+    switchOffWhatTheNurseryDoesnt:
+      "关闭苗圃不用的功能，就没有人会看到它。已有记录不会丢失，您可以随时重新开启。",
+    on: "开",
+    off: "关",
+    growing: "种植",
+    buyingAndSelling: "采购与销售",
+    placesAndTools: "位置与工具",
+    motherPlants: "母株",
+    motherPlantsAbout: "您取插穗的母株，以及每株繁殖出的批次。",
+    jobs: "作业计划",
+    jobsAbout: "什么时候该做什么，作业逾期时会提醒。",
+    batchPhotos: "批次照片",
+    batchPhotosAbout: "每个批次生长过程中的照片。",
+    plantPassports: "英国植物护照",
+    plantPassportsAbout:
+      "护照、植物健康检查和发货，适用于英格兰和威尔士的苗圃。",
+    plantPassportsWhileOff:
+      "您的喷药记录仍然保留，可在“植物”下的“施药施肥列表”中查看。",
+    salesFromTrays: "从托盘销售",
+    salesFromTraysAbout: "记录直接从托盘卖出的植物。",
+    tradeInvoices: "销售发票",
+    tradeInvoicesAbout: "给批发客户的发票，逾期未付时会提醒。",
+    supplierInvoices: "供应商发票",
+    supplierInvoicesAbout: "您买了什么、花了多少钱、还欠多少。",
+    costs: "成本",
+    costsAbout: "每个批次的种植成本和收益。",
+    placesMap: "位置平面图",
+    placesMapAbout: "苗圃的平面图，显示每个位置在哪里。",
+    sensorsAndClimate: "传感器与温湿度",
+    sensorsAndClimateAbout: "由传感器发来的每个位置的温度和湿度。",
+    sensorsAndClimateWhileOff: "新的读数不会保存。",
+    sharedDevices: "共用设备",
+    sharedDevicesAbout: "多人共用的手机或平板，每人使用自己的 PIN 码。",
+    sharedDevicesWhileOff: "已设为共用的设备现在需要普通登录。",
+    askHortiplannerAi: "询问 Hortiplanner（AI）",
+    askHortiplannerAiAbout:
+      "回答关于您的植物和记录的问题。需要 OpenRouter 密钥，可在“设置”的“AI 助手”中添加。",
+    askHortiplannerAiWhileOff: "开启后，“AI 助手”会出现在“设置”中。",
+    thatCouldntBeChangedPleaseTry: "无法更改。请重试。",
     passportsHeldByPlantHealthHold:
       "还有植物处于植物检疫隔离时，无法关闭植物护照。请打开“植物健康登记簿”查看是哪些植物。隔离结束后即可关闭。",
   },
@@ -1231,35 +1200,46 @@ export const settings = {
   },
   privacy: {
     yourDataAndPrivacy: "您的数据与隐私",
-    whatHortiplannerKeepsAboutPeopleWho:
-      "Hortiplanner 保存哪些苗圃工作人员的信息、为什么保存、谁能看到，以及保存多久。",
-    whatHortiplannerKeepsAboutYou: "Hortiplanner 保存您的哪些信息",
-    hortiplannerKeepsYourNameTheWay:
-      "Hortiplanner 保存您的姓名、登录方式（例如密码哈希、通行密钥、共用设备 PIN 码哈希或员工统一登录的关联），以及为您的账号添加的照片或登录提示音。",
-    whenYouRecordDailyNurseryWork:
-      "您记录日常作业时，Hortiplanner 会保存每项作业、移动、清点、处理、植物健康检查或护照记录是谁在什么时候记录的。",
-    ifYouUseAskHortiplannerWhile:
-      "如果您以自己的身份登录使用“询问 Hortiplanner”，对话只为您本人保留，方便您日后查看。服务器还会记录每个问题的费用和提问时间。",
-    whyItIsKeptAndWho: "为什么保存，谁能看到",
-    nurseryRecordsAreKeptSoThe:
-      "保存苗圃记录，是为了让团队了解每种作物的经过，也让苗圃能够追溯植物并遵守植物检疫规定。",
-    colleaguesSignedInOnRecognisedDevices:
-      "在已识别设备和共用设备上登录的同事，会在您的作业旁看到您的姓名和照片。只有负责人可以管理员工账号、查看经营数据或“询问 Hortiplanner”的总费用。",
-    nobodyElseInHortiplannerCanRead:
-      "Hortiplanner 中的其他人都无法阅读您保存的对话，负责人也不行。调用外部 AI 服务时，Hortiplanner 不会自行加入员工姓名，但有人写在问题或作业备注中的内容可能会被发送。",
-    howLongItIsKept: "保存多久",
-    savedAskHortiplannerConversationsAreRemoved:
-      "保存的对话会在您最后一次添加内容一年后自动删除，您也可以在“询问 Hortiplanner”中提前删除任意或全部对话。",
-    outgoingEmailDeliveryLogsAreRemoved: "邮件发送日志会在 90 天后自动删除。",
-    nurseryWorkRecordsAndPlantHealth:
-      "作业记录和植物健康追溯日志是苗圃永久历史的一部分，数据库备份中可能含有较早的副本，直到苗圃不再保留这些备份。",
-    whenYouLeaveOrWantDetails: "当您离职或想删除信息时",
-    whenTheOwnerMarksYouAs:
-      "负责人将您标记为离职后，您的密码、共用设备 PIN 码、通行密钥、员工统一登录关联、照片、登录提示音和所有 API 令牌会立即清除，已打开的会话会在一分钟内结束。",
-    afterYouHaveLeftTheOwner:
-      "您离职后，负责人还可以在“员工”中删除您的个人信息。这会删除您保存的对话，并将您的姓名换成中性称呼，除非法律要求在植物健康、处理、发货或英国植物护照记录中保留。",
-    ifYouHaveAQuestionAbout:
-      "如果您对自己的数据有疑问，或想更正、删除某项信息，请与苗圃负责人联系。",
+    whatHortiplannerKeepsAboutYou:
+      "Hortiplanner 保存您的哪些信息、谁能看到、保存多久。",
+    whatsKept: "保存的内容",
+    whoCanSeeIt: "谁能看到",
+    howLongItsKept: "保存多久",
+    everyoneWhoWorksHere: "在这里工作的所有人",
+    everyoneButTheTune: "在这里工作的所有人，但只有您和负责人能播放提示音",
+    keptForGood: "永久",
+    yourNamePictureAndTune: "您的姓名、照片和登录提示音",
+    yourPictureAndTuneGo:
+      "照片和提示音在您离职时删除。您的姓名会留在您的作业记录上。",
+    howYouSignIn: "您的登录方式，例如密码、通行密钥或 PIN 码",
+    theOwnerSeesWhichWays:
+      "负责人能看到您用哪些方式登录。没有人能查看您的密码或 PIN 码。",
+    untilYouLeave: "直到您离职",
+    theWorkYouRecord: "您记录的作业和时间",
+    forGoodSoTheNursery: "永久，以便苗圃追溯植物",
+    yourAskConversations: "您与 Hortiplanner 的对话",
+    onlyYou: "只有您。负责人也无法阅读。",
+    aYearAfterYouLastAdd:
+      "您最后一次添加内容后一年，最多保留 100 个。您可以提前删除。",
+    whatYourQuestionsCost: "您向 Hortiplanner 提问的花费和时间",
+    youAndTheOwner: "您和负责人",
+    emailsHortiplannerSends: "Hortiplanner 给谁发了邮件、何时发送以及邮件主题",
+    theOwner: "负责人",
+    ninetyDays: "90 天",
+    whenYouLeave: "您离职时",
+    youreSignedOutEverywhere: "一分钟内，您会在所有设备上退出登录。",
+    yourPictureTuneAndEveryWay:
+      "您的照片、提示音和所有登录方式会立即删除。您创建的 API 令牌也会失效。",
+    youCanAskTheOwner:
+      "离职后，您可以请负责人删除您的信息。这会删除您的对话，并从您的作业记录中去掉您的姓名。",
+    yourNameStaysIfItsOn:
+      "如果您记录过护照、植物健康检查、处理或发货，您的姓名会保留在您的所有作业上。这些记录需要显示是谁做的。",
+    goodToKnow: "须知",
+    askHortiplannerUsesAnOutside:
+      "“询问 Hortiplanner”会把您的问题和照片发送给外部 AI 公司。它不会加入您的姓名，但可能会发送含有姓名的作业备注。",
+    backupsCanHoldOlderCopies:
+      "旧备份中可能仍有您的信息，直到苗圃删除这些备份。",
+    ifSomethingsWrong: "如果有错误或疑问，请联系苗圃负责人。",
   },
   sensors: {
     sensorsCouldntBeLoadedJustNow: "暂时无法加载传感器。请稍后重试。",

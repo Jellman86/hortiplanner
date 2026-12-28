@@ -51,6 +51,35 @@ afterEach(() => {
 });
 
 describe("Features", () => {
+  it("names each switch once and says what to know only while it's off", async () => {
+    apiGetMock.mockResolvedValue({
+      data: [
+        { feature: "Climate", on: false },
+        { feature: "Passports", on: true },
+      ],
+      response: { ok: true },
+    });
+    await show(Features);
+    await settle();
+
+    expect(host.querySelectorAll('[role="switch"]')).toHaveLength(12);
+
+    const climate = host.querySelector<HTMLInputElement>(
+      '[aria-describedby="feature-Climate"]',
+    )!;
+    expect(climate.checked).toBe(false);
+    expect(
+      host.querySelector(`#${climate.getAttribute("aria-labelledby")}`)
+        ?.textContent,
+    ).toBe("Sensors and climate");
+    expect(host.querySelector("#feature-Climate")?.textContent).toContain(
+      "New readings aren't being kept.",
+    );
+    expect(host.querySelector("#feature-Passports")?.textContent).not.toContain(
+      "spray records",
+    );
+  });
+
   it("leaves Plant passports on and says why while plants are on hold", async () => {
     apiGetMock.mockResolvedValue({
       data: [{ feature: "Passports", on: true }],

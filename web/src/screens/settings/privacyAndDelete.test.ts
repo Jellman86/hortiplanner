@@ -64,13 +64,23 @@ describe("Staff privacy page, leaver personal details removal and customer delet
     expect(text).toContain("Your data and privacy");
     expect(text).toContain("What Hortiplanner keeps about you");
     expect(text).toContain("90 days");
-    expect(text).toContain("a year");
-    expect(text).toContain("open sessions end within a minute");
-    expect(text).not.toContain("never sends staff names");
-    expect(text).toContain("does not add staff names itself");
-    expect(text).toContain("question or a work note may be sent");
+    expect(text).toContain("For a year after you last add to them");
+    expect(text).toContain("signed out everywhere within a minute");
+    expect(text).toContain("It doesn't add your name");
+    expect(text).toContain("it may send work notes with names in them");
     expect(text).not.toMatch(/email address|phone number/i);
     expect(text).not.toContain("\u2014");
+
+    // Every answer says which question it answers, for a phone and for a screen reader.
+    const rows = Array.from(host.querySelectorAll(".kept-list > li"));
+    expect(rows).toHaveLength(6);
+    for (const row of rows) {
+      expect(
+        Array.from(row.querySelectorAll(".kept-label")).map(
+          (label) => label.textContent,
+        ),
+      ).toEqual(["Who can see it", "How long it's kept"]);
+    }
   });
 
   it("Customers shows Delete customer only when unused, sends DELETE and explains 409", async () => {

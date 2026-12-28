@@ -269,6 +269,7 @@ export const settings = {
     copied: "コピーしました",
     copyLink: "リンクをコピー",
     owner: "オーナー",
+    you: "あなた",
     newPin: "新しいPIN",
     savePin: "PINを保存",
     newPasswordAtLeastCharacters: "新しいパスワード（{value} 文字以上）",
@@ -570,85 +571,52 @@ export const settings = {
     openTestPdf: "テスト用PDFを開く",
   },
   features: {
-    sensorsAndClimate: "センサーと環境",
-    itsOnTurningItOffHides:
-      "オンです。オフにすると、「場所」の「環境・温湿度」と「設定」の「センサー」が表示されなくなります。",
-    itsOffTurningItOnBrings:
-      "オフです。オンにすると、「場所」の「環境・温湿度」と「設定」の「センサー」がまた表示されます。",
-    whileItsOffReadingsThatSensors:
-      "オフの間、センサーから送られた測定値は受け付けません。",
-    placesMap: "場所のマップ",
-    itsOnTurningItOffHides2:
-      "オンです。オフにすると、場所を追加するときのマップの手順、各場所のページのマップ、「設定」の「マップ」と衛星写真が表示されなくなります。",
-    itsOffTurningItOnBrings2:
-      "オフです。オンにすると、場所を追加するときのマップの手順、各場所のページのマップ、「設定」の「マップ」と衛星写真がまた表示されます。",
-    plantPassports: "英国の植物パスポート",
-    itsOnTurningItOffHides3:
-      "オンです。オフにすると、トレイのパスポート、パスポートの発行、受領パスポート、サイドバーの「植物パスポート」、「+ 新規」の植物衛生点検と出荷、Xylellaの確認、仕入先のパスポート番号、認可更新のお知らせが表示されなくなります。",
-    itsOffTurningItOnBrings3:
-      "オフです。オンにすると、トレイのパスポート、パスポートの発行、受領パスポート、サイドバーの「植物パスポート」、「+ 新規」の植物衛生点検と出荷、Xylellaの確認、仕入先のパスポート番号、認可更新のお知らせがまた表示されます。",
+    features: "機能",
+    switchOffWhatTheNurseryDoesnt:
+      "苗圃で使わないものをオフにすると、誰にも表示されなくなります。記録は消えません。いつでもオンに戻せます。",
+    on: "オン",
+    off: "オフ",
+    growing: "栽培",
+    buyingAndSelling: "仕入れと販売",
+    placesAndTools: "場所と道具",
     motherPlants: "親株",
-    itsOnTurningItOffHides4:
-      "オンです。オフにすると、「植物」の「親株」と、「新規ロット」で挿し木の親株を選ぶ欄が表示されなくなります。",
-    itsOffTurningItOnBrings4:
-      "オフです。オンにすると、「植物」の「親株」と、「新規ロット」で挿し木の親株を選ぶ欄がまた表示されます。",
-    mothersAlreadyRecordedStillShowOn:
-      "記録済みの親株は、ロットにそのまま表示されます。",
+    motherPlantsAbout: "挿し穂を取る親株と、そこから育てたロットです。",
     jobs: "作業予定",
-    itsOnTurningItOffHides5:
-      "オンです。オフにすると、「作業を記録」の予定作業、すべての作業の一覧、遅れている作業のお知らせが表示されなくなります。",
-    itsOffTurningItOnBrings5:
-      "オフです。オンにすると、「作業を記録」の予定作業、すべての作業の一覧、遅れている作業のお知らせがまた表示されます。",
-    tradeInvoices: "売上請求書",
-    itsOnTurningItOffHides6:
-      "オンです。オフにすると、「販売」の「売上請求書」、期限を過ぎた請求書のお知らせ、「出荷」の請求済みの植物が表示されなくなります。",
-    itsOffTurningItOnBrings6:
-      "オフです。オンにすると、「販売」の「売上請求書」、期限を過ぎた請求書のお知らせ、「出荷」の請求済みの植物がまた表示されます。",
-    supplierInvoices: "仕入請求書",
-    itsOnTurningItOffHides7:
-      "オンです。オフにすると、「仕入れ」の「仕入請求書」と仕入先への未払い額が表示されなくなります。",
-    itsOffTurningItOnBrings7:
-      "オフです。オンにすると、「仕入れ」の「仕入請求書」と仕入先への未払い額がまた表示されます。",
+    jobsAbout:
+      "いつ何をするかの一覧です。遅れている作業があるとお知らせします。",
     batchPhotos: "ロットの写真",
-    itsOnTurningItOffHides8:
-      "オンです。オフにすると、トレイ、「ロット編集」、追跡レポートの写真が表示されなくなります。",
-    itsOffTurningItOnBrings8:
-      "オフです。オンにすると、トレイ、「ロット編集」、追跡レポートの写真がまた表示されます。",
-    askHortiplannerAi: "Hortiplanner に質問（AI）",
-    itsOnTurningItOffHides9:
-      "オンです。オフにすると、すべての「Hortiplanner に質問」と「設定」の「AIアシスタント」が表示されなくなります。",
-    itsOffTurningItOnBrings9:
-      "オフです。オンにすると、すべての「Hortiplanner に質問」と「設定」の「AIアシスタント」がまた表示されます。",
-    itAlsoNeedsAnOpenrouterKey:
-      "質問するには、そこにOpenRouterのキーも必要です。",
-    costs: "原価",
-    itsOnTurningItOffHides10:
-      "オンです。オフにすると、各トレイの「原価と売上」、トレイと「新規ロット」で種子や植物の費用を尋ねる欄、「未入力の原価」、「経営数値」の植物の原価と売上、「種子庫」の鉢上げ費用、「鉢サイズ」、原価のないロットのお知らせが表示されなくなります。",
-    itsOffTurningItOnBrings10:
-      "オフです。オンにすると、各トレイの「原価と売上」、トレイと「新規ロット」で種子や植物の費用を尋ねる欄、「未入力の原価」、「経営数値」の植物の原価と売上、「種子庫」の鉢上げ費用、「鉢サイズ」、原価のないロットのお知らせがまた表示されます。",
-    whileItsOffACostAlready:
-      "オフの間も、スマートフォンで送信待ちの費用は、送信すると保存されます。",
+    batchPhotosAbout: "育っていくロットの写真です。",
+    plantPassports: "英国の植物パスポート",
+    plantPassportsAbout:
+      "イングランドとウェールズの苗圃向けの、パスポート、植物衛生の確認、出荷の記録です。",
+    plantPassportsWhileOff:
+      "散布の記録は残っています。「植物」の「防除・施肥の一覧」で見られます。",
     salesFromTrays: "トレイからの販売",
-    itsOnTurningItOffHides11:
-      "オンです。オフにすると、トレイの「販売」が表示されなくなります。",
-    itsOffTurningItOnBrings11:
-      "オフです。オンにすると、トレイの「販売」がまた表示されます。",
-    salesAlreadyRecordedStillShowIn:
-      "記録済みの販売は、各トレイの履歴と追跡レポートに引き続き表示されます。スマートフォンで送信待ちの販売も、送信すると保存されます。",
+    salesFromTraysAbout: "トレイから直接売った植物を記録します。",
+    tradeInvoices: "売上請求書",
+    tradeInvoicesAbout:
+      "取引先への請求書です。支払いが遅れるとお知らせします。",
+    supplierInvoices: "仕入請求書",
+    supplierInvoicesAbout: "買ったもの、その金額、まだ支払っていない金額です。",
+    costs: "原価",
+    costsAbout: "ロットごとの栽培にかかった費用と利益です。",
+    placesMap: "場所のマップ",
+    placesMapAbout: "それぞれの場所がどこにあるかを示す苗圃の地図です。",
+    sensorsAndClimate: "センサーと環境",
+    sensorsAndClimateAbout: "センサーが送る、それぞれの場所の温度と湿度です。",
+    sensorsAndClimateWhileOff: "新しい測定値は保存されていません。",
     sharedDevices: "共用端末",
-    itsOnTurningItOffHides12:
-      "オンです。オフにすると、「設定」の「共用端末」と、「マイアカウント」と「スタッフ」の共用端末のPINが表示されなくなります。",
-    itsOffTurningItOnBrings12:
-      "オフです。オンにすると、「設定」の「共用端末」と、「マイアカウント」と「スタッフ」の共用端末のPINがまた表示されます。",
-    whileItsOffADeviceAlready:
-      "オフの間、共用端末として設定済みの端末には通常のサインイン画面が表示されます。",
+    sharedDevicesAbout:
+      "何人かで使うスマートフォンやタブレットです。それぞれ自分のPINを使います。",
+    sharedDevicesWhileOff:
+      "すでに共用に設定した端末では、通常のサインインが必要になります。",
+    askHortiplannerAi: "Hortiplanner に質問（AI）",
+    askHortiplannerAiAbout:
+      "植物や記録についての質問に答えます。OpenRouterのキーが必要です。「設定」の「AIアシスタント」で追加します。",
+    askHortiplannerAiWhileOff:
+      "これをオンにすると、「設定」に「AIアシスタント」が表示されます。",
     thatCouldntBeChangedPleaseTry:
       "変更できませんでした。もう一度お試しください。",
-    features: "機能",
-    turnOffWhatTheNurseryDoesnt:
-      "苗圃で使わないものをオフにすると、誰にも表示されません。オンに戻すまで、すべての画面で全員に表示されません。記録が消えることはありません。",
-    theseRulesAreForNurseries:
-      "これはイングランドとウェールズの苗圃向けの規則です。散布の記録は常に残ります。オフの間は、「植物」の「防除・施肥の一覧」で見られます。",
     passportsHeldByPlantHealthHold:
       "植物検疫保留の植物がある間は、植物パスポートをオフにできません。対象は「植物衛生台帳」で確認できます。保留が終わればオフにできます。",
   },
@@ -1370,36 +1338,47 @@ export const settings = {
   },
   privacy: {
     yourDataAndPrivacy: "あなたのデータとプライバシー",
-    whatHortiplannerKeepsAboutPeopleWho:
-      "苗圃で働く人について Hortiplanner が保存する内容、その理由、見られる人、保存期間について。",
-    whatHortiplannerKeepsAboutYou: "あなたについて保存する内容",
-    hortiplannerKeepsYourNameTheWay:
-      "名前、サインイン方法（パスワードのハッシュ、パスキー、共用端末のPINのハッシュ、スタッフ用ログインとの連携など）、アカウントに追加した写真やサインイン音を保存します。",
-    whenYouRecordDailyNurseryWork:
-      "日々の作業を記録すると、作業、移動、数の確認、処理、植物衛生点検、パスポートの記録を誰がいつ入力したかが保存されます。",
-    ifYouUseAskHortiplannerWhile:
-      "自分の名前でサインインして「Hortiplanner に質問」を使うと、会話はあなただけのために保存され、あとで見返せます。サーバーには、質問ごとの費用と日時も記録されます。",
-    whyItIsKeptAndWho: "保存する理由と見られる人",
-    nurseryRecordsAreKeptSoThe:
-      "苗圃の記録は、作物ごとに何をしたかをチームが把握し、植物をたどって植物衛生の規則を守れるように保管しています。",
-    colleaguesSignedInOnRecognisedDevices:
-      "認識済みの端末や共用端末でサインインしている同僚には、作業の横にあなたの名前と写真が表示されます。スタッフのアカウント管理、経営数値、「Hortiplanner に質問」の合計費用を扱えるのはオーナーだけです。",
-    nobodyElseInHortiplannerCanRead:
-      "保存した会話は、オーナーを含め、ほかの誰も Hortiplanner で読めません。外部のAIサービスを使うとき、Hortiplanner がスタッフの名前を加えることはありませんが、質問や作業メモに書かれた内容は送られることがあります。",
-    howLongItIsKept: "保存期間",
-    savedAskHortiplannerConversationsAreRemoved:
-      "保存した会話は、最後に書き込んでから1年後に自動で削除されます。「Hortiplanner に質問」の中で、それより早く個別に、またはすべて削除することもできます。",
-    outgoingEmailDeliveryLogsAreRemoved:
-      "送信メールの記録は90日後に自動で削除されます。",
-    nurseryWorkRecordsAndPlantHealth:
-      "作業の記録と植物衛生の追跡記録は苗圃の永久の履歴として残ります。データベースのバックアップには、苗圃がバックアップを保管している間、以前の内容が残ることがあります。",
-    whenYouLeaveOrWantDetails: "退職するとき、情報を削除したいとき",
-    whenTheOwnerMarksYouAs:
-      "オーナーが退職の設定をすると、パスワード、共用端末のPIN、パスキー、スタッフ用ログインとの連携、写真、サインイン音、APIトークンがすぐに消去され、開いているセッションも1分以内に終了します。",
-    afterYouHaveLeftTheOwner:
-      "退職後、オーナーは「スタッフ」であなたの個人情報を削除することもできます。保存した会話は削除され、名前は中立的な表示に置き換わります。ただし、植物衛生、処理、出荷、英国の植物パスポートの記録で法律により保存が必要な場合は残ります。",
-    ifYouHaveAQuestionAbout:
-      "自分のデータについての質問や、訂正・削除の希望は、苗圃のオーナーに相談してください。",
+    whatHortiplannerKeepsAboutYou:
+      "Hortiplanner があなたについて保存する内容、見られる人、保存期間です。",
+    whatsKept: "保存する内容",
+    whoCanSeeIt: "見られる人",
+    howLongItsKept: "保存期間",
+    everyoneWhoWorksHere: "ここで働く全員",
+    everyoneButTheTune:
+      "ここで働く全員。サインイン音を再生できるのは、あなたとオーナーだけです",
+    keptForGood: "ずっと",
+    yourNamePictureAndTune: "名前、写真、サインイン音",
+    yourPictureAndTuneGo:
+      "写真とサインイン音は退職時に消えます。名前は作業の記録に残ります。",
+    howYouSignIn: "サインインの方法（パスワード、パスキー、PINなど）",
+    theOwnerSeesWhichWays:
+      "オーナーには、使っている方法だけが見えます。パスワードやPINは誰も調べられません。",
+    untilYouLeave: "退職するまで",
+    theWorkYouRecord: "記録した作業とその日時",
+    forGoodSoTheNursery: "ずっと。苗圃が植物を追跡できるようにするためです",
+    yourAskConversations: "Hortiplanner との会話",
+    onlyYou: "あなただけです。オーナーも読めません。",
+    aYearAfterYouLastAdd:
+      "最後に書き込んでから1年間、最大100件です。それより前に削除することもできます。",
+    whatYourQuestionsCost: "Hortiplanner への質問にかかった費用と質問した日時",
+    youAndTheOwner: "あなたとオーナー",
+    emailsHortiplannerSends: "Hortiplanner がメールを送った相手、日時、件名",
+    theOwner: "オーナー",
+    ninetyDays: "90日",
+    whenYouLeave: "退職するとき",
+    youreSignedOutEverywhere: "1分以内に、すべての端末でサインアウトされます。",
+    yourPictureTuneAndEveryWay:
+      "写真、サインイン音、すべてのサインイン方法がすぐに消えます。作成したAPIトークンも使えなくなります。",
+    youCanAskTheOwner:
+      "退職後、オーナーに個人情報の削除を頼めます。会話が削除され、作業の記録から名前が消えます。",
+    yourNameStaysIfItsOn:
+      "パスポート、植物衛生の確認、処理、出荷を記録したことがある場合、名前はすべての作業に残ります。誰が記録したかを示す必要があるためです。",
+    goodToKnow: "知っておきたいこと",
+    askHortiplannerUsesAnOutside:
+      "「Hortiplanner に質問」は、質問と写真を外部のAI会社に送ります。あなたの名前は加えませんが、名前の入った作業メモが送られることがあります。",
+    backupsCanHoldOlderCopies:
+      "古いバックアップには、苗圃がそれを削除するまで、あなたの情報が残っていることがあります。",
+    ifSomethingsWrong: "間違いや質問があれば、苗圃のオーナーに伝えてください。",
   },
   sensors: {
     sensorsCouldntBeLoadedJustNow:

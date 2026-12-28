@@ -284,6 +284,7 @@ export const settings = {
     copied: "Copied",
     copyLink: "Copy link",
     owner: "Owner",
+    you: "You",
     newPin: "New PIN",
     savePin: "Save PIN",
     newPasswordAtLeastCharacters: "New password (at least {value} characters)",
@@ -587,84 +588,54 @@ export const settings = {
     openTestPdf: "Open test PDF",
   },
   features: {
-    sensorsAndClimate: "Sensors and climate",
-    itsOnTurningItOffHides:
-      "It's on. Turning it off hides Climate under Places and Sensors under Settings.",
-    itsOffTurningItOnBrings:
-      "It's off. Turning it on brings back Climate under Places and Sensors under Settings.",
-    whileItsOffReadingsThatSensors:
-      "While it's off, readings that sensors send in are turned away.",
-    placesMap: "Places map",
-    itsOnTurningItOffHides2:
-      "It's on. Turning it off hides the map step when adding a place, the map on each place's page and Map under Settings with its satellite pictures.",
-    itsOffTurningItOnBrings2:
-      "It's off. Turning it on brings back the map step when adding a place, the map on each place's page and Map under Settings with its satellite pictures.",
-    plantPassports: "UK plant passports",
-    itsOnTurningItOffHides3:
-      "It's on. Turning it off hides passports on trays, issuing them, received passports, Plant passports in the sidebar, the plant health check and consignments under + New, Xylella checks, suppliers' passport numbers and the authorisation renewal reminder.",
-    itsOffTurningItOnBrings3:
-      "It's off. Turning it on brings back passports on trays, issuing them, received passports, Plant passports in the sidebar, the plant health check and consignments under + New, Xylella checks, suppliers' passport numbers and the authorisation renewal reminder.",
+    features: "Features",
+    switchOffWhatTheNurseryDoesnt:
+      "Switch off what the nursery doesn't use, and nobody will see it. Nothing you've recorded is lost, and you can switch it back on whenever you like.",
+    on: "On",
+    off: "Off",
+    growing: "Growing",
+    buyingAndSelling: "Buying and selling",
+    placesAndTools: "Places and tools",
     motherPlants: "Mother plants",
-    itsOnTurningItOffHides4:
-      "It's on. Turning it off hides Mother plants under Plants and choosing a mother for cuttings in New batch.",
-    itsOffTurningItOnBrings4:
-      "It's off. Turning it on brings back Mother plants under Plants and choosing a mother for cuttings in New batch.",
-    mothersAlreadyRecordedStillShowOn:
-      "Mothers already recorded still show on their batches.",
+    motherPlantsAbout:
+      "The plants you take cuttings from, and the batches that came from each one.",
     jobs: "Jobs",
-    itsOnTurningItOffHides5:
-      "It's on. Turning it off hides the jobs due on Record work, the list of all the jobs and the late jobs reminder.",
-    itsOffTurningItOnBrings5:
-      "It's off. Turning it on brings back the jobs due on Record work, the list of all the jobs and the late jobs reminder.",
-    tradeInvoices: "Trade invoices",
-    itsOnTurningItOffHides6:
-      "It's on. Turning it off hides Trade invoices under Selling, the overdue invoices reminder and invoiced plants in Consignments.",
-    itsOffTurningItOnBrings6:
-      "It's off. Turning it on brings back Trade invoices under Selling, the overdue invoices reminder and invoiced plants in Consignments.",
-    supplierInvoices: "Supplier invoices",
-    itsOnTurningItOffHides7:
-      "It's on. Turning it off hides Supplier invoices under Buying and what's owed to suppliers.",
-    itsOffTurningItOnBrings7:
-      "It's off. Turning it on brings back Supplier invoices under Buying and what's owed to suppliers.",
+    jobsAbout: "What needs doing and when, with a reminder if a job is late.",
     batchPhotos: "Batch photos",
-    itsOnTurningItOffHides8:
-      "It's on. Turning it off hides the strip of photos on trays, in Edit batch and on the trace report.",
-    itsOffTurningItOnBrings8:
-      "It's off. Turning it on brings back the strip of photos on trays, in Edit batch and on the trace report.",
-    askHortiplannerAi: "Ask Hortiplanner (AI)",
-    itsOnTurningItOffHides9:
-      "It's on. Turning it off hides Ask Hortiplanner everywhere and AI assistant under Settings.",
-    itsOffTurningItOnBrings9:
-      "It's off. Turning it on brings back Ask Hortiplanner everywhere and AI assistant under Settings.",
-    itAlsoNeedsAnOpenrouterKey:
-      "It also needs an OpenRouter key there before anyone can ask.",
-    costs: "Costs",
-    itsOnTurningItOffHides10:
-      "It's on. Turning it off hides Costs and takings on each tray, the question about what a batch's seed or plants cost on a tray and in New batch, Costs to fill in, what the plants cost and made under Figures, the cost of potting under Seed store, Pot sizes, and the reminder about batches with no cost.",
-    itsOffTurningItOnBrings10:
-      "It's off. Turning it on brings back Costs and takings on each tray, the question about what a batch's seed or plants cost on a tray and in New batch, Costs to fill in, what the plants cost and made under Figures, the cost of potting under Seed store, Pot sizes, and the reminder about batches with no cost.",
-    whileItsOffACostAlready:
-      "While it's off, a cost already waiting on a phone is still saved when it's sent.",
+    batchPhotosAbout: "Photos of each batch as it grows.",
+    plantPassports: "UK plant passports",
+    plantPassportsAbout:
+      "Passports, plant health checks and consignments, for nurseries in England and Wales.",
+    plantPassportsWhileOff:
+      "Your spray records are still kept. They're in Treatments list, under Plants.",
     salesFromTrays: "Sales from trays",
-    itsOnTurningItOffHides11: "It's on. Turning it off hides Sold on a tray.",
-    itsOffTurningItOnBrings11:
-      "It's off. Turning it on brings back Sold on a tray.",
-    salesAlreadyRecordedStillShowIn:
-      "Sales already recorded still show in each tray's history and on the trace report, and a sale waiting on a phone is still saved when it's sent.",
+    salesFromTraysAbout: "Record plants you sell straight from a tray.",
+    tradeInvoices: "Trade invoices",
+    tradeInvoicesAbout:
+      "Invoices for your trade customers, with a reminder when one is overdue.",
+    supplierInvoices: "Supplier invoices",
+    supplierInvoicesAbout:
+      "What you've bought, what it cost and what you still owe.",
+    costs: "Costs",
+    costsAbout: "What each batch costs to grow, and how much it makes.",
+    placesMap: "Places map",
+    placesMapAbout: "A map of the nursery that shows where each place is.",
+    sensorsAndClimate: "Sensors and climate",
+    sensorsAndClimateAbout:
+      "The temperature and humidity in each place, sent in by your sensors.",
+    sensorsAndClimateWhileOff: "New readings aren't being kept.",
     sharedDevices: "Shared devices",
-    itsOnTurningItOffHides12:
-      "It's on. Turning it off hides Shared devices under Settings and the shared device PINs in My account and Staff.",
-    itsOffTurningItOnBrings12:
-      "It's off. Turning it on brings back Shared devices under Settings and the shared device PINs in My account and Staff.",
-    whileItsOffADeviceAlready:
-      "While it's off, a device already set up as a shared device shows the ordinary sign-in instead.",
+    sharedDevicesAbout:
+      "A phone or tablet that several people use, each with their own PIN.",
+    sharedDevicesWhileOff:
+      "Devices already set up as shared now ask for an ordinary sign-in.",
+    askHortiplannerAi: "Ask Hortiplanner (AI)",
+    askHortiplannerAiAbout:
+      "Answers questions about your plants and records. It needs an OpenRouter key, which you add under AI assistant in Settings.",
+    askHortiplannerAiWhileOff:
+      "AI assistant appears in Settings once you switch this on.",
     thatCouldntBeChangedPleaseTry:
       "That couldn't be changed. Please try again.",
-    features: "Features",
-    turnOffWhatTheNurseryDoesnt:
-      "Turn off what the nursery doesn't use, so nobody sees it. It's hidden everywhere, for everyone, until it's turned back on. Nothing recorded is lost.",
-    theseRulesAreForNurseries:
-      "These rules are for nurseries in England and Wales. Your spray records are always kept. While this is off, they're in Treatments list under Plants.",
     passportsHeldByPlantHealthHold:
       "Plant passports can't be turned off while plants are on a plant health hold. Open the Plant health register to see which ones. When the hold has ended, you can turn this off.",
   },
@@ -1394,36 +1365,49 @@ export const settings = {
   },
   privacy: {
     yourDataAndPrivacy: "Your data and privacy",
-    whatHortiplannerKeepsAboutPeopleWho:
-      "What Hortiplanner keeps about people who work at the nursery, why it is kept, who can see it, and how long it stays.",
-    whatHortiplannerKeepsAboutYou: "What Hortiplanner keeps about you",
-    hortiplannerKeepsYourNameTheWay:
-      "Hortiplanner keeps your name, the way you sign in (such as a password hash, passkey, shared-device PIN hash, or staff login link), and any picture or sign-in tune added for your account.",
-    whenYouRecordDailyNurseryWork:
-      "When you record daily nursery work, Hortiplanner saves who recorded each job, movement, count, treatment, plant health check, or passport record and when it happened.",
-    ifYouUseAskHortiplannerWhile:
-      "If you use Ask Hortiplanner while signed in as yourself, your conversations are kept for you alone so you can come back to them. The server also records what each question cost and when it was asked.",
-    whyItIsKeptAndWho: "Why it is kept and who can see it",
-    nurseryRecordsAreKeptSoThe:
-      "Nursery records are kept so the team knows what happened to each crop, and so the nursery can trace its plants and meet plant health rules.",
-    colleaguesSignedInOnRecognisedDevices:
-      "Colleagues signed in on recognised devices and shared devices see your name and picture beside your work. Only the owner can manage staff accounts, see business figures, or look at total Ask Hortiplanner spend.",
-    nobodyElseInHortiplannerCanRead:
-      "Nobody else in Hortiplanner can read your saved Ask Hortiplanner conversations, including the owner. Hortiplanner does not add staff names itself when calling an outside AI provider, though anything someone types into a question or a work note may be sent.",
-    howLongItIsKept: "How long it is kept",
-    savedAskHortiplannerConversationsAreRemoved:
-      "Saved Ask Hortiplanner conversations are removed automatically a year after you last added to them, and you can delete any or all of them sooner inside Ask Hortiplanner.",
-    outgoingEmailDeliveryLogsAreRemoved:
-      "Outgoing email delivery logs are removed automatically after 90 days.",
-    nurseryWorkRecordsAndPlantHealth:
-      "Nursery work records and plant health traceability logs stay part of the nursery's permanent history, and database backups may hold earlier copies for as long as the nursery keeps backups.",
-    whenYouLeaveOrWantDetails: "When you leave or want details removed",
-    whenTheOwnerMarksYouAs:
-      "When the owner marks you as left, your password, shared-device PIN, passkeys, staff login link, picture, sign-in tune, and any API tokens are cleared straight away, and any open sessions end within a minute.",
-    afterYouHaveLeftTheOwner:
-      "After you have left, the owner can also remove your personal details under Staff, which deletes your saved Ask Hortiplanner conversations and replaces your name with a neutral label unless statutory plant health, treatment, consignment, or UK plant passport records require keeping it.",
-    ifYouHaveAQuestionAbout:
-      "If you have a question about your data, or would like a detail corrected or removed, please speak to the nursery owner.",
+    whatHortiplannerKeepsAboutYou:
+      "What Hortiplanner keeps about you, who can see it and how long it stays.",
+    whatsKept: "What's kept",
+    whoCanSeeIt: "Who can see it",
+    howLongItsKept: "How long it's kept",
+    everyoneWhoWorksHere: "Everyone who works here",
+    everyoneButTheTune:
+      "Everyone who works here, but only you and the owner can play the tune",
+    keptForGood: "For good",
+    yourNamePictureAndTune: "Your name, picture and sign-in tune",
+    yourPictureAndTuneGo:
+      "Your picture and tune go when you leave. Your name stays on your work.",
+    howYouSignIn: "How you sign in, such as a password, passkey or PIN",
+    theOwnerSeesWhichWays:
+      "The owner sees which ways you use. Nobody can look up your password or PIN.",
+    untilYouLeave: "Until you leave",
+    theWorkYouRecord: "The work you record, and when",
+    forGoodSoTheNursery: "For good, so the nursery can trace its plants",
+    yourAskConversations: "Your Ask Hortiplanner conversations",
+    onlyYou: "Only you. The owner can't read them.",
+    aYearAfterYouLastAdd:
+      "For a year after you last add to them, up to 100 of them. You can delete them sooner.",
+    whatYourQuestionsCost:
+      "What your Ask Hortiplanner questions cost, and when you asked",
+    youAndTheOwner: "You and the owner",
+    emailsHortiplannerSends: "Who Hortiplanner emailed, when, and the subject",
+    theOwner: "The owner",
+    ninetyDays: "90 days",
+    whenYouLeave: "When you leave",
+    youreSignedOutEverywhere: "You're signed out everywhere within a minute.",
+    yourPictureTuneAndEveryWay:
+      "Your picture, tune and every way you sign in are deleted straight away. Any API tokens you made stop working.",
+    youCanAskTheOwner:
+      "After you've left, you can ask the owner to remove your details. That deletes your conversations and takes your name off your work.",
+    yourNameStaysIfItsOn:
+      "If you've recorded a passport, plant health check, treatment or consignment, your name stays on all your work. Those records need to show who made them.",
+    goodToKnow: "Good to know",
+    askHortiplannerUsesAnOutside:
+      "Ask Hortiplanner sends your questions and photos to an outside AI company. It doesn't add your name, but it may send work notes with names in them.",
+    backupsCanHoldOlderCopies:
+      "Old backups may still have your details in them until the nursery deletes those backups.",
+    ifSomethingsWrong:
+      "If something's wrong, or you have a question, ask the nursery's owner.",
   },
   sensors: {
     sensorsCouldntBeLoadedJustNow:

@@ -298,6 +298,7 @@ export const settings = {
     copied: "Copié",
     copyLink: "Copier le lien",
     owner: "Propriétaire",
+    you: "Vous",
     newPin: "Nouveau PIN",
     savePin: "Enregistrer le PIN",
     newPasswordAtLeastCharacters:
@@ -609,85 +610,57 @@ export const settings = {
     openTestPdf: "Ouvrir le PDF de test",
   },
   features: {
-    sensorsAndClimate: "Capteurs et climat",
-    itsOnTurningItOffHides:
-      "Activé. Le désactiver masque Climat sous Emplacements et Capteurs sous Paramètres.",
-    itsOffTurningItOnBrings:
-      "Désactivé. L'activer fait revenir Climat sous Emplacements et Capteurs sous Paramètres.",
-    whileItsOffReadingsThatSensors:
-      "Tant que c'est désactivé, les mesures envoyées par les capteurs sont refusées.",
-    placesMap: "Plan des emplacements",
-    itsOnTurningItOffHides2:
-      "Activé. Le désactiver masque l'étape du plan à l'ajout d'un emplacement, le plan sur la page de chaque emplacement et Plan sous Paramètres avec ses images satellite.",
-    itsOffTurningItOnBrings2:
-      "Désactivé. L'activer fait revenir l'étape du plan à l'ajout d'un emplacement, le plan sur la page de chaque emplacement et Plan sous Paramètres avec ses images satellite.",
-    plantPassports: "Passeports phytosanitaires britanniques",
-    itsOnTurningItOffHides3:
-      "Activé. Le désactiver masque les passeports sur les plaques, leur délivrance, les passeports reçus, Passeports phytosanitaires dans la barre latérale, le contrôle phytosanitaire et les expéditions sous + Nouveau, les vérifications Xylella, les numéros de passeport des fournisseurs et le rappel de renouvellement de l'autorisation.",
-    itsOffTurningItOnBrings3:
-      "Désactivé. L'activer fait revenir les passeports sur les plaques, leur délivrance, les passeports reçus, Passeports phytosanitaires dans la barre latérale, le contrôle phytosanitaire et les expéditions sous + Nouveau, les vérifications Xylella, les numéros de passeport des fournisseurs et le rappel de renouvellement de l'autorisation.",
+    features: "Fonctionnalités",
+    switchOffWhatTheNurseryDoesnt:
+      "Désactivez ce que la pépinière n'utilise pas et personne ne le verra. Rien de ce qui est enregistré n'est perdu, et vous pouvez le réactiver quand vous voulez.",
+    on: "Oui",
+    off: "Non",
+    growing: "Culture",
+    buyingAndSelling: "Achats et ventes",
+    placesAndTools: "Emplacements et outils",
     motherPlants: "Pieds-mères",
-    itsOnTurningItOffHides4:
-      "Activé. Le désactiver masque Pieds-mères sous Plantes et le choix d'un pied-mère pour les boutures dans Nouveau lot.",
-    itsOffTurningItOnBrings4:
-      "Désactivé. L'activer fait revenir Pieds-mères sous Plantes et le choix d'un pied-mère pour les boutures dans Nouveau lot.",
-    mothersAlreadyRecordedStillShowOn:
-      "Les pieds-mères déjà enregistrés restent visibles sur leurs lots.",
+    motherPlantsAbout:
+      "Les plantes sur lesquelles vous prélevez des boutures, et les lots issus de chacune.",
     jobs: "Tâches",
-    itsOnTurningItOffHides5:
-      "Activé. Le désactiver masque les tâches à faire dans Saisir un travail, la liste de toutes les tâches et le rappel des tâches en retard.",
-    itsOffTurningItOnBrings5:
-      "Désactivé. L'activer fait revenir les tâches à faire dans Saisir un travail, la liste de toutes les tâches et le rappel des tâches en retard.",
-    tradeInvoices: "Factures client",
-    itsOnTurningItOffHides6:
-      "Activé. Le désactiver masque Factures client sous Ventes, le rappel des factures en retard et les plantes facturées dans Expéditions.",
-    itsOffTurningItOnBrings6:
-      "Désactivé. L'activer fait revenir Factures client sous Ventes, le rappel des factures en retard et les plantes facturées dans Expéditions.",
-    supplierInvoices: "Factures fournisseur",
-    itsOnTurningItOffHides7:
-      "Activé. Le désactiver masque Factures fournisseur sous Achats et ce qui est dû aux fournisseurs.",
-    itsOffTurningItOnBrings7:
-      "Désactivé. L'activer fait revenir Factures fournisseur sous Achats et ce qui est dû aux fournisseurs.",
+    jobsAbout:
+      "Ce qu'il y a à faire et quand, avec un rappel si une tâche est en retard.",
     batchPhotos: "Photos des lots",
-    itsOnTurningItOffHides8:
-      "Activé. Le désactiver masque la bande de photos sur les plaques, dans Modifier le lot et sur le rapport de suivi.",
-    itsOffTurningItOnBrings8:
-      "Désactivé. L'activer fait revenir la bande de photos sur les plaques, dans Modifier le lot et sur le rapport de suivi.",
-    askHortiplannerAi: "Demander à Hortiplanner (IA)",
-    itsOnTurningItOffHides9:
-      "Activé. Le désactiver masque Demander à Hortiplanner partout et Assistant IA sous Paramètres.",
-    itsOffTurningItOnBrings9:
-      "Désactivé. L'activer fait revenir Demander à Hortiplanner partout et Assistant IA sous Paramètres.",
-    itAlsoNeedsAnOpenrouterKey:
-      "Il faut aussi y ajouter une clé OpenRouter avant que quelqu'un puisse poser une question.",
-    costs: "Coûts",
-    itsOnTurningItOffHides10:
-      "Activé. Le désactiver masque Coûts et recettes sur chaque plaque, la question sur le coût des graines ou des plantes d'un lot sur la plaque et dans Nouveau lot, Coûts à compléter, ce que les plantes ont coûté et rapporté dans Chiffres, le coût de mise en pot dans Réserve de graines, Tailles de pots et le rappel des lots sans coût.",
-    itsOffTurningItOnBrings10:
-      "Désactivé. L'activer fait revenir Coûts et recettes sur chaque plaque, la question sur le coût des graines ou des plantes d'un lot sur la plaque et dans Nouveau lot, Coûts à compléter, ce que les plantes ont coûté et rapporté dans Chiffres, le coût de mise en pot dans Réserve de graines, Tailles de pots et le rappel des lots sans coût.",
-    whileItsOffACostAlready:
-      "Tant que c'est désactivé, un coût déjà en attente sur un téléphone est quand même enregistré à l'envoi.",
+    batchPhotosAbout: "Des photos de chaque lot pendant sa croissance.",
+    plantPassports: "Passeports phytosanitaires britanniques",
+    plantPassportsAbout:
+      "Passeports, contrôles phytosanitaires et expéditions, pour les pépinières d'Angleterre et du pays de Galles.",
+    plantPassportsWhileOff:
+      "Vos registres de traitements sont toujours conservés. Ils se trouvent dans Liste des traitements, sous Plantes.",
     salesFromTrays: "Ventes depuis les plaques",
-    itsOnTurningItOffHides11:
-      "Activé. Le désactiver masque Vendu sur les plaques.",
-    itsOffTurningItOnBrings11:
-      "Désactivé. L'activer fait revenir Vendu sur les plaques.",
-    salesAlreadyRecordedStillShowIn:
-      "Les ventes déjà enregistrées restent visibles dans l'historique de chaque plaque et sur le rapport de suivi, et une vente en attente sur un téléphone est quand même enregistrée à l'envoi.",
+    salesFromTraysAbout:
+      "Enregistrez les plantes vendues directement depuis une plaque.",
+    tradeInvoices: "Factures client",
+    tradeInvoicesAbout:
+      "Les factures de vos clients professionnels, avec un rappel quand l'une est en retard.",
+    supplierInvoices: "Factures fournisseur",
+    supplierInvoicesAbout:
+      "Ce que vous avez acheté, ce que cela a coûté et ce que vous devez encore.",
+    costs: "Coûts",
+    costsAbout: "Ce que coûte chaque lot à cultiver et ce qu'il rapporte.",
+    placesMap: "Plan des emplacements",
+    placesMapAbout:
+      "Un plan de la pépinière qui montre où se trouve chaque emplacement.",
+    sensorsAndClimate: "Capteurs et climat",
+    sensorsAndClimateAbout:
+      "La température et l'humidité de chaque emplacement, envoyées par vos capteurs.",
+    sensorsAndClimateWhileOff: "Les nouveaux relevés ne sont pas conservés.",
     sharedDevices: "Appareils partagés",
-    itsOnTurningItOffHides12:
-      "Activé. Le désactiver masque Appareils partagés sous Paramètres et les PIN d'appareil partagé dans Mon compte et Équipe.",
-    itsOffTurningItOnBrings12:
-      "Désactivé. L'activer fait revenir Appareils partagés sous Paramètres et les PIN d'appareil partagé dans Mon compte et Équipe.",
-    whileItsOffADeviceAlready:
-      "Tant que c'est désactivé, un appareil déjà configuré comme appareil partagé affiche la connexion habituelle.",
+    sharedDevicesAbout:
+      "Un téléphone ou une tablette que plusieurs personnes utilisent, chacune avec son code PIN.",
+    sharedDevicesWhileOff:
+      "Les appareils déjà partagés demandent maintenant une connexion ordinaire.",
+    askHortiplannerAi: "Demander à Hortiplanner (IA)",
+    askHortiplannerAiAbout:
+      "Répond aux questions sur vos plantes et vos données. Il faut une clé OpenRouter, à ajouter dans Assistant IA, dans les Réglages.",
+    askHortiplannerAiWhileOff:
+      "Assistant IA apparaît dans les Réglages dès que vous activez ceci.",
     thatCouldntBeChangedPleaseTry:
       "Le changement n'a pas pu être fait. Veuillez réessayer.",
-    features: "Fonctionnalités",
-    turnOffWhatTheNurseryDoesnt:
-      "Désactivez ce que la pépinière n'utilise pas, pour que personne ne le voie. C'est masqué partout et pour tous jusqu'à la réactivation. Rien de ce qui est enregistré n'est perdu.",
-    theseRulesAreForNurseries:
-      "Ces règles concernent les pépinières d'Angleterre et du pays de Galles. Vos registres de traitements sont toujours conservés. Tant que ceci est désactivé, ils se trouvent dans Liste des traitements, sous Plantes.",
     passportsHeldByPlantHealthHold:
       "Impossible de désactiver les passeports phytosanitaires tant que des plantes sont sous blocage phytosanitaire. Ouvrez le Registre phytosanitaire pour voir lesquelles. Une fois le blocage terminé, vous pourrez les désactiver.",
   },
@@ -1453,37 +1426,53 @@ export const settings = {
   },
   privacy: {
     yourDataAndPrivacy: "Vos données et votre vie privée",
-    whatHortiplannerKeepsAboutPeopleWho:
-      "Ce que Hortiplanner garde sur les personnes qui travaillent à la pépinière, pourquoi, qui peut le voir et combien de temps.",
-    whatHortiplannerKeepsAboutYou: "Ce que Hortiplanner garde sur vous",
-    hortiplannerKeepsYourNameTheWay:
-      "Hortiplanner garde votre nom, votre façon de vous connecter (empreinte du mot de passe, clé d'accès, empreinte du code PIN des appareils partagés ou lien avec l'identifiant d'équipe), ainsi que la photo ou la mélodie de connexion ajoutée à votre compte.",
-    whenYouRecordDailyNurseryWork:
-      "Quand vous saisissez le travail quotidien, Hortiplanner garde qui a saisi chaque travail, déplacement, comptage, traitement, contrôle phytosanitaire ou passeport, et quand.",
-    ifYouUseAskHortiplannerWhile:
-      "Si vous utilisez « Demander à Hortiplanner » en étant connecté à votre nom, vos conversations sont gardées pour vous seul, pour que vous puissiez y revenir. Le serveur note aussi le coût de chaque question et le moment où elle a été posée.",
-    whyItIsKeptAndWho: "Pourquoi c'est gardé et qui peut le voir",
-    nurseryRecordsAreKeptSoThe:
-      "Les données de la pépinière sont conservées pour que l'équipe sache ce qui est arrivé à chaque culture, et pour que la pépinière puisse retracer ses plantes et respecter les règles phytosanitaires.",
-    colleaguesSignedInOnRecognisedDevices:
-      "Les collègues connectés sur des appareils reconnus ou partagés voient votre nom et votre photo à côté de votre travail. Seul le propriétaire peut gérer les comptes de l'équipe, voir les chiffres de l'entreprise ou le coût total de « Demander à Hortiplanner ».",
-    nobodyElseInHortiplannerCanRead:
-      "Personne d'autre dans Hortiplanner ne peut lire vos conversations enregistrées, pas même le propriétaire. Hortiplanner n'ajoute pas de lui-même les noms de l'équipe quand il interroge un fournisseur d'IA extérieur, mais ce que quelqu'un écrit dans une question ou une note de travail peut être envoyé.",
-    howLongItIsKept: "Combien de temps c'est gardé",
-    savedAskHortiplannerConversationsAreRemoved:
-      "Les conversations enregistrées sont supprimées automatiquement un an après votre dernier message, et vous pouvez en supprimer une ou toutes plus tôt dans « Demander à Hortiplanner ».",
-    outgoingEmailDeliveryLogsAreRemoved:
-      "Les journaux d'envoi des e-mails sont supprimés automatiquement après 90 jours.",
-    nurseryWorkRecordsAndPlantHealth:
-      "Les travaux saisis et les données de traçabilité phytosanitaire restent dans l'historique permanent de la pépinière, et les sauvegardes de la base de données peuvent contenir d'anciennes copies tant que la pépinière les garde.",
-    whenYouLeaveOrWantDetails:
-      "Quand vous partez ou voulez faire supprimer des informations",
-    whenTheOwnerMarksYouAs:
-      "Quand le propriétaire indique que vous êtes parti, votre mot de passe, votre code PIN des appareils partagés, vos clés d'accès, le lien avec l'identifiant d'équipe, votre photo, votre mélodie et vos jetons d'API sont effacés tout de suite, et les sessions ouvertes se ferment en moins d'une minute.",
-    afterYouHaveLeftTheOwner:
-      "Ensuite, le propriétaire peut aussi supprimer vos informations personnelles dans Équipe. Cela supprime vos conversations enregistrées et remplace votre nom par une mention neutre, sauf si la loi impose de le garder dans les registres phytosanitaires, de traitements, d'expéditions ou de passeports phytosanitaires britanniques.",
-    ifYouHaveAQuestionAbout:
-      "Si vous avez une question sur vos données, ou voulez faire corriger ou supprimer une information, parlez-en au propriétaire de la pépinière.",
+    whatHortiplannerKeepsAboutYou:
+      "Ce que Hortiplanner garde sur vous, qui peut le voir et combien de temps cela reste.",
+    whatsKept: "Ce qui est gardé",
+    whoCanSeeIt: "Qui peut le voir",
+    howLongItsKept: "Combien de temps",
+    everyoneWhoWorksHere: "Toutes les personnes qui travaillent ici",
+    everyoneButTheTune:
+      "Toutes les personnes qui travaillent ici, mais seuls vous et le propriétaire pouvez écouter la mélodie",
+    keptForGood: "Pour toujours",
+    yourNamePictureAndTune: "Votre nom, votre photo et votre mélodie",
+    yourPictureAndTuneGo:
+      "La photo et la mélodie sont supprimées à votre départ. Votre nom reste sur votre travail.",
+    howYouSignIn:
+      "Comment vous vous connectez, par exemple avec un mot de passe, une clé d'accès ou un code PIN",
+    theOwnerSeesWhichWays:
+      "Le propriétaire voit quels moyens vous utilisez. Personne ne peut retrouver votre mot de passe ni votre code PIN.",
+    untilYouLeave: "Jusqu'à votre départ",
+    theWorkYouRecord: "Le travail que vous enregistrez, et quand",
+    forGoodSoTheNursery:
+      "Pour toujours, afin que la pépinière puisse suivre ses plantes",
+    yourAskConversations: "Vos conversations avec Hortiplanner",
+    onlyYou: "Vous seulement. Le propriétaire ne peut pas les lire.",
+    aYearAfterYouLastAdd:
+      "Un an après votre dernier message, 100 au maximum. Vous pouvez les supprimer plus tôt.",
+    whatYourQuestionsCost:
+      "Ce que coûtent vos questions à Hortiplanner, et quand vous les avez posées",
+    youAndTheOwner: "Vous et le propriétaire",
+    emailsHortiplannerSends:
+      "À qui Hortiplanner a envoyé un e-mail, quand et avec quel objet",
+    theOwner: "Le propriétaire",
+    ninetyDays: "90 jours",
+    whenYouLeave: "Quand vous partez",
+    youreSignedOutEverywhere:
+      "Vous êtes déconnecté partout en moins d'une minute.",
+    yourPictureTuneAndEveryWay:
+      "Votre photo, votre mélodie et tous vos moyens de connexion sont supprimés tout de suite. Les jetons d'API que vous avez créés ne fonctionnent plus.",
+    youCanAskTheOwner:
+      "Après votre départ, vous pouvez demander au propriétaire de supprimer vos informations. Vos conversations sont alors supprimées et votre nom est retiré de votre travail.",
+    yourNameStaysIfItsOn:
+      "Si vous avez enregistré un passeport, un contrôle phytosanitaire, un traitement ou une expédition, votre nom reste sur tout votre travail. Ces documents doivent montrer qui les a faits.",
+    goodToKnow: "Bon à savoir",
+    askHortiplannerUsesAnOutside:
+      "Demander à Hortiplanner envoie vos questions et vos photos à une société d'IA extérieure. Votre nom n'est pas ajouté, mais des notes de travail contenant des noms peuvent être envoyées.",
+    backupsCanHoldOlderCopies:
+      "D'anciennes sauvegardes peuvent encore contenir vos informations jusqu'à ce que la pépinière les supprime.",
+    ifSomethingsWrong:
+      "Si quelque chose est faux ou si vous avez une question, parlez-en au propriétaire de la pépinière.",
   },
   sensors: {
     sensorsCouldntBeLoadedJustNow:

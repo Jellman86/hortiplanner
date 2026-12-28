@@ -68,7 +68,9 @@ All notable changes to Hortiplanner are recorded in this file.
 - **Climate** warns you about frost, heat and sensors that have gone quiet.
 - **Jobs** can repeat on a date each year, and can be shown to the owner only.
 - **More than one owner:** you can make someone else an owner too.
-- **Your data and privacy** explains what is kept about each person. Personal details can be removed when someone leaves.
+- **Your data and privacy** shows what is kept about you, who can see it and how long it stays, in one short table. Personal details can be removed when someone leaves.
+- **Staff** marks your own account with **You**.
+- **Features** shows **On** or **Off** inside each switch, with one line about what it's for.
 - **Sign out everywhere** signs you out of every other device.
 - **Safer sign-in:** common passwords are refused, and important changes ask for your password again.
 

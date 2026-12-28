@@ -901,8 +901,11 @@
               pictureAt={member.pictureAt}
             />
             <span>{member.name}</span>
-            {#if member.isOwner}<span class="tag">
+            {#if member.isOwner}<span class="pill">
                 {i18n.m.settings.staff.owner}
+              </span>{/if}
+            {#if member.id === myId}<span class="pill">
+                {i18n.m.settings.staff.you}
               </span>{/if}
           </strong>
           <span class="muted">{signsInWith(member)}</span>

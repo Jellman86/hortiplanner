@@ -292,6 +292,7 @@ export const settings = {
     copied: "Copiado",
     copyLink: "Copiar ligação",
     owner: "Proprietário",
+    you: "Você",
     newPin: "Novo PIN",
     savePin: "Guardar PIN",
     newPasswordAtLeastCharacters:
@@ -604,85 +605,55 @@ export const settings = {
     openTestPdf: "Abrir PDF de teste",
   },
   features: {
-    sensorsAndClimate: "Sensores e clima",
-    itsOnTurningItOffHides:
-      "Ligado. Se desligar, deixa de ver Clima em Locais e Sensores em Definições.",
-    itsOffTurningItOnBrings:
-      "Desligado. Se ligar, voltam Clima em Locais e Sensores em Definições.",
-    whileItsOffReadingsThatSensors:
-      "Enquanto estiver desligado, as leituras enviadas pelos sensores são recusadas.",
-    placesMap: "Mapa dos locais",
-    itsOnTurningItOffHides2:
-      "Ligado. Se desligar, deixa de ver o passo do mapa ao adicionar um local, o mapa na página de cada local e Mapa em Definições com as imagens de satélite.",
-    itsOffTurningItOnBrings2:
-      "Desligado. Se ligar, voltam o passo do mapa ao adicionar um local, o mapa na página de cada local e Mapa em Definições com as imagens de satélite.",
-    plantPassports: "Passaportes fitossanitários britânicos",
-    itsOnTurningItOffHides3:
-      "Ligado. Se desligar, deixa de ver os passaportes nos tabuleiros, a sua emissão, os passaportes recebidos, Passaportes fitossanitários na barra lateral, a verificação fitossanitária e as expedições em + Novo, as verificações de Xylella, os números de passaporte dos fornecedores e o lembrete de renovação da autorização.",
-    itsOffTurningItOnBrings3:
-      "Desligado. Se ligar, voltam os passaportes nos tabuleiros, a sua emissão, os passaportes recebidos, Passaportes fitossanitários na barra lateral, a verificação fitossanitária e as expedições em + Novo, as verificações de Xylella, os números de passaporte dos fornecedores e o lembrete de renovação da autorização.",
+    features: "Funcionalidades",
+    switchOffWhatTheNurseryDoesnt:
+      "Desligue o que o viveiro não usa e ninguém o verá. Nada do que está registado se perde, e pode voltar a ligá-lo quando quiser.",
+    on: "Sim",
+    off: "Não",
+    growing: "Cultivo",
+    buyingAndSelling: "Compras e vendas",
+    placesAndTools: "Locais e ferramentas",
     motherPlants: "Plantas-mãe",
-    itsOnTurningItOffHides4:
-      "Ligado. Se desligar, deixa de ver Plantas-mãe em Plantas e a escolha da planta-mãe para as estacas em Novo lote.",
-    itsOffTurningItOnBrings4:
-      "Desligado. Se ligar, voltam Plantas-mãe em Plantas e a escolha da planta-mãe para as estacas em Novo lote.",
-    mothersAlreadyRecordedStillShowOn:
-      "As plantas-mãe já registadas continuam a aparecer nos seus lotes.",
+    motherPlantsAbout:
+      "As plantas de que tira estacas e os lotes que vieram de cada uma.",
     jobs: "Tarefas",
-    itsOnTurningItOffHides5:
-      "Ligado. Se desligar, deixa de ver as tarefas a fazer em Registar trabalho, a lista de todas as tarefas e o aviso de tarefas atrasadas.",
-    itsOffTurningItOnBrings5:
-      "Desligado. Se ligar, voltam as tarefas a fazer em Registar trabalho, a lista de todas as tarefas e o aviso de tarefas atrasadas.",
-    tradeInvoices: "Faturas de venda",
-    itsOnTurningItOffHides6:
-      "Ligado. Se desligar, deixa de ver Faturas de venda em Vendas, o aviso de faturas em atraso e as plantas faturadas em Expedições.",
-    itsOffTurningItOnBrings6:
-      "Desligado. Se ligar, voltam Faturas de venda em Vendas, o aviso de faturas em atraso e as plantas faturadas em Expedições.",
-    supplierInvoices: "Faturas de fornecedor",
-    itsOnTurningItOffHides7:
-      "Ligado. Se desligar, deixa de ver Faturas de fornecedor em Compras e o que se deve aos fornecedores.",
-    itsOffTurningItOnBrings7:
-      "Desligado. Se ligar, voltam Faturas de fornecedor em Compras e o que se deve aos fornecedores.",
+    jobsAbout:
+      "O que há para fazer e quando, com um aviso se uma tarefa estiver atrasada.",
     batchPhotos: "Fotografias de lotes",
-    itsOnTurningItOffHides8:
-      "Ligado. Se desligar, deixa de ver a faixa de fotografias nos tabuleiros, em Editar lote e no relatório de rastreio.",
-    itsOffTurningItOnBrings8:
-      "Desligado. Se ligar, volta a faixa de fotografias nos tabuleiros, em Editar lote e no relatório de rastreio.",
-    askHortiplannerAi: "Perguntar ao Hortiplanner (IA)",
-    itsOnTurningItOffHides9:
-      "Ligado. Se desligar, deixa de ver Perguntar ao Hortiplanner em todo o lado e Assistente de IA em Definições.",
-    itsOffTurningItOnBrings9:
-      "Desligado. Se ligar, voltam Perguntar ao Hortiplanner em todo o lado e Assistente de IA em Definições.",
-    itAlsoNeedsAnOpenrouterKey:
-      "Também é preciso ter aí uma chave do OpenRouter antes de alguém poder perguntar.",
-    costs: "Custos",
-    itsOnTurningItOffHides10:
-      "Ligado. Se desligar, deixa de ver Custos e receitas em cada tabuleiro, a pergunta sobre o custo da semente ou das plantas de um lote no tabuleiro e em Novo lote, Custos por preencher, o que as plantas custaram e renderam em Números, o custo de envasamento em Armazém de sementes, Tamanhos de vaso e o aviso de lotes sem custo.",
-    itsOffTurningItOnBrings10:
-      "Desligado. Se ligar, voltam Custos e receitas em cada tabuleiro, a pergunta sobre o custo da semente ou das plantas de um lote no tabuleiro e em Novo lote, Custos por preencher, o que as plantas custaram e renderam em Números, o custo de envasamento em Armazém de sementes, Tamanhos de vaso e o aviso de lotes sem custo.",
-    whileItsOffACostAlready:
-      "Enquanto estiver desligado, um custo já à espera num telemóvel é guardado na mesma quando for enviado.",
+    batchPhotosAbout: "Fotografias de cada lote enquanto cresce.",
+    plantPassports: "Passaportes fitossanitários britânicos",
+    plantPassportsAbout:
+      "Passaportes, verificações fitossanitárias e expedições, para viveiros em Inglaterra e no País de Gales.",
+    plantPassportsWhileOff:
+      "Os seus registos de tratamentos continuam guardados. Estão em Lista de tratamentos, em Plantas.",
     salesFromTrays: "Vendas a partir dos tabuleiros",
-    itsOnTurningItOffHides11:
-      "Ligado. Se desligar, deixa de ver Vendido nos tabuleiros.",
-    itsOffTurningItOnBrings11:
-      "Desligado. Se ligar, volta Vendido nos tabuleiros.",
-    salesAlreadyRecordedStillShowIn:
-      "As vendas já registadas continuam no histórico de cada tabuleiro e no relatório de rastreio, e uma venda à espera num telemóvel é guardada na mesma quando for enviada.",
+    salesFromTraysAbout:
+      "Registe as plantas que vende diretamente de um tabuleiro.",
+    tradeInvoices: "Faturas de venda",
+    tradeInvoicesAbout:
+      "Faturas para os seus clientes profissionais, com um aviso quando uma está em atraso.",
+    supplierInvoices: "Faturas de fornecedor",
+    supplierInvoicesAbout: "O que comprou, quanto custou e quanto ainda deve.",
+    costs: "Custos",
+    costsAbout: "Quanto custa cultivar cada lote e quanto rende.",
+    placesMap: "Mapa dos locais",
+    placesMapAbout: "Um mapa do viveiro que mostra onde fica cada local.",
+    sensorsAndClimate: "Sensores e clima",
+    sensorsAndClimateAbout:
+      "A temperatura e a humidade em cada local, enviadas pelos seus sensores.",
+    sensorsAndClimateWhileOff: "As novas leituras não estão a ser guardadas.",
     sharedDevices: "Dispositivos partilhados",
-    itsOnTurningItOffHides12:
-      "Ligado. Se desligar, deixa de ver Dispositivos partilhados em Definições e os PIN de dispositivo partilhado em A minha conta e Equipa.",
-    itsOffTurningItOnBrings12:
-      "Desligado. Se ligar, voltam Dispositivos partilhados em Definições e os PIN de dispositivo partilhado em A minha conta e Equipa.",
-    whileItsOffADeviceAlready:
-      "Enquanto estiver desligado, um dispositivo já configurado como partilhado mostra o início de sessão normal.",
+    sharedDevicesAbout:
+      "Um telemóvel ou tablet que várias pessoas usam, cada uma com o seu PIN.",
+    sharedDevicesWhileOff:
+      "Os dispositivos já partilhados pedem agora um início de sessão normal.",
+    askHortiplannerAi: "Perguntar ao Hortiplanner (IA)",
+    askHortiplannerAiAbout:
+      "Responde a perguntas sobre as suas plantas e registos. Precisa de uma chave do OpenRouter, que se acrescenta em Assistente de IA, nas Definições.",
+    askHortiplannerAiWhileOff:
+      "Assistente de IA aparece nas Definições quando ligar isto.",
     thatCouldntBeChangedPleaseTry:
       "Não foi possível fazer a alteração. Tente de novo.",
-    features: "Funcionalidades",
-    turnOffWhatTheNurseryDoesnt:
-      "Desligue o que o viveiro não usa, para que ninguém o veja. Fica escondido em todo o lado e para todos até ser ligado de novo. Nada do que está registado se perde.",
-    theseRulesAreForNurseries:
-      "Estas regras são para viveiros em Inglaterra e no País de Gales. Os seus registos de tratamentos são sempre guardados. Enquanto isto estiver desligado, estão em Lista de tratamentos, em Plantas.",
     passportsHeldByPlantHealthHold:
       "Não é possível desligar os passaportes enquanto houver plantas em retenção fitossanitária. Abra o Registo fitossanitário para ver quais são. Quando a retenção terminar, pode desligá-los.",
   },
@@ -1430,36 +1401,53 @@ export const settings = {
   },
   privacy: {
     yourDataAndPrivacy: "Os seus dados e a sua privacidade",
-    whatHortiplannerKeepsAboutPeopleWho:
-      "O que o Hortiplanner guarda sobre as pessoas que trabalham no viveiro, porquê, quem pode ver e durante quanto tempo.",
-    whatHortiplannerKeepsAboutYou: "O que o Hortiplanner guarda sobre si",
-    hortiplannerKeepsYourNameTheWay:
-      "O Hortiplanner guarda o seu nome, a forma como inicia sessão (como o hash da palavra-passe, a chave de acesso, o hash do PIN de dispositivos partilhados ou a ligação ao acesso da equipa) e a fotografia ou o som de início de sessão acrescentados à sua conta.",
-    whenYouRecordDailyNurseryWork:
-      "Quando regista o trabalho diário do viveiro, o Hortiplanner guarda quem registou cada trabalho, movimento, contagem, tratamento, verificação fitossanitária ou passaporte, e quando.",
-    ifYouUseAskHortiplannerWhile:
-      'Se usar "Perguntar ao Hortiplanner" com a sua sessão, as conversas ficam guardadas só para si, para poder voltar a elas. O servidor regista também quanto custou cada pergunta e quando foi feita.',
-    whyItIsKeptAndWho: "Porque é guardado e quem pode ver",
-    nurseryRecordsAreKeptSoThe:
-      "Os registos do viveiro são guardados para que a equipa saiba o que aconteceu a cada cultura, e para que o viveiro possa rastrear as suas plantas e cumprir as regras fitossanitárias.",
-    colleaguesSignedInOnRecognisedDevices:
-      'Os colegas com sessão em dispositivos reconhecidos e partilhados veem o seu nome e a sua fotografia junto ao seu trabalho. Só o proprietário pode gerir as contas da equipa, ver os números do negócio ou consultar o gasto total de "Perguntar ao Hortiplanner".',
-    nobodyElseInHortiplannerCanRead:
-      "Mais ninguém no Hortiplanner pode ler as suas conversas guardadas, nem o proprietário. O Hortiplanner não acrescenta por si os nomes da equipa quando contacta um fornecedor de IA externo, mas aquilo que alguém escrever numa pergunta ou numa nota de trabalho pode ser enviado.",
-    howLongItIsKept: "Durante quanto tempo é guardado",
-    savedAskHortiplannerConversationsAreRemoved:
-      'As conversas guardadas são eliminadas automaticamente um ano após a sua última mensagem, e pode eliminar uma ou todas mais cedo em "Perguntar ao Hortiplanner".',
-    outgoingEmailDeliveryLogsAreRemoved:
-      "Os registos de envio de e-mail são eliminados automaticamente ao fim de 90 dias.",
-    nurseryWorkRecordsAndPlantHealth:
-      "Os registos de trabalho e de rastreabilidade fitossanitária fazem parte do histórico permanente do viveiro, e as cópias de segurança da base de dados podem conter versões anteriores enquanto o viveiro as guardar.",
-    whenYouLeaveOrWantDetails: "Quando sai ou quer que se removam dados",
-    whenTheOwnerMarksYouAs:
-      "Quando o proprietário indica que saiu, a sua palavra-passe, o PIN de dispositivos partilhados, as chaves de acesso, a ligação ao acesso da equipa, a fotografia, o som de início de sessão e os tokens de API são apagados de imediato, e as sessões abertas terminam no espaço de um minuto.",
-    afterYouHaveLeftTheOwner:
-      "Depois disso, o proprietário também pode remover os seus dados pessoais em Equipa. Isso elimina as suas conversas guardadas e substitui o seu nome por uma designação neutra, salvo se a lei obrigar a mantê-lo nos registos fitossanitários, de tratamentos, de expedições ou de passaportes fitossanitários britânicos.",
-    ifYouHaveAQuestionAbout:
-      "Se tiver uma pergunta sobre os seus dados, ou quiser corrigir ou remover algo, fale com o proprietário do viveiro.",
+    whatHortiplannerKeepsAboutYou:
+      "O que o Hortiplanner guarda sobre si, quem pode ver e durante quanto tempo.",
+    whatsKept: "O que é guardado",
+    whoCanSeeIt: "Quem pode ver",
+    howLongItsKept: "Durante quanto tempo",
+    everyoneWhoWorksHere: "Todos os que trabalham aqui",
+    everyoneButTheTune:
+      "Todos os que trabalham aqui, mas só você e o proprietário podem ouvir o som",
+    keptForGood: "Para sempre",
+    yourNamePictureAndTune: "O seu nome, a fotografia e o som",
+    yourPictureAndTuneGo:
+      "A fotografia e o som são apagados quando sair. O seu nome fica no seu trabalho.",
+    howYouSignIn:
+      "Como inicia sessão, por exemplo com palavra-passe, chave de acesso ou PIN",
+    theOwnerSeesWhichWays:
+      "O proprietário vê que formas usa. Ninguém pode consultar a sua palavra-passe nem o seu PIN.",
+    untilYouLeave: "Até sair",
+    theWorkYouRecord: "O trabalho que regista, e quando",
+    forGoodSoTheNursery:
+      "Para sempre, para o viveiro poder seguir o rasto das suas plantas",
+    yourAskConversations: "As suas conversas com o Hortiplanner",
+    onlyYou: "Só você. O proprietário não as pode ler.",
+    aYearAfterYouLastAdd:
+      "Um ano depois da última vez que lá escrever, no máximo 100. Pode apagá-las antes.",
+    whatYourQuestionsCost:
+      "Quanto custam as suas perguntas ao Hortiplanner, e quando as fez",
+    youAndTheOwner: "Você e o proprietário",
+    emailsHortiplannerSends:
+      "A quem o Hortiplanner enviou e-mails, quando e com que assunto",
+    theOwner: "O proprietário",
+    ninetyDays: "90 dias",
+    whenYouLeave: "Quando sair",
+    youreSignedOutEverywhere:
+      "A sua sessão termina em todo o lado no espaço de um minuto.",
+    yourPictureTuneAndEveryWay:
+      "A fotografia, o som e todas as suas formas de iniciar sessão são apagados de imediato. Os tokens de API que criou deixam de funcionar.",
+    youCanAskTheOwner:
+      "Depois de sair, pode pedir ao proprietário que remova os seus dados. Isso apaga as suas conversas e tira o seu nome do seu trabalho.",
+    yourNameStaysIfItsOn:
+      "Se registou um passaporte, uma verificação fitossanitária, um tratamento ou uma expedição, o seu nome fica em todo o seu trabalho. Esses registos têm de mostrar quem os fez.",
+    goodToKnow: "Bom saber",
+    askHortiplannerUsesAnOutside:
+      "Perguntar ao Hortiplanner envia as suas perguntas e fotografias a uma empresa externa de IA. Não acrescenta o seu nome, mas pode enviar notas de trabalho com nomes.",
+    backupsCanHoldOlderCopies:
+      "As cópias de segurança antigas podem ainda conter os seus dados até o viveiro as apagar.",
+    ifSomethingsWrong:
+      "Se algo estiver errado ou se tiver uma pergunta, fale com o proprietário do viveiro.",
   },
   sensors: {
     sensorsCouldntBeLoadedJustNow:

@@ -95,182 +95,158 @@ export async function setFeature(
     : i18n.m.settings.features.thatCouldntBeChangedPleaseTry;
 }
 
-/**
- * What each switch is called and what turning it off hides, in the order shown under Settings, Features. "whileOn"
- * and "whileOff" say what the switch would do as it stands; "note" is a sentence of its own, if any.
- */
+/** What each switch is called and what it's for. "whileOff" is something to know only while it's off. */
 export type FeatureInfo = {
   feature: Feature;
-  label: string;
-  whileOn: string;
-  whileOff: string;
-  note?: string;
+  readonly label: string;
+  readonly about: string;
+  readonly whileOff?: string;
 };
 
-export const featureInfo: FeatureInfo[] = [
+/** The switches under Settings, Features, in the order shown. */
+export const featureGroups: {
+  readonly heading: string;
+  features: FeatureInfo[];
+}[] = [
   {
-    feature: "Climate",
-    get label() {
-      return i18n.m.settings.features.sensorsAndClimate;
+    get heading() {
+      return i18n.m.settings.features.growing;
     },
-    get whileOn() {
-      return i18n.m.settings.features.itsOnTurningItOffHides;
-    },
-    get whileOff() {
-      return i18n.m.settings.features.itsOffTurningItOnBrings;
-    },
-    get note() {
-      return i18n.m.settings.features.whileItsOffReadingsThatSensors;
-    },
+    features: [
+      {
+        feature: "MotherPlants",
+        get label() {
+          return i18n.m.settings.features.motherPlants;
+        },
+        get about() {
+          return i18n.m.settings.features.motherPlantsAbout;
+        },
+      },
+      {
+        feature: "Jobs",
+        get label() {
+          return i18n.m.settings.features.jobs;
+        },
+        get about() {
+          return i18n.m.settings.features.jobsAbout;
+        },
+      },
+      {
+        feature: "BatchPhotos",
+        get label() {
+          return i18n.m.settings.features.batchPhotos;
+        },
+        get about() {
+          return i18n.m.settings.features.batchPhotosAbout;
+        },
+      },
+      {
+        feature: "Passports",
+        get label() {
+          return i18n.m.settings.features.plantPassports;
+        },
+        get about() {
+          return i18n.m.settings.features.plantPassportsAbout;
+        },
+        get whileOff() {
+          return i18n.m.settings.features.plantPassportsWhileOff;
+        },
+      },
+    ],
   },
   {
-    feature: "PlacesMap",
-    get label() {
-      return i18n.m.settings.features.placesMap;
+    get heading() {
+      return i18n.m.settings.features.buyingAndSelling;
     },
-    get whileOn() {
-      return i18n.m.settings.features.itsOnTurningItOffHides2;
-    },
-    get whileOff() {
-      return i18n.m.settings.features.itsOffTurningItOnBrings2;
-    },
+    features: [
+      {
+        feature: "TraySales",
+        get label() {
+          return i18n.m.settings.features.salesFromTrays;
+        },
+        get about() {
+          return i18n.m.settings.features.salesFromTraysAbout;
+        },
+      },
+      {
+        feature: "Invoices",
+        get label() {
+          return i18n.m.settings.features.tradeInvoices;
+        },
+        get about() {
+          return i18n.m.settings.features.tradeInvoicesAbout;
+        },
+      },
+      {
+        feature: "Purchases",
+        get label() {
+          return i18n.m.settings.features.supplierInvoices;
+        },
+        get about() {
+          return i18n.m.settings.features.supplierInvoicesAbout;
+        },
+      },
+      {
+        feature: "Costs",
+        get label() {
+          return i18n.m.settings.features.costs;
+        },
+        get about() {
+          return i18n.m.settings.features.costsAbout;
+        },
+      },
+    ],
   },
   {
-    feature: "Passports",
-    get label() {
-      return i18n.m.settings.features.plantPassports;
+    get heading() {
+      return i18n.m.settings.features.placesAndTools;
     },
-    get whileOn() {
-      return i18n.m.settings.features.itsOnTurningItOffHides3;
-    },
-    get whileOff() {
-      return i18n.m.settings.features.itsOffTurningItOnBrings3;
-    },
-    get note() {
-      return i18n.m.settings.features.theseRulesAreForNurseries;
-    },
-  },
-  {
-    feature: "MotherPlants",
-    get label() {
-      return i18n.m.settings.features.motherPlants;
-    },
-    get whileOn() {
-      return i18n.m.settings.features.itsOnTurningItOffHides4;
-    },
-    get whileOff() {
-      return i18n.m.settings.features.itsOffTurningItOnBrings4;
-    },
-    get note() {
-      return i18n.m.settings.features.mothersAlreadyRecordedStillShowOn;
-    },
-  },
-  {
-    feature: "Jobs",
-    get label() {
-      return i18n.m.settings.features.jobs;
-    },
-    get whileOn() {
-      return i18n.m.settings.features.itsOnTurningItOffHides5;
-    },
-    get whileOff() {
-      return i18n.m.settings.features.itsOffTurningItOnBrings5;
-    },
-  },
-  {
-    feature: "Invoices",
-    get label() {
-      return i18n.m.settings.features.tradeInvoices;
-    },
-    get whileOn() {
-      return i18n.m.settings.features.itsOnTurningItOffHides6;
-    },
-    get whileOff() {
-      return i18n.m.settings.features.itsOffTurningItOnBrings6;
-    },
-  },
-  {
-    feature: "Purchases",
-    get label() {
-      return i18n.m.settings.features.supplierInvoices;
-    },
-    get whileOn() {
-      return i18n.m.settings.features.itsOnTurningItOffHides7;
-    },
-    get whileOff() {
-      return i18n.m.settings.features.itsOffTurningItOnBrings7;
-    },
-  },
-  {
-    feature: "BatchPhotos",
-    get label() {
-      return i18n.m.settings.features.batchPhotos;
-    },
-    get whileOn() {
-      return i18n.m.settings.features.itsOnTurningItOffHides8;
-    },
-    get whileOff() {
-      return i18n.m.settings.features.itsOffTurningItOnBrings8;
-    },
-  },
-  {
-    feature: "Assistant",
-    get label() {
-      return i18n.m.settings.features.askHortiplannerAi;
-    },
-    get whileOn() {
-      return i18n.m.settings.features.itsOnTurningItOffHides9;
-    },
-    get whileOff() {
-      return i18n.m.settings.features.itsOffTurningItOnBrings9;
-    },
-    get note() {
-      return i18n.m.settings.features.itAlsoNeedsAnOpenrouterKey;
-    },
-  },
-  {
-    feature: "Costs",
-    get label() {
-      return i18n.m.settings.features.costs;
-    },
-    get whileOn() {
-      return i18n.m.settings.features.itsOnTurningItOffHides10;
-    },
-    get whileOff() {
-      return i18n.m.settings.features.itsOffTurningItOnBrings10;
-    },
-    get note() {
-      return i18n.m.settings.features.whileItsOffACostAlready;
-    },
-  },
-  {
-    feature: "TraySales",
-    get label() {
-      return i18n.m.settings.features.salesFromTrays;
-    },
-    get whileOn() {
-      return i18n.m.settings.features.itsOnTurningItOffHides11;
-    },
-    get whileOff() {
-      return i18n.m.settings.features.itsOffTurningItOnBrings11;
-    },
-    get note() {
-      return i18n.m.settings.features.salesAlreadyRecordedStillShowIn;
-    },
-  },
-  {
-    feature: "BenchStations",
-    get label() {
-      return i18n.m.settings.features.sharedDevices;
-    },
-    get whileOn() {
-      return i18n.m.settings.features.itsOnTurningItOffHides12;
-    },
-    get whileOff() {
-      return i18n.m.settings.features.itsOffTurningItOnBrings12;
-    },
-    get note() {
-      return i18n.m.settings.features.whileItsOffADeviceAlready;
-    },
+    features: [
+      {
+        feature: "PlacesMap",
+        get label() {
+          return i18n.m.settings.features.placesMap;
+        },
+        get about() {
+          return i18n.m.settings.features.placesMapAbout;
+        },
+      },
+      {
+        feature: "Climate",
+        get label() {
+          return i18n.m.settings.features.sensorsAndClimate;
+        },
+        get about() {
+          return i18n.m.settings.features.sensorsAndClimateAbout;
+        },
+        get whileOff() {
+          return i18n.m.settings.features.sensorsAndClimateWhileOff;
+        },
+      },
+      {
+        feature: "BenchStations",
+        get label() {
+          return i18n.m.settings.features.sharedDevices;
+        },
+        get about() {
+          return i18n.m.settings.features.sharedDevicesAbout;
+        },
+        get whileOff() {
+          return i18n.m.settings.features.sharedDevicesWhileOff;
+        },
+      },
+      {
+        feature: "Assistant",
+        get label() {
+          return i18n.m.settings.features.askHortiplannerAi;
+        },
+        get about() {
+          return i18n.m.settings.features.askHortiplannerAiAbout;
+        },
+        get whileOff() {
+          return i18n.m.settings.features.askHortiplannerAiWhileOff;
+        },
+      },
+    ],
   },
 ];
