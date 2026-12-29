@@ -133,6 +133,7 @@ export const buying = {
     savedToSeedStore: "種子庫に保存済み",
     origin: "· 原産 {originCountry}",
     quantity: "数量",
+    costBeforeVatColumn: "VAT抜きの費用（£）",
     costOfAllOfTheseBefore: "全部の費用、VAT抜き（£）",
     thatsEachBeforeVat: "VAT抜きで1つ{net}です。",
     vatRate: "VAT率",

@@ -147,6 +147,7 @@ export const buying = {
     savedToSeedStore: "Rangé dans la Réserve de graines",
     origin: "· Origine {originCountry}.",
     quantity: "Quantité",
+    costBeforeVatColumn: "Coût hors TVA (£)",
     costOfAllOfTheseBefore: "Coût de l'ensemble, hors TVA (£)",
     thatsEachBeforeVat: "Soit {net} pièce hors TVA.",
     vatRate: "Taux de TVA",

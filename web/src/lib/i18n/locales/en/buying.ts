@@ -142,6 +142,7 @@ export const buying = {
     savedToSeedStore: "Saved to Seed store",
     origin: "· Origin {originCountry}.",
     quantity: "Quantity",
+    costBeforeVatColumn: "Cost before VAT (£)",
     costOfAllOfTheseBefore: "Cost of all of these, before VAT (£)",
     thatsEachBeforeVat: "That's {net} each before VAT.",
     vatRate: "VAT rate",

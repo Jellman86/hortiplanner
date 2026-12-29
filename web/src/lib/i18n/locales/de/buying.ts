@@ -146,6 +146,7 @@ export const buying = {
     savedToSeedStore: "Ins Saatgutlager aufgenommen",
     origin: "· Herkunft {originCountry}.",
     quantity: "Menge",
+    costBeforeVatColumn: "Kosten vor MwSt. (£)",
     costOfAllOfTheseBefore: "Kosten für alle zusammen, vor MwSt. (£)",
     thatsEachBeforeVat: "Das sind {net} pro Stück vor MwSt.",
     vatRate: "MwSt.-Satz",

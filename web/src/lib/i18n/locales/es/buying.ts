@@ -146,6 +146,7 @@ export const buying = {
     savedToSeedStore: "Guardado en el Almacén de semillas",
     origin: "· Origen {originCountry}.",
     quantity: "Cantidad",
+    costBeforeVatColumn: "Coste sin IVA (£)",
     costOfAllOfTheseBefore: "Coste de todos, sin IVA (£)",
     thatsEachBeforeVat: "Son {net} cada uno sin IVA.",
     vatRate: "Tipo de IVA",

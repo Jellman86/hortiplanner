@@ -149,6 +149,7 @@ export const buying = {
     savedToSeedStore: "Сохранено в хранилище семян",
     origin: "· Происхождение {originCountry}.",
     quantity: "Количество",
+    costBeforeVatColumn: "Стоимость без НДС (£)",
     costOfAllOfTheseBefore: "Стоимость всего вместе, без НДС (£)",
     thatsEachBeforeVat: "Это {net} за штуку без НДС.",
     vatRate: "Ставка НДС",
