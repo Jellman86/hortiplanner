@@ -38,7 +38,7 @@ All notable changes to Hortiplanner are recorded in this file.
 ### Growing, seed and stock
 
 - **Consumables and pot deliveries:** keep a count of compost, labels and pots, bring them in from supplier invoices, and record what a batch used.
-- **Seed packets look the part:** packets shown with a plant photo appear in a seed-packet frame, and **Seed stock details** puts the picture, what's left and the main buttons at the top.
+- **Seed packets are easier to recognise:** a packet with a plant's photo is drawn as a seed packet, and **Seed stock details** puts the picture, what's left and the main buttons at the top.
 - **Plant photos:** change a photo, or hide a wrong one, from under the plant's picture.
 - **Production** opens as a table on wide screens, and shows long lists 50 at a time.
 - **Figures** shows plants sold and plants still growing separately. Survival now takes account of stock counts. Potting costs are no longer added to plants in seed or module trays.
