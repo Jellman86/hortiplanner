@@ -195,7 +195,7 @@ Hortiplanner reads ordinary PDF invoices by itself. To read scans and photos as 
 
 ```yaml
   ocr:
-    image: ghcr.io/jellman86/hortiplanner-ocr:v0.2.0
+    image: ghcr.io/jellman86/hortiplanner-ocr:v0.3.0
     restart: unless-stopped
 ```
 
@@ -234,5 +234,5 @@ These change them, and need **Read and write**:
 - Owners need a password of at least 12 characters, and staff at least 8. Common passwords, and ones that contain the person's or nursery's name, are refused.
 - Several wrong passwords in a row pause password sign-in for a while. Passkeys and shared-device PINs still work.
 - People's names and pictures are only listed on the sign-in screen on devices someone has signed in on before, and on shared devices.
-- Changing the mail server or the shared login's address asks for the saved password or secret again.
+- Changing the mail server, its username or turning off encryption asks for the saved email password again. Changing the shared login's address asks for its secret again.
 - Every page is sent with `Referrer-Policy: strict-origin-when-cross-origin`, `X-Frame-Options: SAMEORIGIN` and `X-Content-Type-Options: nosniff`. With HTTPS, `Strict-Transport-Security` is sent as well. A `Content-Security-Policy-Report-Only` header reports problems without blocking anything.
