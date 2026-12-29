@@ -1,0 +1,78 @@
+export const common = {
+  appName: "Hortiplanner",
+  loading: "読み込み中…",
+  back: "戻る",
+  cancel: "キャンセル",
+  close: "閉じる",
+  save: "保存",
+  saving: "保存中…",
+  done: "完了",
+  change: "変更",
+  remove: "削除",
+  undo: "元に戻す",
+  tryAgain: "もう一度試す",
+  add: "追加",
+  edit: "編集",
+  delete: "削除",
+  search: "検索",
+  clear: "クリア",
+  next: "次へ",
+  continue: "続ける",
+  yes: "はい",
+  no: "いいえ",
+  more: "その他",
+  optional: "任意",
+  find: "絞り込み",
+  findPlaceholder: "探す…",
+  sortBy: "並べ替え",
+  filters: "絞り込み",
+  filtersCount: "絞り込み（{count}）",
+  items: "項目",
+  showingOf: "{noun} {total}件中{shown}件を表示しています。",
+  showMore: "さらに{count}件表示",
+  showAll: "{total}件すべて表示",
+  savedWork: "保存した作業",
+  offline:
+    "この端末から Hortiplanner に接続できません。通信状態を確認してもう一度お試しください。",
+  serverProblem:
+    "Hortiplannerで読み込めませんでした。少し待ってからもう一度お試しください。",
+  mayBeOutOfDate: "{base} 表示内容が古い可能性があります。",
+  lazy: {
+    staleChunk: "Hortiplannerが更新されました。開き直してください。",
+    screenUnavailable: "この画面を開けませんでした。",
+    fetchingUpdate: "新しいバージョンを取得しています…",
+    reopenFailed:
+      "新しいバージョンを取得できませんでした。電波を確認して、もう一度お試しください。",
+    reopenApp: "Hortiplannerを開き直す",
+    screenNeedsConnection:
+      "この画面を開くには接続が必要です。電波を確認して、もう一度お試しください。",
+  },
+  appUpdate: {
+    ready:
+      "Hortiplannerの新しいバージョンがあります。再読み込みの前に、作業中の内容を保存してください。",
+    waitingWork: "この端末で送信待ちのものは、再読み込みしても残ります。",
+    pendingPhotos: {
+      other:
+        "まだ保存していない写真が{count}枚あります。再読み込みの前に保存しないと失われます。",
+    },
+  },
+  language: {
+    heading: "言語",
+    label: "言語",
+    hint: "この端末で Hortiplanner に表示する言語を選びます。苗圃で入力した名前、メモ、印刷する法定書類の内容はそのまま保持されます。",
+    switching: "言語を読み込み中…",
+    loadFailed:
+      "今はその言語を読み込めませんでした。通信状態を確認してもう一度お試しください。",
+  },
+  dates: {
+    today: "今日",
+    yesterday: "昨日",
+    todayLower: "今日",
+    yesterdayLower: "昨日",
+    todayAt: "今日 {time}",
+    yesterdayAt: "昨日 {time}",
+    dayAt: "{day} {time}",
+    onDay: "{day}",
+  },
+  someone: "誰か",
+} as const;

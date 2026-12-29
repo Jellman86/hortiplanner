@@ -15,17 +15,23 @@ internal static class InvoiceDocument
     private static string[] LinesOf(string? text) =>
         string.IsNullOrWhiteSpace(text) ? [] : text.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
 
-    public static object Describe(Invoice invoice, NurserySettings nursery, int? creditedNumber)
+    public static object Describe(Invoice invoice, NurserySettings nursery, int? creditedNumber, DateOnly? creditedIssuedOn = null)
     {
         var totals = InvoiceTotals.Of(invoice.Lines);
         var isCredit = invoice.Kind == InvoiceKind.CreditNote;
+        var credits = creditedNumber is { } number
+            ? creditedIssuedOn is { } originalDate
+                ? $"Cancels invoice {number:D4} of {Day(originalDate)}"
+                : $"Cancels invoice {number:D4}"
+            : string.Empty;
 
         return new
         {
             title = isCredit ? "Credit note" : "Invoice",
             number = invoice.Number.ToString("D4", CultureInfo.InvariantCulture),
-            credits = creditedNumber is { } number ? $"Cancels invoice {number:D4}" : string.Empty,
+            credits,
             issued = Day(invoice.IssuedOn),
+            supplied = invoice.SuppliedOn is { } suppliedOn ? Day(suppliedOn) : string.Empty,
             due = isCredit ? string.Empty : Day(invoice.DueOn),
             paid = invoice.PaidOn is null ? string.Empty : $"Paid {Day(invoice.PaidOn)}",
             vatCharged = invoice.VatCharged,
@@ -40,7 +46,7 @@ internal static class InvoiceDocument
             {
                 name = invoice.CustomerName,
                 address = LinesOf(invoice.CustomerAddress),
-                vat = string.IsNullOrWhiteSpace(invoice.CustomerVatNumber) ? string.Empty : $"VAT number {invoice.CustomerVatNumber}",
+                vat = invoice.VatCharged && !string.IsNullOrWhiteSpace(invoice.CustomerVatNumber) ? $"VAT number {invoice.CustomerVatNumber}" : string.Empty,
             },
             lines = invoice.Lines.OrderBy(line => line.Position).Select(line => new
             {
@@ -51,8 +57,16 @@ internal static class InvoiceDocument
                 net = InvoiceEndpoints.Format(InvoiceTotals.LineNet(line)),
             }).ToList(),
             net = InvoiceEndpoints.Format(totals.Net),
+            totalVat = InvoiceEndpoints.Format(totals.Vat.Sum(rate => rate.Vat)),
             vat = totals.Vat.Select(rate => new { rate = Rate(rate.Rate), vat = InvoiceEndpoints.Format(rate.Vat) }).ToList(),
+            rates = totals.Rates.Select(rate => new
+            {
+                rate = Rate(rate.Rate),
+                net = InvoiceEndpoints.Format(rate.Net),
+                vatLabel = rate.Rate == 0m ? "no VAT" : $"VAT {InvoiceEndpoints.Format(rate.Vat)}",
+            }).ToList(),
             total = InvoiceEndpoints.Format(totals.Total),
+            paymentDetails = isCredit ? [] : LinesOf(invoice.SellerPaymentDetails),
             notes = invoice.Notes ?? string.Empty,
         };
     }

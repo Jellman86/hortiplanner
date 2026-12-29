@@ -37,6 +37,9 @@ internal sealed class NurserySettings
     /// <summary>Days a customer has to pay an invoice.</summary>
     public int PaymentTermsDays { get; set; } = 30;
 
+    /// <summary>How customers should pay trade invoices, printed at the foot of each invoice and snapshotted at issue.</summary>
+    public string? PaymentDetails { get; set; }
+
     /// <summary>The nursery's logo, for labels and invoices. One colour prints best on a thermal printer.</summary>
     public byte[]? Logo { get; set; }
 
@@ -50,6 +53,15 @@ internal sealed class NurserySettings
 
     /// <summary>When the nursery's plant health authorisation is next renewed, so the owner is reminded beforehand.</summary>
     public DateOnly? AuthorisationRenewsOn { get; set; }
+
+    /// <summary>Whether the owner has confirmed APHA authorisation to issue UK plant passports: Yes, NotYet, NotSure, or null.</summary>
+    public string? PassportAuthorisationStatus { get; set; }
+
+    /// <summary>Whether the nursery sells plants to businesses or online, by phone or by post.</summary>
+    public bool? SellsTradeOrDistance { get; set; }
+
+    /// <summary>Self-declared yearly plant health compliance checks saved as JSON.</summary>
+    public string ComplianceDeclarations { get; set; } = "{}";
 
     /// <summary>Whether places are drawn on the nursery's own map picture rather than the satellite or street map.</summary>
     public bool MapUsesPicture { get; set; }

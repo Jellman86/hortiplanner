@@ -46,12 +46,33 @@ export async function shrinkPhoto(
 /** The sizes the server makes copies at: Small for thumbnails, Medium for the faint photo behind a card. */
 export type PictureSize = "Small" | "Medium";
 
+const plantPhotoVersions = new Map<string, number>();
+
+/** Bumps a plant's photo version after adding, changing, removing or hiding its main picture so thumbnails refresh immediately. */
+export function bumpPlantPhoto(plantId: string): number {
+  const next = (plantPhotoVersions.get(plantId) ?? 0) + 1;
+  plantPhotoVersions.set(plantId, next);
+  return next;
+}
+
+/** A plant's main picture, whole or as a smaller copy, carrying the latest revision after any in-session change. */
+export function plantPhotoUrl(plantId: string, size?: PictureSize): string {
+  const version = plantPhotoVersions.get(plantId) ?? 0;
+  const query = new URLSearchParams();
+  if (size) query.set("size", size);
+  if (version > 0) query.set("v", String(version));
+  const suffix = query.toString();
+  return suffix
+    ? `/api/plants/${plantId}/photo?${suffix}`
+    : `/api/plants/${plantId}/photo`;
+}
+
 /**
  * A plant's main picture as a thumbnail. Lists show dozens at once, each a few centimetres across, so they ask for a
  * small copy rather than the photo as it was taken.
  */
 export const plantThumbUrl = (plantId: string): string =>
-  `/api/plants/${plantId}/photo?size=Small`;
+  plantPhotoUrl(plantId, "Small");
 
 /** A photo of a place or pot size, whole, or as a smaller copy for a thumbnail or a card's background. */
 export const cataloguePhotoUrl = (
@@ -61,3 +82,18 @@ export const cataloguePhotoUrl = (
   size
     ? `/api/catalogue-photos/${photoId}?size=${size}`
     : `/api/catalogue-photos/${photoId}`;
+
+/** A photo of a batch, whole, or as a smaller copy for a thumbnail strip. */
+export const batchPhotoUrl = (photoId: string, size?: PictureSize): string =>
+  size
+    ? `/api/batch-photos/${photoId}?size=${size}`
+    : `/api/batch-photos/${photoId}`;
+
+/** One of a plant's own photos, whole, or as a smaller copy for a thumbnail strip. */
+export const plantOwnPhotoUrl = (
+  photoId: string,
+  size?: PictureSize,
+): string =>
+  size
+    ? `/api/plant-photos/${photoId}?size=${size}`
+    : `/api/plant-photos/${photoId}`;

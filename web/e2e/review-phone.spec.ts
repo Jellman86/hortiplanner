@@ -104,11 +104,11 @@ test("phone edits open the customer form and slow climate replies cannot replace
     page.getByRole("button", { name, exact: true });
   await button("More").click();
   await button("Customers").click();
-  await button("Change").click();
+  await button("Change Hilltop").click();
   await expect(page.getByLabel("Name", { exact: true })).toBeVisible();
   await expect(page.getByLabel("Name", { exact: true })).toBeFocused();
   await expect(page.getByLabel("Name", { exact: true })).toHaveValue("Hilltop");
-  await button("Back").click();
+  await page.locator(".crumb-back").click();
 
   // Mother plants and Jobs keep their form behind a button on a phone; Change opens it at the entry.
   await button("Mother plants").click();
@@ -123,8 +123,8 @@ test("phone edits open the customer form and slow climate replies cannot replace
   await expect(page.getByLabel("Name", { exact: true })).toHaveValue(
     "By the door",
   );
-  await button("Hide the form").click();
-  await expect(button("Change the mother plant")).toBeVisible();
+  await button("Cancel").click();
+  await expect(button("Add a mother plant")).toBeVisible();
   // The jobs are reached from the jobs due on Record work.
   await button("Record").click();
   await button("See all the jobs").click();
@@ -147,7 +147,9 @@ test("phone edits open the customer form and slow climate replies cannot replace
   await expectAccessible(page, "Climate, day by day");
   expect(
     await page.evaluate(
-      () => document.documentElement.scrollWidth <= innerWidth,
+      () =>
+        document.documentElement.scrollWidth <=
+        document.documentElement.clientWidth,
     ),
   ).toBe(true);
 });

@@ -1,12 +1,29 @@
+import { i18n } from "./i18n";
+
 export type Theme = "system" | "light" | "dark";
 
 const themeKey = "hortiplanner.theme";
 const sidebarKey = "hortiplanner.sidebar";
 
-export const themes: { theme: Theme; label: string }[] = [
-  { theme: "system", label: "Match device" },
-  { theme: "light", label: "Light" },
-  { theme: "dark", label: "Dark" },
+export const themes: { theme: Theme; readonly label: string }[] = [
+  {
+    theme: "system",
+    get label() {
+      return i18n.m.nav.themes.system;
+    },
+  },
+  {
+    theme: "light",
+    get label() {
+      return i18n.m.nav.themes.light;
+    },
+  },
+  {
+    theme: "dark",
+    get label() {
+      return i18n.m.nav.themes.dark;
+    },
+  },
 ];
 
 function read(key: string): string | null {

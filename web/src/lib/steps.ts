@@ -28,13 +28,37 @@ export function onStepChange(handler: () => void): () => void {
   return () => window.removeEventListener("popstate", handler);
 }
 
-/** Moves focus to the new screen's heading, so keyboard and screen-reader users start there. */
-export async function focusHeading() {
-  await tick();
+function focusHeadingNow(): boolean {
   const heading = document.querySelector<HTMLElement>("main h1");
+  if (!heading) return false;
+  heading.setAttribute("tabindex", "-1");
+  heading.focus({ preventScroll: true });
+  return true;
+}
 
-  if (heading) {
-    heading.setAttribute("tabindex", "-1");
-    heading.focus({ preventScroll: true });
+let stopWaiting: (() => void) | null = null;
+
+/**
+ * Moves focus to the new screen's heading, so keyboard and screen-reader users start there. A screen opened for the
+ * first time is still being fetched, so its heading is waited for, unless the person or the screen puts focus
+ * somewhere else first.
+ */
+export async function focusHeading() {
+  stopWaiting?.();
+  await tick();
+  if (focusHeadingNow()) return;
+
+  const from = document.activeElement;
+  const observer = new MutationObserver(() => {
+    const now = document.activeElement;
+    if ((now !== from && now !== document.body) || focusHeadingNow()) stop();
+  });
+  const giveUp = setTimeout(() => stop(), 15_000);
+  function stop() {
+    observer.disconnect();
+    clearTimeout(giveUp);
+    stopWaiting = null;
   }
+  stopWaiting = stop;
+  observer.observe(document.body, { childList: true, subtree: true });
 }

@@ -1,12 +1,13 @@
 <script lang="ts">
   import Check from "@lucide/svelte/icons/check";
+  import { i18n } from "../lib/i18n";
 
   type StepDef = string | { id?: number; title: string };
 
   let {
     steps,
     current,
-    label = "Steps",
+    label,
     busy = false,
     canVisit,
     onSelect,
@@ -18,6 +19,8 @@
     canVisit?: (stepNumber: number) => boolean;
     onSelect?: (stepNumber: number) => void;
   } = $props();
+
+  const navLabel = $derived(label ?? i18n.m.nav.wizardSteps.defaultLabel);
 
   const items = $derived(
     steps.map((step, index) =>
@@ -37,8 +40,8 @@
   }
 </script>
 
-<nav class="wizard-stepper" aria-label={label}>
-  <ol class="wizard-stepper-list">
+<nav class="wizard-stepper" aria-label={navLabel}>
+  <ol class="wizard-stepper-list" class:many={items.length > 4}>
     {#each items as item (item.id)}
       {@const isCurrent = item.id === current}
       {@const isDone = item.id < current}
@@ -54,7 +57,12 @@
             type="button"
             class="secondary wizard-stepper-chip interactive"
             disabled={busy}
-            aria-label={`Step ${item.id}: ${item.title}${isDone ? " (completed)" : ""}`}
+            aria-label={i18n.t(
+              isDone
+                ? i18n.m.nav.wizardSteps.stepCompletedAria
+                : i18n.m.nav.wizardSteps.stepAria,
+              { id: item.id, title: item.title },
+            )}
             onclick={() => onSelect?.(item.id)}
           >
             <span class="wizard-stepper-num" aria-hidden="true">
@@ -89,9 +97,14 @@
 
   {#if currentItem}
     <p class="wizard-stepper-caption muted" aria-live="polite">
-      <span>Step {current} of {items.length}</span><span class="visually-hidden"
-        >: {currentItem.title}</span
-      >
+      <span>
+        {i18n.t(i18n.m.nav.wizardSteps.caption, {
+          current,
+          total: items.length,
+        })}
+      </span><span class="visually-hidden">
+        : {currentItem.title}
+      </span>
     </p>
   {/if}
 </nav>
@@ -105,11 +118,16 @@
 
   .wizard-stepper-list {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr));
     gap: 0.45rem;
     list-style: none;
     margin: 0;
     padding: 0;
+  }
+
+  /* Six steps in a form's column make two rows of three, rather than four and two. */
+  .wizard-stepper-list.many {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 10.5rem), 1fr));
   }
 
   .wizard-stepper-item {

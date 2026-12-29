@@ -7,6 +7,7 @@ import {
   nextPotSize,
   otherActions,
   quantityPresets,
+  undoEntryProblem,
   whenWords,
 } from "./tray";
 
@@ -104,11 +105,51 @@ describe("history", () => {
     );
   });
 
+  it("shows inspector instruction details on treatments and moves in tray history", () => {
+    const instruction = {
+      who: "Inspector Jones",
+      instructedOn: "2026-11-07",
+      note: "Spray under APHA notice",
+    };
+    const treated = describeHistory(
+      entry("Treated", null, {
+        product: "SB Plant Invigorator",
+        inspectorInstruction: instruction,
+      }),
+    );
+    expect(treated).toContain("Inspector Jones");
+    expect(treated).toContain("Spray under APHA notice");
+    expect(treated).toMatch(/7 Nov/);
+
+    const moved = describeHistory(
+      entry("Moved", null, {
+        inspectorInstruction: {
+          who: "Inspector Patel",
+          instructedOn: "2026-11-08",
+          note: "Move to isolation bay",
+        },
+      }),
+    );
+    expect(moved).toContain("Inspector Patel");
+    expect(moved).toContain("Move to isolation bay");
+  });
+
   it("describes plants arriving from potting on", () => {
     expect(describeHistory(entry("PottedOn", 12))).toBe(
       "Potted on here: 12 into 9cm",
     );
     expect(describeHistory(entry("PottedOn", -12))).toBe("Potted on: 12");
+  });
+
+  it("says which count to undo first, in this tray or the one the plants went into", () => {
+    const refused = { kind: "refused", problem: "CountedSince" } as const;
+    const here = undoEntryProblem(refused, entry("PottedOn", 12));
+    expect(here).toContain("Undo the count first");
+    expect(here).not.toContain("Open the tray");
+    expect(undoEntryProblem(refused, entry("Sown", 0))).toBe(here);
+    expect(undoEntryProblem(refused, entry("PottedOn", -12))).toContain(
+      "Open the tray they went into",
+    );
   });
 
   it("describes credit returns separately from sales", () => {

@@ -1,5 +1,6 @@
 import { api } from "../api/client";
 import type { Schemas } from "./types";
+import { i18n } from "./i18n";
 
 // Parts of Hortiplanner the owner can turn off under Settings, Features. Off means hidden everywhere; records are kept.
 export type Feature = Schemas["NurseryFeature"];
@@ -58,12 +59,21 @@ export function watchFeatures() {
   return () => document.removeEventListener("visibilitychange", visible);
 }
 
-/** Turns a part on or off for everyone. Only the owner can. */
-export async function setFeature(feature: Feature, on: boolean) {
-  const { response } = await api.PUT("/api/settings/features/{feature}", {
-    params: { path: { feature } },
-    body: { on },
-  });
+/**
+ * Turns a part on or off for everyone. Only the owner can. Gives the reason to show if it couldn't be, or "" once it
+ * has been.
+ */
+export async function setFeature(
+  feature: Feature,
+  on: boolean,
+): Promise<string> {
+  const { error, response } = await api.PUT(
+    "/api/settings/features/{feature}",
+    {
+      params: { path: { feature } },
+      body: { on },
+    },
+  );
 
   // Shown straight away, then what the server now holds, including any switch someone else turned meanwhile.
   if (response.ok) {
@@ -75,93 +85,168 @@ export async function setFeature(feature: Feature, on: boolean) {
   }
 
   await loadFeatures();
-  return response.ok;
+
+  if (response.ok) {
+    return "";
+  }
+
+  return error?.problem === "PlantHealthHold"
+    ? i18n.m.settings.features.passportsHeldByPlantHealthHold
+    : i18n.m.settings.features.thatCouldntBeChangedPleaseTry;
 }
 
-/**
- * What each switch is called and what turning it off hides, in the order shown under Settings, Features. "hides"
- * finishes "Turning it off hides …" and "Turning it on brings back …"; "note" is a sentence of its own, if any.
- */
+/** What each switch is called and what it's for. "whileOff" is something to know only while it's off. */
 export type FeatureInfo = {
   feature: Feature;
-  label: string;
-  hides: string;
-  note?: string;
+  readonly label: string;
+  readonly about: string;
+  readonly whileOff?: string;
 };
 
-export const featureInfo: FeatureInfo[] = [
+/** The switches under Settings, Features, in the order shown. */
+export const featureGroups: {
+  readonly heading: string;
+  features: FeatureInfo[];
+}[] = [
   {
-    feature: "Climate",
-    label: "Sensors and climate",
-    hides: "Climate under Places and Sensors under Settings",
-    note: "While it's off, readings that sensors send in are turned away.",
+    get heading() {
+      return i18n.m.settings.features.growing;
+    },
+    features: [
+      {
+        feature: "MotherPlants",
+        get label() {
+          return i18n.m.settings.features.motherPlants;
+        },
+        get about() {
+          return i18n.m.settings.features.motherPlantsAbout;
+        },
+      },
+      {
+        feature: "Jobs",
+        get label() {
+          return i18n.m.settings.features.jobs;
+        },
+        get about() {
+          return i18n.m.settings.features.jobsAbout;
+        },
+      },
+      {
+        feature: "BatchPhotos",
+        get label() {
+          return i18n.m.settings.features.batchPhotos;
+        },
+        get about() {
+          return i18n.m.settings.features.batchPhotosAbout;
+        },
+      },
+      {
+        feature: "Passports",
+        get label() {
+          return i18n.m.settings.features.plantPassports;
+        },
+        get about() {
+          return i18n.m.settings.features.plantPassportsAbout;
+        },
+        get whileOff() {
+          return i18n.m.settings.features.plantPassportsWhileOff;
+        },
+      },
+    ],
   },
   {
-    feature: "PlacesMap",
-    label: "Places map",
-    hides:
-      "the map step when adding a place, the map on each place's page and Map under Settings with its satellite pictures",
+    get heading() {
+      return i18n.m.settings.features.buyingAndSelling;
+    },
+    features: [
+      {
+        feature: "TraySales",
+        get label() {
+          return i18n.m.settings.features.salesFromTrays;
+        },
+        get about() {
+          return i18n.m.settings.features.salesFromTraysAbout;
+        },
+      },
+      {
+        feature: "Invoices",
+        get label() {
+          return i18n.m.settings.features.tradeInvoices;
+        },
+        get about() {
+          return i18n.m.settings.features.tradeInvoicesAbout;
+        },
+      },
+      {
+        feature: "Purchases",
+        get label() {
+          return i18n.m.settings.features.supplierInvoices;
+        },
+        get about() {
+          return i18n.m.settings.features.supplierInvoicesAbout;
+        },
+      },
+      {
+        feature: "Costs",
+        get label() {
+          return i18n.m.settings.features.costs;
+        },
+        get about() {
+          return i18n.m.settings.features.costsAbout;
+        },
+      },
+    ],
   },
   {
-    feature: "Passports",
-    label: "Plant passports",
-    hides:
-      "passports on trays, issuing them, received passports, Plant passports in the sidebar, the plant health check and consignments under + New, and the authorisation renewal reminder",
-  },
-  {
-    feature: "MotherPlants",
-    label: "Mother plants",
-    hides:
-      "Mother plants under Plants and choosing a mother for cuttings in New batch",
-    note: "Mothers already recorded still show on their batches.",
-  },
-  {
-    feature: "Jobs",
-    label: "Jobs",
-    hides:
-      "the jobs due on Record work, the list of all the jobs and the late jobs reminder",
-  },
-  {
-    feature: "Invoices",
-    label: "Trade invoices",
-    hides:
-      "Invoices under Selling, the overdue invoices reminder and invoiced plants in Consignments",
-  },
-  {
-    feature: "Purchases",
-    label: "Purchases",
-    hides: "Purchases under Buying and what's owed to suppliers",
-  },
-  {
-    feature: "BatchPhotos",
-    label: "Batch photos",
-    hides:
-      "the strip of photos on trays, in Edit batch and on the trace report",
-  },
-  {
-    feature: "Assistant",
-    label: "Ask Hortiplanner (AI)",
-    hides: "Ask Hortiplanner everywhere and AI assistant under Settings",
-    note: "It also needs an OpenRouter key there before anyone can ask.",
-  },
-  {
-    feature: "Costs",
-    label: "Costs",
-    hides:
-      "Costs and takings on each tray, the question about what a batch's seed or plants cost on a tray and in New batch, Costs to fill in, what the plants cost and made under Figures, the cost of potting under Pot sizes, and the reminder about batches with no cost",
-    note: "While it's off, a cost already waiting on a phone is still saved when it's sent.",
-  },
-  {
-    feature: "TraySales",
-    label: "Sales from trays",
-    hides: "Sold on a tray",
-    note: "Sales already recorded still show in each tray's history and on the trace report, and a sale waiting on a phone is still saved when it's sent.",
-  },
-  {
-    feature: "BenchStations",
-    label: "Bench stations",
-    hides:
-      "Bench stations under Settings and the bench PINs in My account and Staff",
-    note: "While it's off, a device already made a bench station shows the ordinary sign-in instead.",
+    get heading() {
+      return i18n.m.settings.features.placesAndTools;
+    },
+    features: [
+      {
+        feature: "PlacesMap",
+        get label() {
+          return i18n.m.settings.features.placesMap;
+        },
+        get about() {
+          return i18n.m.settings.features.placesMapAbout;
+        },
+      },
+      {
+        feature: "Climate",
+        get label() {
+          return i18n.m.settings.features.sensorsAndClimate;
+        },
+        get about() {
+          return i18n.m.settings.features.sensorsAndClimateAbout;
+        },
+        get whileOff() {
+          return i18n.m.settings.features.sensorsAndClimateWhileOff;
+        },
+      },
+      {
+        feature: "BenchStations",
+        get label() {
+          return i18n.m.settings.features.sharedDevices;
+        },
+        get about() {
+          return i18n.m.settings.features.sharedDevicesAbout;
+        },
+        get whileOff() {
+          return i18n.m.settings.features.sharedDevicesWhileOff;
+        },
+      },
+      {
+        feature: "Assistant",
+        get label() {
+          return i18n.m.settings.features.askHortiplannerAi;
+        },
+        get about() {
+          return i18n.m.settings.features.askHortiplannerAiAbout;
+        },
+        get whileOff() {
+          return i18n.m.settings.features.askHortiplannerAiWhileOff;
+        },
+      },
+    ],
   },
 ];

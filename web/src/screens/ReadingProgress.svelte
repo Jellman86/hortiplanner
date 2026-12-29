@@ -1,6 +1,7 @@
 <script lang="ts">
   import LoaderCircle from "@lucide/svelte/icons/loader-circle";
   import CircleX from "@lucide/svelte/icons/circle-x";
+  import { i18n } from "../lib/i18n";
   import {
     barPercent,
     stageSentence,
@@ -37,16 +38,16 @@
 
 <div class="reading-progress">
   <div class="reading-line">
-    <span class="reading-spinner" aria-hidden="true"
-      ><LoaderCircle size={20} /></span
-    >
+    <span class="reading-spinner" aria-hidden="true">
+      <LoaderCircle size={20} />
+    </span>
     <p>{sentence}</p>
   </div>
   <div
     class="reading-bar"
     class:unknown={value === null}
     role="progressbar"
-    aria-label="Reading the invoice"
+    aria-label={i18n.m.nav.readingProgress.progressAria}
     aria-valuemin={0}
     aria-valuemax={100}
     aria-valuenow={value ?? undefined}
@@ -54,9 +55,10 @@
   >
     <span style:width={value === null ? undefined : `${value}%`}></span>
   </div>
-  <button type="button" class="secondary" onclick={onCancel}
-    ><CircleX size={16} aria-hidden="true" />Stop reading the invoice</button
-  >
+  <button type="button" class="secondary" onclick={onCancel}>
+    <CircleX size={16} aria-hidden="true" />{i18n.m.nav.readingProgress
+      .stopButton}
+  </button>
 </div>
 
 <style>

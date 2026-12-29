@@ -1,7 +1,7 @@
 export type SeedPassportRequirement =
   "Required" | "NeedsReview" | "NotRequired";
 
-const REGULATED_GENERA = ["capsicum", "castanea", "helianthus"] as const;
+const REGULATED_GENERA = ["capsicum", "castanea"] as const;
 
 const REGULATED_SPECIES = [
   "allium cepa",
@@ -29,6 +29,7 @@ const PARTIALLY_REGULATED_GENERA = [
   "allium",
   "brassica",
   "glycine",
+  "helianthus",
   "linum",
   "medicago",
   "phaseolus",

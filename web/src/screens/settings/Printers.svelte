@@ -1,317 +1,520 @@
 <script lang="ts">
   import ArrowRight from "@lucide/svelte/icons/arrow-right";
-  import { isOn } from "../../lib/features.svelte";
-  import { onMount } from "svelte";
+  import Pencil from "@lucide/svelte/icons/pencil";
+  import PrinterIcon from "@lucide/svelte/icons/printer";
+  import SlidersHorizontal from "@lucide/svelte/icons/sliders-horizontal";
+  import { onMount, tick } from "svelte";
   import { api } from "../../api/client";
+  import { expectLoaded } from "../../lib/loadState";
+  import { createLoader } from "../../lib/loader.svelte";
+  import LoadError from "../LoadError.svelte";
+  import PageHeader from "../PageHeader.svelte";
+  import Loading from "../work/Loading.svelte";
   import {
+    describePrints,
+    forgetLabelStocks,
     forgetPrinters,
-    languages,
-    printableKinds,
-    printProblems,
+    kindsInUse,
     type LabelKind,
+    type LabelStockDetails,
     type PrinterDetails,
   } from "../../lib/printing";
-  import { attempt, type Schemas } from "../../lib/types";
+  import { attempt } from "../../lib/types";
+  import {
+    onStepChange,
+    pushSteps,
+    replaceSteps,
+    stepOf,
+  } from "../../lib/steps";
+  import PrinterWizard from "./PrinterWizard.svelte";
+  import { i18n } from "../../lib/i18n";
 
-  // Network label printers that Hortiplanner sends labels straight to. A PDF through the print window always works too.
-  let { onBack, onLabels }: { onBack: () => void; onLabels: () => void } =
-    $props();
+  let {
+    onBack,
+    onLabels,
+    onLabelRolls,
+    onAdjust,
+  }: {
+    onBack: () => void;
+    onLabels: () => void;
+    onLabelRolls: () => void;
+    onAdjust: (printerId: string) => void;
+  } = $props();
 
-  type Form = Schemas["PrinterRequest"];
+  const loader = createLoader(
+    i18n.m.settings.printers.printersCouldntBeLoadedJustNow,
+  );
+  let list = $state<PrinterDetails[]>([]);
+  let stocks = $state<LabelStockDetails[]>([]);
+  let problem = $state("");
+  /** The printer being edited, "new" while one is set up, or null with the wizard closed. */
+  let wizard = $state<PrinterDetails | "new" | null>(null);
+  let addButton = $state<HTMLButtonElement | null>(null);
+  let wizardKey = $state(0);
+  let wizardSessionSeq = 0;
+  let activeWizardSession = 0;
+  let saved = $state<{ id: string; message: string; isNew: boolean } | null>(
+    null,
+  );
+  let routing = $state<{
+    kind: LabelKind;
+    ok: boolean;
+    message: string;
+  } | null>(null);
 
-  const empty = (): Form => ({
-    name: "",
-    address: "",
-    port: 9100,
-    language: "Zpl",
-    dotsPerInch: 300,
-    labels: ["PlantLabel", "ContainerLabel"],
+  const kinds = $derived(kindsInUse());
+
+  async function load(reset = false) {
+    await loader.run(
+      async () => {
+        const [printerRows, stockRows] = await Promise.all([
+          api.GET("/api/printers"),
+          api.GET("/api/label-stocks"),
+        ]);
+        list = expectLoaded(
+          printerRows,
+          i18n.m.settings.printers.printersCouldntBeLoadedJustNow,
+        );
+        stocks = expectLoaded(
+          stockRows,
+          i18n.m.settings.printers.printersCouldntBeLoadedJustNow,
+        );
+        // Print buttons elsewhere ask again, now this may have changed.
+        forgetPrinters();
+        forgetLabelStocks();
+      },
+      { reset },
+    );
+  }
+
+  onMount(() => {
+    void load();
+    return onStepChange(() => {
+      const session = stepOf<number>("printerWizardSession");
+      if (session != null) {
+        if (activeWizardSession === 0 || session !== activeWizardSession) {
+          history.back();
+        }
+      } else if (wizard !== null) {
+        wizard = null;
+        activeWizardSession = 0;
+      }
+    });
   });
 
-  let list = $state<PrinterDetails[]>([]);
-  let form = $state<Form>(empty());
-  let editingId = $state<string | null>(null);
-  let problem = $state("");
-  let saved = $state("");
-  let busyId = $state<string | null>(null);
-  let results = $state<Record<string, { ok: boolean; message: string }>>({});
-
-  const setProblem = (message: string) => (problem = message);
-
-  async function load() {
-    list = (await api.GET("/api/printers")).data ?? [];
-    forgetPrinters();
+  function openWizard(which: PrinterDetails | "new") {
+    activeWizardSession = ++wizardSessionSeq;
+    wizard = which;
+    wizardKey += 1;
+    saved = null;
+    routing = null;
+    pushSteps({
+      printerWizardSession: activeWizardSession,
+      printerStep: 0,
+      printerTrail: [0],
+    });
   }
 
-  onMount(() => void attempt(load, setProblem));
-
-  function toggle(kind: LabelKind, on: boolean) {
-    form.labels = on
-      ? [...form.labels, kind]
-      : form.labels.filter((item) => item !== kind);
-  }
-
-  function edit(printer: PrinterDetails) {
-    editingId = printer.id;
-    form = {
-      name: printer.name,
-      address: printer.address,
-      port: printer.port,
-      language: printer.language,
-      dotsPerInch: printer.dotsPerInch,
-      labels: [...printer.labels],
-    };
-    saved = "";
-    problem = "";
-  }
-
-  function stopEditing() {
-    editingId = null;
-    form = empty();
-  }
-
-  const save = (event: SubmitEvent) => {
-    event.preventDefault();
-
-    return attempt(async () => {
-      const body = { ...$state.snapshot(form), port: Number(form.port) };
-      const { response } = editingId
-        ? await api.PUT("/api/printers/{id}", {
-            params: { path: { id: editingId } },
-            body,
-          })
-        : await api.POST("/api/printers", { body });
-
-      if (response.ok) {
-        saved = `${form.name.trim()} saved.`;
-        problem = "";
-        stopEditing();
-        await load();
-      } else {
-        saved = "";
-        problem =
-          response.status === 409
-            ? "There's already a printer with that name."
-            : "Please check the address. It should be an IP address such as 192.168.1.50, or the printer's network name, without http://.";
-      }
-    }, setProblem);
-  };
-
-  const testPrint = (printer: PrinterDetails) =>
-    attempt(async () => {
-      busyId = printer.id;
-
-      try {
-        const { response, error } = await api.POST("/api/printers/{id}/test", {
-          params: { path: { id: printer.id } },
-        });
-        results[printer.id] = response.ok
-          ? {
-              ok: true,
-              message:
-                "A test label has been sent. If it prints off centre or across two labels, check the size under Labels matches the roll.",
-            }
-          : {
-              ok: false,
-              message:
-                printProblems[
-                  (error as { problem?: string } | undefined)?.problem ?? ""
-                ] ?? "That didn't print.",
-            };
-      } finally {
-        busyId = null;
-      }
-    }, setProblem);
-
-  const remove = (printer: PrinterDetails) => {
-    if (
-      !confirm(
-        `Remove ${printer.name}? Its labels will print as PDFs until another printer takes them.`,
-      )
-    ) {
-      return;
-    }
-
-    return attempt(async () => {
-      await api.DELETE("/api/printers/{id}", {
-        params: { path: { id: printer.id } },
+  function closeWizard() {
+    const hadSession = stepOf<number>("printerWizardSession") != null;
+    const wasNew = wizard === "new";
+    wizard = null;
+    activeWizardSession = 0;
+    if (hadSession) {
+      replaceSteps({
+        printerWizardSession: null,
+        printerStep: null,
+        printerTrail: null,
       });
+    }
+    if (wasNew) {
+      void tick().then(() => {
+        if (addButton?.isConnected && !addButton.hasAttribute("aria-hidden")) {
+          addButton.focus();
+        }
+      });
+    }
+  }
 
-      if (editingId === printer.id) {
-        stopEditing();
-      }
+  async function wizardSaved(message: string, id?: string) {
+    const isNew = wizard === "new";
+    closeWizard();
+    await attempt(load, (said) => (problem = said));
+    saved = id ? { id, message, isNew } : null;
+  }
 
-      await load();
-    }, setProblem);
-  };
+  const printsOn = (kind: LabelKind) =>
+    list.filter((printer) => printer.labels.includes(kind));
 
-  const prints = (printer: PrinterDetails) =>
-    printableKinds
-      .filter((item) => printer.labels.includes(item.kind))
-      .map((item) => item.label.toLowerCase())
-      .join(", ") || "nothing yet";
+  // Ticks are sent one after another, each as the printer's whole list, so quick ones never overtake each other.
+  let sending: Promise<void> = Promise.resolve();
+
+  function tickKind(
+    printer: PrinterDetails,
+    item: { kind: LabelKind; label: string },
+    on: boolean,
+  ) {
+    const before = [...printer.labels];
+    printer.labels = on
+      ? [...new Set([...printer.labels, item.kind])]
+      : printer.labels.filter((kind) => kind !== item.kind);
+    const labels = [...printer.labels];
+
+    sending = sending.then(() =>
+      attempt(
+        async () => {
+          const { response } = await api.PATCH("/api/printers/{id}/labels", {
+            params: { path: { id: printer.id } },
+            body: { labels },
+          });
+          if (response.ok) {
+            forgetPrinters();
+            routing = {
+              kind: item.kind,
+              ok: true,
+              message: on
+                ? i18n.t(i18n.m.settings.printers.savedTheseNowPrintOn, {
+                    name: printer.name,
+                  })
+                : i18n.t(i18n.m.settings.printers.savedTheseNoLongerPrintOn, {
+                    name: printer.name,
+                  }),
+            };
+          } else {
+            await load();
+            routing = {
+              kind: item.kind,
+              ok: false,
+              message: i18n.m.settings.printers.thatChangeCouldntBeSavedPlease,
+            };
+          }
+        },
+        (message) => {
+          if (message) {
+            printer.labels = before;
+            routing = { kind: item.kind, ok: false, message };
+          }
+        },
+      ),
+    );
+  }
 </script>
 
-<main>
-  <h1>Printers</h1>
-  <p class="muted">
-    These are the label printers on the nursery's network. Hortiplanner sends
-    labels straight to them, and every label can still be printed as a PDF
-    through the print window. What each label looks like, and its size, is set
-    under Labels.
-  </p>
-  <button class="link-button" onclick={onLabels}
-    ><ArrowRight size={16} aria-hidden="true" />Go to Labels</button
-  >
-  {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
-  {#if saved}<p class="card done" role="status">{saved}</p>{/if}
-
-  <div class="split">
-    <section class="stack">
-      <form class="form-card stack" onsubmit={save}>
-        <h2 class="form-heading">
-          {editingId ? `Change ${form.name || "printer"}` : "Add a printer"}
-        </h2>
-        <label
-          >Name <input
-            bind:value={form.name}
-            required
-            placeholder="Potting shed"
-          /></label
-        >
-        <div class="field-grid">
-          <label
-            >IP address or network name <input
-              bind:value={form.address}
-              required
-              autocomplete="off"
-              autocapitalize="none"
-              inputmode="url"
-              placeholder="192.168.1.50"
-            /></label
-          >
-          <label
-            >Port <input
-              bind:value={form.port}
-              type="number"
-              min="1"
-              max="65535"
-              inputmode="numeric"
-              required
-            /></label
-          >
-        </div>
-        <label
-          >Printer language <select bind:value={form.language}>
-            {#each languages as item (item.language)}
-              <option value={item.language}>{item.label}</option>
-            {/each}
-          </select></label
-        >
-        <label
-          >Print head <select bind:value={form.dotsPerInch}>
-            <option value={203}>203 dots an inch</option>
-            <option value={300}>300 dots an inch</option>
-            <option value={600}>600 dots an inch</option>
-          </select></label
-        >
-        <fieldset class="stack tight">
-          <legend class="field-label">Prints</legend>
-          <div class="tick-row">
-            {#each printableKinds.filter((item) => item.kind !== "PlantPassport" || isOn("Passports")) as item (item.kind)}
-              <label class="tick">
-                <input
-                  type="checkbox"
-                  checked={form.labels.includes(item.kind)}
-                  onchange={(event) =>
-                    toggle(item.kind, event.currentTarget.checked)}
-                />
-                {item.label}
-              </label>
-            {/each}
-          </div>
-        </fieldset>
-        <div class="row">
-          <button type="submit"
-            >{editingId ? "Save" : "Add this printer"}</button
-          >
-          {#if editingId}
-            <button type="button" class="secondary" onclick={stopEditing}
-              >Cancel</button
-            >
-          {/if}
-        </div>
-      </form>
-
-      <details class="form-card printing-tips">
-        <summary>Setting a printer up</summary>
-        <ol>
-          <li>
-            <strong>Give it a fixed address.</strong> In the router, reserve an IP
-            address for the printer so it doesn't change. Most printers print their
-            address on a settings label when you hold the feed button.
-          </li>
-          <li>
-            <strong>Check its language.</strong> Zebra printers use ZPL. TSC printers,
-            and many others such as Xprinter, iDPRT and Munbyn, use TSPL. The manual
-            or the settings label says which; many printers understand both.
-          </li>
-          <li>
-            <strong>Leave the port at 9100</strong> unless the manual specifies 9101,
-            9102, 515 or 631.
-          </li>
-          <li>
-            <strong>Match the head.</strong> The settings label or the model name
-            says 203 or 300 dots an inch. A wrong choice prints labels too big or
-            too small.
-          </li>
-          <li>
-            <strong>Press Test print.</strong> Hortiplanner's server must be able
-            to reach the printer, so it needs to be on the same network, or connected
-            to it.
-          </li>
-        </ol>
-      </details>
-    </section>
-
-    <section class="stack">
-      {#each list as printer (printer.id)}
-        <div class="card stack">
-          <strong>{printer.name}</strong>
-          <span class="muted"
-            >{printer.address}:{printer.port} · {printer.language.toUpperCase()}
-            · {printer.dotsPerInch} dpi</span
-          >
-          <span>It prints {prints(printer)}.</span>
-          <div class="row">
-            <button
-              disabled={busyId === printer.id}
-              onclick={() => testPrint(printer)}>Test print</button
-            >
-            <button class="secondary" onclick={() => edit(printer)}
-              >Change</button
-            >
-            <button class="secondary" onclick={() => remove(printer)}
-              >Remove</button
-            >
-          </div>
-          {#if results[printer.id]}
-            <p
-              class={results[printer.id].ok ? "muted" : "problem"}
-              role="status"
-            >
-              {results[printer.id].message}
-            </p>
-          {/if}
-        </div>
-      {:else}
-        <p class="note-empty muted">
-          There are no printers yet. Until one is added, labels open as PDFs to
-          print through the print window.
-        </p>
-      {/each}
-    </section>
+<main class="stack page-wide">
+  <PageHeader
+    title={i18n.m.settings.printers.printers}
+    subtitle={i18n.m.settings.printers.labelsCanGoStraightToA}
+    actionLabel={!loader.failed ? i18n.m.settings.printers.setUpAPrinter : ""}
+    actionDisabled={!loader.loaded}
+    actionHidden={wizard !== null}
+    bind:actionEl={addButton}
+    onAction={() => openWizard("new")}
+  />
+  <div class="row page-links">
+    <button type="button" class="link-button" onclick={onLabelRolls}>
+      <ArrowRight size={16} aria-hidden="true" />
+      {i18n.m.settings.printerAdjust.goToLabelRolls}
+    </button>
+    <button type="button" class="link-button" onclick={onLabels}>
+      <ArrowRight size={16} aria-hidden="true" />
+      {i18n.m.settings.printers.goToLabels}
+    </button>
   </div>
 
-  <button class="back mobile-only" onclick={onBack}>Back</button>
+  {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
+
+  {#if wizard}
+    {#key wizardKey}
+      <PrinterWizard
+        {stocks}
+        editing={wizard === "new" ? null : wizard}
+        onSaved={wizardSaved}
+        onCancel={closeWizard}
+      />
+    {/key}
+  {/if}
+
+  {#if loader.loading}
+    <Loading text={i18n.m.settings.printers.loadingPrinters} />
+  {:else if loader.failed}
+    <LoadError message={loader.problem} onRetry={() => void load(true)} />
+  {:else if list.length > 0}
+    {#if loader.reloadFailed}
+      <LoadError message={loader.problem} onRetry={() => void load()} />
+    {/if}
+    <ul class="printer-list" aria-label={i18n.m.settings.printers.yourPrinters}>
+      {#each list as printer (printer.id)}
+        <li class="card">
+          <div class="printer-row">
+            <PrinterIcon size={24} aria-hidden="true" />
+            <div class="printer-who">
+              <h2>{printer.name}</h2>
+              <span class="muted">
+                {i18n.t(i18n.m.settings.printers.port, {
+                  address: printer.address,
+                  port: printer.port,
+                })}
+              </span>
+            </div>
+            <div class="printer-what">
+              <span>
+                {#if printer.loadedStock}
+                  {#each i18n.parts( i18n.m.settings.printers.loadedWith, { name: printer.loadedStock.name } ) as part, index (index)}{#if part.key === "name"}<strong>
+                        {part.text}
+                      </strong>{:else}{part.text}{/if}{/each}
+                {:else}
+                  {i18n.m.settings.printers.noRollIsChosenForThis}
+                {/if}
+              </span>
+              <span class="muted">{describePrints(printer, kinds)}</span>
+            </div>
+            <div class="printer-actions">
+              <button
+                type="button"
+                class="secondary"
+                aria-label={i18n.t(
+                  i18n.m.settings.printerAdjust.adjustAndTest,
+                  {
+                    name: printer.name,
+                  },
+                )}
+                onclick={() => onAdjust(printer.id)}
+              >
+                <SlidersHorizontal size={16} aria-hidden="true" />
+                {i18n.m.settings.printers.adjustAndTest2}
+              </button>
+              <button
+                type="button"
+                class="secondary"
+                aria-label={i18n.t(i18n.m.settings.printers.edit, {
+                  name: printer.name,
+                })}
+                onclick={() => openWizard(printer)}
+              >
+                <Pencil size={16} aria-hidden="true" />
+                {i18n.m.common.edit}
+              </button>
+            </div>
+          </div>
+          {#if saved?.id === printer.id}
+            <p class="card done" role="status">
+              <span>
+                {saved.isNew
+                  ? i18n.t(i18n.m.settings.printers.nextChooseAdjustAndTestTo, {
+                      message: saved.message,
+                    })
+                  : `${saved.message}`}
+              </span>
+            </p>
+          {/if}
+        </li>
+      {/each}
+    </ul>
+
+    <section class="stack routing" aria-labelledby="routing-title">
+      <div>
+        <h2 id="routing-title">
+          {i18n.m.settings.printers.whichPrinterPrintsEachLabel}
+        </h2>
+        <p class="muted">
+          {i18n.m.settings.printers.tickMoreThanOnePrinterTo}
+        </p>
+      </div>
+      <div class="table-wrap">
+        <table class="data-table" aria-labelledby="routing-title">
+          <thead>
+            <tr>
+              <th scope="col">{i18n.m.settings.printers.label}</th>
+              {#each list as printer (printer.id)}
+                <th scope="col" class="pick">{printer.name}</th>
+              {/each}
+            </tr>
+          </thead>
+          <tbody>
+            {#each kinds as item (item.kind)}
+              <tr>
+                <th scope="row">
+                  {item.label}
+                  {#if printsOn(item.kind).length === 0}
+                    <span class="muted">
+                      {i18n.m.settings.printers.opensAsAPdf}
+                    </span>
+                  {/if}
+                  {#if routing?.kind === item.kind}
+                    <span
+                      class={routing.ok ? "routed" : "routed not-saved"}
+                      role={routing.ok ? "status" : "alert"}
+                    >
+                      {routing.message}
+                    </span>
+                  {/if}
+                </th>
+                {#each list as printer (printer.id)}
+                  <td class="pick">
+                    <label class="pick-box">
+                      <input
+                        type="checkbox"
+                        aria-label={i18n.t(i18n.m.settings.printers.printOn, {
+                          item: i18n.inSentence(item.label),
+                          name: printer.name,
+                        })}
+                        checked={printer.labels.includes(item.kind)}
+                        onchange={(event) =>
+                          tickKind(printer, item, event.currentTarget.checked)}
+                      />
+                    </label>
+                  </td>
+                {/each}
+              </tr>
+            {/each}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  {:else if loader.loaded && !wizard}
+    <p class="note-empty muted">
+      {i18n.m.settings.printers.youHaventSetUpALabel}
+    </p>
+  {/if}
+
+  <button class="back mobile-only" onclick={onBack}>
+    {i18n.m.common.back}
+  </button>
 </main>
+
+<style>
+  .page-links {
+    flex-wrap: wrap;
+  }
+
+  .printer-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .printer-row {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0.6rem 0.85rem;
+    align-items: center;
+  }
+
+  .printer-row h2 {
+    margin: 0;
+    font-size: 1.1rem;
+  }
+
+  .printer-who,
+  .printer-what {
+    display: flex;
+    flex-direction: column;
+    gap: 0.1rem;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .printer-what,
+  .printer-actions {
+    grid-column: 1 / -1;
+  }
+
+  .printer-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  .routing {
+    margin-top: 1rem;
+  }
+
+  .routing h2 {
+    margin: 0 0 0.25rem;
+    font-size: 1.2rem;
+  }
+
+  .routing p {
+    margin: 0;
+  }
+
+  .routing tbody th {
+    position: static;
+    background: none;
+    color: var(--text);
+    font-size: 1rem;
+    font-weight: 600;
+    letter-spacing: 0;
+    text-transform: none;
+    white-space: normal;
+  }
+
+  .routing tbody tr:last-child th {
+    border-bottom: 0;
+  }
+
+  .routing thead .pick {
+    white-space: normal;
+  }
+
+  .routing td.pick {
+    padding-block: 0.25rem;
+  }
+
+  .routing tbody th span {
+    display: block;
+    font-size: 0.85rem;
+    font-weight: 400;
+  }
+
+  .routed {
+    color: var(--growing-tag-text);
+  }
+
+  .not-saved {
+    color: var(--problem);
+  }
+
+  .routing .pick {
+    min-width: 7rem;
+    text-align: center;
+  }
+
+  /* The whole cell is the target, so a thumb doesn't need to find the box. */
+  .pick-box {
+    display: grid;
+    place-items: center;
+    min-height: 2.5rem;
+    margin: 0;
+    cursor: pointer;
+  }
+
+  .pick-box input {
+    width: 1.35rem;
+    height: 1.35rem;
+    min-height: 0;
+    accent-color: var(--accent);
+    cursor: pointer;
+  }
+
+  @container page (min-width: 52rem) {
+    .printer-row {
+      grid-template-columns: auto minmax(0, 2fr) minmax(0, 3fr) auto;
+      gap: 1rem;
+    }
+
+    .printer-what,
+    .printer-actions {
+      grid-column: auto;
+    }
+
+    .routing .table-wrap {
+      width: fit-content;
+      min-width: min(100%, 40rem);
+      max-width: 100%;
+    }
+  }
+</style>

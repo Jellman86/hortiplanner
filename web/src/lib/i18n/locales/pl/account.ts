@@ -1,0 +1,116 @@
+export const account = {
+  heading: "Moje konto",
+  signedInAs: "Zalogowano jako {name}.",
+  loadFailed: "Nie udało się wczytać Twoich ustawień logowania.",
+  loadingSignInSettings: "Wczytywanie Twoich ustawień logowania…",
+  appearanceHeading: "Wygląd",
+  pictureHeading: "Twoje zdjęcie",
+  pictureHint:
+    "Widać je obok Twojego imienia przy logowaniu, na wspólnych urządzeniach i w zakładce Personel.",
+  changePicture: "Zmień zdjęcie",
+  choosePicture: "Wybierz zdjęcie",
+  removePicture: "Usuń zdjęcie",
+  pictureSaved: "Twoje zdjęcie zostało zapisane.",
+  pictureFailed: "Nie udało się zapisać tego pliku. Użyj zdjęcia.",
+  pictureRemoved: "Twoje zdjęcie zostało usunięte.",
+  pictureRemoveFailed:
+    "Nie udało się usunąć Twojego zdjęcia. Spróbuj ponownie.",
+  tuneHeading: "Melodia logowania",
+  playTuneLabel: "Odtwarzaj moją melodię po zalogowaniu",
+  tuneSaveFailed: "Nie udało się teraz tego zapisać. Spróbuj ponownie.",
+  tuneOwnerHint: "Możesz ją zmienić w zakładce Personel.",
+  tuneStaffHint: "Wybrał ją dla Ciebie właściciel.",
+  teamNote:
+    "To urządzenie jest zalogowane jako zespół szkółki. Aby korzystać z własnego konta, zaloguj się jako Ty.",
+  signingInHeading: "Logowanie",
+  nameOnlyHint:
+    "Logujesz się, klikając swoje imię. Hasło lub klucz dostępu pozwala logować się także na innych urządzeniach.",
+  currentPasswordLabel: "Obecne hasło",
+  enterCurrentPassword: "Wpisz swoje obecne hasło.",
+  newPasswordLabel: "Nowe hasło (co najmniej {min} znaków)",
+  changePasswordButton: "Zmień hasło",
+  setPasswordButton: "Ustaw hasło",
+  passwordSaved: "Twoje hasło zostało zapisane.",
+  tooManyWrongTries:
+    "Za dużo błędnych prób. Odczekaj 15 minut, zanim spróbujesz ponownie.",
+  currentPasswordWrong: "Obecne hasło jest nieprawidłowe.",
+  passwordSessionDenied: "W tej sesji nie można zmienić hasła.",
+  passwordTooShort: "Nowe hasło musi mieć co najmniej {min} znaków.",
+  passwordRejected:
+    "Nowe hasło nie zostało przyjęte. Wybierz inne, które ma co najmniej {min} znaków.",
+  passwordSaveFailed: "Nie udało się teraz zapisać hasła. Spróbuj ponownie.",
+  externalConnected: "Połączono z Twoim logowaniem {name}.",
+  externalConnect: "Połącz moje logowanie {name}",
+  addPasskeyToo: "Dodaj również klucz dostępu na tym urządzeniu",
+  addPasskey: "Dodaj klucz dostępu na tym urządzeniu",
+  passkeyStartFailed: "Nie udało się zacząć. Spróbuj ponownie.",
+  passkeySaved: "Klucz dostępu został zapisany na tym urządzeniu.",
+  passkeyFailed: "Nie udało się dokończyć. Spróbuj ponownie.",
+  newBenchPinLabel: "Nowy PIN do wspólnych urządzeń (4 do 6 cyfr)",
+  benchPinLabel: "PIN do wspólnych urządzeń (4 do 6 cyfr)",
+  savePinButton: "Zapisz PIN",
+  pinSaved: "Twój PIN został zapisany.",
+  pinInvalid: "PIN musi składać się z 4 do 6 cyfr.",
+  pinSaveFailed: "Nie udało się teraz zapisać kodu PIN. Spróbuj ponownie.",
+  otherDevicesHeading: "Inne urządzenia",
+  otherDevicesHint:
+    "Kończy Twoje logowanie na tym urządzeniu i na każdym innym telefonie lub komputerze, na którym Twoje konto jest otwarte. Praca czekająca na wysłanie z tego urządzenia zostaje zachowana do następnego zalogowania.",
+  signingOut: "Wylogowywanie…",
+  signOutEverywhereButton: "Wyloguj wszędzie",
+  signOutEverywhereConfirm:
+    "Wylogować się na tym urządzeniu i na wszystkich innych telefonach i komputerach?",
+  signOutEverywhereFailed:
+    "Nie udało się teraz wylogować innych urządzeń. Sprawdź połączenie i spróbuj ponownie.",
+  signOutEverywhereOffline:
+    "To urządzenie nie może połączyć się z Hortiplannerem. Nie udało się teraz wylogować innych urządzeń.",
+  about: {
+    heading: "O Hortiplanner",
+    loadFailed:
+      "Nie udało się wczytać informacji o wersji. Spróbuj ponownie za chwilę.",
+    intro:
+      "Prosta, otwartoźródłowa ewidencja dla małych szkółek roślin. Zeskanuj etykietę, kliknij, co się wydarzyło, i działaj dalej.",
+    version: "Wersja",
+    builtFrom: "Zbudowano z",
+    built: "Zbudowano",
+    runsOn: "Działa na",
+    rulesHeading: "Gdzie obowiązują zasady",
+    rulesBody:
+      "Hortiplanner jest przeznaczony dla małych szkółek roślin w Anglii i Walii (zasady zdrowia roślin APHA i Defra oraz brytyjskie zasady VAT i faktur).",
+    rulesNote:
+      "Nie obejmuje Szkocji (SASA), Irlandii Północnej (DAERA), eksportu roślin, bezpośredniego importu poza zapisaniem numeru świadectwa fitosanitarnego, zezwoleń na środki ochrony roślin, uprawnień do oprysków, przechowywania chemikaliów, odpadów, wody ani prawa pracy. Nic na ekranie nie jest poradą prawną.",
+    freeSoftwareHeading: "Wolne oprogramowanie",
+    freeSoftwareBody:
+      "Hortiplanner to wolne oprogramowanie. Możesz z niego korzystać, dzielić się nim i modyfikować je na licencji GNU Affero General Public License w wersji 3 lub nowszej. Jest dostarczane bez żadnej gwarancji.",
+    readLicence: "Przeczytaj licencję",
+    sourceNote:
+      "Każda osoba korzystająca z Hortiplanner ma prawo do jego kodu źródłowego, w tym wszystkich zmian wprowadzonych w tej kopii. Kod źródłowy dokładnie tej wersji znajdziesz tutaj.",
+    sourceCode: "Kod źródłowy",
+    reportProblem: "Zgłoś problem",
+    builtWithHeading: "Zbudowano dzięki",
+    builtWithIntro:
+      "Hortiplanner opiera się na otwartoźródłowej pracy innych twórców. Dziękujemy wszystkim zaangażowanym.",
+    creditDetail: "{use}, licencja {licence}",
+    credits: {
+      dotnet: "serwer",
+      postgres: "baza danych",
+      npgsql: "połączenie z bazą danych",
+      svelte: "ekrany aplikacji",
+      typst: "PDF-y etykiet i faktur",
+      qrcoder: "kody QR na etykietach i zaproszeniach",
+      jsqr: "skanowanie aparatem",
+      pdfpig: "odczytywanie faktur od dostawców",
+      leaflet: "mapa miejsc",
+      geoman: "rysowanie miejsc na mapie",
+      lucide: "ikony",
+      skiaSharp: "mniejsze kopie zdjęć do list i kart",
+      mailKit: "wysyłanie powiadomień i list kontrolnych e-mailem",
+      mimeKit: "tworzenie wiadomości e-mail",
+      marked: "formatowanie odpowiedzi funkcji Zapytaj Hortiplanner",
+      domPurify: "bezpieczeństwo sformatowanych odpowiedzi",
+      openapiFetch: "łączność z serwerem Hortiplanner",
+    },
+    rulesElsewhere:
+      "Jeśli Twoja szkółka jest gdzie indziej, właściciel może wyłączyć brytyjskie paszporty roślin w Ustawieniach, Funkcje. Reszta nadal działa, ale kwoty są w funtach i musisz przestrzegać przepisów swojego kraju.",
+    readNotices: "Przeczytaj informacje o licencjach innych firm",
+  },
+} as const;

@@ -2,7 +2,10 @@
 <html lang="en-GB">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
     <meta
       name="theme-color"
       content="#1c3122"
@@ -13,26 +16,58 @@
       content="#132218"
       media="(prefers-color-scheme: dark)"
     />
-    <link
-      rel="icon"
-      type="image/png"
-      sizes="192x192"
-      href="/icons/ledger.png"
-    />
-    <link rel="shortcut icon" type="image/png" href="/icons/ledger.png" />
+    <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48.png" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="manifest" href="/manifest.webmanifest" />
-    <link rel="apple-touch-icon" href="/icons/ledger.png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <title>Hortiplanner</title>
     <script>
-      // Before anything is drawn, so the page never flashes the wrong theme or icon. Light unless chosen otherwise.
+      // Before anything is drawn, so the page never flashes the wrong theme or language. Light unless chosen otherwise.
       let theme = "light";
-      let appIcon = "";
+      let savedLang = "";
+      let testLang = "";
       try {
         theme = localStorage.getItem("hortiplanner.theme") || "light";
-        appIcon = localStorage.getItem("hortiplanner.appIcon") || "";
+        savedLang = localStorage.getItem("hortiplanner.language") || "";
       } catch {
-        // Storage can be refused. Hortiplanner is then light with its default icon.
+        // Storage can be refused. Hortiplanner is then light, in the default language.
       }
+      try {
+        testLang = sessionStorage.getItem("hortiplanner.testLanguage") || "";
+      } catch {
+        // Session storage can be refused.
+      }
+      const allLangTags = {
+        en: "en-GB",
+        de: "de",
+        es: "es",
+        fr: "fr",
+        it: "it",
+        ja: "ja",
+        pl: "pl",
+        pt: "pt",
+        ru: "ru",
+        vi: "vi",
+        zh: "zh-Hans",
+      };
+      // Every language is offered. If one is taken out of OFFERED_LOCALE_CODES, take it out here too.
+      const offeredLangTags = allLangTags;
+      const baseOf = (code) =>
+        typeof code === "string"
+          ? code.trim().split(/[-_]/)[0].toLowerCase()
+          : "";
+      const chosenTest = baseOf(testLang);
+      let chosenLang =
+        chosenTest in allLangTags ? chosenTest : baseOf(savedLang);
+      if (!(chosenTest in allLangTags) && !(chosenLang in offeredLangTags)) {
+        const navList =
+          Array.isArray(navigator.languages) && navigator.languages.length > 0
+            ? navigator.languages
+            : [navigator.language];
+        chosenLang =
+          navList.map(baseOf).find((code) => code in offeredLangTags) || "en";
+      }
+      document.documentElement.lang = allLangTags[chosenLang] || "en-GB";
       if (theme === "light" || theme === "dark") {
         document.documentElement.dataset.theme = theme;
         // The browser's bar follows the chosen theme, not the device's.
@@ -40,26 +75,6 @@
           'meta[name="theme-color"]',
         )) {
           meta.content = theme === "dark" ? "#132218" : "#1c3122";
-        }
-      }
-      const validIcons = [
-        "ledger",
-        "hydrangea",
-        "potting",
-        "glasshouse",
-        "seed-packet",
-        "shield",
-        "tomato",
-        "sweet-pea",
-        "pepper",
-        "salvia",
-      ];
-      if (validIcons.includes(appIcon)) {
-        const iconHref = "/icons/" + appIcon + ".png";
-        for (const link of document.querySelectorAll(
-          'link[rel="icon"], link[rel="shortcut icon"], link[rel="apple-touch-icon"]',
-        )) {
-          link.setAttribute("href", iconHref);
         }
       }
     </script>

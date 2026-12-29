@@ -5,6 +5,7 @@
   let kept: {
     requestId: string;
     customerId: string;
+    suppliedOn: string;
     notes: string;
     lines: DraftLine[];
     standardRate: number;
@@ -15,47 +16,77 @@
 <script lang="ts">
   import HubNav from "../HubNav.svelte";
   import FileDown from "@lucide/svelte/icons/file-down";
+  import ChevronDown from "@lucide/svelte/icons/chevron-down";
   import Coins from "@lucide/svelte/icons/coins";
   import Ban from "@lucide/svelte/icons/ban";
   import ArrowRight from "@lucide/svelte/icons/arrow-right";
   import Plus from "@lucide/svelte/icons/plus";
   import Trash2 from "@lucide/svelte/icons/trash-2";
+  import TriangleAlert from "@lucide/svelte/icons/triangle-alert";
   import { crumbs } from "../../lib/crumbs.svelte";
   import { isoDay } from "../../lib/days";
-  import { onMount } from "svelte";
+  import { onMount, tick, untrack } from "svelte";
   import { api } from "../../api/client";
+  import { expectLoaded } from "../../lib/loadState";
+  import { createLoader } from "../../lib/loader.svelte";
+  import LoadError from "../LoadError.svelte";
+  import Loading from "../work/Loading.svelte";
   import { dayLabel, shortDayLabel } from "../../lib/dates";
   import {
     invoiceNumber,
     catalogueNet,
     changeRate,
     creditedSentence,
+    rateBreakdown,
     standing,
     totals,
     plantRate,
+    comesOffTrays,
+    lineToSend,
     vatChoices,
     missingFromInvoices,
     type InvoiceSummary,
   } from "../../lib/invoices";
+  import DayPicker from "../DayPicker.svelte";
   import { isBatchForSale } from "../../lib/batchPurpose";
+  import { isOn } from "../../lib/features.svelte";
   import { byContainer } from "../../lib/places";
   import type { Column } from "../../lib/table";
   import { attempt, type Schemas } from "../../lib/types";
-  import { money, plantName } from "../../lib/work";
+  import {
+    onStepChange,
+    pushSteps,
+    replaceSteps,
+    stepOf,
+  } from "../../lib/steps";
+  import { hasFullBotanicalName, money, plantName } from "../../lib/work";
   import DataTable from "../DataTable.svelte";
+  import FormFooter from "../FormFooter.svelte";
+  import ListToolbar from "../ListToolbar.svelte";
+  import PageHeader from "../PageHeader.svelte";
+  import ShowMore from "../ShowMore.svelte";
+  import { capitalFirst, formatList, i18n } from "../../lib/i18n";
 
   let {
     onBack,
     startNew = false,
+    initialUnpaidOnly = false,
     onNewCustomer,
     onOpenNurseryDetails,
+    onOpenPlant,
+    onMakePassport,
   }: {
     onBack: () => void;
     startNew?: boolean;
+    initialUnpaidOnly?: boolean;
     /** Opens Customers, ready to add one. */
     onNewCustomer?: () => void;
-    /** Opens Settings, Nursery details, where the VAT number is kept. */
+    /** Opens Settings, Nursery details, where the VAT number and APHA registration are kept. */
     onOpenNurseryDetails?: () => void;
+    /** Opens Plants on a plant missing its botanical name. */
+    onOpenPlant?: (plantId: string) => void;
+    /** Opens Consignments prefilled with this invoice's plants so the passport can be made straight away. */
+    onMakePassport?: (invoiceNumber: number) => void;
   } = $props();
 
   let invoices = $state<InvoiceSummary[]>([]);
@@ -64,17 +95,69 @@
   let potSizes = $state<Schemas["PotSizeResponse"][]>([]);
   let stock = $state<Schemas["ProductionRow"][]>([]);
   let vatRegistered = $state(false);
+  let hasRegistrationNumber = $state(false);
   // What an invoice must show that Nursery details doesn't have yet, in words.
   let missing = $state("");
   // The rates set under Settings, Nursery details, for a new line's choices.
   let standardRate = $state(20);
   let reducedRate = $state(5);
   let writing = $state(false);
-  // A new invoice waits for the nursery's VAT details, so its first line starts at the right rate.
-  let loaded = $state(false);
+  // A kept draft waits for nursery details and VAT rates to load before its lines are moved to current rates.
+  let pendingDraftRates = $state<{
+    standardRate: number;
+    reducedRate: number;
+  } | null>(null);
+  // A new invoice waits for the nursery's VAT details, customers and (when VAT registered) VAT rates.
+  let nurseryLoaded = $state(false);
+  let nurseryFailed = $state(false);
+  let customersLoaded = $state(false);
+  let customersFailed = $state(false);
+  let vatRatesLoaded = $state(false);
+  let vatRatesFailed = $state(false);
+  let plantsFailed = $state(false);
+  let potSizesFailed = $state(false);
+  let stockFailed = $state(false);
 
-  crumbs(() => (writing ? [{ label: "New invoice" }] : []));
+  const canWriteInvoice = $derived(
+    nurseryLoaded && customersLoaded && (!vatRegistered || vatRatesLoaded),
+  );
+
+  const writeBlockedMessage = $derived.by(() => {
+    const missingParts: string[] = [];
+    if (nurseryFailed) missingParts.push(i18n.m.buying.invoices.nurseryDetails);
+    if (customersFailed)
+      missingParts.push(i18n.m.buying.invoices.unloaded.customers);
+    if (vatRegistered && vatRatesFailed)
+      missingParts.push(i18n.m.buying.invoices.vatRates);
+    if (missingParts.length === 0) return "";
+    if (missingParts.length > 1 && i18n.locale === "en") {
+      missingParts.push(missingParts.pop()!.toLowerCase());
+    }
+    const list = formatList(missingParts, i18n.locale);
+    return capitalFirst(
+      i18n.t(i18n.m.buying.invoices.couldntBeLoadedJustNowSo, { list }),
+    );
+  });
+
+  const catalogueWarning = $derived.by(() => {
+    const failedParts: string[] = [];
+    if (plantsFailed) failedParts.push(i18n.m.buying.invoices.thePlantList);
+    if (potSizesFailed)
+      failedParts.push(i18n.m.buying.invoices.unloaded.potSizes);
+    if (stockFailed)
+      failedParts.push(i18n.m.buying.invoices.unloaded.trayStock);
+    if (failedParts.length === 0) return "";
+    const list = formatList(failedParts, i18n.locale);
+    return capitalFirst(
+      i18n.t(i18n.m.buying.invoices.couldntBeLoadedJustNowYou, { list }),
+    );
+  });
+
+  crumbs(() =>
+    writing ? [{ label: i18n.m.buying.invoices.newTradeInvoice }] : [],
+  );
   let customerId = $state("");
+  let suppliedOn = $state("");
   let notes = $state("");
   let lines = $state<DraftLine[]>([]);
   let problem = $state("");
@@ -83,20 +166,111 @@
     id: string;
     number: number;
     cancels?: number | string;
+    hasTrayPlants?: boolean;
   } | null>(null);
   let requestId: string = crypto.randomUUID();
   let busy = $state(false);
+  // What the invoice said when Issue invoice was pressed. Changing anything takes the question away, so nobody agrees
+  // to a different invoice.
+  let askedAbout = $state("");
+  const written = $derived(
+    JSON.stringify([customerId, suppliedOn, notes, lines]),
+  );
+  const asking = $derived(askedAbout === written);
+  let questionEl = $state<HTMLElement>();
+  let passportNoticeEl = $state<HTMLElement>();
+  let writingSessionSeq = 0;
+  let activeWritingSession = 0;
+
+  type InvoiceFilter = "all" | "unpaid" | "paid" | "credited";
+
+  const filterOptions: { value: InvoiceFilter; label: string }[] = [
+    {
+      value: "all",
+      get label() {
+        return i18n.m.buying.invoices.all;
+      },
+    },
+    {
+      value: "unpaid",
+      get label() {
+        return i18n.m.buying.invoices.notPaid;
+      },
+    },
+    {
+      value: "paid",
+      get label() {
+        return i18n.m.buying.invoices.paid;
+      },
+    },
+    {
+      value: "credited",
+      get label() {
+        return i18n.m.buying.invoices.credited;
+      },
+    },
+  ];
+
+  let search = $state("");
+  let statusFilter = $state<InvoiceFilter>(
+    untrack(() => (initialUnpaidOnly ? "unpaid" : "all")),
+  );
+
+  function invoiceBucket(
+    invoice: InvoiceSummary,
+  ): Exclude<InvoiceFilter, "all"> {
+    if (invoice.kind === "CreditNote" || invoice.credited) {
+      return "credited";
+    }
+    if (invoice.paidOn) {
+      return "paid";
+    }
+    return "unpaid";
+  }
+
+  const searchedInvoices = $derived.by(() => {
+    const query = search.trim().toLowerCase();
+    if (!query) return invoices;
+    const numberQuery = query.replace(/^#+/u, "");
+    return invoices.filter(
+      (invoice) =>
+        invoice.customerName.toLowerCase().includes(query) ||
+        (numberQuery !== "" &&
+          (invoiceNumber(invoice.number).toLowerCase().includes(numberQuery) ||
+            String(invoice.number).toLowerCase().includes(numberQuery))),
+    );
+  });
+
+  const filterCounts = $derived.by(() => {
+    const counts: Record<InvoiceFilter, number> = {
+      all: searchedInvoices.length,
+      unpaid: 0,
+      paid: 0,
+      credited: 0,
+    };
+    for (const invoice of searchedInvoices) {
+      counts[invoiceBucket(invoice)] += 1;
+    }
+    return counts;
+  });
+
+  const filteredInvoices = $derived(
+    statusFilter === "all"
+      ? searchedInvoices
+      : searchedInvoices.filter(
+          (invoice) => invoiceBucket(invoice) === statusFilter,
+        ),
+  );
 
   // Worked out when it's asked for, as this screen can be left open past midnight.
   const today = () => isoDay(new Date());
 
-  // The form can open before the customers have loaded; choose the first once they have.
-  $effect(() => {
-    if (writing && !customerId && customers.length > 0) {
-      customerId = customers[0].id;
-    }
-  });
   const sums = $derived(totals(lines));
+  const breakdown = $derived(rateBreakdown(lines));
+  const chosenCustomer = $derived(
+    customers.find((customer) => customer.id === customerId) ?? null,
+  );
+  const sellerBlocked = $derived(Boolean(missing));
   const setProblem = (message: string) => (problem = message);
 
   const standingOf = (invoice: InvoiceSummary) =>
@@ -108,54 +282,180 @@
 
   const columns: Column<InvoiceSummary>[] = [
     {
-      label: "No.",
+      get label() {
+        return i18n.m.buying.invoices.numberColumn;
+      },
       value: (row) => Number(row.number),
       text: (row) => invoiceNumber(row.number),
       numeric: true,
     },
     {
-      label: "Date",
+      get label() {
+        return i18n.m.buying.invoices.date;
+      },
       value: (row) => row.issuedOn,
       text: (row) => shortDayLabel(row.issuedOn),
       nowrap: true,
     },
-    { label: "Customer", value: (row) => row.customerName },
     {
-      label: "Total",
+      get label() {
+        return i18n.m.buying.invoices.customer;
+      },
+      value: (row) => row.customerName,
+    },
+    {
+      get label() {
+        return i18n.m.buying.invoices.total;
+      },
       value: (row) => Number(row.total),
       text: (row) => money(Number(row.total)),
       numeric: true,
     },
-    { label: "Standing", value: (row) => standingOf(row) },
+    {
+      get label() {
+        return i18n.m.buying.invoices.standing;
+      },
+      value: (row) => standingOf(row),
+    },
   ];
 
-  async function load() {
-    invoices = (await api.GET("/api/invoices")).data ?? [];
-    customers = (await api.GET("/api/customers")).data ?? [];
-    plants = (await api.GET("/api/plants")).data ?? [];
-    potSizes = (await api.GET("/api/pot-sizes")).data ?? [];
-    stock = (await api.GET("/api/production")).data ?? [];
-    const nursery = (await api.GET("/api/settings/nursery")).data;
-    vatRegistered = nursery?.vatRegistered ?? false;
-    missing = nursery ? missingFromInvoices(nursery, vatRegistered) : "";
+  const loader = createLoader(
+    i18n.m.buying.invoices.invoicesCouldntBeLoadedJustNow,
+  );
 
-    if (vatRegistered) {
-      const rates = (await api.GET("/api/settings/vat-rates")).data;
-      standardRate = Number(rates?.standard ?? 20);
-      reducedRate = Number(rates?.reduced ?? 5);
+  async function loadFormLookups() {
+    const [custRes, plantRes, potRes, stockRes, nurseryRes] = await Promise.all(
+      [
+        api.GET("/api/customers").catch(() => null),
+        api.GET("/api/plants").catch(() => null),
+        api.GET("/api/pot-sizes").catch(() => null),
+        api.GET("/api/production").catch(() => null),
+        api.GET("/api/settings/nursery").catch(() => null),
+      ],
+    );
+
+    if (custRes?.response.ok && custRes.data !== undefined) {
+      const hadCustomers = customersLoaded;
+      customers = custRes.data;
+      customersLoaded = true;
+      customersFailed = false;
+      if (!hadCustomers && writing && !customerId && customers.length > 0) {
+        customerId = customers[0].id;
+      }
+    } else {
+      customersLoaded = false;
+      customersFailed = true;
     }
 
-    loaded = true;
+    if (plantRes?.response.ok && plantRes.data !== undefined) {
+      plants = plantRes.data;
+      plantsFailed = false;
+    } else {
+      plantsFailed = true;
+    }
+
+    if (potRes?.response.ok && potRes.data !== undefined) {
+      potSizes = potRes.data;
+      potSizesFailed = false;
+    } else {
+      potSizesFailed = true;
+    }
+
+    if (stockRes?.response.ok && stockRes.data !== undefined) {
+      stock = stockRes.data;
+      stockFailed = false;
+    } else {
+      stockFailed = true;
+    }
+
+    if (nurseryRes?.response.ok && nurseryRes.data) {
+      const nursery = nurseryRes.data;
+      vatRegistered = nursery.vatRegistered ?? false;
+      hasRegistrationNumber = Boolean(nursery.registrationNumber?.trim());
+      missing = missingFromInvoices(nursery, vatRegistered);
+      nurseryLoaded = true;
+      nurseryFailed = false;
+
+      if (vatRegistered) {
+        const ratesRes = await api
+          .GET("/api/settings/vat-rates")
+          .catch(() => null);
+        if (ratesRes?.response.ok && ratesRes.data) {
+          standardRate = Number(ratesRes.data.standard);
+          reducedRate = Number(ratesRes.data.reduced);
+          vatRatesLoaded = true;
+          vatRatesFailed = false;
+        } else {
+          vatRatesLoaded = false;
+          vatRatesFailed = true;
+        }
+      } else {
+        vatRatesLoaded = true;
+        vatRatesFailed = false;
+      }
+    } else {
+      nurseryLoaded = false;
+      nurseryFailed = true;
+      vatRatesLoaded = false;
+      vatRatesFailed = false;
+      missing = "";
+    }
+
+    if (
+      pendingDraftRates &&
+      nurseryLoaded &&
+      (!vatRegistered || vatRatesLoaded)
+    ) {
+      const from = pendingDraftRates;
+      pendingDraftRates = null;
+      moveToNewRates(from.standardRate, from.reducedRate);
+    }
   }
 
-  onMount(
-    () =>
-      void attempt(async () => {
-        await load();
-        if (kept) carryOn(kept);
-        else if (startNew) start();
-      }, setProblem),
+  async function load(reset = false) {
+    await loader.run(
+      async () => {
+        const [invRes] = await Promise.all([
+          api.GET("/api/invoices"),
+          loadFormLookups(),
+        ]);
+        invoices = expectLoaded(
+          invRes,
+          i18n.m.buying.invoices.invoicesCouldntBeLoadedJustNow,
+        );
+      },
+      { reset },
+    );
+    if (loader.loaded && kept) {
+      carryOn(kept);
+    }
+  }
+
+  onMount(() =>
+    onStepChange(() => {
+      const nextWriting = stepOf<boolean>("invoiceWriting");
+      const session = stepOf<number>("invoiceWritingSession");
+      if (nextWriting) {
+        if (activeWritingSession > 0 && session === activeWritingSession) {
+          writing = true;
+        } else {
+          history.back();
+        }
+      } else if (writing) {
+        writing = false;
+        pendingDraftRates = null;
+        activeWritingSession = 0;
+        void attempt(load, setProblem);
+      }
+    }),
   );
+
+  onMount(async () => {
+    await load();
+    if (loader.loaded && !writing && startNew && canWriteInvoice) {
+      start(false);
+    }
+  });
 
   /**
    * The rates changed, or the nursery stopped being registered for VAT, while this invoice was being written. The
@@ -165,11 +465,14 @@
     const oldStandard = standardRate;
     const oldReduced = reducedRate;
     await load();
+    if (!canWriteInvoice) {
+      return i18n.m.buying.invoices.theVatSettingsCouldntBeReloaded;
+    }
     moveToNewRates(oldStandard, oldReduced);
 
     return vatRegistered
-      ? "The VAT rates changed while you were writing this invoice. Please check the VAT on each line and issue it again."
-      : "The nursery is no longer registered for VAT, so the VAT has been taken off each line. Please check the invoice and issue it again.";
+      ? i18n.m.buying.invoices.theVatRatesChangedWhileYou
+      : i18n.m.buying.invoices.theNurseryIsNoLongerRegistered;
   }
 
   function moveToNewRates(oldStandard: number, oldReduced: number) {
@@ -189,10 +492,11 @@
     kept = {
       requestId,
       customerId,
+      suppliedOn,
       notes,
       lines: $state.snapshot(lines),
-      standardRate,
-      reducedRate,
+      standardRate: pendingDraftRates?.standardRate ?? standardRate,
+      reducedRate: pendingDraftRates?.reducedRate ?? reducedRate,
     };
     go();
   }
@@ -201,11 +505,26 @@
   function carryOn(draft: NonNullable<typeof kept>) {
     kept = null;
     requestId = draft.requestId;
+    activeWritingSession =
+      stepOf<number>("invoiceWritingSession") || ++writingSessionSeq;
     writing = true;
     customerId = draft.customerId;
+    suppliedOn = draft.suppliedOn;
     notes = draft.notes;
-    lines = draft.lines;
-    moveToNewRates(draft.standardRate, draft.reducedRate);
+    lines = draft.lines.map((line) => ({ ...line }));
+    if (nurseryLoaded && (!vatRegistered || vatRatesLoaded)) {
+      pendingDraftRates = null;
+      moveToNewRates(draft.standardRate, draft.reducedRate);
+    } else {
+      pendingDraftRates = {
+        standardRate: draft.standardRate,
+        reducedRate: draft.reducedRate,
+      };
+    }
+    replaceSteps({
+      invoiceWriting: true,
+      invoiceWritingSession: activeWritingSession,
+    });
   }
 
   const emptyLine = (): DraftLine => ({
@@ -218,14 +537,30 @@
     batchId: null,
   });
 
-  function start() {
+  function start(push = true) {
+    if (!canWriteInvoice) {
+      return;
+    }
     requestId = crypto.randomUUID();
+    activeWritingSession = ++writingSessionSeq;
     writing = true;
     issued = null;
     problem = "";
     customerId = customers[0]?.id ?? "";
+    suppliedOn = "";
     notes = "";
     lines = [emptyLine()];
+    if (push) {
+      pushSteps({
+        invoiceWriting: true,
+        invoiceWritingSession: activeWritingSession,
+      });
+    } else {
+      replaceSteps({
+        invoiceWriting: true,
+        invoiceWritingSession: activeWritingSession,
+      });
+    }
   }
 
   /** Choosing a plant and pot size fills in the description and price from the catalogue. */
@@ -239,10 +574,12 @@
       lines[index] = {
         ...lines[index],
         plantId: null,
+        potSizeId: null,
         vatRate: vatRegistered ? standardRate : 0,
         catalogueGross: null,
         containerId: null,
         batchId: null,
+        noTray: false,
       };
       return;
     }
@@ -259,6 +596,7 @@
     lines[index] = {
       ...lines[index],
       plantId: plant.id,
+      potSizeId: potSizeId || null,
       description: `${plantName(plant.commonName, plant.variety)}${size ? ` ${size.name}` : ""}`,
       vatRate,
       unitPrice: price
@@ -267,6 +605,7 @@
       catalogueGross: price ? Number(price.price) : null,
       containerId: null,
       batchId: null,
+      noTray: false,
     };
   }
 
@@ -299,6 +638,8 @@
         ).map((rows) => rows[0])
       : [];
 
+  const noTrayValue = "none";
+
   function chooseTray(index: number, value: string) {
     const row = stock.find(
       (item) => `${item.containerId}|${item.batchId}` === value,
@@ -307,21 +648,33 @@
       ...lines[index],
       containerId: row?.containerId ?? null,
       batchId: row?.batchId ?? null,
+      noTray: value === noTrayValue,
     };
   }
 
+  const trayValue = (line: DraftLine) =>
+    line.containerId
+      ? `${line.containerId}|${line.batchId}`
+      : line.noTray
+        ? noTrayValue
+        : "";
+
   const issue = (event: SubmitEvent) => {
     event.preventDefault();
-
-    if (
-      !confirm(
-        "Issue this invoice? Once issued it can't be changed, only cancelled with a credit note.",
-      )
-    ) {
+    if (!canWriteInvoice || !customerId || sellerBlocked) {
       return;
     }
 
-    return attempt(async () => {
+    problem = "";
+    askedAbout = written;
+    void tick().then(() => {
+      questionEl?.focus({ preventScroll: true });
+      questionEl?.scrollIntoView({ block: "nearest" });
+    });
+  };
+
+  const sendInvoice = () =>
+    attempt(async () => {
       busy = true;
 
       try {
@@ -331,18 +684,24 @@
             customerId,
             // The server dates it, so a wrong clock on this device can't misdate an invoice nobody can change.
             issuedOn: null,
+            suppliedOn: suppliedOn || null,
             notes: notes || null,
-            lines: lines.map((line) => {
-              const sent = { ...line };
-              delete sent.catalogueGross;
-              return sent;
-            }),
+            lines: lines.map(lineToSend),
           },
         });
 
         if (response.ok && data) {
-          issued = { id: data.id, number: Number(data.number) };
+          const hasTrayPlants = lines.some((line) =>
+            Boolean(line.containerId && line.batchId),
+          );
+          issued = { id: data.id, number: Number(data.number), hasTrayPlants };
           writing = false;
+          pendingDraftRates = null;
+          activeWritingSession = 0;
+          replaceSteps({
+            invoiceWriting: null,
+            invoiceWritingSession: null,
+          });
           problem = "";
           await load();
         } else {
@@ -358,23 +717,38 @@
             return;
           }
 
+          if (refused === "PlantHealthHold") {
+            problem =
+              (error as { message?: string } | undefined)?.message ??
+              i18n.m.buying.invoices.thesePlantsAreOnAPlant;
+            return;
+          }
+
           if (refused === "NotForSale") {
             problem =
               (error as { message?: string } | undefined)?.message ??
-              "Display, seed saving and personal use batches cannot be added to a trade invoice.";
+              i18n.m.buying.invoices.displaySeedSavingAndPersonalUse;
+            return;
+          }
+
+          if (refused === "SellerDetailsMissing") {
+            problem =
+              (error as { message?: string } | undefined)?.message ??
+              (missing ||
+                i18n.m.buying.invoices.addTheNurserysNameAndAddressUnder);
             return;
           }
 
           problem =
             response.status === 409
-              ? "One of the trays doesn't have that many plants. Please check how many you are taking from each tray."
-              : "Please check every line has a description, a quantity and a price.";
+              ? i18n.m.buying.invoices.oneOfTheTraysDoesntHave
+              : i18n.m.buying.invoices.pleaseCheckEveryLineHasA;
         }
       } finally {
         busy = false;
+        askedAbout = "";
       }
     }, setProblem);
-  };
 
   /** The invoice was issued the first time, though the reply never arrived, and has been changed here since. */
   async function showAlreadyIssued() {
@@ -382,35 +756,63 @@
     const first = invoices.find((invoice) => invoice.id === requestId);
 
     if (!first) {
-      problem =
-        "This invoice may already have been issued. Please cancel, and look for it in the list of invoices before writing it again.";
+      problem = i18n.m.buying.invoices.thisInvoiceMayAlreadyHaveBeen;
       return;
     }
 
     issued = { id: first.id, number: Number(first.number) };
     writing = false;
-    problem = `Invoice ${invoiceNumber(first.number)} was already issued the first time, before your latest changes, so they aren't on it. Please open it and check it. If it's wrong, cancel it and write a new one.`;
+    pendingDraftRates = null;
+    activeWritingSession = 0;
+    replaceSteps({
+      invoiceWriting: null,
+      invoiceWritingSession: null,
+    });
+    problem = i18n.t(i18n.m.buying.invoices.invoiceWasAlreadyIssuedTheFirst, {
+      number: invoiceNumber(first.number),
+    });
   }
 
   /** Back to the list, read again in case this invoice was issued but the reply never arrived. */
   function stopWriting() {
     writing = false;
+    pendingDraftRates = null;
+    activeWritingSession = 0;
+    if (stepOf<boolean>("invoiceWriting")) {
+      replaceSteps({
+        invoiceWriting: null,
+        invoiceWritingSession: null,
+      });
+    }
     return attempt(load, setProblem);
   }
 
   const setPaid = (invoice: InvoiceSummary, paid: boolean) =>
     attempt(async () => {
-      await api.POST("/api/invoices/{id}/paid", {
+      const { response } = await api.POST("/api/invoices/{id}/paid", {
         params: { path: { id: invoice.id } },
         body: { paidOn: paid ? today() : null },
       });
+      if (!response.ok) {
+        problem = paid
+          ? i18n.t(i18n.m.buying.invoices.invoiceCouldntBeMarkedPaidJust, {
+              number: invoiceNumber(invoice.number),
+            })
+          : i18n.t(i18n.m.buying.invoices.invoiceCouldntBeMarkedUnpaidJust, {
+              number: invoiceNumber(invoice.number),
+            });
+        return;
+      }
+      problem = "";
       await load();
     }, setProblem);
 
   const credit = (invoice: InvoiceSummary) => {
     if (
       !confirm(
-        `Cancel invoice ${invoiceNumber(invoice.number)} with a credit note? Any plants it took go back in their trays.`,
+        i18n.t(i18n.m.buying.invoices.cancelInvoiceWithACreditNote, {
+          number: invoiceNumber(invoice.number),
+        }),
       )
     ) {
       return;
@@ -435,289 +837,765 @@
       problem = response.ok
         ? ""
         : why === "AlreadyCredited"
-          ? "That invoice already has a credit note."
+          ? i18n.m.buying.invoices.thatInvoiceAlreadyHasACredit
           : why === "SeedOnly"
-            ? "The plants would go back to a tray in a seed store or box. Move the tray to a greenhouse, bench or bed first."
+            ? i18n.m.buying.invoices.thePlantsWouldGoBackTo
             : why === "PlantsOnSite"
-              ? "Its plants would go back to a tray on a site, and trays can't stand on a site. Move that tray to a greenhouse, bench or bed first."
-              : "The plants couldn't go back in their trays, so no credit note was made.";
+              ? i18n.m.buying.invoices.itsPlantsWouldGoBackTo
+              : i18n.m.buying.invoices.thePlantsCouldntGoBackIn;
       await load();
     }, setProblem);
   };
+  const passportBlockers = $derived.by(() => {
+    if (!isOn("Passports"))
+      return {
+        noReg: false,
+        missingBotanical: [] as Schemas["PlantResponse"][],
+      };
+    const trayLines = lines.filter((line) => line.containerId && line.batchId);
+    if (trayLines.length === 0)
+      return {
+        noReg: false,
+        missingBotanical: [] as Schemas["PlantResponse"][],
+      };
+    const missingBotanical: Schemas["PlantResponse"][] = [];
+    for (const line of trayLines) {
+      const plantId =
+        line.plantId ??
+        stock.find((row) => row.batchId === line.batchId)?.plantId;
+      if (!plantId || missingBotanical.some((item) => item.id === plantId))
+        continue;
+      const plant = plants.find((item) => item.id === plantId);
+      if (plant && !hasFullBotanicalName(plant.botanicalName)) {
+        missingBotanical.push(plant);
+      }
+    }
+    return { noReg: !hasRegistrationNumber, missingBotanical };
+  });
+
+  const passportBlocked = $derived(
+    passportBlockers.noReg || passportBlockers.missingBotanical.length > 0,
+  );
+
+  const offTrays = $derived(
+    comesOffTrays(
+      lines,
+      (id) => stock.find((row) => row.containerId === id)?.labelCode,
+    ),
+  );
+
+  function showPassportNotice() {
+    passportNoticeEl?.scrollIntoView({ block: "center" });
+    passportNoticeEl?.focus({ preventScroll: true });
+  }
+
+  function dontIssueYet() {
+    askedAbout = "";
+    void tick().then(() =>
+      document
+        .querySelector<HTMLElement>(".invoice-form .form-footer-primary")
+        ?.focus({ preventScroll: true }),
+    );
+  }
+
+  let shownCount = $state(25);
+  let moreInvoiceId = $state<string | null>(null);
+  let writeHeading = $state<HTMLHeadingElement>();
+
+  $effect(() => {
+    void search;
+    void statusFilter;
+    shownCount = 25;
+  });
+
+  $effect(() => {
+    if (writing) {
+      void tick().then(() => writeHeading?.focus({ preventScroll: true }));
+    }
+  });
+
+  const pagedInvoices = $derived(filteredInvoices.slice(0, shownCount));
+  const issueBlockedReason = $derived(
+    canWriteInvoice && customers.length > 0 && !busy && !customerId
+      ? i18n.m.buying.invoices.chooseACustomerBeforeIssuingThis
+      : canWriteInvoice && customers.length > 0 && !busy && sellerBlocked
+        ? vatRegistered
+          ? i18n.m.buying.invoices.addTheNurserysNameAddressAnd
+          : i18n.m.buying.invoices.addTheNurserysNameAndAddressUnder
+        : "",
+  );
 </script>
+
+{#snippet issueSummary()}
+  <span class="issue-summary">
+    <span class="issue-customer">{chosenCustomer?.name}</span>
+    <strong>
+      {i18n.t(i18n.m.buying.invoices.total2, { total: money(sums.total) })}
+    </strong>
+  </span>
+  {#if passportBlocked}
+    <button
+      type="button"
+      class="link-button issue-warning"
+      onclick={showPassportNotice}
+    >
+      <TriangleAlert size={16} aria-hidden="true" />
+      {i18n.m.buying.invoices.seeMissingPassportDetails}
+    </button>
+  {/if}
+{/snippet}
+
+{#snippet issueQuestion()}
+  <div
+    class="stack tight issue-question"
+    role="group"
+    aria-labelledby="issue-question"
+    aria-describedby="issue-details"
+    tabindex="-1"
+    bind:this={questionEl}
+  >
+    <strong id="issue-question">
+      {i18n.t(i18n.m.buying.invoices.issueThisInvoiceFor, {
+        total: money(sums.total),
+        customer: chosenCustomer?.name ?? "",
+      })}
+    </strong>
+    <div id="issue-details" class="stack tight">
+      {#if offTrays}<p>{offTrays}</p>{/if}
+      {#if passportBlocked}
+        <p class="issue-cant">
+          <TriangleAlert size={16} aria-hidden="true" />
+          {i18n.m.buying.invoices.passportCantBeMadeYet}
+        </p>
+      {/if}
+      <p class="muted">{i18n.m.buying.invoices.cantBeChangedOnceIssued}</p>
+    </div>
+    <div class="row">
+      <button type="button" disabled={busy} onclick={sendInvoice}>
+        {busy ? i18n.m.common.saving : i18n.m.buying.invoices.issueInvoice}
+      </button>
+      <button
+        type="button"
+        class="secondary"
+        disabled={busy}
+        onclick={dontIssueYet}
+      >
+        {i18n.m.buying.invoices.goBack}
+      </button>
+    </div>
+  </div>
+{/snippet}
 
 {#snippet rowActions(invoice: InvoiceSummary)}
   <a
     class="small-button"
     href="/api/invoices/{invoice.id}/pdf"
     target="_blank"
-    rel="noopener"><FileDown size={16} aria-hidden="true" /> Open the PDF</a
+    rel="noopener"
   >
+    <FileDown size={16} aria-hidden="true" />
+    {i18n.m.buying.invoices.openThePdf}
+  </a>
   {#if invoice.kind === "Invoice" && !invoice.credited}
     {#if invoice.paidOn}
-      <button class="link-button" onclick={() => setPaid(invoice, false)}
-        ><Coins size={16} aria-hidden="true" />Mark as not paid</button
-      >
+      <button class="link-button" onclick={() => setPaid(invoice, false)}>
+        <Coins size={16} aria-hidden="true" />{i18n.m.buying.invoices
+          .markAsNotPaid}
+      </button>
     {:else}
-      <button class="link-button" onclick={() => setPaid(invoice, true)}
-        ><Coins size={16} aria-hidden="true" />Mark paid</button
-      >
+      <button class="link-button" onclick={() => setPaid(invoice, true)}>
+        <Coins size={16} aria-hidden="true" />{i18n.m.buying.invoices.markPaid}
+      </button>
     {/if}
-    <button class="link-button danger-link" onclick={() => credit(invoice)}
-      ><Ban size={16} aria-hidden="true" />Cancel the invoice</button
+    <button
+      type="button"
+      class="link-button"
+      aria-expanded={moreInvoiceId === invoice.id}
+      aria-label={i18n.t(i18n.m.buying.invoices.moreOptionsForInvoice, {
+        number: invoiceNumber(invoice.number),
+      })}
+      onclick={() =>
+        (moreInvoiceId = moreInvoiceId === invoice.id ? null : invoice.id)}
     >
+      {i18n.m.common.more}
+      <ChevronDown size={16} aria-hidden="true" />
+    </button>
+    {#if moreInvoiceId === invoice.id}
+      <div class="invoice-more-actions">
+        <button
+          type="button"
+          class="secondary destructive"
+          aria-label={i18n.t(i18n.m.buying.invoices.cancelInvoice, {
+            number: invoiceNumber(invoice.number),
+          })}
+          onclick={() => credit(invoice)}
+        >
+          <Ban size={16} aria-hidden="true" />{i18n.m.buying.invoices
+            .cancelTheInvoice}
+        </button>
+      </div>
+    {/if}
   {/if}
 {/snippet}
 
 <main class:page-form={writing} class:page-wide={!writing}>
-  <h1>{writing ? "New invoice" : "Invoices"}</h1>
-  {#if !writing}<HubNav page="invoices" />{/if}
-  {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
+  {#if writing}
+    <h1 tabindex="-1" bind:this={writeHeading}>
+      {i18n.m.buying.invoices.newTradeInvoice}
+    </h1>
+  {:else}
+    <PageHeader
+      title={i18n.m.buying.invoices.tradeInvoices}
+      actionLabel={!loader.failed ? i18n.m.buying.invoices.newTradeInvoice : ""}
+      actionDisabled={!loader.loaded || !canWriteInvoice}
+      onAction={() => start()}
+    />
+    <HubNav page="invoices" />
+  {/if}
+  {#if !writing && problem}<p class="problem" role="alert">{problem}</p>{/if}
   {#if issued}
     <div class="card done" role="status">
-      <strong class="done-heading"
-        >{issued.cancels != null
+      <strong class="done-heading">
+        {issued.cancels != null
           ? creditedSentence(issued.number, issued.cancels)
-          : `Invoice ${invoiceNumber(issued.number)} has been issued.`}</strong
-      >
+          : i18n.t(i18n.m.buying.invoices.invoiceHasBeenIssued, {
+              number: invoiceNumber(issued.number),
+            })}
+      </strong>
       <a
         class="button"
         href="/api/invoices/{issued.id}/pdf"
         target="_blank"
         rel="noopener"
-        ><FileDown size={16} aria-hidden="true" />
-        {issued.cancels != null ? "Open the credit note" : "Open the PDF"}</a
       >
+        <FileDown size={16} aria-hidden="true" />
+        {issued.cancels != null
+          ? i18n.m.buying.invoices.openTheCreditNote
+          : i18n.m.buying.invoices.openThePdf}
+      </a>
+      {#if issued.cancels == null && issued.hasTrayPlants && isOn("Passports") && onMakePassport}
+        <p>{i18n.m.buying.invoices.thesePlantsNeedAPlantPassport}</p>
+        <div>
+          <button
+            type="button"
+            onclick={() => onMakePassport?.(issued!.number)}
+          >
+            {i18n.m.buying.invoices.makeThePassportNow}
+          </button>
+        </div>
+      {/if}
     </div>
   {/if}
 
   {#if writing}
-    <form class="stack" onsubmit={issue}>
-      {#if missing}
-        <div class="card caution stack tight" role="status">
-          <p>{missing}</p>
-          {#if onOpenNurseryDetails}
-            {#if customers.length > 0}
-              <p>
-                What you've written is kept for when you come back to Invoices.
+    <form class="stack invoice-form" onsubmit={issue}>
+      {#if !canWriteInvoice}
+        <LoadError
+          message={writeBlockedMessage ||
+            i18n.m.buying.invoices.invoiceDetailsCouldntBeLoadedJust}
+          onRetry={() => void loadFormLookups()}
+        />
+      {:else}
+        {#if missing}
+          <div class="card caution stack tight" role="status">
+            <p>{missing}</p>
+            {#if onOpenNurseryDetails}
+              {#if customers.length > 0}
+                <p>
+                  {i18n.m.buying.invoices.whatYouveWrittenIsKeptFor}
+                </p>
+              {/if}
+              <div>
+                <button
+                  type="button"
+                  class="secondary"
+                  onclick={() => leaveFor(onOpenNurseryDetails)}
+                >
+                  {i18n.m.buying.invoices.goToNurseryDetails}
+                  <ArrowRight size={16} aria-hidden="true" />
+                </button>
+              </div>
+            {/if}
+          </div>
+        {/if}
+        <div class="form-card stack">
+          {#if customersLoaded && customers.length === 0}
+            <p>
+              {i18n.m.buying.invoices.youNeedACustomerBeforeYou}
+            </p>
+            {#if onNewCustomer}
+              <div>
+                <button type="button" onclick={() => leaveFor(onNewCustomer)}>
+                  <Plus size={16} aria-hidden="true" />{i18n.m.buying.invoices
+                    .addACustomer}
+                </button>
+              </div>
+            {/if}
+          {:else}
+            <div class="customer-picker">
+              <label>
+                {i18n.m.buying.invoices.customer}
+                <select
+                  value={customerId}
+                  onchange={(event) => (customerId = event.currentTarget.value)}
+                  required
+                >
+                  <option value="">
+                    {i18n.m.buying.invoices.chooseACustomer}
+                  </option>
+                  {#each customers as customer (customer.id)}
+                    <option value={customer.id}>{customer.name}</option>
+                  {/each}
+                </select>
+              </label>
+              {#if onNewCustomer}
+                <button
+                  type="button"
+                  class="secondary customer-add"
+                  onclick={() => leaveFor(onNewCustomer)}
+                >
+                  <Plus size={16} aria-hidden="true" />{i18n.m.buying.invoices
+                    .addACustomer}
+                </button>
+              {/if}
+            </div>
+            {#if vatRegistered && chosenCustomer && !chosenCustomer.address?.trim()}
+              <div class="card caution stack tight" role="status">
+                <p>
+                  {i18n.t(i18n.m.buying.invoices.doesntHaveAnAddressSavedYet, {
+                    name: chosenCustomer.name,
+                  })}
+                </p>
+                {#if onNewCustomer}
+                  <div>
+                    <button
+                      type="button"
+                      class="secondary"
+                      onclick={() => leaveFor(onNewCustomer)}
+                    >
+                      {i18n.m.buying.invoices.openCustomersToAddAnAddress}
+                      <ArrowRight size={16} aria-hidden="true" />
+                    </button>
+                  </div>
+                {/if}
+              </div>
+            {/if}
+          {/if}
+        </div>
+
+        {#if catalogueWarning}
+          <LoadError
+            message={catalogueWarning}
+            onRetry={() => void loadFormLookups()}
+          />
+        {/if}
+
+        {#if customers.length > 0}
+          {#each lines as line, index (index)}
+            <fieldset class="form-card invoice-line">
+              <legend>
+                {i18n.t(i18n.m.buying.invoices.line, { index: index + 1 })}
+              </legend>
+              <div class="stack">
+                <!-- One above the other, so the tray's pot size, count and place all show. -->
+                <div class="stack">
+                  {#if !plantsFailed}
+                    <label class="line-plant">
+                      {i18n.m.buying.invoices.fromThePlantListOptional}
+                      <select
+                        value={line.plantId
+                          ? `${line.plantId}|${line.potSizeId ?? ""}`
+                          : ""}
+                        onchange={(event) =>
+                          choosePlant(index, event.currentTarget.value)}
+                      >
+                        <option value="">
+                          {i18n.m.buying.invoices.somethingElse}
+                        </option>
+                        {#each plantChoices as choice (choice.value)}
+                          <option value={choice.value}>{choice.label}</option>
+                        {/each}
+                      </select>
+                    </label>
+                  {/if}
+                  {#if !stockFailed && traysOf(line.plantId).length > 0}
+                    <label>
+                      {i18n.m.buying.invoices.whichTrayAreTheseFrom}
+                      <select
+                        value={trayValue(line)}
+                        onchange={(event) =>
+                          chooseTray(index, event.currentTarget.value)}
+                        required
+                      >
+                        <option value="">
+                          {i18n.m.buying.invoices.chooseATray}
+                        </option>
+                        {#each traysOf(line.plantId) as tray (tray.containerId)}
+                          <option value="{tray.containerId}|{tray.batchId}">
+                            {tray.potSizeName
+                              ? `${tray.labelCode} · ${tray.potSizeName}`
+                              : `${tray.labelCode}`} · {tray.locationName
+                              ? i18n.t(i18n.m.buying.invoices.inTheTray, {
+                                  quantity: tray.quantity,
+                                  locationName: tray.locationName,
+                                })
+                              : i18n.t(i18n.m.buying.invoices.inTheTray2, {
+                                  quantity: tray.quantity,
+                                })}
+                          </option>
+                        {/each}
+                        <option value={noTrayValue}>
+                          {i18n.m.buying.invoices.dontChangeAnyTraysCount}
+                        </option>
+                      </select>
+                    </label>
+                    {#if !trayValue(line)}
+                      <p class="muted">
+                        {i18n.m.buying.invoices.plantsComeOffThisTray}
+                      </p>
+                    {/if}
+                  {/if}
+                </div>
+                <label>
+                  {i18n.m.buying.invoices.description}
+                  <input bind:value={line.description} required />
+                </label>
+                <div class="field-grid line-amounts">
+                  <label>
+                    {i18n.m.buying.invoices.quantity}
+                    <input
+                      type="number"
+                      min="1"
+                      bind:value={line.quantity}
+                      required
+                    />
+                  </label>
+                  <label>
+                    {i18n.m.buying.invoices.priceEach}
+                    <input
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      bind:value={line.unitPrice}
+                      oninput={() => (line.catalogueGross = null)}
+                      required
+                    />
+                  </label>
+                  {#if vatRegistered}
+                    <label class="line-vat">
+                      {i18n.m.buying.invoices.vat}
+                      <select
+                        value={line.vatRate}
+                        onchange={(event) =>
+                          (lines[index] = changeRate(
+                            line,
+                            Number(event.currentTarget.value),
+                            vatRegistered,
+                          ))}
+                      >
+                        {#each vatChoices(standardRate, reducedRate) as choice (choice.label)}<option
+                            value={choice.rate}
+                          >
+                            {choice.label}
+                          </option>{/each}
+                      </select>
+                    </label>
+                  {/if}
+                </div>
+                <p class="muted line-total">
+                  <span>{money(line.quantity * line.unitPrice)}</span>
+                  {#if lines.length > 1}
+                    <button
+                      type="button"
+                      class="link-button"
+                      onclick={() =>
+                        (lines = lines.filter((_, at) => at !== index))}
+                    >
+                      <Trash2 size={16} aria-hidden="true" />{i18n.m.buying
+                        .invoices.removeThisLine}
+                    </button>
+                  {/if}
+                </p>
+              </div>
+            </fieldset>
+          {/each}
+
+          <button
+            type="button"
+            class="secondary"
+            onclick={() => (lines = [...lines, emptyLine()])}
+          >
+            {i18n.m.buying.invoices.addAnotherLine}
+          </button>
+          <div class="form-card stack tight">
+            {#if suppliedOn}
+              <DayPicker
+                bind:value={suppliedOn}
+                label={i18n.m.buying.invoices.plantsSuppliedOnIfDifferentFrom}
+                max={null}
+              />
+              <div>
+                <button
+                  type="button"
+                  class="link-button"
+                  onclick={() => (suppliedOn = "")}
+                >
+                  {i18n.m.buying.invoices.sameAsInvoiceDate}
+                </button>
+              </div>
+            {:else}
+              <div>
+                <button
+                  type="button"
+                  class="secondary"
+                  onclick={() => (suppliedOn = today())}
+                >
+                  {i18n.m.buying.invoices.setADifferentSupplyDateOptional}
+                </button>
+              </div>
+              <p class="muted">
+                {i18n.m.buying.invoices.onlyNeededIfThePlantsWere}
               </p>
             {/if}
-            <div>
-              <button
-                type="button"
-                class="secondary"
-                onclick={() => leaveFor(onOpenNurseryDetails)}
-                >Go to Nursery details <ArrowRight
-                  size={16}
-                  aria-hidden="true"
-                /></button
-              >
-            </div>
-          {/if}
-        </div>
-      {/if}
-      <div class="form-card stack">
-        {#if loaded && customers.length === 0}
-          <p>
-            You need a customer before you can write an invoice, and there are
-            none yet. Add one, then come back to Invoices to write it.
-          </p>
-          {#if onNewCustomer}
-            <div>
-              <button type="button" onclick={() => leaveFor(onNewCustomer)}
-                ><Plus size={16} aria-hidden="true" />Add a customer</button
-              >
-            </div>
-          {/if}
-        {:else}
-          <label>
-            Customer
-            <select bind:value={customerId} required>
-              {#each customers as customer (customer.id)}
-                <option value={customer.id}>{customer.name}</option>
-              {/each}
-            </select>
-          </label>
-        {/if}
-      </div>
+          </div>
 
-      {#if !loaded || customers.length > 0}
-        {#each lines as line, index (index)}
-          <fieldset class="form-card invoice-line">
-            <legend>Line {index + 1}</legend>
-            <div class="stack">
-              <!-- One above the other, so the tray's pot size, count and place all show. -->
-              <div class="stack">
-                <label class="line-plant">
-                  From the plant list (optional)
-                  <select
-                    onchange={(event) =>
-                      choosePlant(index, event.currentTarget.value)}
-                  >
-                    <option value="">Something else</option>
-                    {#each plantChoices as choice (choice.value)}
-                      <option value={choice.value}>{choice.label}</option>
-                    {/each}
-                  </select>
-                </label>
-                {#if traysOf(line.plantId).length > 0}
-                  <label>
-                    Take from a tray (optional)
-                    <select
-                      onchange={(event) =>
-                        chooseTray(index, event.currentTarget.value)}
-                    >
-                      <option value="">Not from a tray</option>
-                      {#each traysOf(line.plantId) as tray (tray.containerId)}
-                        <option value="{tray.containerId}|{tray.batchId}"
-                          >{tray.labelCode}{tray.potSizeName
-                            ? ` · ${tray.potSizeName}`
-                            : ""} · {tray.quantity} in the tray{tray.locationName
-                            ? ` · ${tray.locationName}`
-                            : ""}</option
-                        >
-                      {/each}
-                    </select>
-                  </label>
-                {/if}
-              </div>
-              <label
-                >Description <input
-                  bind:value={line.description}
-                  required
-                /></label
-              >
-              <div class="field-grid line-amounts">
-                <label
-                  >Quantity <input
-                    type="number"
-                    min="1"
-                    bind:value={line.quantity}
-                    required
-                  /></label
-                >
-                <label
-                  >Price each (£) <input
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    bind:value={line.unitPrice}
-                    oninput={() => (line.catalogueGross = null)}
-                    required
-                  /></label
-                >
-                {#if vatRegistered}
-                  <label class="line-vat">
-                    VAT
-                    <select
-                      value={line.vatRate}
-                      onchange={(event) =>
-                        (lines[index] = changeRate(
-                          line,
-                          Number(event.currentTarget.value),
-                          vatRegistered,
-                        ))}
-                    >
-                      {#each vatChoices(standardRate, reducedRate) as choice (choice.label)}<option
-                          value={choice.rate}>{choice.label}</option
-                        >{/each}
-                    </select>
-                  </label>
-                {/if}
-              </div>
-              <p class="muted line-total">
-                <span>{money(line.quantity * line.unitPrice)}</span>
-                {#if lines.length > 1}
+          <label>
+            {i18n.m.buying.invoices.notesOnTheInvoiceOptional}
+            <textarea bind:value={notes} rows="2"></textarea>
+          </label>
+
+          <div class="card">
+            {#if vatRegistered}
+              {#each breakdown as rate (rate.rate)}
+                <p>
+                  {rate.rate === 0
+                    ? i18n.t(i18n.m.buying.invoices.goodsAtNoVat, {
+                        rate: rate.rate,
+                        net: money(rate.net),
+                      })
+                    : i18n.t(i18n.m.buying.invoices.goodsAtVat, {
+                        rate: rate.rate,
+                        net: money(rate.net),
+                        vat: money(rate.vat),
+                      })}
+                </p>
+              {/each}
+              <p>
+                {i18n.t(i18n.m.buying.invoices.net, { net: money(sums.net) })}
+              </p>
+              <p>
+                {i18n.t(i18n.m.buying.invoices.totalVat, {
+                  vat: money(sums.vat.reduce((sum, item) => sum + item.vat, 0)),
+                })}
+              </p>
+            {:else}
+              <p class="muted">
+                {i18n.m.buying.invoices.noVatIsChargedBecauseThe}
+              </p>
+              {#if onOpenNurseryDetails}
+                <div>
                   <button
                     type="button"
-                    class="link-button"
-                    onclick={() =>
-                      (lines = lines.filter((_, at) => at !== index))}
-                    ><Trash2 size={16} aria-hidden="true" />Remove this line</button
+                    class="secondary"
+                    onclick={() => leaveFor(onOpenNurseryDetails)}
                   >
-                {/if}
+                    {i18n.m.buying.invoices.changeVatSettingsInNurseryDetails}
+                    <ArrowRight size={16} aria-hidden="true" />
+                  </button>
+                </div>
+              {/if}
+            {/if}
+            <strong>
+              {i18n.t(i18n.m.buying.invoices.total2, {
+                total: money(sums.total),
+              })}
+            </strong>
+          </div>
+
+          {#if passportBlocked}
+            <div
+              class="card caution stack tight passport-notice"
+              role="status"
+              tabindex="-1"
+              bind:this={passportNoticeEl}
+            >
+              <p>
+                <strong>
+                  {i18n.m.buying.invoices.thesePlantsNeedAUkPlant}
+                </strong>
               </p>
+              {#if passportBlockers.noReg}
+                <p>
+                  {i18n.m.buying.invoices.yourAphaPlantHealthRegistrationNumber}
+                </p>
+                {#if onOpenNurseryDetails}
+                  <div>
+                    <button
+                      type="button"
+                      class="secondary"
+                      onclick={() => leaveFor(onOpenNurseryDetails)}
+                    >
+                      {i18n.m.buying.invoices.addRegistrationInNurseryDetails}
+                      <ArrowRight size={16} aria-hidden="true" />
+                    </button>
+                  </div>
+                {/if}
+              {/if}
+              {#each passportBlockers.missingBotanical as plant (plant.id)}
+                <p>
+                  {i18n.t(i18n.m.buying.invoices.needsAFullBotanicalNameGenus, {
+                    commonName: plantName(plant.commonName, plant.variety),
+                  })}
+                </p>
+                {#if onOpenPlant}
+                  <div>
+                    <button
+                      type="button"
+                      class="secondary"
+                      onclick={() => leaveFor(() => onOpenPlant(plant.id))}
+                    >
+                      {i18n.t(i18n.m.buying.invoices.addBotanicalNameFor, {
+                        commonName: plantName(plant.commonName, plant.variety),
+                      })}
+                      <ArrowRight size={16} aria-hidden="true" />
+                    </button>
+                  </div>
+                {/if}
+              {/each}
             </div>
-          </fieldset>
-        {/each}
-
-        <button
-          type="button"
-          class="secondary"
-          onclick={() => (lines = [...lines, emptyLine()])}
-          >Add another line</button
-        >
-        <label
-          >Notes on the invoice (optional) <textarea bind:value={notes} rows="2"
-          ></textarea></label
-        >
-
-        <div class="card">
-          {#if vatRegistered}
-            <p>Net {money(sums.net)}</p>
-            {#each sums.vat as rate (rate.rate)}<p>
-                VAT at {rate.rate}%: {money(rate.vat)}
-              </p>{/each}
-          {:else}
-            <p class="muted">
-              No VAT is charged, because the nursery isn't registered for VAT.
-              You can change this under Settings, Nursery details.
-            </p>
           {/if}
-          <strong>Total {money(sums.total)}</strong>
-        </div>
+        {/if}
       {/if}
 
-      <div class="form-actions">
-        {#if !loaded || customers.length > 0}
-          <button type="submit" disabled={busy || !customerId}
-            >Issue invoice</button
-          >
-        {/if}
-        <button type="button" class="secondary" onclick={stopWriting}
-          >Cancel</button
-        >
-      </div>
+      <FormFooter
+        primaryLabel={canWriteInvoice && customers.length > 0
+          ? i18n.m.buying.invoices.issueInvoice
+          : ""}
+        primaryType="submit"
+        saving={busy}
+        primaryDisabled={!customerId || sellerBlocked}
+        cancelLabel={i18n.m.common.cancel}
+        onCancel={stopWriting}
+        status={issueBlockedReason}
+        {problem}
+        quiet={!canWriteInvoice || customers.length === 0}
+        summary={canWriteInvoice && chosenCustomer ? issueSummary : undefined}
+        confirming={asking ? issueQuestion : undefined}
+      />
     </form>
+  {:else if loader.loading}
+    <Loading text={i18n.m.buying.invoices.loadingInvoices} />
+  {:else if loader.failed}
+    <LoadError message={loader.problem} onRetry={() => void load(true)} />
   {:else}
-    <button onclick={start} disabled={!loaded}>New invoice</button>
+    {#if loader.reloadFailed}
+      <LoadError message={loader.problem} onRetry={() => void load()} />
+    {/if}
+    {#if writeBlockedMessage}
+      <LoadError
+        message={writeBlockedMessage}
+        onRetry={() => void loadFormLookups()}
+      />
+    {/if}
 
     {#if invoices.length > 0}
-      <div class="wide-only">
-        <DataTable
-          rows={invoices}
-          {columns}
-          key={(row) => row.id}
-          caption="Invoices and credit notes"
-          actions={rowActions}
-        />
-      </div>
-      <div class="narrow-only">
-        <div class="card-grid">
-          {#each invoices as invoice (invoice.id)}
-            <div class="card">
-              <strong
-                >{invoice.kind === "CreditNote" ? "Credit note" : "Invoice"}
-                {invoiceNumber(invoice.number)}: {money(
-                  Number(invoice.total),
-                )}</strong
+      <ListToolbar
+        bind:query={search}
+        searchLabel={i18n.m.buying.invoices.findInvoices}
+        searchPlaceholder={i18n.m.buying.invoices.numberOrCustomer}
+        activeFilterCount={statusFilter !== "all" ? 1 : 0}
+      >
+        {#snippet filters()}
+          <div
+            class="chips"
+            role="group"
+            aria-label={i18n.m.buying.invoices.invoiceStanding}
+          >
+            {#each filterOptions as option (option.value)}
+              <button
+                type="button"
+                aria-pressed={statusFilter === option.value}
+                onclick={() => (statusFilter = option.value)}
               >
-              <span class="muted"
-                >{invoice.customerName} · {dayLabel(invoice.issuedOn)} · {standingOf(
-                  invoice,
-                )}</span
-              >
-              <div class="row">{@render rowActions(invoice)}</div>
-            </div>
-          {/each}
+                {option.label}
+                <span class="chip-count">{filterCounts[option.value]}</span>
+              </button>
+            {/each}
+          </div>
+        {/snippet}
+      </ListToolbar>
+
+      {#if filteredInvoices.length > 0}
+        <div class="wide-only">
+          <DataTable
+            rows={filteredInvoices}
+            {columns}
+            key={(row) => row.id}
+            caption={i18n.m.buying.invoices.invoicesAndCreditNotes}
+            limit={shownCount}
+            actions={rowActions}
+          />
         </div>
-      </div>
+        <div class="narrow-only">
+          <div class="card-grid">
+            {#each pagedInvoices as invoice (invoice.id)}
+              <div class="card">
+                <strong>
+                  {invoice.kind === "CreditNote"
+                    ? i18n.t(i18n.m.buying.invoices.creditNote, {
+                        number: invoiceNumber(invoice.number),
+                        total: money(Number(invoice.total)),
+                      })
+                    : i18n.t(i18n.m.buying.invoices.invoice, {
+                        number: invoiceNumber(invoice.number),
+                        total: money(Number(invoice.total)),
+                      })}
+                </strong>
+                <span class="muted">
+                  {invoice.customerName} · {dayLabel(invoice.issuedOn)} · {standingOf(
+                    invoice,
+                  )}
+                </span>
+                <div class="row">{@render rowActions(invoice)}</div>
+              </div>
+            {/each}
+          </div>
+        </div>
+        <ShowMore
+          total={filteredInvoices.length}
+          shown={pagedInvoices.length}
+          noun={i18n.m.buying.invoices.invoices}
+          onMore={() => (shownCount += 25)}
+        />
+      {:else}
+        <div class="card stack tight">
+          <p class="muted">
+            {i18n.m.buying.invoices.noInvoicesMatchWhatYoureLooking}
+          </p>
+          <div>
+            <button
+              type="button"
+              class="secondary"
+              onclick={() => {
+                search = "";
+                statusFilter = "all";
+              }}
+            >
+              {i18n.m.buying.invoices.showAll}
+            </button>
+          </div>
+        </div>
+      {/if}
     {:else}
-      <p class="note-empty muted">There are no invoices yet.</p>
+      <p class="note-empty muted">
+        {i18n.m.buying.invoices.thereAreNoInvoicesYetWrite}
+      </p>
     {/if}
   {/if}
 
-  <button class="back mobile-only" onclick={onBack}>Back</button>
+  <button class="back mobile-only" onclick={onBack}>
+    {i18n.m.common.back}
+  </button>
 </main>
 
 <style>
@@ -728,5 +1606,65 @@
 
   .wide-only :global(.data-table td.row-actions > * + *) {
     margin-left: 0.4rem;
+  }
+
+  .issue-summary {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0 0.9rem;
+  }
+
+  .issue-customer {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .issue-warning {
+    color: var(--warning);
+  }
+
+  .issue-question {
+    flex: 1 1 100%;
+  }
+
+  .issue-question:focus,
+  .passport-notice:focus {
+    outline: none;
+  }
+
+  .issue-question p {
+    margin: 0;
+  }
+
+  .issue-cant {
+    color: var(--warning);
+  }
+
+  .issue-cant :global(svg) {
+    vertical-align: -0.15em;
+  }
+
+  .customer-picker {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: 0.6rem;
+  }
+
+  .customer-picker label {
+    flex: 1 1 14rem;
+    min-width: 0;
+  }
+
+  .customer-add {
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+
+  .invoice-more-actions {
+    flex: 1 1 100%;
+    padding-top: 0.45rem;
+    border-top: 1px solid var(--line);
   }
 </style>

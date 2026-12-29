@@ -21,7 +21,7 @@ test("Lifecycles pipeline and external-spine timeline support lookup, gap filter
     botanicalName: "Salvia splendens",
     plantId,
     hasPhoto: false,
-    stage: "Growing",
+    stage: "Ready",
     source: "SeedLot",
     supplierId: "01940000-0000-7000-8000-000000000030",
     supplierName: "Yorkshire Seeds",
@@ -99,10 +99,22 @@ test("Lifecycles pipeline and external-spine timeline support lookup, gap filter
     latestActivityAt: "2026-11-30T09:00:00Z",
   };
 
+  const inputs: unknown[] = [];
+  const compostId = "01940000-0000-7000-8000-000000000022";
   await page.route("**/api/**", async (route) => {
     const req = route.request();
     const url = new URL(req.url());
     const path = url.pathname;
+    if (path === "/api/consumables")
+      return route.fulfill({
+        json: [
+          { id: compostId, name: "Compost", unit: "litres", quantity: 100 },
+        ],
+      });
+    if (path === `/api/batches/${batchId}/inputs`) {
+      inputs.push(req.postDataJSON());
+      return route.fulfill({ status: 204 });
+    }
 
     if (req.method() === "PUT" && path === `/api/seed-stock/${stockId}`) {
       const body = req.postDataJSON() as { sourceReference?: string | null };
@@ -211,7 +223,7 @@ test("Lifecycles pipeline and external-spine timeline support lookup, gap filter
             traceabilityCode: "B000142",
             quantity: 64,
             notCounted: false,
-            stage: "PottedOn",
+            stage: "Ready",
             locationId,
             locationName: "Tunnel 2",
             potSizeId: null,
@@ -309,38 +321,52 @@ test("Lifecycles pipeline and external-spine timeline support lookup, gap filter
   await expect(page.getByText("Salvia splendens 'Piccolo'")).toBeVisible();
   await expect(page.getByText("Courgette 'Romanesco'")).toBeVisible();
 
-  // Open the 4-step New plant lifecycle wizard and check accessibility + no overflow.
-  await page.getByRole("button", { name: "New plant lifecycle" }).click();
+  // Open the 4-step Add invoice or seed wizard and check accessibility + no overflow.
+  await page
+    .getByRole("button", { name: "Add invoice or seed" })
+    .first()
+    .click();
   await expect(
-    page.getByRole("heading", { name: "New plant lifecycle" }),
+    page.getByRole("heading", {
+      name: "Add invoice or seed",
+    }),
   ).toBeVisible();
   await expect(
-    page.getByRole("navigation", { name: "New plant lifecycle steps" }),
+    page.getByRole("navigation", { name: "Add invoice or seed steps" }),
   ).toBeVisible();
   await expectAccessible(page, "New plant lifecycle wizard (phone)");
   expect(
     await page.evaluate(
-      () => document.documentElement.scrollWidth <= innerWidth,
+      () =>
+        document.documentElement.scrollWidth <=
+        document.documentElement.clientWidth,
     ),
   ).toBe(true);
   await page.getByRole("button", { name: "Cancel" }).click();
 
   // Filter down to provenance gaps and then look up by invoice reference.
-  await page.getByRole("button", { name: "Provenance gaps (1)" }).click();
+  const prodFilters = page.getByRole("button", { name: /^Filters/ });
+  if (await prodFilters.isVisible()) {
+    await prodFilters.click();
+  }
+  await page.getByRole("button", { name: "Missing details (1)" }).click();
   await expect(page.getByText("Courgette 'Romanesco'")).toBeVisible();
   await expect(page.getByText("Salvia splendens 'Piccolo'")).toHaveCount(0);
 
-  await page.getByRole("button", { name: "Provenance gaps (1)" }).click();
+  await page.getByRole("button", { name: "Missing details (1)" }).click();
   await page
     .getByLabel("Look up by plant, invoice reference, batch or tray ID")
     .fill("YS17389");
   await expect(page.getByText("Salvia splendens 'Piccolo'")).toBeVisible();
   await expect(page.getByText("Courgette 'Romanesco'")).toHaveCount(0);
 
+  await expect(
+    page.locator(".lifecycle-path [aria-current='step']"),
+  ).toContainText("Ready to sell");
   await expectAccessible(page, "Lifecycles overview (phone)");
 
   // Open the timeline and edit seed stock inline.
-  await page.getByRole("button", { name: "Open timeline" }).click();
+  await page.getByRole("button", { name: "Open batch" }).click();
   await expect(
     page.getByRole("list", { name: "Crop lifecycle timeline" }),
   ).toBeVisible();
@@ -351,25 +377,50 @@ test("Lifecycles pipeline and external-spine timeline support lookup, gap filter
 
   await expect(
     page.locator(".lifecycle-milestone-rail li[aria-current='step']"),
-  ).toContainText("Growing");
+  ).toContainText("Ready to sell");
+  await expect(
+    page.locator(".lifecycle-milestone-rail li").filter({ hasText: "8 sold" }),
+  ).toContainText("Recorded");
 
-  await page.getByRole("button", { name: "Edit seed stock" }).click();
-  await expect(page.getByLabel("Lot reference")).toBeVisible();
+  await page.getByRole("button", { name: "Edit seed packet" }).click();
+  await expect(page.getByLabel("Lot or reference")).toBeVisible();
   expect(
     await page.evaluate(
-      () => document.documentElement.scrollWidth <= innerWidth,
+      () =>
+        document.documentElement.scrollWidth <=
+        document.documentElement.clientWidth,
     ),
   ).toBe(true);
-  await page.getByLabel("Lot reference").fill("YS-999");
+  await page.getByLabel("Lot or reference").fill("YS-999");
   await page.getByRole("button", { name: "Save seed details" }).click();
   await expect(
     page.getByText("Stored in Seed Fridge · Lot YS-999"),
   ).toBeVisible();
 
+  await page.getByRole("button", { name: "Record supplies used" }).click();
+  await page.getByLabel("What did you use?").selectOption(compostId);
+  await page.getByLabel("Amount (litres)").fill("12.5");
+  await expectAccessible(page, "Supplies used on a batch");
+  await page.screenshot({ path: "build/peek/input-phone.png", fullPage: true });
+  await page.getByRole("button", { name: "Record use", exact: true }).click();
+  await expect.poll(() => inputs.length).toBe(1);
+  expect(inputs[0]).toMatchObject({
+    consumableId: compostId,
+    quantity: 12.5,
+    estimated: true,
+  });
+  await page.getByRole("button", { name: "Record supplies used" }).click();
+  await page.getByLabel("What did you use?").selectOption(compostId);
+  await page.getByRole("button", { name: "Record use", exact: true }).click();
+  await expect.poll(() => inputs.length).toBe(2);
+  expect(inputs[1]).toMatchObject({ consumableId: compostId, quantity: null });
+
   await expectAccessible(page, "Lifecycle timeline (phone)");
   expect(
     await page.evaluate(
-      () => document.documentElement.scrollWidth <= innerWidth,
+      () =>
+        document.documentElement.scrollWidth <=
+        document.documentElement.clientWidth,
     ),
   ).toBe(true);
 
@@ -377,7 +428,9 @@ test("Lifecycles pipeline and external-spine timeline support lookup, gap filter
   await expectAccessible(page, "Lifecycle timeline (desktop)");
   expect(
     await page.evaluate(
-      () => document.documentElement.scrollWidth <= innerWidth,
+      () =>
+        document.documentElement.scrollWidth <=
+        document.documentElement.clientWidth,
     ),
   ).toBe(true);
 });
@@ -629,11 +682,14 @@ test("New plant lifecycle wizard creates an invoice with exact VAT, locks Step 1
     .locator(".bottom-nav")
     .getByRole("button", { name: "Production" })
     .click();
-  await page.getByRole("button", { name: "New plant lifecycle" }).click();
+  await page
+    .getByRole("button", { name: "Add invoice or seed" })
+    .first()
+    .click();
 
   // Check contrast & accessibility on Step 1 with the default selected origin card.
   await expectAccessible(page, "New plant lifecycle wizard Step 1");
-  await page.getByRole("button", { name: "Enter invoice manually" }).click();
+  await page.getByRole("button", { name: "Type it in yourself" }).click();
 
   await page
     .getByRole("combobox", { name: "Supplier", exact: true })
@@ -647,9 +703,7 @@ test("New plant lifecycle wizard creates an invoice with exact VAT, locks Step 1
     page.getByText("Total: £7.80 (Net £6.50 + VAT £1.30)"),
   ).toBeVisible();
 
-  await page
-    .getByRole("button", { name: /Save invoice & continue to Step 2/ })
-    .click();
+  await page.getByRole("button", { name: "Save and continue" }).click();
 
   // Exact £ amount and VAT saved, and Back to Step 1 is locked so retries cannot duplicate.
   expect(postedPurchase?.lines[0]?.netCost).toBe(6.5);
@@ -659,8 +713,8 @@ test("New plant lifecycle wizard creates an invoice with exact VAT, locks Step 1
   ).toHaveCount(0);
 
   // Leave unmatched in Step 2 first so we verify the calm seed-store timeline and Match plant beside Sow.
-  await page.getByRole("button", { name: /Save & continue to Step 3/ }).click();
-  await page.getByRole("button", { name: /Keep in seed store/ }).click();
+  await page.getByRole("button", { name: "Save and continue" }).click();
+  await page.getByRole("button", { name: /Keep in Seed store/ }).click();
 
   // Live timeline opens cleanly in seed store without an amber "Action needed on this step" box; Match plant sits beside Sow.
   await expect(page.getByText("Currently in seed store")).toBeVisible();
@@ -969,7 +1023,7 @@ test("Production search bar, unsown seed cards and rich plant search picker work
     .click();
 
   // Search bar sits in a single horizontal row (icon beside input, not stacked).
-  const searchBox = page.locator(".lifecycles-search");
+  const searchBox = page.locator(".list-search-box");
   const searchStyle = await searchBox.evaluate((el) => {
     const cs = getComputedStyle(el);
     return {
@@ -979,6 +1033,9 @@ test("Production search bar, unsown seed cards and rich plant search picker work
   });
   expect(searchStyle.flexDirection).toBe("row");
   expect(searchStyle.height).toBeLessThanOrEqual(56);
+
+  // Switch from default desktop table to rich list to inspect unsown seed cards.
+  await page.getByRole("button", { name: "List", exact: true }).click();
 
   // Unsown seed store card has a solid border, airy metadata strip, and inline prompt without zero-filled growing cells.
   const unsownCard = page
@@ -1006,8 +1063,8 @@ test("Production search bar, unsown seed cards and rich plant search picker work
   await expectAccessible(page, "Production overview (desktop)");
 
   // Open unsown timeline, check Edit seed stock has full-width Notes, then match via Next row beside Sow.
-  await unsownCard.getByRole("button", { name: "Open timeline" }).click();
-  await page.getByRole("button", { name: "Edit seed stock" }).click();
+  await unsownCard.getByRole("button", { name: "See history" }).click();
+  await page.getByRole("button", { name: "Edit seed packet" }).click();
 
   // Notes field spans the full width of the inline editor grid.
   const gridBox = await page.locator(".lifecycle-edit-grid").boundingBox();
@@ -1043,7 +1100,7 @@ test("Production search bar, unsown seed cards and rich plant search picker work
   await expect(nextCard.getByText("Digitalis purpurea")).toBeVisible();
   await nextCard.getByRole("button", { name: "Save plant match" }).click();
   await expect(
-    page.getByRole("status").filter({ hasText: "Seed stock details saved." }),
+    page.getByRole("status").filter({ hasText: "Seed packet details saved." }),
   ).toBeVisible();
   expect(matchedPlantId).toBe(createdPlantId);
 });
@@ -1293,15 +1350,14 @@ test("Confirming own or leftover seed on lifecycle timeline clears MissingInvoic
     .getByRole("button", { name: "Production" })
     .click();
 
-  await expect(
-    page.getByText("Link invoice or confirm own seed"),
-  ).toBeVisible();
-  await page.getByRole("button", { name: "Open timeline" }).click();
+  await expect(page.getByText("Say where it came from")).toBeVisible();
+  await page.getByRole("button", { name: "Open batch" }).click();
 
   await page
-    .getByRole("button", { name: "Link invoice or lot", exact: true })
+    .getByRole("button", { name: "Say where it came from", exact: true })
+    .first()
     .click();
-  const source = page.getByRole("button", { name: /Purchase invoice line/ });
+  const source = page.getByRole("button", { name: /Supplier invoice line/ });
   await source.click();
   await expectSelectedHoverContrast(source);
   await page.getByRole("button", { name: "Continue" }).click();
@@ -1319,7 +1375,9 @@ test("Confirming own or leftover seed on lifecycle timeline clears MissingInvoic
   await expectAccessible(page, "Own or leftover seed confirmation (phone)");
   expect(
     await page.evaluate(
-      () => document.documentElement.scrollWidth <= innerWidth,
+      () =>
+        document.documentElement.scrollWidth <=
+        document.documentElement.clientWidth,
     ),
   ).toBe(true);
 
@@ -1335,16 +1393,18 @@ test("Confirming own or leftover seed on lifecycle timeline clears MissingInvoic
     }),
   ).toBeVisible();
   await expect(page.getByText("No supplier invoice linked yet")).toHaveCount(0);
-  await expect(page.getByText("Passport ready")).toBeVisible();
+  await expect(page.getByText("Details complete for a passport")).toBeVisible();
   await expect(page.getByText("Confirmed own or leftover seed")).toBeVisible();
   const originStop = page.locator(".lifecycle-milestone-rail li").first();
   await expect(originStop).toHaveClass(/done/);
-  await expect(originStop).toContainText("GB");
+  await expect(originStop).toContainText("Great Britain");
 
   await expectAccessible(page, "Confirmed own seed timeline (phone)");
   expect(
     await page.evaluate(
-      () => document.documentElement.scrollWidth <= innerWidth,
+      () =>
+        document.documentElement.scrollWidth <=
+        document.documentElement.clientWidth,
     ),
   ).toBe(true);
 });
@@ -1596,7 +1656,7 @@ test("Uncertain germinated seed lot shows Check packet before sowing and resolve
   await expect(page.getByText("Check packet", { exact: true })).toBeVisible();
   await expect(page.getByText("1 packet left")).toHaveCount(0);
   await expect(page.getByText("1/1")).toHaveCount(0);
-  await page.getByRole("button", { name: "Open timeline" }).click();
+  await page.getByRole("button", { name: "Open batch" }).click();
 
   await expect(page.getByText("Packet balance needs checking")).toBeVisible();
   const timelineTitles = await page
@@ -1608,11 +1668,233 @@ test("Uncertain germinated seed lot shows Check packet before sowing and resolve
   await expectAccessible(page, "Uncertain lifecycle timeline (phone)");
   expect(
     await page.evaluate(
-      () => document.documentElement.scrollWidth <= innerWidth,
+      () =>
+        document.documentElement.scrollWidth <=
+        document.documentElement.clientWidth,
     ),
   ).toBe(true);
 
   await page.getByRole("button", { name: "Empty, mark finished" }).click();
   expect(confirmCalls).toMatchObject([{ remainingAmount: 0 }]);
   await expect(page.getByText("Seed packet finished")).toBeVisible();
+});
+
+test("set-aside seed stock lifecycle hides link invoice, seed cost and match plant prompts", async ({
+  page,
+}) => {
+  const stockId = "01940000-0000-7000-8000-000000000601";
+  const summary = {
+    kind: "seed-stock",
+    id: stockId,
+    title: "Removed Tomato",
+    variety: null,
+    botanicalName: null,
+    plantId: null,
+    hasPhoto: false,
+    stage: "Finished",
+    source: "SeedLot",
+    supplierId: "01940000-0000-7000-8000-000000000602",
+    supplierName: "Meadowbank Seeds",
+    purchaseId: null,
+    purchaseReference: null,
+    purchasedOn: null,
+    sourceReference: null,
+    originCountry: "GB",
+    sowBy: null,
+    hasPurchaseLink: false,
+    hasProvenanceGap: false,
+    provenanceGapReason: null,
+    passportReady: false,
+    provenanceComplete: true,
+    isFinished: true,
+    seedInitialAmount: 1,
+    seedRemainingAmount: 0,
+    seedUnit: "Packets",
+    seedsPerPacket: null,
+    batchCount: 0,
+    containerCount: 0,
+    growingNow: 0,
+    germinatedTotal: 0,
+    lostTotal: 0,
+    soldTotal: 0,
+    notCounted: false,
+    totalCost: null,
+    unitCost: null,
+    traceabilityCodes: [],
+    containerLabels: [],
+    startedAt: "2026-12-01T09:00:00Z",
+    latestActivityAt: "2026-12-01T09:00:00Z",
+    seedRemainingUncertain: false,
+    needsSeedPassport: false,
+    seedStatus: "Discarded",
+    purpose: "ForSale",
+    ownSavedSeed: false,
+    parentBatchId: null,
+    parentBatchCode: null,
+    places: [],
+    onPlantHealthHold: false,
+  };
+
+  await page.route("**/api/**", async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === `/api/lifecycles/seed-stock/${stockId}`) {
+      return route.fulfill({
+        json: {
+          summary,
+          seedStock: {
+            id: stockId,
+            plantId: null,
+            plantName: null,
+            botanicalName: null,
+            supplierId: "01940000-0000-7000-8000-000000000602",
+            supplierName: "Meadowbank Seeds",
+            locationId: null,
+            locationName: null,
+            locationPath: null,
+            description: "Removed Tomato",
+            unit: "Packets",
+            initialAmount: 1,
+            usedAmount: 0,
+            remainingAmount: 0,
+            remainingUncertain: false,
+            seedsPerPacket: null,
+            packetSays: null,
+            sourceReference: null,
+            sowBy: null,
+            originCountry: "GB",
+            supplierDocumentRef: null,
+            notes: null,
+            purchaseLineId: null,
+            purchaseLineQuantity: null,
+            purchaseId: null,
+            status: "Discarded",
+            costAnswer: null,
+            netCost: null,
+            vat: null,
+            acquiredOn: null,
+            batchCount: 0,
+            passportRequirement: "NotRequired",
+            hasValidPassport: false,
+            createdAt: "2026-12-01T09:00:00Z",
+            isClosed: true,
+            balanceConfirmed: false,
+            financialVoided: true,
+            setAside: true,
+            ownSavedSeed: false,
+            parentBatchId: null,
+            parentBatchCode: null,
+            picture: null,
+          },
+          batches: [],
+          containers: [],
+          timeline: [
+            {
+              id: "gap-origin",
+              kind: "ProvenanceGap",
+              segment: "Office",
+              occurredAt: "2026-12-01T09:00:00Z",
+              stageLabel: "Provenance gap",
+              headline: "No supplier invoice linked yet",
+              delta: "Missing link",
+              detail:
+                "Link a supplier invoice or seed lot, or confirm this was own or leftover seed with no invoice.",
+              actor: null,
+              batchId: null,
+              traceabilityCode: null,
+              batchIds: [],
+              containerId: null,
+              containerLabel: null,
+              eventId: null,
+              eventType: null,
+              quantity: null,
+              costAmount: null,
+              editKind: "link-seed-stock",
+              actionNeeded: "MissingInvoice",
+              branches: [],
+            },
+            {
+              id: `seed-stock-${stockId}`,
+              kind: "SeedStock",
+              segment: "Office",
+              occurredAt: "2026-12-01T09:00:00Z",
+              stageLabel: "Seed store",
+              headline: "Logged 1 packet into seed stock",
+              delta: "Discarded",
+              detail: "Removed Tomato",
+              actor: null,
+              batchId: null,
+              traceabilityCode: null,
+              batchIds: [],
+              containerId: null,
+              containerLabel: null,
+              eventId: null,
+              eventType: null,
+              quantity: null,
+              costAmount: null,
+              editKind: "edit-seed-stock",
+              actionNeeded: null,
+              branches: [],
+            },
+          ],
+        },
+      });
+    }
+    const routes: Record<string, unknown> = {
+      "/api/account/me": {
+        id: "owner",
+        name: "Test owner",
+        isOwner: true,
+        isTeam: false,
+      },
+      "/api/bench/people": null,
+      "/api/backups/status": { known: true, healthy: true },
+      "/api/attention": { total: 0, groups: [] },
+      "/api/alerts": [],
+      "/api/settings/features": ["Purchases", "Costs", "Passports"].map(
+        (feature) => ({ feature, on: true }),
+      ),
+      "/api/lifecycles": [summary],
+    };
+    const body = routes[path];
+    return route.fulfill({ json: body !== undefined ? body : [] });
+  });
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await page
+    .locator(".bottom-nav")
+    .getByRole("button", { name: "Production" })
+    .click();
+  const finishedFilters = page.getByRole("button", { name: /^Filters/ });
+  await expect(finishedFilters).toBeVisible();
+  await finishedFilters.click();
+  await page.getByRole("button", { name: "Include finished" }).click();
+  await page.getByRole("button", { name: "See history" }).click();
+
+  await expect(page.getByText("Logged 1 packet into seed stock")).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Link invoice", exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole("button", {
+      name: "Say where it came from",
+      exact: true,
+    }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "Fix now", exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole("button", {
+      name: "Add the supplier's invoice",
+      exact: true,
+    }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "Set seed cost", exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "Match plant", exact: true }),
+  ).toHaveCount(0);
+  await expect(page.locator(".next-card")).toHaveCount(0);
 });

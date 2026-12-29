@@ -1,4 +1,6 @@
 import { isoDay } from "./days";
+import { formatMonthShort, i18n } from "./i18n";
+
 /** The last day of a month, as a date the API takes: a packet's "sow by 12/2027" runs to the end of December. */
 export function monthEnd(year: number, month: number): string {
   const last = new Date(year, month, 0).getDate();
@@ -17,10 +19,7 @@ export function sowByParts(
 export function sowByWords(value: string | null | undefined): string {
   const parts = sowByParts(value);
   return parts
-    ? new Date(parts.year, parts.month - 1, 1).toLocaleDateString("en-GB", {
-        month: "short",
-        year: "numeric",
-      })
+    ? formatMonthShort(parts.year, parts.month - 1, i18n.locale)
     : "";
 }
 

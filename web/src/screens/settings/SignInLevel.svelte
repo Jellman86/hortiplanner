@@ -1,11 +1,28 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { api } from "../../api/client";
+  import {
+    readCredentialChallenge,
+    type CredentialChallenge,
+  } from "../../lib/credentialCheck";
+  import { expectLoaded } from "../../lib/loadState";
+  import { createLoader } from "../../lib/loader.svelte";
   import { attempt, type Schemas } from "../../lib/types";
+  import LoadError from "../LoadError.svelte";
+  import Loading from "../work/Loading.svelte";
+  import ConfirmSignIn from "./ConfirmSignIn.svelte";
+  import { i18n } from "../../lib/i18n";
 
   // How much signing in the nursery wants. Only Hortiplanner's own sign-in is affected.
+  const loader = createLoader(
+    i18n.m.settings.signInLevel.signInSettingsCouldntBeLoaded,
+  );
   let level = $state<Schemas["SignInLevel"] | null>(null);
   let problem = $state("");
+  let pendingLevel = $state<{
+    level: Schemas["SignInLevel"];
+    challenge: CredentialChallenge;
+  } | null>(null);
 
   const levels: {
     level: Schemas["SignInLevel"];
@@ -14,27 +31,39 @@
   }[] = [
     {
       level: "Open",
-      title: "No signing in",
-      detail:
-        "Devices go straight in. Work is recorded as the nursery team, so you won't see who did what.",
+      get title() {
+        return i18n.m.settings.signInLevel.noSigningIn;
+      },
+      get detail() {
+        return i18n.m.settings.signInLevel.devicesGoStraightInWorkIs;
+      },
     },
     {
       level: "Names",
-      title: "Tap your name",
-      detail:
-        "Everyone taps their name, with nothing to type, at a bench too. Work shows who did it.",
+      get title() {
+        return i18n.m.settings.signInLevel.tapYourName;
+      },
+      get detail() {
+        return i18n.m.settings.signInLevel.everyoneTapsTheirNameWithNothing;
+      },
     },
     {
       level: "Personal",
-      title: "Each person's own way",
-      detail:
-        "Each person signs in the way you set for them under Staff. A bench asks for a PIN.",
+      get title() {
+        return i18n.m.settings.signInLevel.eachPersonsOwnWay;
+      },
+      get detail() {
+        return i18n.m.settings.signInLevel.eachPersonSignsInTheWay;
+      },
     },
     {
       level: "Strict",
-      title: "Strict",
-      detail:
-        "Everyone needs a password, passkey or staff login, and a PIN at a bench.",
+      get title() {
+        return i18n.m.settings.signInLevel.strict;
+      },
+      get detail() {
+        return i18n.m.settings.signInLevel.everyoneNeedsAPasswordPasskeyOr;
+      },
     },
   ];
 
@@ -47,37 +76,93 @@
 
   const setProblem = (message: string) => (problem = message);
 
-  async function load() {
-    level =
-      (await api.GET("/api/staff/sign-in-settings")).data?.level ?? "Personal";
+  async function load(reset = false) {
+    await loader.run(
+      async () => {
+        level = expectLoaded(
+          await api.GET("/api/staff/sign-in-settings"),
+          i18n.m.settings.signInLevel.signInSettingsCouldntBeLoaded,
+        ).level;
+      },
+      { reset },
+    );
   }
 
-  onMount(() => void attempt(load, setProblem));
+  onMount(() => void load());
 
-  const setLevel = (chosen: Schemas["SignInLevel"]) =>
+  const saveLevel = (chosen: Schemas["SignInLevel"]) =>
     attempt(async () => {
-      if (
-        level !== null &&
-        looser[chosen] < looser[level] &&
-        !confirm(
-          chosen === "Open"
-            ? "Let any device on the nursery's network straight in, with no signing in? Only do this if Hortiplanner can't be reached from outside the nursery."
-            : "Let staff sign in by tapping their name, with nothing to type? Only do this if Hortiplanner can't be reached from outside the nursery.",
-        )
-      ) {
-        await load();
-        return;
-      }
-
+      const previous = level;
+      problem = "";
       level = chosen;
-      await api.PUT("/api/staff/sign-in-settings", { body: { level: chosen } });
+      try {
+        const { error, response } = await api.PUT(
+          "/api/staff/sign-in-settings",
+          {
+            body: { level: chosen },
+          },
+        );
+        const challenge = readCredentialChallenge(response, error);
+        if (challenge) {
+          level = previous;
+          pendingLevel = { level: chosen, challenge };
+          return;
+        }
+        if (!response.ok) {
+          pendingLevel = null;
+          level = previous;
+          problem = i18n.m.settings.signInLevel.thatSignInSettingCouldntBe;
+          return;
+        }
+        pendingLevel = null;
+      } catch (error) {
+        level = previous;
+        throw error;
+      }
       await load();
     }, setProblem);
+
+  const setLevel = (chosen: Schemas["SignInLevel"]) => {
+    if (
+      level !== null &&
+      looser[chosen] < looser[level] &&
+      !confirm(
+        chosen === "Open"
+          ? i18n.m.settings.signInLevel.letAnyDeviceOnTheNurserys
+          : i18n.m.settings.signInLevel.letStaffSignInByTapping,
+      )
+    ) {
+      void load();
+      return;
+    }
+
+    return saveLevel(chosen);
+  };
 </script>
 
 <fieldset class="form-card sign-in-levels">
-  <legend>How much signing in</legend>
+  <legend>{i18n.m.settings.signInLevel.howMuchSigningIn}</legend>
+  {#if loader.loading}
+    <Loading text={i18n.m.settings.signInLevel.loadingSignInSettings} />
+  {:else if loader.failed}
+    <LoadError message={loader.problem} onRetry={() => void load(true)} />
+  {:else if loader.reloadFailed}
+    <LoadError message={loader.problem} onRetry={() => void load()} />
+  {/if}
   {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
+  {#if pendingLevel}
+    <ConfirmSignIn
+      challenge={pendingLevel.challenge}
+      onConfirmed={async () => {
+        const nextChoice = pendingLevel?.level;
+        pendingLevel = null;
+        if (nextChoice) {
+          await saveLevel(nextChoice);
+        }
+      }}
+      onCancel={() => (pendingLevel = null)}
+    />
+  {/if}
   <div class="stack">
     {#each levels as option (option.level)}
       <label class="level-choice" class:chosen={level === option.level}>
@@ -85,7 +170,7 @@
           type="radio"
           name="sign-in-level"
           checked={level === option.level}
-          disabled={level === null}
+          disabled={level === null || !loader.loaded}
           onchange={() => setLevel(option.level)}
         />
         <span class="stack-tight">
@@ -96,7 +181,6 @@
     {/each}
   </div>
   <p class="muted credit">
-    Your own account always needs your password or passkey, so the nursery's
-    settings stay yours.
+    {i18n.m.settings.signInLevel.yourOwnAccountAlwaysNeedsYour}
   </p>
 </fieldset>

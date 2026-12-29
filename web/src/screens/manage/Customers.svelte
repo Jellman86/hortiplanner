@@ -1,10 +1,24 @@
 <script lang="ts">
-  import HubNav from "../HubNav.svelte";
-  import { showForm } from "../../lib/showForm";
+  import Pencil from "@lucide/svelte/icons/pencil";
+  import Trash2 from "@lucide/svelte/icons/trash-2";
   import { untrack, onMount } from "svelte";
   import { api } from "../../api/client";
+  import { expectLoaded } from "../../lib/loadState";
+  import { createLoader } from "../../lib/loader.svelte";
+  import { reveal } from "../../lib/reveal";
+  import { showForm } from "../../lib/showForm";
+  import type { Column } from "../../lib/table";
   import { attempt, optional, type Schemas } from "../../lib/types";
+  import DataTable from "../DataTable.svelte";
+  import FormFooter from "../FormFooter.svelte";
   import FormPanel from "../FormPanel.svelte";
+  import HubNav from "../HubNav.svelte";
+  import ListToolbar from "../ListToolbar.svelte";
+  import LoadError from "../LoadError.svelte";
+  import PageHeader from "../PageHeader.svelte";
+  import ShowMore from "../ShowMore.svelte";
+  import Loading from "../work/Loading.svelte";
+  import { i18n } from "../../lib/i18n";
 
   let { onBack, startNew = false }: { onBack: () => void; startNew?: boolean } =
     $props();
@@ -12,20 +26,58 @@
   type Customer = Schemas["CustomerResponse"];
 
   const blank = { name: "", address: "", email: "", phone: "", vatNumber: "" };
+  const pageSize = 25;
 
+  const loader = createLoader(
+    i18n.m.buying.customers.theCustomerListCouldntBeLoaded,
+  );
   let customers = $state<Customer[]>([]);
+  let query = $state("");
+  let shownLimit = $state(pageSize);
   let form = $state({ ...blank });
   let formOpen = $state(untrack(() => startNew));
+  let addButton = $state<HTMLButtonElement | null>(null);
   let editing = $state<string | null>(null);
   let problem = $state("");
+  let saved = $state("");
 
   const setProblem = (message: string) => (problem = message);
+  const editingCustomer = $derived(
+    editing ? (customers.find((c) => c.id === editing) ?? null) : null,
+  );
 
-  async function load() {
-    customers = (await api.GET("/api/customers")).data ?? [];
+  const filtered = $derived.by(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return customers;
+    return customers.filter((c) =>
+      [c.name, c.address, c.email, c.phone, c.vatNumber]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase()
+        .includes(q),
+    );
+  });
+
+  const visibleCustomers = $derived(filtered.slice(0, shownLimit));
+
+  $effect(() => {
+    void query;
+    shownLimit = pageSize;
+  });
+
+  async function load(reset = false) {
+    await loader.run(
+      async () => {
+        customers = expectLoaded(
+          await api.GET("/api/customers"),
+          i18n.m.buying.customers.theCustomerListCouldntBeLoaded,
+        );
+      },
+      { reset },
+    );
   }
 
-  onMount(() => void attempt(load, setProblem));
+  onMount(() => void load());
 
   const body = () => ({
     name: form.name,
@@ -37,8 +89,11 @@
 
   const save = (event: SubmitEvent) => {
     event.preventDefault();
+    saved = "";
 
     return attempt(async () => {
+      const customerName = form.name.trim();
+      const wasEditing = editing !== null;
       const { response } = editing
         ? await api.PUT("/api/customers/{id}", {
             params: { path: { id: editing } },
@@ -49,21 +104,36 @@
       if (response.ok) {
         form = { ...blank };
         editing = null;
+        formOpen = false;
         problem = "";
-        await load();
+        saved = wasEditing
+          ? i18n.t(i18n.m.buying.customers.savedChangesTo, { customerName })
+          : i18n.t(i18n.m.buying.customers.added, { customerName });
+        // Until the new list is in, an empty one would say there are no customers yet, beneath "Added".
+        await load(customers.length === 0);
       } else {
         problem =
           response.status === 409
-            ? "There's already a customer with that name."
-            : "Please give the customer a name.";
+            ? i18n.m.buying.customers.theresAlreadyACustomerWithThat
+            : i18n.m.buying.customers.pleaseGiveTheCustomerAName;
       }
     }, setProblem);
   };
+
+  function openAdd() {
+    if (formOpen) return;
+    editing = null;
+    form = { ...blank };
+    problem = "";
+    formOpen = true;
+    void showForm();
+  }
 
   function edit(customer: Customer) {
     formOpen = true;
     void showForm();
     editing = customer.id;
+    problem = "";
     form = {
       name: customer.name,
       address: customer.address ?? "",
@@ -73,101 +143,353 @@
     };
   }
 
+  function cancelForm() {
+    editing = null;
+    form = { ...blank };
+    formOpen = false;
+    problem = "";
+  }
+
   const forget = (customer: Customer) => {
     if (
       !confirm(
-        `Forget ${customer.name}'s address, email and phone? Invoices already issued keep what they were issued with, as the law requires.`,
+        i18n.t(i18n.m.buying.customers.forgetSAddressEmailAndPhone, {
+          name: customer.name,
+        }),
       )
     ) {
       return;
     }
 
     return attempt(async () => {
-      await api.POST("/api/customers/{id}/forget", {
+      problem = "";
+      saved = "";
+      const { response } = await api.POST("/api/customers/{id}/forget", {
         params: { path: { id: customer.id } },
+      });
+      if (!response.ok) {
+        problem = i18n.m.buying.customers.thoseContactDetailsCouldntBeForgotten;
+        return;
+      }
+      if (editing === customer.id) {
+        form = { ...form, address: "", email: "", phone: "" };
+      }
+      saved = i18n.t(i18n.m.buying.customers.forgotSContactDetails, {
+        name: customer.name,
       });
       await load();
     }, setProblem);
   };
+
+  const remove = (customer: Customer) => {
+    if (
+      !confirm(
+        i18n.t(i18n.m.buying.customers.deletePermanentlyTheyHaveNoInvoices, {
+          name: customer.name,
+        }),
+      )
+    ) {
+      return;
+    }
+
+    return attempt(async () => {
+      problem = "";
+      saved = "";
+      const { response } = await api.DELETE("/api/customers/{id}", {
+        params: { path: { id: customer.id } },
+      });
+      if (response.status === 409) {
+        problem = i18n.m.buying.customers.thisCustomerHasInvoicesConsignmentsOr;
+        await load();
+        return;
+      }
+      if (!response.ok) {
+        problem = i18n.m.buying.customers.thatCustomerCouldntBeDeletedJust;
+        return;
+      }
+      if (editing === customer.id) {
+        editing = null;
+        form = { ...blank };
+        formOpen = false;
+      }
+      saved = i18n.t(i18n.m.buying.customers.deleted, { name: customer.name });
+      await load();
+    }, setProblem);
+  };
+
+  const columns: Column<Customer>[] = [
+    {
+      get label() {
+        return i18n.m.buying.customers.customer;
+      },
+      value: (c) => c.name,
+      strong: true,
+    },
+    {
+      get label() {
+        return i18n.m.buying.customers.address;
+      },
+      value: (c) => c.address ?? "",
+      text: (c) => c.address?.replace(/\s*\n\s*/g, ", ") ?? "",
+    },
+    {
+      get label() {
+        return i18n.m.buying.customers.email;
+      },
+      value: (c) => c.email ?? "",
+    },
+    {
+      get label() {
+        return i18n.m.buying.customers.phone;
+      },
+      value: (c) => c.phone ?? "",
+      nowrap: true,
+    },
+    {
+      get label() {
+        return i18n.m.buying.customers.vatNumber;
+      },
+      value: (c) => c.vatNumber ?? "",
+      nowrap: true,
+    },
+  ];
 </script>
 
-<main>
-  <h1>Customers</h1>
+{#snippet rowActions(customer: Customer)}
+  <button
+    type="button"
+    class="link-button"
+    aria-label={i18n.t(i18n.m.buying.customers.change, { name: customer.name })}
+    onclick={() => edit(customer)}
+  >
+    <Pencil size={16} aria-hidden="true" />{i18n.m.common.change}
+  </button>
+{/snippet}
+
+<main class="page-wide">
+  <PageHeader
+    title={i18n.m.buying.customers.customers}
+    actionLabel={!loader.failed ? i18n.m.buying.customers.addACustomer : ""}
+    actionDisabled={!loader.loaded}
+    actionHidden={formOpen}
+    actionExpanded={formOpen && !editing}
+    bind:actionEl={addButton}
+    onAction={openAdd}
+  />
   <HubNav page="customers" />
 
-  <div class="split">
-    <section>
-      <FormPanel
-        bind:open={formOpen}
-        label={editing ? "Change the customer" : "Add a customer"}
+  {#if loader.loading}
+    <Loading text={i18n.m.buying.customers.loadingCustomers} />
+  {:else if loader.failed}
+    <LoadError message={loader.problem} onRetry={() => void load(true)} />
+  {:else}
+    {#if loader.reloadFailed}
+      <LoadError message={loader.problem} onRetry={() => void load()} />
+    {/if}
+
+    {#if saved}<p class="card done" role="status" use:reveal={saved}>
+        {saved}
+      </p>{/if}
+    {#if problem}<p class="problem" role="alert" use:reveal={problem}>
+        {problem}
+      </p>{/if}
+
+    <FormPanel
+      bind:open={formOpen}
+      hideTrigger
+      returnFocusTo={addButton}
+      label={editing
+        ? i18n.m.buying.customers.changeTheCustomer
+        : i18n.m.buying.customers.addACustomer}
+    >
+      <form
+        class="form-card stack customer-form"
+        onsubmit={save}
+        data-edit-form
       >
-        <form class="form-card stack" onsubmit={save} data-edit-form>
-          <h2 class="form-heading">
-            {editing ? "Change the customer" : "Add a customer"}
-          </h2>
-          <label>Name <input bind:value={form.name} required /></label>
-          <label
-            >Address <textarea bind:value={form.address} rows="3"
-            ></textarea></label
-          >
-          <div class="field-grid">
-            <label>Email <input type="email" bind:value={form.email} /></label>
-            <label
-              >Phone <input inputmode="tel" bind:value={form.phone} /></label
-            >
-          </div>
-          <label>VAT number <input bind:value={form.vatNumber} /></label>
-          <div class="form-actions">
-            <button type="submit"
-              >{editing ? "Save changes" : "Add this customer"}</button
-            >
-            {#if editing}
+        <h2 class="form-heading">
+          {editing
+            ? i18n.m.buying.customers.changeTheCustomer
+            : i18n.m.buying.customers.addACustomer}
+        </h2>
+        <label>
+          {i18n.m.buying.customers.name}
+          <input bind:value={form.name} required />
+        </label>
+        <label>
+          {i18n.m.buying.customers.address}
+          <textarea bind:value={form.address} rows="3"></textarea>
+        </label>
+        <div class="field-grid">
+          <label>
+            {i18n.m.buying.customers.email}
+            <input type="email" bind:value={form.email} />
+          </label>
+          <label>
+            {i18n.m.buying.customers.phone}
+            <input inputmode="tel" bind:value={form.phone} />
+          </label>
+        </div>
+        <label>
+          {i18n.m.buying.customers.vatNumber}
+          <input bind:value={form.vatNumber} />
+        </label>
+        <FormFooter
+          primaryLabel={editing
+            ? i18n.m.buying.customers.saveChanges
+            : i18n.m.buying.customers.addThisCustomer}
+          primaryType="submit"
+          cancelLabel={i18n.m.common.cancel}
+          onCancel={cancelForm}
+        />
+
+        {#if editingCustomer}
+          <div class="customer-remove-zone stack tight">
+            <h3>{i18n.m.buying.customers.privacyAndRemoval}</h3>
+            <p class="muted">
+              {i18n.m.buying.customers
+                .forgettingClearsThisCustomersAddressEmail}
+            </p>
+            <div class="row">
               <button
                 type="button"
-                class="secondary"
-                onclick={() => {
-                  editing = null;
-                  form = { ...blank };
-                }}>Cancel</button
+                class="secondary destructive"
+                onclick={() => forget(editingCustomer)}
               >
+                {i18n.m.buying.customers.forgetContactDetails}
+              </button>
+              {#if editingCustomer.canDelete}
+                <button
+                  type="button"
+                  class="secondary destructive"
+                  onclick={() => remove(editingCustomer)}
+                >
+                  <Trash2 size={16} aria-hidden="true" />
+                  {i18n.m.buying.customers.deleteCustomer}
+                </button>
+              {/if}
+            </div>
+          </div>
+        {/if}
+      </form>
+    </FormPanel>
+
+    {#if customers.length > 0}
+      <ListToolbar
+        bind:query
+        searchLabel={i18n.m.buying.customers.findACustomer}
+        searchPlaceholder={i18n.m.buying.customers.namePhoneOrEmail}
+      />
+    {/if}
+
+    {#if filtered.length === 0}
+      <p class="note-empty muted">
+        {customers.length === 0
+          ? i18n.m.buying.customers.thereAreNoCustomersYetAdd
+          : i18n.m.buying.customers.noCustomersMatchThatSearch}
+      </p>
+    {:else}
+      <div class="wide-only">
+        <DataTable
+          rows={filtered}
+          {columns}
+          key={(c) => c.id}
+          caption={i18n.m.buying.customers.customers}
+          limit={shownLimit}
+          actions={rowActions}
+        />
+      </div>
+
+      <div class="narrow-only stack">
+        {#each visibleCustomers as customer (customer.id)}
+          <div class="card customer-card">
+            <div class="customer-card-head">
+              <strong>{customer.name}</strong>
+              <button
+                type="button"
+                class="link-button"
+                aria-label={i18n.t(i18n.m.buying.customers.change, {
+                  name: customer.name,
+                })}
+                onclick={() => edit(customer)}
+              >
+                <Pencil size={16} aria-hidden="true" />{i18n.m.common.change}
+              </button>
+            </div>
+            {#if customer.address}
+              <span class="muted plant-note customer-contact">
+                {customer.address}
+              </span>
+            {/if}
+            {#if customer.email || customer.phone || customer.vatNumber}
+              <span class="muted customer-contact">
+                {[
+                  customer.email,
+                  customer.phone,
+                  customer.vatNumber
+                    ? i18n.t(i18n.m.buying.customers.vat, {
+                        vatNumber: customer.vatNumber,
+                      })
+                    : null,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </span>
             {/if}
           </div>
-        </form>
-      </FormPanel>
-    </section>
-    <section>
-      {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
-      {#each customers as customer (customer.id)}
-        <div class="card">
-          <strong>{customer.name}</strong>
-          {#if customer.address}<span class="muted plant-note"
-              >{customer.address}</span
-            >{/if}
-          <span class="muted"
-            >{[
-              customer.email,
-              customer.phone,
-              customer.vatNumber ? `VAT ${customer.vatNumber}` : null,
-            ]
-              .filter(Boolean)
-              .join(" · ")}</span
-          >
-          <div class="row">
-            <button class="secondary" onclick={() => edit(customer)}
-              >Change</button
-            >
-            <button class="secondary" onclick={() => forget(customer)}
-              >Forget contact details</button
-            >
-          </div>
-        </div>
-      {:else}
-        <p class="note-empty muted">
-          There are no customers yet. Add the businesses you invoice.
-        </p>
-      {/each}
-    </section>
-  </div>
+        {/each}
+      </div>
 
-  <button class="back mobile-only" onclick={onBack}>Back</button>
+      <ShowMore
+        shown={visibleCustomers.length}
+        total={filtered.length}
+        noun={i18n.m.buying.customers.customers2}
+        onMore={() => (shownLimit += pageSize)}
+        onAll={() => (shownLimit = filtered.length)}
+      />
+    {/if}
+  {/if}
+
+  <button class="back mobile-only" onclick={onBack}>
+    {i18n.m.common.back}
+  </button>
 </main>
+
+<style>
+  .customer-form {
+    max-width: var(--page-focused);
+  }
+
+  .customer-remove-zone {
+    margin-top: 0.75rem;
+    padding-top: 0.9rem;
+    border-top: 1px solid var(--line);
+  }
+
+  .customer-remove-zone h3 {
+    margin: 0;
+    font-size: 1rem;
+  }
+
+  .customer-card {
+    gap: 0.35rem;
+  }
+
+  .customer-card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    min-width: 0;
+  }
+
+  .customer-card-head strong {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .customer-contact {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+</style>

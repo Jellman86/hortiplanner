@@ -69,7 +69,7 @@ async function enter(page: Page) {
     .click();
   await page.getByRole("button", { name: "Seed store", exact: true }).click();
   await expect(
-    page.getByRole("heading", { name: "Seed stock", exact: true }),
+    page.getByRole("heading", { name: "Seed store", exact: true }),
   ).toBeVisible();
 }
 async function fits(page: Page) {
@@ -111,8 +111,13 @@ test("the 320px list groups by box, filters descendants, remembers cards and put
   const rows = page.locator(".stock-card");
   const group = page.getByRole("combobox", { name: "Group by" });
   await expect(rows).toHaveCount(2);
+  const filtersToggle = page.getByRole("button", { name: /^Filters/ });
+  if (await filtersToggle.isVisible()) {
+    await filtersToggle.click();
+  }
   await expect(group).toHaveValue("Box");
-  await expect(rows.first()).toContainText("Species picture");
+  await expect(rows.first().locator(".packet-envelope")).toBeVisible();
+  await expect(rows.first()).not.toContainText("Species picture");
   await expect(rows.first()).toContainText("1 of 2 packets sown");
   await expect(rows.first().getByText(/^Rosa alba$/i)).toHaveCount(1);
   await expect(rows.last().locator(".bar")).toHaveCount(0);
@@ -132,6 +137,7 @@ test("the 320px list groups by box, filters descendants, remembers cards and put
   await page.getByRole("button", { name: "Cards", exact: true }).click();
   await fits(page);
   await enter(page);
+  await page.getByRole("button", { name: /^Filters/ }).click();
   await expect(group).toHaveValue("Supplier");
   await expect(
     page.getByRole("button", { name: "Cards", exact: true }),
@@ -198,6 +204,13 @@ test("a bench label opens a box with its inner packets and filters Seed store", 
     page.getByRole("button", { name: /Move trays here|Change type/ }),
   ).toHaveCount(0);
   await page.getByRole("button", { name: "Open in Seed store" }).click();
+  const benchFilters = page.getByRole("button", { name: /^Filters/ });
+  await expect(
+    benchFilters.or(
+      page.getByRole("combobox", { name: "Filter by storage place" }),
+    ),
+  ).toBeVisible();
+  if (await benchFilters.isVisible()) await benchFilters.click();
   await expect(
     page.getByRole("combobox", { name: "Filter by storage place" }),
   ).toHaveValue(box);
@@ -330,15 +343,21 @@ test("Add seed stock keeps the chosen photo through lost replies and never creat
   page,
 }) => {
   const state = await photos(page, true);
+  const filtersToggle = page.getByRole("button", { name: /^Filters/ });
+  if (await filtersToggle.isVisible()) {
+    await filtersToggle.click();
+  }
   await expect(page.getByRole("combobox", { name: "Group by" })).toHaveValue(
     "Type of plant",
   );
   await page
-    .getByRole("button", { name: "Add seed stock", exact: true })
+    .getByRole("button", { name: "Add seed packet", exact: true })
     .click();
   await page.locator(".read-label input[type=file]").setInputFiles(file);
   await expect(
-    page.getByRole("checkbox", { name: /Keep this photo with the seed stock/ }),
+    page.getByRole("checkbox", {
+      name: /Keep this photo with this seed packet/,
+    }),
   ).toBeChecked();
   await page.getByRole("button", { name: "Use these details" }).click();
   await page.getByRole("button", { name: "Skip details and save" }).click();
@@ -353,7 +372,7 @@ test("Add seed stock keeps the chosen photo through lost replies and never creat
   expect(state.uploads).toHaveLength(2);
   expect(state.uploads[0]).toBe(state.uploads[1]);
   await state.checkUploads();
-  await page.getByRole("button", { name: "Back to seed stock" }).click();
+  await page.getByRole("button", { name: "Back to Seed store" }).click();
   await expect(page.locator(".stock-card img")).toHaveAttribute(
     "src",
     "/api/seed-stock-photos/" + state.uploads[0] + "?size=Small",
@@ -365,7 +384,7 @@ test("declining storage keeps the details without uploading the image", async ({
 }) => {
   const state = await photos(page);
   await page
-    .getByRole("button", { name: "Add seed stock", exact: true })
+    .getByRole("button", { name: "Add seed packet", exact: true })
     .click();
   await page.locator(".read-label input[type=file]").setInputFiles(file);
   await page.getByRole("checkbox", { name: /Keep this photo/ }).uncheck();

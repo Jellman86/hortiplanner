@@ -1,13 +1,17 @@
 <script lang="ts">
+  import { isOn } from "../../lib/features.svelte";
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
-  import ArrowRight from "@lucide/svelte/icons/arrow-right";
   import ImagePlus from "@lucide/svelte/icons/image-plus";
   import Trash2 from "@lucide/svelte/icons/trash-2";
-  import { onDestroy, tick } from "svelte";
+  import { onDestroy, onMount, tick } from "svelte";
   import { api } from "../../api/client";
+  import { onStepChange, stepOf } from "../../lib/steps";
+  import { createWizardHistory } from "../../lib/wizardHistory";
   import { attempt, optional, type Schemas } from "../../lib/types";
+  import FormFooter from "../FormFooter.svelte";
   import WizardSteps from "../WizardSteps.svelte";
   import SupplierBadge from "./SupplierBadge.svelte";
+  import { i18n } from "../../lib/i18n";
 
   type Supplier = Schemas["SupplierResponse"];
 
@@ -22,15 +26,40 @@
   } = $props();
 
   const steps = [
-    { id: 1, title: "Name and logo" },
-    { id: 2, title: "Contact details and address" },
-    { id: 3, title: "Registrations" },
-    { id: 4, title: "What they supply and notes" },
+    {
+      id: 1,
+      get title() {
+        return i18n.m.buying.supplierWizard.nameAndLogo;
+      },
+    },
+    {
+      id: 2,
+      get title() {
+        return i18n.m.buying.supplierWizard.contactDetailsAndAddress;
+      },
+    },
+    {
+      id: 3,
+      get title() {
+        return i18n.m.buying.supplierWizard.registrations;
+      },
+    },
+    {
+      id: 4,
+      get title() {
+        return i18n.m.buying.supplierWizard.whatTheySupplyAndNotes;
+      },
+    },
   ] as const;
 
   const maxLogoBytes = 2 * 1024 * 1024;
 
   let step = $state<number>(1);
+  const wizardHistory = createWizardHistory<number>({
+    stepKey: "supplierStep",
+    trailKey: "supplierTrail",
+    initialStep: 1,
+  });
   // Initial values are captured once when the wizard opens for a supplier (or a new one).
   // svelte-ignore state_referenced_locally
   let name = $state(editing?.name ?? "");
@@ -62,6 +91,7 @@
   let logoFile = $state<File | null>(null);
   let logoPreviewUrl = $state<string | null>(null);
   let removeExistingLogo = $state(false);
+  let savedSupplierId = $state<string | null>(null);
   let busy = $state(false);
   let problem = $state("");
 
@@ -74,6 +104,19 @@
 
   onDestroy(clearPreview);
 
+  onMount(() => {
+    void focusWizardHeading();
+    return onStepChange(() => {
+      if (stepOf<string>("supplierView") !== "wizard") return;
+      const kept = wizardHistory.readStep(1);
+      if (kept >= 1 && kept <= steps.length && kept !== step) {
+        step = kept;
+        problem = "";
+        void focusWizardHeading();
+      }
+    });
+  });
+
   function pickLogo(event: Event) {
     const input = event.currentTarget as HTMLInputElement;
     const file = input.files?.[0];
@@ -81,8 +124,7 @@
     if (!file) return;
 
     if (file.size > maxLogoBytes) {
-      problem =
-        "That logo is bigger than 2 MB. Please choose a smaller PNG, JPEG or WebP image.";
+      problem = i18n.m.buying.supplierWizard.thatLogoIsBiggerThan2;
       return;
     }
 
@@ -106,27 +148,40 @@
     formHeading?.focus({ preventScroll: true });
   }
 
+  function pushWizardStep(target: number) {
+    step = target;
+    wizardHistory.push(target);
+  }
+
+  function replaceWizardStep(target: number) {
+    step = target;
+    wizardHistory.replace(target);
+  }
+
   function goToStep(target: number) {
     if (target > 1 && !name.trim()) {
-      problem = "Please enter the supplier's name first.";
-      step = 1;
+      problem = i18n.m.buying.supplierWizard.pleaseEnterTheSuppliersNameFirst;
+      replaceWizardStep(1);
       void focusWizardHeading();
       return;
     }
     problem = "";
-    step = target;
+    const mode = wizardHistory.jumpTo(target, step);
+    if (mode !== "history") {
+      step = target;
+    }
     void focusWizardHeading();
   }
 
   function nextStep() {
     if (step === 1 && !name.trim()) {
-      problem = "Please enter the supplier's name first.";
+      problem = i18n.m.buying.supplierWizard.pleaseEnterTheSuppliersNameFirst;
       void focusWizardHeading();
       return;
     }
     problem = "";
     if (step < steps.length) {
-      step += 1;
+      pushWizardStep(step + 1);
       void focusWizardHeading();
     }
   }
@@ -134,7 +189,12 @@
   function previousStep() {
     problem = "";
     if (step > 1) {
-      step -= 1;
+      const target = step - 1;
+      const mode = wizardHistory.back(target);
+      if (mode !== "history") {
+        step = target;
+      }
+      void focusWizardHeading();
     }
   }
 
@@ -144,7 +204,8 @@
 
     if (!name.trim()) {
       step = 1;
-      problem = "Please enter the supplier's name.";
+      problem =
+        i18n.m.buying.quickSupplierCreateModal.pleaseEnterTheSuppliersName;
       return;
     }
 
@@ -174,17 +235,18 @@
         busy = true;
         problem = "";
         try {
-          let savedId = editing?.id ?? "";
-          if (editing) {
+          let savedId = editing?.id ?? savedSupplierId ?? "";
+          if (savedId) {
             const { response } = await api.PUT("/api/suppliers/{id}", {
-              params: { path: { id: editing.id } },
+              params: { path: { id: savedId } },
               body,
             });
             if (!response.ok) {
               problem =
                 response.status === 409
-                  ? "That supplier is already on the list."
-                  : "Please check the supplier's details and try again.";
+                  ? i18n.m.buying.supplierWizard.thatSupplierIsAlreadyOnThe
+                  : i18n.m.buying.supplierWizard
+                      .pleaseCheckTheSuppliersDetailsAnd;
               return;
             }
           } else {
@@ -194,11 +256,12 @@
             if (!response.ok || !data?.id) {
               problem =
                 response.status === 409
-                  ? "That supplier is already on the list."
-                  : "Please enter a name.";
+                  ? i18n.m.buying.supplierWizard.thatSupplierIsAlreadyOnThe
+                  : i18n.m.buying.supplierWizard.pleaseEnterAName;
               return;
             }
             savedId = data.id;
+            savedSupplierId = savedId;
           }
 
           if (logoFile) {
@@ -209,13 +272,18 @@
             if (!upload.ok) {
               problem =
                 upload.status === 413
-                  ? "The supplier was saved, but the logo was larger than 2 MB."
-                  : "The supplier was saved, but the logo couldn't be uploaded. Please choose a PNG, JPEG or WebP image.";
+                  ? i18n.m.buying.supplierWizard.theSupplierWasSavedButThe
+                  : i18n.m.buying.supplierWizard.theSupplierWasSavedButThe2;
+              return;
             }
           } else if (removeExistingLogo && editing?.hasLogo) {
-            await fetch(`/api/suppliers/${savedId}/logo`, {
+            const removed = await fetch(`/api/suppliers/${savedId}/logo`, {
               method: "DELETE",
             });
+            if (!removed.ok) {
+              problem = i18n.m.buying.supplierWizard.theSupplierWasSavedButThe3;
+              return;
+            }
           }
 
           onSaved(savedId);
@@ -232,49 +300,72 @@
 </script>
 
 <div class="stack">
-  <div class="wizard-top">
-    <button type="button" class="secondary" disabled={busy} onclick={onCancel}>
+  <div class="wizard-top detail-top">
+    <button
+      type="button"
+      class="secondary detail-back"
+      disabled={busy}
+      onclick={onCancel}
+    >
       <ArrowLeft size={16} aria-hidden="true" />
-      {editing ? "Back to supplier" : "Back to suppliers"}
+      {editing
+        ? i18n.m.buying.supplierWizard.backToSupplier
+        : i18n.m.buying.supplierDetail.backToSuppliers}
     </button>
   </div>
 
   <h1 tabindex="-1" bind:this={formHeading}>
-    {editing ? `Change ${editing.name}` : "Add a supplier"}
+    {editing
+      ? i18n.t(i18n.m.buying.supplierWizard.change, { name: editing.name })
+      : i18n.m.buying.supplierWizard.addASupplier}
   </h1>
 
   <WizardSteps
     {steps}
     current={step}
-    label="Supplier steps"
+    label={i18n.m.buying.supplierWizard.supplierSteps}
     {busy}
     canVisit={(target) => editing !== null || target === 1 || !!name.trim()}
     onSelect={(target) => goToStep(target as 1 | 2 | 3 | 4)}
   />
 
-  {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
+  {#if problem}
+    <div class="stack tight">
+      <p class="problem" role="alert">{problem}</p>
+      {#if savedSupplierId && !editing}
+        <button
+          type="button"
+          class="secondary"
+          disabled={busy}
+          onclick={() => onSaved(savedSupplierId!)}
+        >
+          {i18n.m.buying.supplierWizard.continueWithoutLogo}
+        </button>
+      {/if}
+    </div>
+  {/if}
 
   <form class="form-card stack wizard-form" onsubmit={save} data-edit-form>
     {#key step}
       <div class="stack wizard-step">
         {#if step === 1}
           <label>
-            Name
+            {i18n.m.buying.supplierWizard.name}
             <input bind:value={name} required />
           </label>
 
           <div class="logo-picker card stack tight">
-            <strong>Supplier logo (optional)</strong>
+            <strong>{i18n.m.buying.supplierWizard.supplierLogoOptional}</strong>
             <p class="muted">
-              Upload a PNG, JPEG or WebP image up to 2 MB so this supplier
-              stands out on your purchases and supplier list.
+              {i18n.m.buying.supplierWizard.uploadAPngJpegOrWebp}
             </p>
             <div class="logo-picker-row">
               {#if logoPreviewUrl}
                 <span class="logo-preview">
                   <img
                     src={logoPreviewUrl}
-                    alt="Selected supplier logo preview"
+                    alt={i18n.m.buying.supplierWizard
+                      .selectedSupplierLogoPreview}
                   />
                 </span>
               {:else if editing && editing.hasLogo && !removeExistingLogo}
@@ -296,8 +387,8 @@
                 <label class="file-link">
                   <ImagePlus size={16} aria-hidden="true" />
                   {logoPreviewUrl || (editing?.hasLogo && !removeExistingLogo)
-                    ? "Choose a different logo"
-                    : "Upload a logo"}
+                    ? i18n.m.buying.supplierWizard.chooseADifferentLogo
+                    : i18n.m.buying.supplierWizard.uploadALogo}
                   <input
                     type="file"
                     accept="image/png,image/jpeg,image/webp"
@@ -313,7 +404,7 @@
                     onclick={clearLogo}
                   >
                     <Trash2 size={16} aria-hidden="true" />
-                    Remove logo
+                    {i18n.m.buying.supplierWizard.removeLogo}
                   </button>
                 {/if}
               </div>
@@ -322,103 +413,100 @@
         {:else if step === 2}
           <div class="wizard-two-col">
             <label>
-              Contact name
+              {i18n.m.buying.supplierWizard.contactName}
               <input bind:value={contactName} />
             </label>
             <label>
-              Phone
+              {i18n.m.buying.supplierWizard.phone}
               <input bind:value={phone} inputmode="tel" />
             </label>
             <label>
-              Email
+              {i18n.m.buying.supplierWizard.email}
               <input bind:value={email} inputmode="email" />
             </label>
             <label>
-              Account reference
+              {i18n.m.buying.supplierDetail.accountReference}
               <input bind:value={accountReference} />
             </label>
           </div>
           <label>
-            Address
+            {i18n.m.buying.supplierWizard.address}
             <textarea bind:value={address} rows="3"></textarea>
           </label>
         {:else if step === 3}
+          {#if isOn("Passports")}
+            <label>
+              {i18n.m.buying.supplierWizard.passportRegistrationNumber}
+              <input
+                bind:value={passportRegistrationNumber}
+                placeholder={i18n.m.buying.supplierWizard.forExampleGb12345}
+              />
+            </label>
+            <p class="muted field-note">
+              {i18n.m.buying.supplierWizard
+                .usedAutomaticallyWhenRecordingReceivedUk}
+            </p>
+          {/if}
           <label>
-            Passport registration number
-            <input
-              bind:value={passportRegistrationNumber}
-              placeholder="For example, GB 12345"
-            />
-          </label>
-          <p class="muted field-note">
-            Used automatically when recording received UK plant passports for
-            seed or bought-in plants from this supplier.
-          </p>
-          <label>
-            Other registration numbers
+            {isOn("Passports")
+              ? i18n.m.buying.supplierDetail.otherRegistrationNumbers
+              : i18n.m.buying.supplierDetail.registrationNumbers}
             <textarea
               bind:value={otherRegistrations}
               rows="3"
-              placeholder="Seed marketing, organic or APHA numbers"></textarea>
+              placeholder={isOn("Passports")
+                ? i18n.m.buying.supplierWizard.seedMarketingOrganicOrAphaNumbers
+                : i18n.m.buying.supplierWizard.suchAsAnOrganicCertificateNumber}
+              aria-describedby={isOn("Passports")
+                ? "supplier-other-registrations-note"
+                : undefined}></textarea>
           </label>
+          {#if isOn("Passports")}
+            <p class="muted field-note" id="supplier-other-registrations-note">
+              {i18n.m.buying.supplierWizard.seedOnlySuppliersOftenHaveAn}
+            </p>
+          {/if}
         {:else}
           <label>
-            What they supply
+            {i18n.m.buying.supplierWizard.whatTheySupply}
             <input
               bind:value={supplies}
-              placeholder="For example, vegetable seed, plugs, compost and pots"
+              placeholder={i18n.m.buying.supplierWizard
+                .forExampleVegetableSeedPlugsCompost}
             />
           </label>
           <label>
-            Typical lead time (days)
+            {i18n.m.buying.supplierWizard.typicalLeadTimeDays}
             <input bind:value={typicalLeadTimeDays} inputmode="numeric" />
           </label>
           <label>
-            Notes
+            {i18n.m.buying.supplierWizard.notes}
             <textarea bind:value={notes} rows="3"></textarea>
           </label>
         {/if}
       </div>
     {/key}
 
-    <div class="wizard-actions">
-      {#if step > 1}
-        <button
-          type="button"
-          class="secondary"
-          disabled={busy}
-          onclick={previousStep}
-        >
-          <ArrowLeft size={16} aria-hidden="true" />
-          Back
-        </button>
-      {/if}
-
-      {#if step < steps.length}
-        <button type="button" disabled={busy} onclick={nextStep}>
-          Next
-          <ArrowRight size={16} aria-hidden="true" />
-        </button>
-        {#if editing}
-          <button type="submit" class="secondary" disabled={busy}>
-            Save changes
-          </button>
-        {/if}
-      {:else}
-        <button type="submit" disabled={busy}>
-          {editing ? "Save changes" : "Add this supplier"}
-        </button>
-      {/if}
-
-      <button
-        type="button"
-        class="link-button"
-        disabled={busy}
-        onclick={onCancel}
-      >
-        Cancel
-      </button>
-    </div>
+    <FormFooter
+      primaryLabel={editing
+        ? i18n.m.buying.supplierWizard.saveChanges
+        : step < steps.length
+          ? i18n.m.common.next
+          : savedSupplierId
+            ? i18n.m.buying.supplierWizard.saveChanges
+            : i18n.m.buying.supplierWizard.addThisSupplier}
+      primaryType="submit"
+      saving={busy}
+      secondaryLabel={editing && step < steps.length ? i18n.m.common.next : ""}
+      secondaryDisabled={busy}
+      onSecondary={editing && step < steps.length ? nextStep : undefined}
+      backLabel={step > 1 ? i18n.m.common.back : ""}
+      backDisabled={busy}
+      onBack={step > 1 ? previousStep : undefined}
+      cancelLabel={i18n.m.common.cancel}
+      cancelDisabled={busy}
+      {onCancel}
+    />
   </form>
 </div>
 
@@ -490,18 +578,5 @@
     .wizard-two-col {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
-  }
-
-  .wizard-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.6rem;
-    align-items: center;
-    padding-top: 0.5rem;
-    border-top: 1px solid var(--line);
-  }
-
-  .wizard-actions button {
-    width: auto;
   }
 </style>

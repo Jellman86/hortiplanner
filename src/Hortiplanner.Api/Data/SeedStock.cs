@@ -54,6 +54,20 @@ internal sealed class SeedStock : IAudited
     /// </summary>
     public DateTimeOffset? SetAsideAt { get; set; }
 
+    /// <summary>When the nursery asked the supplier for a missing received plant passport.</summary>
+    public DateOnly? SupplierPassportAskedOn { get; set; }
+
+    public string? SupplierPassportAskedNote { get; set; }
+
+    /// <summary>Phytosanitary certificate number for directly imported seed.</summary>
+    public string? PhytosanitaryCertificateNumber { get; set; }
+
+    public DateOnly? PhytosanitaryCertificateDate { get; set; }
+
+    public Guid? PhytosanitaryCertificateRecordedBy { get; set; }
+
+    public DateTimeOffset? PhytosanitaryCertificateRecordedAt { get; set; }
+
     public required Guid CreatedBy { get; init; }
 
     public DateTimeOffset CreatedAt { get; private set; }

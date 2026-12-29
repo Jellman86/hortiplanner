@@ -3,6 +3,7 @@ using System.Text.Json;
 using Hortiplanner.Api.Accounts;
 using Hortiplanner.Api.Catalogue;
 using Hortiplanner.Api.Data;
+using Hortiplanner.Api.Localization;
 using Hortiplanner.Api.Settings;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Http.Json;
@@ -20,7 +21,10 @@ internal static class LabelEndpoints
         labels.MapGet("/plants/{id:guid}", PrintPlantLabelAsync).ProducesPdf();
         labels.MapGet("/bench-cards/{id:guid}", PrintBenchCardAsync).ProducesPdf();
         labels.MapGet("/places/{id:guid}", PrintPlaceLabelAsync).ProducesPdf();
-        labels.MapGet("/passports/{id:guid}", PrintPassportAsync).ProducesPdf().RequireFeature(NurseryFeature.Passports);
+        labels.MapGet("/passports/{id:guid}", PrintPassportAsync)
+            .ProducesPdf()
+            .Produces<PassportPrintRefused>(StatusCodes.Status409Conflict)
+            .RequireFeature(NurseryFeature.Passports);
         labels.MapGet("/sheet-layouts", ListSheetLayouts);
         labels.MapPost("/sheets", PrintSheetAsync).ProducesPdf().Produces(StatusCodes.Status200OK, contentType: "image/png");
         labels.MapPost("/sheets/print", PrintSheetFromFormAsync).ProducesPdf().ExcludeFromDescription();
@@ -111,7 +115,7 @@ internal static class LabelEndpoints
     private const int MostOnSheets = 300;
 
     private static List<SheetLayout> ListSheetLayouts() =>
-        [.. LabelSheets.All.Select(sheet => new SheetLayout(sheet.Id, sheet.Name, sheet.PerSheet, sheet.WidthMm, sheet.HeightMm))];
+        [.. LabelSheets.All.Select(sheet => new SheetLayout(sheet.Id, sheet.Name(AppLanguage.Current), sheet.PerSheet, sheet.WidthMm, sheet.HeightMm))];
 
     /// <summary>
     /// Tray, place or plant labels on A4 sticker sheets, for an ordinary printer. Each label is its usual design,
@@ -129,24 +133,10 @@ internal static class LabelEndpoints
             return TypedResults.BadRequest();
         }
 
-        var jobs = new List<LabelJob>();
-
-        foreach (var target in request.Targets)
+        var jobs = await LoadSheetJobsAsync(request, copies, db, store, cancellationToken);
+        if (jobs is null)
         {
-            var job = request.Kind switch
-            {
-                LabelKind.ContainerLabel => await ContainerLabelAsync(target, db, store, cancellationToken),
-                LabelKind.PlaceLabel when Guid.TryParse(target, out var place) => await PlaceLabelAsync(place, db, cancellationToken),
-                LabelKind.PlantLabel when Guid.TryParse(target, out var plant) => await PlantLabelAsync(plant, request.PotSizeId, db, cancellationToken),
-                _ => null,
-            };
-
-            if (job is null)
-            {
-                return TypedResults.NotFound();
-            }
-
-            jobs.AddRange(Enumerable.Repeat(job, copies));
+            return TypedResults.NotFound();
         }
 
         // Only the first sheet is shown, so only its labels are drawn.
@@ -157,6 +147,202 @@ internal static class LabelEndpoints
 
         var made = await printer.RenderSheetAsync(jobs, sheet, request.StartAt, request.Outlines, cancellationToken, request.Picture);
         return request.Picture ? TypedResults.File(made, "image/png") : Pdf(made);
+    }
+
+    private static async Task<List<LabelJob>?> LoadSheetJobsAsync(
+        SheetRequest request,
+        int copies,
+        HortiplannerDbContext db,
+        EventStore store,
+        CancellationToken cancellationToken)
+    {
+        var context = await LabelSettings.LoadAsync(db, request.Kind, cancellationToken);
+        var byTarget = request.Kind switch
+        {
+            LabelKind.ContainerLabel => await LoadContainerSheetJobsAsync(request.Targets, context, db, store, cancellationToken),
+            LabelKind.PlaceLabel => await LoadPlaceSheetJobsAsync(request.Targets, context, db, cancellationToken),
+            LabelKind.PlantLabel => await LoadPlantSheetJobsAsync(request.Targets, request.PotSizeId, context, db, cancellationToken),
+            _ => null,
+        };
+
+        if (byTarget is null)
+        {
+            return null;
+        }
+
+        var jobs = new List<LabelJob>(request.Targets.Count * copies);
+        foreach (var target in request.Targets)
+        {
+            if (!byTarget.TryGetValue(target, out var job))
+            {
+                return null;
+            }
+
+            for (var copy = 0; copy < copies; copy++)
+            {
+                jobs.Add(job);
+            }
+        }
+
+        return jobs;
+    }
+
+    private static async Task<Dictionary<string, LabelJob>?> LoadContainerSheetJobsAsync(
+        IReadOnlyList<string> targets,
+        LabelContext context,
+        HortiplannerDbContext db,
+        EventStore store,
+        CancellationToken cancellationToken)
+    {
+        var uniqueCodes = targets.Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+        var containers = await db.Containers.AsNoTracking()
+            .Where(container => uniqueCodes.Contains(container.LabelCode))
+            .Select(container => new { container.Id, container.LabelCode })
+            .ToListAsync(cancellationToken);
+
+        var containersByCode = containers.ToDictionary(container => container.LabelCode, StringComparer.OrdinalIgnoreCase);
+        if (uniqueCodes.Any(code => !containersByCode.ContainsKey(code)))
+        {
+            return null;
+        }
+
+        var containerIds = containers.Select(container => container.Id).ToArray();
+        var stock = await store.GetStockForContainersAsync(containerIds, cancellationToken);
+        var batchesByContainer = stock.ToLookup(row => row.ContainerId, row => row.BatchId);
+        var batchIds = stock.Select(row => row.BatchId).Distinct().ToArray();
+
+        var batchInfo = batchIds.Length == 0
+            ? []
+            : await db.Batches.AsNoTracking()
+                .Where(batch => batchIds.Contains(batch.Id))
+                .Join(db.Plants.AsNoTracking(), batch => batch.PlantId, plant => plant.Id, (batch, plant) => new
+                {
+                    batch.Id,
+                    batch.TraceabilityCode,
+                    plant.CommonName,
+                    plant.Variety,
+                    plant.BotanicalName,
+                })
+                .ToDictionaryAsync(row => row.Id, cancellationToken);
+
+        var result = new Dictionary<string, LabelJob>(StringComparer.OrdinalIgnoreCase);
+        foreach (var code in uniqueCodes)
+        {
+            var container = containersByCode[code];
+            var lines = batchesByContainer[container.Id]
+                .Distinct()
+                .Where(batchInfo.ContainsKey)
+                .Select(id => batchInfo[id])
+                .Select(line => new
+                {
+                    plant = PlantName(line.CommonName, line.Variety),
+                    botanical = line.BotanicalName ?? string.Empty,
+                    batch = line.TraceabilityCode,
+                })
+                .ToList();
+
+            var data = new { code = container.LabelCode, lines };
+            result[code] = new LabelJob(LabelKind.ContainerLabel, data, container.LabelCode, context);
+        }
+
+        return result;
+    }
+
+    private static async Task<Dictionary<string, LabelJob>?> LoadPlaceSheetJobsAsync(
+        IReadOnlyList<string> targets,
+        LabelContext context,
+        HortiplannerDbContext db,
+        CancellationToken cancellationToken)
+    {
+        var parsed = new Dictionary<string, Guid>(StringComparer.Ordinal);
+        foreach (var target in targets)
+        {
+            if (parsed.ContainsKey(target))
+            {
+                continue;
+            }
+
+            if (!Guid.TryParse(target, out var id))
+            {
+                return null;
+            }
+
+            parsed[target] = id;
+        }
+
+        var ids = parsed.Values.Distinct().ToArray();
+        var places = await db.Locations.AsNoTracking()
+            .Where(place => ids.Contains(place.Id))
+            .Select(place => new { place.Id, place.Name, place.LabelCode })
+            .ToDictionaryAsync(place => place.Id, cancellationToken);
+
+        if (ids.Any(id => !places.ContainsKey(id)))
+        {
+            return null;
+        }
+
+        var paths = await PlacePaths.LoadAsync(db, cancellationToken);
+        var result = new Dictionary<string, LabelJob>(StringComparer.Ordinal);
+        foreach (var (target, id) in parsed)
+        {
+            var place = places[id];
+            var data = new { code = place.LabelCode, name = place.Name, path = paths.GetValueOrDefault(place.Id) ?? place.Name };
+            result[target] = new LabelJob(LabelKind.PlaceLabel, data, place.LabelCode, context);
+        }
+
+        return result;
+    }
+
+    private static async Task<Dictionary<string, LabelJob>?> LoadPlantSheetJobsAsync(
+        IReadOnlyList<string> targets,
+        Guid? potSizeId,
+        LabelContext context,
+        HortiplannerDbContext db,
+        CancellationToken cancellationToken)
+    {
+        var parsed = new Dictionary<string, Guid>(StringComparer.Ordinal);
+        foreach (var target in targets)
+        {
+            if (parsed.ContainsKey(target))
+            {
+                continue;
+            }
+
+            if (!Guid.TryParse(target, out var id))
+            {
+                return null;
+            }
+
+            parsed[target] = id;
+        }
+
+        var ids = parsed.Values.Distinct().ToArray();
+        var plants = await db.Plants.AsNoTracking()
+            .Include(plant => plant.Prices)
+            .Where(plant => ids.Contains(plant.Id))
+            .ToDictionaryAsync(plant => plant.Id, cancellationToken);
+
+        if (ids.Any(id => !plants.ContainsKey(id)))
+        {
+            return null;
+        }
+
+        var result = new Dictionary<string, LabelJob>(StringComparer.Ordinal);
+        foreach (var (target, id) in parsed)
+        {
+            var plant = plants[id];
+            var price = plant.Prices.FirstOrDefault(entry => entry.PotSizeId == potSizeId);
+            var data = new
+            {
+                plant = PlantName(plant.CommonName, plant.Variety),
+                botanical = plant.BotanicalName ?? string.Empty,
+                price = price is null ? string.Empty : Money(price.Price),
+                care = Care(plant.Position, plant.Watering, plant.Hardiness),
+            };
+            result[target] = new LabelJob(LabelKind.PlantLabel, data, null, context);
+        }
+
+        return result;
     }
 
     /// <summary>
@@ -193,24 +379,46 @@ internal static class LabelEndpoints
             : TypedResults.BadRequest();
     }
 
-    private static async Task<IResult> PrintPassportAsync(Guid id, HortiplannerDbContext db, LabelPrinter printer, CancellationToken cancellationToken, int copies = 1) =>
-        await PdfOfAsync(await PassportLabelAsync(id, db, cancellationToken), printer, copies, cancellationToken);
+    private static async Task<IResult> PrintPassportAsync(Guid id, HortiplannerDbContext db, LabelPrinter printer, CancellationToken cancellationToken, int copies = 1)
+    {
+        var resolved = await ResolvePassportLabelAsync(id, db, cancellationToken);
+        return resolved.RefusedProblem is not null
+            ? TypedResults.Conflict(new PassportPrintRefused(resolved.RefusedProblem, resolved.RefusedMessage!))
+            : await PdfOfAsync(resolved.Job, printer, copies, cancellationToken);
+    }
+
+    private static string LongDay(DateOnly day) => AppLanguage.FormatLongDate(day, AppLanguage.Current);
 
     /// <summary>
     /// A passport exactly as it was issued, by its own id or by its package's: the parts are kept with it, never
-    /// worked out again.
+    /// worked out again. Passports marked not used are never printed and never mixed into a replacement.
     /// </summary>
-    internal static async Task<LabelJob?> PassportLabelAsync(Guid id, HortiplannerDbContext db, CancellationToken cancellationToken)
+    internal static async Task<PassportLabelResolution> ResolvePassportLabelAsync(Guid id, HortiplannerDbContext db, CancellationToken cancellationToken)
     {
         if (await db.IssuedPassports.AsNoTracking().FirstOrDefaultAsync(passport => passport.Id == id, cancellationToken) is { } passport)
         {
+            if (passport.VoidedAt is not null)
+            {
+                var when = LongDay(passport.VoidedOn ?? DateOnly.FromDateTime(passport.VoidedAt.Value.UtcDateTime));
+                return new(null, "PassportNotUsed", ServerText.Say("labels.passportNotUsed", ("day", when)));
+            }
+
             var data = new { partA = passport.PartA, partB = passport.PartB, partC = passport.PartC, partD = passport.PartD };
-            return new LabelJob(LabelKind.PlantPassport, data, null, await LabelSettings.LoadAsync(db, LabelKind.PlantPassport, cancellationToken));
+            return new(new LabelJob(LabelKind.PlantPassport, data, null, await LabelSettings.LoadAsync(db, LabelKind.PlantPassport, cancellationToken)), null, null);
         }
 
-        if (Passports.ConsignmentEndpoints.Combined(await db.IssuedPassports.AsNoTracking().Where(line => line.PackageId == id).ToListAsync(cancellationToken)) is not { } package)
+        var packageRows = await db.IssuedPassports.AsNoTracking().Where(line => line.PackageId == id).ToListAsync(cancellationToken);
+        var activeRows = packageRows.Where(line => line.VoidedAt is null).ToList();
+        if (Passports.ConsignmentEndpoints.Combined(activeRows) is not { } package)
         {
-            return null;
+            if (packageRows.Count > 0)
+            {
+                var latestVoid = packageRows.OrderByDescending(line => line.VoidedAt).First();
+                var when = LongDay(latestVoid.VoidedOn ?? DateOnly.FromDateTime(latestVoid.VoidedAt!.Value.UtcDateTime));
+                return new(null, "PassportNotUsed", ServerText.Say("labels.packagePassportNotUsed", ("day", when)));
+            }
+
+            return new(null, null, null);
         }
 
         // A package's one passport, on its own page with each batch's parts together.
@@ -224,8 +432,15 @@ internal static class LabelEndpoints
             package = $"Consignment {where.Consignment}, package {where.Package}",
         };
 
-        return new LabelJob(LabelKind.PackagePassport, packageData, null, await LabelSettings.LoadAsync(db, LabelKind.PackagePassport, cancellationToken));
+        return new(new LabelJob(LabelKind.PackagePassport, packageData, null, await LabelSettings.LoadAsync(db, LabelKind.PackagePassport, cancellationToken)), null, null);
     }
+
+    internal static async Task<LabelJob?> PassportLabelAsync(Guid id, HortiplannerDbContext db, CancellationToken cancellationToken) =>
+        (await ResolvePassportLabelAsync(id, db, cancellationToken)).Job;
+
+    internal sealed record PassportLabelResolution(LabelJob? Job, string? RefusedProblem, string? RefusedMessage);
+
+    internal sealed record PassportPrintRefused(string Problem, string Message);
 
     private static async Task<IResult> PrintPlantLabelAsync(
         Guid id,
@@ -344,6 +559,16 @@ internal static class LabelEndpoints
             },
             LabelKind.PlaceLabel => new { code = "P0001", name = "Bench 1", path = "Greenhouse 2, Bench 1" },
             LabelKind.PlantPassport => new { partA = "Lavandula angustifolia", partB = "123456", partC = "B000001", partD = "GB" },
+            LabelKind.PackagePassport => new
+            {
+                partB = "123456",
+                lines = new[]
+                {
+                    new { partA = "Lavandula angustifolia", partC = "B000001", partD = "GB" },
+                    new { partA = "Rosmarinus officinalis", partC = "B000002", partD = "GB" },
+                },
+                package = "Consignment 1, package 1",
+            },
             _ => new { code = "C000001", lines = new[] { new { plant = "Lavender 'Hidcote'", botanical = "Lavandula angustifolia", batch = "B000001" } } },
         };
 

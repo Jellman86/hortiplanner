@@ -583,6 +583,7 @@ public sealed class AssistantTests(PostgresFixture database)
         Assert.DoesNotContain("authorisation", lookedUp, StringComparison.OrdinalIgnoreCase);
 
         // The owner's lookup has the renewal, but never an overdue invoice: the assistant is never given money.
+        await NameNurseryAsync(nursery.Owner);
         var customer = await AddAsync(nursery.Owner, "/api/customers", new { name = "Hilltop", address = "1 High Street", email = "", phone = "", vatNumber = "" });
         using var issued = await PostAsync(nursery.Owner, "/api/invoices", new { customerId = customer, notes = "", lines = new[] { new { description = "Lavender 2L", quantity = 1, unitPrice = 5m, vatRate = 0m } } });
         Assert.Equal(HttpStatusCode.Created, issued.StatusCode);

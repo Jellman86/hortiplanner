@@ -1,6 +1,7 @@
 <script lang="ts">
   import Sparkles from "@lucide/svelte/icons/sparkles";
   import { assistant, type AskAbout } from "../lib/assistant.svelte";
+  import { i18n } from "../lib/i18n";
 
   // "Ask about this …", the same everywhere: shown only to someone who can ask, and for a photo only when the model
   // reads photos and the photo is small enough to send.
@@ -25,26 +26,26 @@
 
   const label = $derived(
     about.kind === "photo"
-      ? "Ask about this photo"
+      ? i18n.m.ask.aboutButtons.photo
       : about.kind === "place"
-        ? "Ask about this place"
+        ? i18n.m.ask.aboutButtons.place
         : about.kind === "tray"
-          ? "Ask about this tray"
+          ? i18n.m.ask.aboutButtons.tray
           : about.kind === "money"
-            ? "Ask Hortiplanner about finances"
+            ? i18n.m.ask.aboutButtons.money
             : about.kind === "figures"
-              ? "Ask Hortiplanner about figures"
+              ? i18n.m.ask.aboutButtons.figures
               : about.kind === "seed-stock"
-                ? "Ask Hortiplanner about this seed"
+                ? i18n.m.ask.aboutButtons.seedStock
                 : about.kind === "lifecycle"
-                  ? "Ask Hortiplanner about this lifecycle"
+                  ? i18n.m.ask.aboutButtons.lifecycle
                   : about.kind === "batch"
-                    ? "Ask Hortiplanner about this batch"
+                    ? i18n.m.ask.aboutButtons.batch
                     : about.kind === "purchase"
-                      ? "Ask Hortiplanner about this purchase"
+                      ? i18n.m.ask.aboutButtons.purchase
                       : about.kind === "supplier"
-                        ? "Ask Hortiplanner about this supplier"
-                        : "Ask about this plant",
+                        ? i18n.m.ask.aboutButtons.supplier
+                        : i18n.m.ask.aboutButtons.plant,
   );
   const shown = $derived(
     !!onAsk &&
@@ -64,7 +65,8 @@
       before?.();
       onAsk?.(asked);
     }}
-    ><Sparkles size={compact ? 16 : 18} aria-hidden="true" />
-    {compact ? "Ask" : label}</button
   >
+    <Sparkles size={compact ? 16 : 18} aria-hidden="true" />
+    {compact ? i18n.m.ask.aboutButtons.compact : label}
+  </button>
 {/if}

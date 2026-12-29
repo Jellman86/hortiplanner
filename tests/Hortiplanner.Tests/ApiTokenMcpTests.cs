@@ -737,4 +737,47 @@ public sealed class ApiTokenMcpTests(PostgresFixture database)
         var (afterArchiveStatus, _) = await CallMcpToolAsync(agent, "list_suppliers");
         Assert.Equal(HttpStatusCode.Unauthorized, afterArchiveStatus);
     }
+
+    [Fact]
+    public async Task Mcp_link_seed_stock_purchase_returns_clear_sentence_for_set_aside_seed_stock()
+    {
+        await using var nursery = await TwoPersonNursery.CreateAsync(database);
+        var (_, writeToken, _) = await CreateTokenAsync(nursery.Owner, "Seed linker", canWrite: true);
+        using var agent = TokenClient(nursery.App, writeToken);
+
+        var supplierId = Json(await PostForTextAsync(nursery.Owner, "/api/suppliers", new { name = "MCP Seeds", supplies = "Seeds" })).GetProperty("id").GetGuid();
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var p1 = Json(await PostForTextAsync(nursery.Owner, "/api/purchases", new
+        {
+            supplierId,
+            purchasedOn = today,
+            reference = "MCP-NFN",
+            lines = new object[] { new { description = "Personal Carrot", quantity = 1, netCost = 2.00m, vat = 0m, kind = "Seed" } },
+        })).GetProperty("id").GetGuid();
+        var p1Line = (await nursery.Owner.GetFromJsonAsync<JsonElement>(Route($"/api/purchases/{p1}"), Cancellation)).GetProperty("lines").EnumerateArray().Single();
+        var setAsideStockId = p1Line.GetProperty("seedStockId").GetGuid();
+        Assert.Equal(HttpStatusCode.NoContent, await PostStatusAsync(nursery.Owner, $"/api/purchases/{p1}/lines/{p1Line.GetProperty("id").GetGuid()}/not-for-nursery", new { notForNursery = true }));
+
+        var p2 = Json(await PostForTextAsync(nursery.Owner, "/api/purchases", new
+        {
+            supplierId,
+            purchasedOn = today,
+            reference = "MCP-LIVE",
+            lines = new object[] { new { description = "Live Carrot", quantity = 1, netCost = 2.10m, vat = 0m, kind = "Seed" } },
+        })).GetProperty("id").GetGuid();
+        var p2Line = (await nursery.Owner.GetFromJsonAsync<JsonElement>(Route($"/api/purchases/{p2}"), Cancellation)).GetProperty("lines").EnumerateArray().Single();
+        var targetLineId = p2Line.GetProperty("id").GetGuid();
+        var liveStockId = p2Line.GetProperty("seedStockId").GetGuid();
+
+        var (status, response) = await CallMcpToolAsync(agent, "link_seed_stock_purchase", new { seedStockId = setAsideStockId, purchaseLineId = targetLineId });
+        Assert.Equal(HttpStatusCode.OK, status);
+        var result = response.GetProperty("result");
+        Assert.True(result.GetProperty("isError").GetBoolean());
+        var text = result.GetProperty("content").EnumerateArray().Single().GetProperty("text").GetString() ?? "";
+        Assert.Contains("not for the nursery", text, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("SeedStockSetAside", text, StringComparison.Ordinal);
+
+        var liveItem = (await nursery.Owner.GetFromJsonAsync<JsonElement>(Route($"/api/seed-stock/{liveStockId}"), Cancellation)).GetProperty("item");
+        Assert.Equal("Held", liveItem.GetProperty("status").GetString());
+    }
 }

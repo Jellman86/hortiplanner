@@ -1,4 +1,5 @@
 import { isoDay } from "./days";
+import { formatNumber, formatPercent, i18n } from "./i18n";
 
 export type HourPoint = {
   at: number;
@@ -104,22 +105,27 @@ export function readingAge(
     0,
     Math.round((now.getTime() - new Date(takenAt).getTime()) / 60_000),
   );
+  const messages = i18n.m.places.climate;
   const words =
     minutes < 2
-      ? "just now"
+      ? messages.justNow
       : minutes < 60
-        ? `${minutes} minutes ago`
+        ? i18n.plural(messages.minutesAgo, minutes)
         : minutes < 120
-          ? "an hour ago"
+          ? messages.anHourAgo
           : minutes < 48 * 60
-            ? `${Math.round(minutes / 60)} hours ago`
-            : `${Math.round(minutes / 1440)} days ago`;
+            ? i18n.plural(messages.hoursAgo, Math.round(minutes / 60))
+            : i18n.plural(messages.daysAgo, Math.round(minutes / 1440));
 
   return { words, stale: minutes > 60 };
 }
 
 export const degrees = (value: number | string | null | undefined) =>
-  value == null ? "–" : `${Number(value).toFixed(1)}°C`;
+  value == null
+    ? "–"
+    : `${formatNumber(Number(value), i18n.locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}°C`;
 
 export const percent = (value: number | string | null | undefined) =>
-  value == null ? "–" : `${Math.round(Number(value))}%`;
+  value == null
+    ? "–"
+    : formatPercent(Math.round(Number(value)) / 100, i18n.locale);

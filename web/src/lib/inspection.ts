@@ -1,3 +1,4 @@
+import { i18n } from "./i18n";
 import type { Schemas } from "./types";
 
 export type InspectionReadinessReport = Schemas["InspectionReadinessReport"];
@@ -90,55 +91,89 @@ export function todoActionCount(report: InspectionReadinessReport): number {
 
 export function overallHeadline(report: InspectionReadinessReport): string {
   if (report.overallStatus === "Ready") {
-    return "Ready for inspection";
+    return i18n.m.compliance.inspection.overallReady;
   }
 
   const total = todoActionCount(report);
-  return total === 1
-    ? "1 thing to do before inspection"
-    : `${total} things to do before inspection`;
+  return i18n.plural(i18n.m.compliance.inspection.thingsToLookAt, total);
+}
+
+/**
+ * The checks that stay in view while the checklist is closed: holds, missing consignment passports or overdue checks.
+ */
+export function urgentChecks(
+  report: InspectionReadinessReport,
+): InspectionCheck[] {
+  return report.checks.filter(
+    (check) =>
+      (check.key === "plant-health-holds" ||
+        check.key === "consignment-passports" ||
+        check.key === "health-examinations") &&
+      check.status !== "Pass",
+  );
 }
 
 export function checkStatusLabel(status: string): string {
   switch (status) {
     case "Pass":
-      return "Ready";
+      return i18n.m.compliance.inspection.status.pass;
     case "Warn":
-      return "Worth checking";
+      return i18n.m.compliance.inspection.status.warn;
     case "Fail":
-      return "Action needed";
+      return i18n.m.compliance.inspection.status.fail;
     default:
       return status;
+  }
+}
+
+export function checkBasisLabel(
+  check: Pick<InspectionCheck, "basis" | "priority">,
+): string {
+  switch (check.basis) {
+    case "Law":
+      return i18n.m.compliance.inspection.basis.law;
+    case "Suggestion":
+      return i18n.m.compliance.inspection.basis.suggestion;
+    case "GoodPractice":
+      return i18n.m.compliance.inspection.basis.goodPractice;
+    default:
+      return check.priority === "Required"
+        ? i18n.m.compliance.inspection.basis.law
+        : i18n.m.compliance.inspection.basis.goodPractice;
   }
 }
 
 export function whereButtonLabel(where: string): string {
   switch (where) {
     case "nursery":
-      return "Nursery details";
+      return i18n.m.compliance.inspection.where.nursery;
     case "plants":
-      return "Plants";
+      return i18n.m.compliance.inspection.where.plants;
     case "seed-stock":
-      return "Seed store";
+      return i18n.m.compliance.inspection.where.seedStock;
     case "lifecycles":
-      return "Production";
+      return i18n.m.compliance.inspection.where.lifecycles;
     case "purchases":
-      return "Purchases";
+      return i18n.m.compliance.inspection.where.purchases;
+    case "consignments":
+      return i18n.m.compliance.inspection.where.consignments;
     case "register":
-      return "Examinations";
+      return i18n.m.compliance.inspection.where.register;
     default:
-      return "Open section";
+      return i18n.m.compliance.inspection.where.fallback;
   }
 }
 
 export function deliveryKindLabel(kind: string): string {
   switch (kind) {
     case "Test":
-      return "Test email";
+      return i18n.m.compliance.inspection.deliveryKind.test;
     case "InspectionReadiness":
-      return "Inspection checklist";
+      return i18n.m.compliance.inspection.deliveryKind.inspectionReadiness;
     case "AlertDigest":
-      return "Alert digest";
+      return i18n.m.compliance.inspection.deliveryKind.alertDigest;
+    case "PlantHealthHold":
+      return i18n.m.compliance.inspection.deliveryKind.plantHealthHold;
     default:
       return kind;
   }

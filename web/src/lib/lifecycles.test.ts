@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   badgeSortKey,
+  cropPlaceWords,
   elapsedDayLabel,
   lifecycleBadges,
   lifecycleStageOrder,
@@ -9,6 +10,8 @@ import {
   lifecycleStageLabel,
   mapProductionStageToLifecycleFilter,
   milestoneStops,
+  openLifecycleLabel,
+  plantsNowWords,
   provenanceGapMessage,
   stageCounts,
   type LifecycleSummary,
@@ -62,6 +65,7 @@ function sampleSummary(
     needsSeedPassport: false,
     ownSavedSeed: false,
     onPlantHealthHold: false,
+    startDateUnknown: false,
     ...overrides,
   };
 }
@@ -72,17 +76,30 @@ describe("lifecycles helpers", () => {
     expect(formatLifecycleTitle(item)).toBe("Salvia splendens 'Piccolo'");
     expect(lifecycleStageLabel("SeedStore")).toBe("Seed store");
     expect(lifecycleStageLabel("Ready")).toBe("Ready to sell");
-    expect(provenanceGapMessage("MissingInvoice")).toContain("invoice");
-    expect(provenanceGapMessage("MissingInvoice", "SeedLot")).toBe(
-      "Link invoice or confirm own seed",
-    );
-    expect(provenanceGapMessage("MissingInvoice", "BoughtIn")).toBe(
-      "Link supplier invoice for provenance",
-    );
-    expect(provenanceGapMessage("MissingPlant")).toContain("plant");
+    const packet = { kind: "seed-stock", source: "SeedLot" } as const;
+    const sown = { kind: "batch", source: "SeedLot" } as const;
+    const boughtIn = { kind: "batch", source: "BoughtIn" } as const;
+    const gap = (from: typeof packet | typeof sown | typeof boughtIn) => [
+      provenanceGapMessage("MissingInvoice", from),
+      provenanceGapMessage("MissingInvoice", from, false),
+    ];
+    expect(gap(sown)).toEqual([
+      "Say where it came from",
+      "Say which seed packet it came from",
+    ]);
+    // Only the owner can add an invoice, so staff aren't asked for one.
+    expect(gap(packet)).toEqual(["Add the supplier's invoice", null]);
+    expect(gap(boughtIn)).toEqual(["Add the supplier's invoice", null]);
+    expect(provenanceGapMessage("MissingPlant", packet)).toContain("plant");
     expect(
       elapsedDayLabel("2026-10-25T00:00:00Z", "2026-11-02T00:00:00Z"),
     ).toBe("Day 8");
+  });
+
+  it("calls a page a history until something has been sown from the packet", () => {
+    expect(openLifecycleLabel({ batchCount: 0 })).toBe("See history");
+    expect(openLifecycleLabel({ batchCount: 1 })).toBe("Open batch");
+    expect(openLifecycleLabel({ batchCount: 3 })).toBe("Open batches");
   });
 
   it("marks Origin done for confirmed own or leftover seed without a supplier", () => {
@@ -108,8 +125,65 @@ describe("lifecycles helpers", () => {
     );
     expect(stops[0].label).toBe("Origin");
     expect(stops[0].state).toBe("done");
-    expect(stops[0].sub).toBe("GB");
+    expect(stops[0].sub).toBe("Great Britain");
   });
+
+  it.each([0, 8])("keeps Ready current with %i sold", (soldTotal) => {
+    const stops = milestoneStops(sampleSummary({ stage: "Ready", soldTotal }));
+    expect(stops.filter((s) => s.state === "now").map((s) => s.label)).toEqual([
+      "Ready to sell",
+    ]);
+    expect(stops.find((s) => s.key === "Sold")).toMatchObject({
+      label: "Sold",
+      sub: soldTotal ? "8 sold" : "None yet",
+      state: soldTotal ? "done" : "idle",
+    });
+  });
+
+  it("distinguishes uncounted stock from a crop with no live plants", () => {
+    const stages = (item: Partial<LifecycleSummary>) =>
+      milestoneStops(sampleSummary({ growingNow: 0, soldTotal: 0, ...item }));
+    expect(
+      stages({ stage: "Ready", notCounted: true }).find(
+        (s) => s.state === "now",
+      ),
+    ).toMatchObject({ key: "Ready", sub: "Not counted" });
+    expect(
+      stages({ stage: "Sold", soldTotal: 72 }).find((s) => s.state === "now"),
+    ).toMatchObject({ label: "Sold", sub: "72 sold" });
+    const lost = stages({
+      stage: "Finished",
+      lostTotal: 78,
+      germinatedTotal: 0,
+    });
+    expect(lost.find((s) => s.state === "now")).toMatchObject({
+      label: "Finished",
+      sub: "78 lost",
+    });
+    expect(lost.map((s) => s.key)).not.toContain("Sold");
+    expect(lost.map((s) => s.key)).not.toContain("Germinated");
+  });
+
+  it.each(["BoughtIn", "Cuttings"] as const)(
+    "skips seed stages for %s batches",
+    (source) => {
+      const stops = milestoneStops(
+        sampleSummary({
+          kind: "batch",
+          source,
+          germinatedTotal: 0,
+          seedInitialAmount: null,
+        }),
+      );
+      expect(stops.map((s) => s.label)).toEqual([
+        "Origin",
+        "Started",
+        "Growing",
+        "Sold",
+      ]);
+      expect(stops.find((s) => s.state === "now")?.key).toBe("Growing");
+    },
+  );
 
   it("builds six milestone stops and marks provenance gaps clearly", () => {
     const healthy = milestoneStops(sampleSummary());
@@ -153,7 +227,7 @@ describe("lifecycles helpers", () => {
     expect(unmatchedSeed[0].state).toBe("done");
     expect(unmatchedSeed[0].sub).toBe("EX-4012");
     expect(unmatchedSeed[1].state).toBe("now");
-    expect(unmatchedSeed[1].sub).toBe("In seed store");
+    expect(unmatchedSeed[1].sub).toBe("In Seed store");
 
     // Once sown without a plant match, or when origin is missing on seed stock, Seed store flags the gap.
     const sownUnmatchedSeed = milestoneStops(
@@ -235,7 +309,7 @@ describe("lifecycles helpers", () => {
       { label: "On plant health hold", tone: "warn" },
       { label: "Own-saved seed", tone: "ok" },
       { label: "Personal use", tone: "plain" },
-      { label: "Passport ready", tone: "ok" },
+      { label: "Details complete for a passport", tone: "ok" },
     ]);
 
     const gap = sampleSummary({
@@ -267,6 +341,47 @@ describe("lifecycles helpers", () => {
     );
     expect(lifecycleStageOrder("Ready")).toBeLessThan(
       lifecycleStageOrder("Sold"),
+    );
+  });
+});
+
+describe("a crop at a glance", () => {
+  it("says how many plants there are, or that nobody has counted", () => {
+    expect(plantsNowWords(sampleSummary())).toBe("64 plants");
+    expect(plantsNowWords(sampleSummary({ growingNow: 1 }))).toBe("1 plant");
+    expect(plantsNowWords(sampleSummary({ growingNow: 1200 }))).toBe(
+      "1,200 plants",
+    );
+    expect(plantsNowWords(sampleSummary({ growingNow: 0 }))).toBe(
+      "No plants left",
+    );
+    expect(
+      plantsNowWords(sampleSummary({ growingNow: 0, notCounted: true })),
+    ).toBe("Not counted yet");
+    expect(
+      plantsNowWords(sampleSummary({ growingNow: 40, notCounted: true })),
+    ).toBe("At least 40 plants");
+    expect(plantsNowWords(sampleSummary({ batchCount: 0 }))).toBe(
+      "Not sown yet",
+    );
+  });
+
+  it("gives the first place in full and counts the rest", () => {
+    const at = (name: string, path: string) => ({
+      locationId: path,
+      name,
+      path,
+      trays: 1,
+      media: null,
+    });
+    const first = at("Bench A", "Tunnel 1, Bench A");
+    const second = at("Bench A", "Tunnel 2, Bench A");
+    expect(cropPlaceWords(sampleSummary({ places: [] }))).toBe("");
+    expect(cropPlaceWords(sampleSummary({ places: [first] }))).toBe(
+      "Tunnel 1 › Bench A",
+    );
+    expect(cropPlaceWords(sampleSummary({ places: [first, second] }))).toBe(
+      "Tunnel 1 › Bench A and 1 more place",
     );
   });
 });

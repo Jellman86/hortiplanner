@@ -1,5 +1,7 @@
 # A richer place page, and Production filtered to a place
 
+> **Status: Historical (implemented in `v0.2.0`).** See [docs/spec.md](../../spec.md) for current behaviour.
+
 ## Why
 
 Staff asked to "see what's in a place". The place page already lists it, but as plain cards of tray codes with

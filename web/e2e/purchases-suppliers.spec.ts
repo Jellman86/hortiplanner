@@ -126,6 +126,8 @@ test("desktop purchases table, popover, detail page and 4-step supplier wizard w
     },
   ];
 
+  let imported: unknown;
+  let delivery: unknown;
   let uploadedLogo = false;
   const tinyPng = Buffer.from([
     0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d,
@@ -145,6 +147,41 @@ test("desktop purchases table, popover, detail page and 4-step supplier wizard w
     const json = (body: unknown, status = 200) =>
       route.fulfill({ status, json: body });
 
+    if (path === "/api/pot-sizes")
+      return json([
+        {
+          id: "pot9",
+          name: "9 cm",
+          quantityInStock: 12,
+          archived: false,
+          estimated: true,
+        },
+      ]);
+    if (path === `/api/pot-sizes/from-purchase/${purchases[1].lines[0].id}`) {
+      if (method === "POST") {
+        delivery = request.postDataJSON();
+        Object.assign(purchases[1].lines[0], {
+          stockPotSizeId: "pot9",
+          stockPotSizeName: "9 cm",
+          potsReceived: 100,
+        });
+      } else if (method === "DELETE") {
+        Object.assign(purchases[1].lines[0], {
+          stockPotSizeId: null,
+          stockPotSizeName: null,
+          potsReceived: null,
+        });
+      }
+      return route.fulfill({ status: 204 });
+    }
+    if (
+      path === `/api/consumables/from-purchase/${purchases[1].lines[0].id}` &&
+      method === "POST"
+    ) {
+      imported = request.postDataJSON();
+      Object.assign(purchases[1].lines[0], { inConsumables: true });
+      return route.fulfill({ status: 204 });
+    }
     if (path === "/api/account/me") {
       return json({
         id: "owner",
@@ -223,14 +260,50 @@ test("desktop purchases table, popover, detail page and 4-step supplier wizard w
     .click();
 
   // Purchases list shows single Add a purchase button, summary counts, filters, sorting and hover popover.
-  await expect(button(page, "Add a purchase")).toBeVisible();
-  const table = page.getByRole("table", { name: "Purchases" });
-  await expect(table.getByText("2 items · 2 seed")).toBeVisible();
-  await expect(table.getByText("1 item · 1 sundry")).toBeVisible();
+  await expect(button(page, "Add a supplier invoice")).toBeVisible();
+  const table = page.getByRole("table", { name: "Supplier invoices" });
+  await expect(table.getByText("2 items · seed")).toBeVisible();
+  await expect(table.getByText("1 item · sundries")).toBeVisible();
   await expectAccessible(page, "Purchases list desktop");
 
+  await table.getByRole("button", { name: /Abbey Compost/ }).click();
+  await button(page, "Add to Pot sizes").click();
+  const potSize = page.getByRole("combobox", { name: "Pot size", exact: true });
+  await expect(potSize).toBeVisible();
+  await potSize.selectOption("pot9");
+  await page.getByLabel("Number of pots to add").fill("100");
+  await expect(page.getByText(/about 112 pots/)).toBeVisible();
+  await expectAccessible(page, "Receive pots");
+  await button(page, "Add pots to stock").click();
+  await expect(page.getByText("9 cm · 100 received")).toBeVisible();
+  expect(delivery).toEqual({
+    potSizeId: "pot9",
+    quantity: 100,
+    fromEmpty: false,
+  });
+  await expect(button(page, "Add to Consumables")).toHaveCount(0);
+  await button(page, "Remove pot link").click();
+  await button(page, "Remove link").click();
+  await button(page, "Add to Consumables").click();
+  await expect(page.getByLabel("Item name")).toHaveValue(
+    "Peat-free potting compost",
+  );
+  await page.getByLabel("Unit", { exact: true }).fill("litres");
+  await page.getByLabel("Amount in stock").fill("100");
+  await button(page, "Add to stock").click();
+  await expect(page.getByText("In Consumables", { exact: true })).toBeVisible();
+  expect(imported).toEqual({
+    name: "Peat-free potting compost",
+    unit: "litres",
+    quantity: 100,
+  });
+  await page
+    .getByRole("navigation", { name: "Breadcrumb" })
+    .getByRole("link", { name: "Supplier invoices", exact: true })
+    .click();
+
   // Hovering a row shows its items and totals in a popover.
-  await table.getByRole("button", { name: "2 items · 2 seed" }).hover();
+  await table.getByRole("button", { name: "2 items · seed" }).hover();
   const popover = page.getByRole("tooltip");
   await expect(popover).toContainText("Tomato Sungold");
   await expect(popover).toContainText("Pepper Jalapeno");
@@ -243,7 +316,7 @@ test("desktop purchases table, popover, detail page and 4-step supplier wizard w
   // Clicking a purchase opens its tabbed details page, with the original invoice on the Invoice tab.
   await table.getByRole("button", { name: /Chiltern Seeds/ }).click();
   await expect(
-    page.getByRole("heading", { name: "Chiltern Seeds" }),
+    page.getByRole("heading", { name: "Chiltern Seeds", exact: true }),
   ).toBeVisible();
   await expect(button(page, "Overview")).toHaveAttribute(
     "aria-current",
@@ -261,7 +334,7 @@ test("desktop purchases table, popover, detail page and 4-step supplier wizard w
   await button(page, "Overview").click();
   await button(page, "Open supplier").click();
   await expect(
-    page.getByRole("heading", { name: "Chiltern Seeds" }),
+    page.getByRole("heading", { name: "Chiltern Seeds", exact: true }),
   ).toBeVisible();
   await expect(page.getByText("Vegetable and flower seed")).toBeVisible();
   await expect(page.getByText("£30.00").first()).toBeVisible();
@@ -269,7 +342,10 @@ test("desktop purchases table, popover, detail page and 4-step supplier wizard w
   await expectAccessible(page, "Supplier detail desktop");
 
   // 4-step Add a supplier wizard with logo upload.
-  await button(page, "Back to suppliers").click();
+  await page
+    .getByRole("navigation", { name: "Breadcrumb" })
+    .getByRole("link", { name: "Suppliers", exact: true })
+    .click();
   await button(page, "Add a supplier").click();
   await expect(page.getByText("Step 1 of 4", { exact: true })).toBeVisible();
   await page.getByLabel("Name").fill("Meadow Seed Co");
@@ -291,28 +367,29 @@ test("desktop purchases table, popover, detail page and 4-step supplier wizard w
   await button(page, "Add this supplier").click();
 
   await expect(
-    page.getByRole("heading", { name: "Meadow Seed Co" }),
+    page.getByRole("heading", { name: "Meadow Seed Co", exact: true }),
   ).toBeVisible();
   expect(uploadedLogo).toBe(true);
   await expect(page.getByText("Organic herb seed")).toBeVisible();
   await expect(page.getByText("GB 77777")).toBeVisible();
 
   // Back on the Suppliers grid: verify landscape logo badge, aligned card footers, clean stats and search bar.
-  await button(page, "Back to suppliers").click();
+  await page
+    .getByRole("navigation", { name: "Breadcrumb" })
+    .getByRole("link", { name: "Suppliers", exact: true })
+    .click();
   await expect(page.getByRole("heading", { name: "Suppliers" })).toBeVisible();
-  const searchInput = page.getByPlaceholder(
-    "Search suppliers, what they supply or passport number...",
-  );
+  const searchInput = page.getByPlaceholder("Name or registration");
   await expect(searchInput).toBeVisible();
 
   const chilternCard = page.getByRole("button", { name: /Chiltern Seeds/ });
   await expect(chilternCard).toContainText("Passport GB 12345");
   await expect(chilternCard).toContainText("£30.00");
-  await expect(chilternCard).toContainText("1 purchase");
+  await expect(chilternCard).toContainText("1 supplier invoice");
   await expect(chilternCard).not.toContainText("(1)");
 
   const meadowCard = page.getByRole("button", { name: /Meadow Seed Co/ });
-  await expect(meadowCard).toContainText("No purchases yet");
+  await expect(meadowCard).toContainText("No supplier invoices yet");
   await expect(meadowCard).not.toContainText("£0.00");
   const meadowBadge = meadowCard.locator(".supplier-badge.has-image");
   await expect(meadowBadge).toBeVisible();

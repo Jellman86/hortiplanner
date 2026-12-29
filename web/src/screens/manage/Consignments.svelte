@@ -1,50 +1,115 @@
 <script lang="ts">
   import HubNav from "../HubNav.svelte";
+  import FormFooter from "../FormFooter.svelte";
+  import ListToolbar from "../ListToolbar.svelte";
+  import PageHeader from "../PageHeader.svelte";
+  import ShowMore from "../ShowMore.svelte";
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
+  import ArrowRight from "@lucide/svelte/icons/arrow-right";
   import Trash2 from "@lucide/svelte/icons/trash-2";
   import { crumbs } from "../../lib/crumbs.svelte";
   import { isOn } from "../../lib/features.svelte";
-  import { onMount } from "svelte";
+  import { onMount, tick } from "svelte";
   import { api } from "../../api/client";
+  import { expectLoaded } from "../../lib/loadState";
+  import { createLoader } from "../../lib/loader.svelte";
+  import LoadError from "../LoadError.svelte";
+  import Loading from "../work/Loading.svelte";
   import {
     consignmentProblem,
+    dateChangeWords,
     kindChoices,
     kindLabel,
+    latePassportNotice,
     overdrawn,
     packagesReady,
     passportsLeft,
+    recipientMismatchWarning,
     type ConsignmentKind,
     type DraftLine,
   } from "../../lib/consignments";
-  import { dayLabel } from "../../lib/dates";
+  import { dayLabel, momentLabel } from "../../lib/dates";
   import { addDays, isoDay } from "../../lib/days";
   import { attempt, optional, type Schemas } from "../../lib/types";
+  import {
+    onStepChange,
+    pushSteps,
+    replaceSteps,
+    stepOf,
+  } from "../../lib/steps";
   import { plantName } from "../../lib/work";
   import DayPicker from "../DayPicker.svelte";
   import PrintButton from "../PrintButton.svelte";
   import PackagePassportCard from "../work/PackagePassportCard.svelte";
+  import { i18n } from "../../lib/i18n";
 
   // Plants going out together: who to, how, and in which packages. Each package that needs a passport gets
   // one, covering every batch packed in it.
-  let { onBack, startNew = false }: { onBack: () => void; startNew?: boolean } =
-    $props();
+  let {
+    onBack,
+    startNew = false,
+    prefillInvoiceNumber = null,
+    onPrefillUsed,
+    initialConsignmentId = null,
+    onConsignmentOpened,
+    onOpenNurseryDetails,
+  }: {
+    onBack: () => void;
+    startNew?: boolean;
+    /** Opens New consignment prefilled from this invoice's customer, trays and quantities. */
+    prefillInvoiceNumber?: number | null;
+    onPrefillUsed?: () => void;
+    /** Opens an existing consignment straight away, such as from Where we stand. */
+    initialConsignmentId?: string | null;
+    onConsignmentOpened?: () => void;
+    /** Opens Settings, Nursery details, where the registration number for part B is kept. */
+    onOpenNurseryDetails?: () => void;
+  } = $props();
 
+  const loader = createLoader(i18n.m.compliance.consignments.loadError);
   let list = $state<Schemas["ConsignmentSummary"][]>([]);
   let customers = $state<Schemas["CustomerResponse"][]>([]);
+  let customersFailed = $state(false);
   let stock = $state<Schemas["ProductionRow"][]>([]);
+  let stockFailed = $state(false);
   // Plants already invoiced, gone from their trays, that can still go in a consignment.
   let invoiced = $state<Schemas["InvoicedPlants"][]>([]);
+  let invoicedFailed = $state(false);
   let opened = $state<Schemas["ConsignmentDetails"] | null>(null);
   let writing = $state(false);
+  let search = $state("");
+  let shownCount = $state(25);
+  let writeHeading = $state<HTMLHeadingElement>();
+  let detailHeading = $state<HTMLHeadingElement>();
+
+  $effect(() => {
+    void search;
+    shownCount = 25;
+  });
+
+  $effect(() => {
+    if (writing) {
+      void tick().then(() => writeHeading?.focus({ preventScroll: true }));
+    } else if (opened) {
+      void tick().then(() => detailHeading?.focus({ preventScroll: true }));
+    }
+  });
 
   crumbs(() =>
     opened
-      ? [{ label: `Consignment ${opened.number}` }]
+      ? [
+          {
+            label: i18n.t(i18n.m.compliance.consignments.crumbDetail, {
+              number: opened.number,
+            }),
+          },
+        ]
       : writing
-        ? [{ label: "New consignment" }]
+        ? [{ label: i18n.m.compliance.consignments.crumbNew }]
         : [],
   );
   let kind = $state<ConsignmentKind>("TradeSale");
+  let ownSiteOverTenMiles = $state<boolean | null>(null);
   let customerId = $state("");
   let sentTo = $state("");
   let sentOn = $state(isoDay(new Date()));
@@ -54,14 +119,36 @@
   let draftId = $state("");
   let examined = $state<Record<string, boolean>>({});
   let activeGrowthConfirmed = $state<Record<string, boolean>>({});
+  let authorisationConfirmed = $state<Record<string, boolean>>({});
+  let missingReceivedPassportConfirmed = $state<Record<string, boolean>>({});
   let findings = $state<Record<string, string>>({});
+  let voidingPackageId = $state<string | null>(null);
+  let voidPackageReason = $state("");
+  let voidPackageDate = $state(isoDay(new Date()));
   let previews = $state<
     Record<string, { growth: boolean; draft: Schemas["PackagePassportDraft"] }>
   >({});
   let busy = $state(false);
   let problem = $state("");
+  let sentOnProblem = $state("");
+  let lateActionProblem = $state("");
+  let notSentProblem = $state("");
+  let removeProblem = $state("");
+  let packageProblem = $state<Record<string, string>>({});
+  let homeGardenerConfirmed = $state(false);
+  let editingSentOn = $state(false);
+  let editedSentOn = $state("");
+  let sentOnReason = $state("");
+  let recordingLateAction = $state(false);
+  let lateActionDate = $state(isoDay(new Date()));
+  let lateActionNote = $state("");
+  let markingNotSent = $state(false);
+  let notSentReason = $state("");
+  let writeSessionSeq = 0;
+  let activeWriteSession = 0;
 
   const now = new Date();
+  const todayIso = () => isoDay(new Date());
   const setProblem = (message: string) => (problem = message);
   const trayKey = (row: { containerId: string; batchId: string }) =>
     `${row.containerId}|${row.batchId}`;
@@ -77,51 +164,301 @@
       ? Number(invoiced.find((row) => invoicedKey(row) === tray)?.left ?? 0)
       : Number(trays.find((row) => trayKey(row) === tray)?.quantity ?? 0);
   const choice = $derived(kindChoices.find((item) => item.kind === kind)!);
+  const ownSiteNeedsPassport = $derived(
+    kind === "OwnSite" && ownSiteOverTenMiles === true,
+  );
+  const effectiveNeeded = $derived(
+    kind === "OwnSite" ? ownSiteNeedsPassport : choice.needed,
+  );
+  const effectiveWhy = $derived(
+    kind === "OwnSite"
+      ? ownSiteOverTenMiles === true
+        ? i18n.m.compliance.consignments.kinds.OwnSite.whyOver
+        : ownSiteOverTenMiles === false
+          ? i18n.m.compliance.consignments.kinds.OwnSite.whyWithin
+          : i18n.m.compliance.consignments.kinds.OwnSite.whyChoose
+      : choice.why,
+  );
   const tooMany = $derived(overdrawn(packages, holds));
+  const chosenCustomer = $derived(
+    customerId
+      ? (customers.find((customer) => customer.id === customerId) ?? null)
+      : null,
+  );
+  const needsHomeGardenerConfirm = $derived(
+    kind === "InPerson" && Boolean(chosenCustomer?.vatNumber?.trim()),
+  );
+  const recipientName = $derived(chosenCustomer?.name ?? sentTo);
+  const looksLikeNorthernIreland = $derived(
+    /\bBT\d{1,2}\s*\d?[A-Z]{0,2}\b/i.test(
+      `${chosenCustomer?.address ?? ""} ${notes}`,
+    ),
+  );
+  const recipientWarning = $derived(
+    recipientMismatchWarning(packages, invoiced, {
+      customerId,
+      name: recipientName,
+    }),
+  );
   const ready = $derived(
     packagesReady(packages) &&
       tooMany.length === 0 &&
+      (kind !== "OwnSite" || ownSiteOverTenMiles !== null) &&
+      (!needsHomeGardenerConfirm || homeGardenerConfirmed) &&
       (customerId !== "" || sentTo.trim() !== ""),
   );
+  const recordBlockedReason = $derived.by(() => {
+    if (busy || ready) return "";
+    if (kind === "OwnSite" && ownSiteOverTenMiles === null) {
+      return i18n.m.compliance.consignments.blocked.ownSiteDistance;
+    }
+    if (needsHomeGardenerConfirm && !homeGardenerConfirmed) {
+      return i18n.m.compliance.consignments.blocked.homeGardener;
+    }
+    if (!customerId && !sentTo.trim()) {
+      return i18n.m.compliance.consignments.blocked.recipient;
+    }
+    if (tooMany.length > 0) {
+      return i18n.m.compliance.consignments.blocked.overdrawn;
+    }
+    return i18n.m.compliance.consignments.blocked.packages;
+  });
+  function matchesConsignmentSearch(item: (typeof list)[number], q: string) {
+    return (
+      item.sentTo.toLowerCase().includes(q) ||
+      String(item.number).includes(q) ||
+      kindLabel(item.kind).toLowerCase().includes(q)
+    );
+  }
 
-  async function load() {
-    list = (await api.GET("/api/consignments")).data ?? [];
+  const activeList = $derived(
+    list.filter(
+      (item) =>
+        !item.notSentAt &&
+        !(item.sentOn < todayIso() && Boolean(item.latePassportActionDate)),
+    ),
+  );
+  const filteredActive = $derived.by(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return activeList;
+    return activeList.filter((item) => matchesConsignmentSearch(item, q));
+  });
+  const pagedActive = $derived(filteredActive.slice(0, shownCount));
+  const pastGapList = $derived(
+    list.filter(
+      (item) =>
+        !item.notSentAt &&
+        item.sentOn < todayIso() &&
+        Boolean(item.latePassportActionDate),
+    ),
+  );
+  const filteredPastGaps = $derived.by(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return pastGapList;
+    return pastGapList.filter((item) => matchesConsignmentSearch(item, q));
+  });
+  const notSentList = $derived(list.filter((item) => Boolean(item.notSentAt)));
+  const filteredNotSent = $derived.by(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return notSentList;
+    return notSentList.filter((item) => matchesConsignmentSearch(item, q));
+  });
+  const totalMatches = $derived(
+    filteredActive.length + filteredPastGaps.length + filteredNotSent.length,
+  );
+
+  async function load(reset = false) {
+    await loader.run(
+      async () => {
+        const [listRes, custRes] = await Promise.all([
+          api.GET("/api/consignments"),
+          api.GET("/api/customers"),
+        ]);
+        list = expectLoaded(listRes, i18n.m.compliance.consignments.loadError);
+        customersFailed = !custRes.response.ok;
+        customers = custRes.response.ok ? (custRes.data ?? []) : [];
+      },
+      { reset },
+    );
+  }
+
+  async function retryCustomers() {
+    try {
+      const custRes = await api.GET("/api/customers");
+      customersFailed = !custRes.response.ok;
+      if (custRes.response.ok) {
+        customers = custRes.data ?? [];
+      }
+    } catch {
+      customersFailed = true;
+    }
+  }
+
+  async function loadStockChoices() {
+    try {
+      const [prodRes, invRes] = await Promise.all([
+        api.GET("/api/production"),
+        isOn("Invoices") ? api.GET("/api/consignments/invoiced") : null,
+      ]);
+      stockFailed = !prodRes.response.ok;
+      stock = prodRes.response.ok ? (prodRes.data ?? []) : [];
+      invoicedFailed = Boolean(invRes && !invRes.response.ok);
+      invoiced = invRes && invRes.response.ok ? (invRes.data ?? []) : [];
+    } catch {
+      stockFailed = true;
+      invoicedFailed = isOn("Invoices");
+    }
   }
 
   onMount(() =>
-    attempt(async () => {
-      await load();
-      customers = (await api.GET("/api/customers")).data ?? [];
-      if (startNew) await start();
-    }, setProblem),
+    onStepChange(() => {
+      const nextView = stepOf<"detail" | "write">("consignmentView");
+      const nextId = stepOf<string>("consignmentId");
+      const session = stepOf<number>("consignmentWriteSession");
+
+      if (nextView === "write") {
+        if (activeWriteSession > 0 && session === activeWriteSession) {
+          opened = null;
+          writing = true;
+        } else {
+          history.back();
+        }
+        return;
+      }
+
+      if (nextView === "detail" && nextId) {
+        writing = false;
+        activeWriteSession = 0;
+        if (opened?.id !== nextId) {
+          void open(nextId, false);
+        }
+        return;
+      }
+
+      if (opened || writing) {
+        opened = null;
+        writing = false;
+        activeWriteSession = 0;
+        problem = "";
+      }
+    }),
   );
 
-  const open = (id: string) =>
+  onMount(async () => {
+    await load();
+    if (loader.loaded && initialConsignmentId) {
+      await open(initialConsignmentId, false);
+      onConsignmentOpened?.();
+    } else if (loader.loaded && (startNew || prefillInvoiceNumber != null)) {
+      await start(false, prefillInvoiceNumber);
+      if (prefillInvoiceNumber != null) {
+        onPrefillUsed?.();
+      }
+    }
+  });
+
+  function closeToList() {
+    const hasStep = stepOf<string>("consignmentView") !== null;
+    opened = null;
+    writing = false;
+    activeWriteSession = 0;
+    problem = "";
+    if (hasStep) {
+      replaceSteps({
+        consignmentView: null,
+        consignmentId: null,
+        consignmentWriteSession: null,
+      });
+    }
+  }
+
+  const open = (id: string, push = true) =>
     attempt(async () => {
-      opened =
-        (
-          await api.GET("/api/consignments/{id}", {
-            params: { path: { id } },
-          })
-        ).data ?? null;
+      problem = "";
+      const { data, response } = await api.GET("/api/consignments/{id}", {
+        params: { path: { id } },
+      });
+      if (!response.ok || !data) {
+        problem =
+          response.status === 404
+            ? i18n.m.compliance.consignments.notFound
+            : i18n.m.compliance.consignments.detailLoadError;
+        return;
+      }
+      opened = data;
+      sentOnProblem = "";
+      lateActionProblem = "";
+      notSentProblem = "";
+      removeProblem = "";
+      packageProblem = {};
+      editingSentOn = false;
+      editedSentOn = data.sentOn;
+      recordingLateAction = false;
+      lateActionDate = data.latePassportActionDate ?? todayIso();
+      lateActionNote = data.latePassportActionNote ?? "";
+      markingNotSent = false;
+      notSentReason = "";
+      if (push) {
+        activeWriteSession = 0;
+        pushSteps({
+          consignmentView: "detail",
+          consignmentId: id,
+          consignmentWriteSession: null,
+        });
+      }
+      if (!data.notSentAt && data.passportNeeded && data.sentOn >= todayIso()) {
+        for (const pack of data.packages) {
+          if (!pack.passport) {
+            void preview(pack.id);
+          }
+        }
+      }
     }, setProblem);
 
-  const start = () =>
+  const start = (push = true, fromInvoiceNumber: number | null = null) =>
     attempt(async () => {
-      stock = (await api.GET("/api/production")).data ?? [];
-      // Invoiced plants are offered only while trade invoices are on.
-      invoiced = isOn("Invoices")
-        ? ((await api.GET("/api/consignments/invoiced")).data ?? [])
-        : [];
+      await loadStockChoices();
+      activeWriteSession = ++writeSessionSeq;
       writing = true;
       problem = "";
       kind = "TradeSale";
+      ownSiteOverTenMiles = null;
+      homeGardenerConfirmed = false;
       customerId = "";
       sentTo = "";
       sentOn = isoDay(new Date());
       notes = "";
-      packages = [[{ tray: "", quantity: 1 }]];
+      const matching =
+        fromInvoiceNumber != null
+          ? invoiced.filter(
+              (row) => Number(row.invoiceNumber) === fromInvoiceNumber,
+            )
+          : [];
+      if (matching.length > 0) {
+        customerId = matching[0].customerId;
+        packages = [
+          matching.map((row) => ({
+            tray: invoicedKey(row),
+            quantity: Math.max(1, Number(row.left)),
+          })),
+        ];
+      } else {
+        packages = [[{ tray: "", quantity: 1 }]];
+      }
       draftId = crypto.randomUUID();
+      if (push) {
+        pushSteps({
+          consignmentView: "write",
+          consignmentId: null,
+          consignmentWriteSession: activeWriteSession,
+        });
+      } else {
+        replaceSteps({
+          consignmentView: "write",
+          consignmentId: null,
+          consignmentWriteSession: activeWriteSession,
+        });
+      }
     }, setProblem);
 
   const record = (event: SubmitEvent) => {
@@ -134,6 +471,7 @@
           body: {
             id: draftId,
             kind,
+            overTenMiles: kind === "OwnSite" && ownSiteOverTenMiles === true,
             customerId: customerId || null,
             sentTo: customerId ? null : sentTo.trim(),
             sentOn,
@@ -164,14 +502,22 @@
             })),
           },
         });
-        busy = false;
 
         if (data) {
-          writing = false;
+          activeWriteSession = 0;
           problem = "";
+          // The form stays, saying Saving…, until there's a consignment to show instead.
           await load();
-          await open(data.id);
+          await open(data.id, false);
+          writing = false;
+          busy = false;
+          replaceSteps({
+            consignmentView: "detail",
+            consignmentId: data.id,
+            consignmentWriteSession: null,
+          });
         } else {
+          busy = false;
           problem = consignmentProblem(
             response.status,
             (error as { problem?: string } | undefined)?.problem,
@@ -179,11 +525,31 @@
         }
       },
       (message) => {
-        busy = false;
+        if (message) busy = false;
         setProblem(message);
       },
     );
   };
+
+  /** The day the last passport still in use was issued, or null when none is. */
+  const standingSince = $derived(
+    (opened?.packages ?? [])
+      .flatMap((pack) => (pack.passport ? [pack.passport.issuedOn] : []))
+      .sort()
+      .at(-1) ?? null,
+  );
+
+  // The button that opened the form has gone, so the keyboard and screen reader carry on from the form.
+  function takeFocus(form: HTMLElement) {
+    form.focus();
+  }
+
+  function toggleDateSent(sentOn: string) {
+    editingSentOn = !editingSentOn;
+    editedSentOn = standingSince && sentOn > todayIso() ? todayIso() : sentOn;
+    sentOnReason = "";
+    sentOnProblem = "";
+  }
 
   const previewFor = (packageId: string) =>
     previews[packageId]?.growth === (activeGrowthConfirmed[packageId] ?? false)
@@ -191,13 +557,12 @@
       : undefined;
 
   async function preview(packageId: string) {
-    if (!opened || busy) return;
+    if (!opened) return;
     const id = opened.id;
     const growth = activeGrowthConfirmed[packageId] ?? false;
-    busy = true;
     problem = "";
     try {
-      const { data } = await api.GET(
+      const { data, response } = await api.GET(
         "/api/consignments/{id}/packages/{packageId}/passport-draft",
         {
           params: {
@@ -207,15 +572,119 @@
         },
       );
       if (opened?.id !== id) return;
-      if (data) {
+      if (response.ok && data) {
         previews[packageId] = { growth, draft: data };
       } else {
-        problem = "The passport preview couldn’t be loaded. Please try again.";
+        problem = i18n.m.compliance.consignments.previewLoadError;
       }
     } catch {
-      problem = "The passport preview couldn’t be loaded. Please try again.";
-    } finally {
+      problem = i18n.m.compliance.consignments.previewLoadError;
+    }
+  }
+
+  async function saveSentOn(event: SubmitEvent) {
+    event.preventDefault();
+    if (!opened || busy) return;
+    const id = opened.id;
+    busy = true;
+    sentOnProblem = "";
+    try {
+      const { error, response } = await api.PUT(
+        "/api/consignments/{id}/sent-on",
+        {
+          params: { path: { id } },
+          body: { sentOn: editedSentOn, reason: optional(sentOnReason) },
+        },
+      );
       busy = false;
+      if (response.ok) {
+        editingSentOn = false;
+        previews = {};
+        await load();
+        await open(id, false);
+      } else {
+        const code = (error as { problem?: string } | undefined)?.problem;
+        sentOnProblem =
+          code === "Issued"
+            ? i18n.m.compliance.consignments.problems.dateWithPassport
+            : consignmentProblem(response.status, code);
+      }
+    } catch {
+      busy = false;
+      sentOnProblem = i18n.m.compliance.consignments.sentOnSaveError;
+    }
+  }
+
+  async function saveNotSent(event: SubmitEvent) {
+    event.preventDefault();
+    if (!opened || busy) return;
+    if (standingSince && !notSentReason.trim()) {
+      notSentProblem = i18n.m.compliance.consignments.problems.reasonNeeded;
+      return;
+    }
+    const id = opened.id;
+    busy = true;
+    notSentProblem = "";
+    try {
+      const res = await fetch(`/api/consignments/${id}/not-sent`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reason: optional(notSentReason) }),
+      });
+      busy = false;
+      if (res.ok) {
+        markingNotSent = false;
+        notSentReason = "";
+        await load();
+        await open(id, false);
+      } else {
+        let code: string | undefined;
+        try {
+          code = ((await res.json()) as { problem?: string }).problem;
+        } catch {
+          code = undefined;
+        }
+        notSentProblem = consignmentProblem(res.status, code);
+      }
+    } catch {
+      busy = false;
+      notSentProblem = i18n.m.compliance.consignments.notSentSaveError;
+    }
+  }
+
+  async function saveLateAction(event: SubmitEvent) {
+    event.preventDefault();
+    if (!opened || busy) return;
+    const note = lateActionNote.trim();
+    if (!note) {
+      lateActionProblem = i18n.m.compliance.consignments.lateActionRequired;
+      return;
+    }
+    const id = opened.id;
+    busy = true;
+    lateActionProblem = "";
+    try {
+      const { error, response } = await api.POST(
+        "/api/consignments/{id}/late-passport-action",
+        {
+          params: { path: { id } },
+          body: { actionDate: lateActionDate, note },
+        },
+      );
+      busy = false;
+      if (response.ok) {
+        recordingLateAction = false;
+        await load();
+        await open(id, false);
+      } else {
+        lateActionProblem = consignmentProblem(
+          response.status,
+          (error as { problem?: string } | undefined)?.problem,
+        );
+      }
+    } catch {
+      busy = false;
+      lateActionProblem = i18n.m.compliance.consignments.lateActionSaveError;
     }
   }
 
@@ -227,6 +696,7 @@
 
     const id = opened.id;
     busy = true;
+    packageProblem = { ...packageProblem, [packageId]: "" };
 
     return attempt(
       async () => {
@@ -239,156 +709,591 @@
               previewFingerprint: fingerprint,
               activeGrowthConfirmed: activeGrowthConfirmed[packageId] ?? false,
               findings: optional(findings[packageId] ?? ""),
+              authorisationConfirmed:
+                authorisationConfirmed[packageId] ?? false,
+              missingReceivedPassportConfirmed:
+                missingReceivedPassportConfirmed[packageId] ?? false,
             },
           },
         );
         busy = false;
-        problem = response.ok
+        const refused = (error as { problem?: string } | undefined)?.problem;
+        const nextErr = response.ok
           ? ""
-          : consignmentProblem(
-              response.status,
-              (error as { problem?: string } | undefined)?.problem,
-            );
+          : consignmentProblem(response.status, refused);
         if (
           response.ok ||
-          (error as { problem?: string } | undefined)?.problem ===
-            "PassportPreviewChanged"
+          refused === "PassportPreviewChanged" ||
+          refused === "AuthorisationUnconfirmed" ||
+          refused === "MissingReceivedPassportUnconfirmed"
         ) {
           delete previews[packageId];
         }
-        await open(id);
+        await open(id, false);
         await load();
+        if (nextErr) {
+          packageProblem = { ...packageProblem, [packageId]: nextErr };
+        }
+        if (
+          refused === "AuthorisationUnconfirmed" ||
+          refused === "MissingReceivedPassportUnconfirmed"
+        ) {
+          await preview(packageId);
+        }
       },
       (message) => {
-        busy = false;
-        setProblem(message);
+        if (message) busy = false;
+        packageProblem = { ...packageProblem, [packageId]: message };
       },
     );
   };
+
+  async function markPackageNotUsed(event: SubmitEvent, packageId: string) {
+    event.preventDefault();
+    if (!opened || busy || !voidPackageReason.trim()) return;
+    const id = opened.id;
+    busy = true;
+    packageProblem = { ...packageProblem, [packageId]: "" };
+    try {
+      const { error, response } = await api.POST(
+        "/api/consignments/{id}/packages/{packageId}/passport/not-used",
+        {
+          params: { path: { id, packageId } },
+          body: {
+            reason: voidPackageReason.trim(),
+            date: voidPackageDate,
+          },
+        },
+      );
+      busy = false;
+      if (response.ok) {
+        voidingPackageId = null;
+        voidPackageReason = "";
+        delete previews[packageId];
+        await load();
+        await open(id, false);
+      } else {
+        packageProblem = {
+          ...packageProblem,
+          [packageId]: consignmentProblem(
+            response.status,
+            (error as { problem?: string } | undefined)?.problem,
+          ),
+        };
+      }
+    } catch {
+      busy = false;
+      packageProblem = {
+        ...packageProblem,
+        [packageId]: i18n.m.compliance.whereWeStand.declSaveError,
+      };
+    }
+  }
 
   const remove = () => {
     if (
       !opened ||
       !confirm(
-        `Remove consignment ${opened.number}? Do this only if it was recorded by mistake.`,
+        i18n.t(i18n.m.compliance.consignments.confirmRemove, {
+          number: opened.number,
+        }),
       )
     ) {
       return;
     }
 
     const id = opened.id;
+    removeProblem = "";
 
-    return attempt(async () => {
-      const { error, response } = await api.DELETE("/api/consignments/{id}", {
-        params: { path: { id } },
-      });
+    return attempt(
+      async () => {
+        const { error, response } = await api.DELETE("/api/consignments/{id}", {
+          params: { path: { id } },
+        });
 
-      if (response.ok) {
-        opened = null;
-        problem = "";
-        await load();
-      } else {
-        problem = consignmentProblem(
-          response.status,
-          (error as { problem?: string } | undefined)?.problem,
-        );
-      }
-    }, setProblem);
+        if (response.ok) {
+          closeToList();
+          await load();
+        } else {
+          removeProblem = consignmentProblem(
+            response.status,
+            (error as { problem?: string } | undefined)?.problem,
+          );
+        }
+      },
+      (message) => (removeProblem = message),
+    );
   };
 
-  // Plants from an invoice usually go to that customer: fill them in if nobody's chosen yet.
-  function fromInvoice(tray: string) {
-    const sold = invoiced.find((row) => invoicedKey(row) === tray);
+  // Plants from an invoice usually go to that customer, with the invoiced quantity carried over.
+  function fromInvoice(line: DraftLine) {
+    const sold = invoiced.find((row) => invoicedKey(row) === line.tray);
 
-    if (sold && !customerId && !sentTo.trim()) {
-      customerId = sold.customerId;
+    if (sold) {
+      line.quantity = Math.max(1, Number(sold.left));
+      if (!customerId && !sentTo.trim()) {
+        customerId = sold.customerId;
+      }
     }
   }
 
   const trayWords = (row: Schemas["ProductionRow"]) =>
-    `${row.labelCode} · ${plantName(row.commonName, row.variety)} · ${row.quantity} there${row.locationName ? ` · ${row.locationName}` : ""}`;
+    row.locationName
+      ? i18n.t(i18n.m.compliance.consignments.trayWordsWithPlace, {
+          code: row.labelCode,
+          plant: plantName(row.commonName, row.variety),
+          qty: row.quantity,
+          place: row.locationName,
+        })
+      : i18n.t(i18n.m.compliance.consignments.trayWords, {
+          code: row.labelCode,
+          plant: plantName(row.commonName, row.variety),
+          qty: row.quantity,
+        });
 
-  const plural = (n: number | string, word: string) =>
-    `${n} ${word}${Number(n) === 1 ? "" : "s"}`;
+  const packagesCount = (packages: number | string) =>
+    i18n.plural(i18n.m.compliance.consignments.packagesCount, Number(packages));
 </script>
+
+{#snippet dateSentForm(style: string)}
+  <form class={style} tabindex="-1" onsubmit={saveSentOn} {@attach takeFocus}>
+    <DayPicker
+      bind:value={editedSentOn}
+      label={i18n.m.compliance.consignments.dateSentLabel}
+      min={standingSince}
+      max={standingSince ? todayIso() : addDays(todayIso(), 14)}
+    />
+    <p class="muted">
+      {standingSince
+        ? i18n.t(i18n.m.compliance.consignments.dateWithPassportHint, {
+            day: dayLabel(standingSince, now),
+          })
+        : i18n.m.compliance.consignments.correctDateSentHint}
+    </p>
+    <label>
+      {i18n.m.compliance.consignments.dateReasonLabel}
+      <input
+        bind:value={sentOnReason}
+        maxlength="500"
+        placeholder={i18n.m.compliance.consignments.dateReasonPlaceholder}
+      />
+    </label>
+    {#if sentOnProblem}
+      <p class="problem" role="alert">{sentOnProblem}</p>
+    {/if}
+    <div class="row">
+      <button type="submit" disabled={busy}>
+        {i18n.m.compliance.consignments.saveDateSent}
+      </button>
+      <button
+        type="button"
+        class="secondary"
+        onclick={() => (editingSentOn = false)}
+      >
+        {i18n.m.common.cancel}
+      </button>
+    </div>
+  </form>
+{/snippet}
 
 {#if opened}
   {@const consignment = opened}
+  {@const neverSent = Boolean(consignment.notSentAt)}
+  {@const sentInPast = consignment.sentOn < todayIso()}
+  {@const hasActivePassports = consignment.packages.some((pack) =>
+    Boolean(pack.passport),
+  )}
+  {@const hasVoidedPassports = consignment.packages.some(
+    (pack) => (pack.voidedPassports?.length ?? 0) > 0,
+  )}
+  {@const hasUnpassported =
+    !neverSent &&
+    consignment.passportNeeded &&
+    consignment.packages.some((pack) => !pack.passport)}
+  {@const noneIssued = !hasActivePassports}
+  {@const offersDateAbove = sentInPast && hasUnpassported && noneIssued}
   <main class="page-form">
     <div class="detail-top">
-      <button
-        type="button"
-        class="secondary detail-back"
-        onclick={() => (opened = null)}
-      >
+      <button type="button" class="secondary detail-back" onclick={closeToList}>
         <ArrowLeft size={16} aria-hidden="true" />
-        Back to consignments
+        {i18n.m.compliance.consignments.backToConsignments}
       </button>
     </div>
-    <h1>Consignment {consignment.number}</h1>
+    <h1 tabindex="-1" bind:this={detailHeading}>
+      {i18n.t(i18n.m.compliance.consignments.crumbDetail, {
+        number: consignment.number,
+      })}
+    </h1>
     <p>
-      <strong>{kindLabel(consignment.kind)}</strong> to {consignment.sentTo},
-      {dayLabel(consignment.sentOn, now)}
+      {#each i18n.parts( i18n.m.compliance.consignments.detailSummary, { kind: kindLabel(consignment.kind), sentTo: consignment.sentTo, day: dayLabel(consignment.sentOn, now) } ) as part, index (index)}{#if part.key === "kind"}<strong>
+            {part.text}
+          </strong>{:else}{part.text}{/if}{/each}
     </p>
-    <p class="card {consignment.passportNeeded ? '' : 'muted'}">
-      {consignment.why}
-    </p>
+    {#if neverSent}
+      <section
+        class="card stack tight"
+        aria-label={i18n.m.compliance.consignments.neverSentAria}
+      >
+        <strong>{i18n.m.compliance.consignments.neverSentHeading}</strong>
+        <p class="muted">
+          {consignment.notSentBy
+            ? consignment.notSentReason
+              ? i18n.t(
+                  i18n.m.compliance.consignments.recordedOnByThisConsignmentNo,
+                  {
+                    notSentAt: dayLabel(
+                      consignment.notSentAt!.slice(0, 10),
+                      now,
+                    ),
+                    notSentBy: consignment.notSentBy,
+                    notSentReason: consignment.notSentReason,
+                  },
+                )
+              : i18n.t(
+                  i18n.m.compliance.consignments.recordedOnByThisConsignmentNo2,
+                  {
+                    notSentAt: dayLabel(
+                      consignment.notSentAt!.slice(0, 10),
+                      now,
+                    ),
+                    notSentBy: consignment.notSentBy,
+                  },
+                )
+            : consignment.notSentReason
+              ? i18n.t(
+                  i18n.m.compliance.consignments
+                    .recordedOnThisConsignmentNoLonger,
+                  {
+                    notSentAt: dayLabel(
+                      consignment.notSentAt!.slice(0, 10),
+                      now,
+                    ),
+                    notSentReason: consignment.notSentReason,
+                  },
+                )
+              : i18n.t(
+                  i18n.m.compliance.consignments
+                    .recordedOnThisConsignmentNoLonger2,
+                  {
+                    notSentAt: dayLabel(
+                      consignment.notSentAt!.slice(0, 10),
+                      now,
+                    ),
+                  },
+                )}
+          {i18n.m.compliance.consignments.anyPassportsMarkedNotUsedStay}
+        </p>
+      </section>
+    {:else}
+      <p class="card {consignment.passportNeeded ? '' : 'muted'}">
+        {consignment.why}
+      </p>
+    {/if}
+    {#if consignment.recipientWarning}
+      <p class="caution" role="status">{consignment.recipientWarning}</p>
+    {/if}
     {#if consignment.notes}<p class="muted">{consignment.notes}</p>{/if}
     {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
 
+    {#if consignment.latePassportActionDate && !(!neverSent && sentInPast && hasUnpassported)}
+      <section
+        class="card stack tight"
+        aria-label={i18n.m.compliance.consignments.lateNoteAria}
+      >
+        <strong>
+          {i18n.t(i18n.m.compliance.consignments.lateNoteHeading, {
+            day: dayLabel(consignment.latePassportActionDate, now),
+          })}
+        </strong>
+        <p>{consignment.latePassportActionNote}</p>
+        {#if consignment.latePassportRecordedBy || consignment.latePassportRecordedAt}
+          <span class="muted">
+            {consignment.latePassportRecordedBy
+              ? consignment.latePassportRecordedAt
+                ? i18n.t(i18n.m.compliance.consignments.recordedByAt, {
+                    by: consignment.latePassportRecordedBy,
+                    at: momentLabel(consignment.latePassportRecordedAt),
+                  })
+                : i18n.t(i18n.m.compliance.consignments.recordedByOnly, {
+                    by: consignment.latePassportRecordedBy,
+                  })
+              : consignment.latePassportRecordedAt
+                ? i18n.t(i18n.m.compliance.consignments.recordedAtOnly, {
+                    at: momentLabel(consignment.latePassportRecordedAt),
+                  })
+                : i18n.m.compliance.consignments.recorded}
+          </span>
+        {/if}
+      </section>
+    {/if}
+
+    {#if !neverSent && sentInPast && hasUnpassported}
+      <section
+        class="card notice stack"
+        aria-label={i18n.m.compliance.consignments.pastGapAria}
+      >
+        <p>{latePassportNotice(consignment.sentOn, now)}</p>
+        {#if consignment.latePassportActionDate}
+          <div class="card stack tight">
+            <strong>
+              {i18n.t(i18n.m.compliance.consignments.pastGapRecordedOn, {
+                day: dayLabel(consignment.latePassportActionDate, now),
+              })}
+            </strong>
+            <p>{consignment.latePassportActionNote}</p>
+            {#if consignment.latePassportRecordedBy || consignment.latePassportRecordedAt}
+              <span class="muted">
+                {consignment.latePassportRecordedBy
+                  ? consignment.latePassportRecordedAt
+                    ? i18n.t(i18n.m.compliance.consignments.recordedByAt, {
+                        by: consignment.latePassportRecordedBy,
+                        at: momentLabel(consignment.latePassportRecordedAt),
+                      })
+                    : i18n.t(i18n.m.compliance.consignments.recordedByOnly, {
+                        by: consignment.latePassportRecordedBy,
+                      })
+                  : consignment.latePassportRecordedAt
+                    ? i18n.t(i18n.m.compliance.consignments.recordedAtOnly, {
+                        at: momentLabel(consignment.latePassportRecordedAt),
+                      })
+                    : i18n.m.compliance.consignments.recorded}
+              </span>
+            {/if}
+          </div>
+        {/if}
+        <div class="row">
+          {#if noneIssued}
+            <button
+              type="button"
+              class="secondary"
+              onclick={() => toggleDateSent(consignment.sentOn)}
+            >
+              {editingSentOn
+                ? i18n.m.compliance.consignments.hideDateChange
+                : i18n.m.compliance.consignments.correctDateSent}
+            </button>
+          {/if}
+          <button
+            type="button"
+            class={consignment.latePassportActionDate ? "secondary" : ""}
+            onclick={() => {
+              recordingLateAction = !recordingLateAction;
+              lateActionProblem = "";
+            }}
+          >
+            {recordingLateAction
+              ? i18n.m.common.cancel
+              : consignment.latePassportActionDate
+                ? i18n.m.compliance.consignments.updateWhatWasDone
+                : i18n.m.compliance.consignments.recordWhatWasDone}
+          </button>
+        </div>
+
+        {#if editingSentOn && noneIssued}
+          {@render dateSentForm("stack")}
+        {/if}
+
+        {#if recordingLateAction}
+          <form class="stack" onsubmit={saveLateAction}>
+            <DayPicker
+              bind:value={lateActionDate}
+              label={i18n.m.compliance.consignments.actionDateLabel}
+              max={todayIso()}
+            />
+            <label>
+              {i18n.m.compliance.consignments.whatWasDoneLabel}
+              <textarea
+                bind:value={lateActionNote}
+                rows="3"
+                maxlength="1000"
+                required
+                placeholder={i18n.m.compliance.consignments
+                  .whatWasDonePlaceholder}></textarea>
+            </label>
+            {#if lateActionProblem}
+              <p class="problem" role="alert">{lateActionProblem}</p>
+            {/if}
+            <div class="row">
+              <button type="submit" disabled={busy}>
+                {i18n.m.compliance.consignments.saveWhatWasDone}
+              </button>
+              <button
+                type="button"
+                class="secondary"
+                onclick={() => (recordingLateAction = false)}
+              >
+                {i18n.m.common.cancel}
+              </button>
+            </div>
+          </form>
+        {/if}
+      </section>
+    {/if}
+
     {#each consignment.packages as pack (pack.id)}
-      <section class="form-card stack" aria-label="Package {pack.number}">
-        <h2 class="form-heading">Package {pack.number}</h2>
+      <section
+        class="form-card stack"
+        aria-label={i18n.t(i18n.m.compliance.consignments.packageHeading, {
+          number: pack.number,
+        })}
+      >
+        <h2 class="form-heading">
+          {i18n.t(i18n.m.compliance.consignments.packageHeading, {
+            number: pack.number,
+          })}
+        </h2>
         <ul class="plain-list">
           {#each pack.lines as line, index (index)}
             <li>
               <strong>{line.quantity} {line.plantName}</strong>
               <span class="muted">
-                · batch {line.traceabilityCode}, from {line.labelCode}{line.invoiceNumber
-                  ? `, sold on invoice ${line.invoiceNumber}`
-                  : ""}</span
-              >
+                · {line.invoiceNumber
+                  ? line.invoicedCustomerName
+                    ? i18n.t(
+                        i18n.m.compliance.consignments
+                          .lineDetailInvoiceCustomer,
+                        {
+                          code: line.traceabilityCode,
+                          tray: line.labelCode,
+                          invoice: line.invoiceNumber,
+                          customer: line.invoicedCustomerName,
+                        },
+                      )
+                    : i18n.t(i18n.m.compliance.consignments.lineDetailInvoice, {
+                        code: line.traceabilityCode,
+                        tray: line.labelCode,
+                        invoice: line.invoiceNumber,
+                      })
+                  : i18n.t(i18n.m.compliance.consignments.lineDetailPlain, {
+                      code: line.traceabilityCode,
+                      tray: line.labelCode,
+                    })}
+              </span>
             </li>
           {/each}
         </ul>
 
-        {#if pack.lines.some((line) => line.propagatingMaterial)}
+        {#if consignment.kind !== "InPerson" && pack.lines.some((line) => line.propagatingMaterial)}
           <p class="caution">
-            Ornamental propagating material, including seeds, plugs, cuttings
-            and liners, must also travel with a separate supplier document. A
-            plant passport does not replace it.
+            {i18n.m.compliance.consignments.propagatingWarningDetail}
           </p>
+        {/if}
+        {#if pack.voidedPassports && pack.voidedPassports.length > 0}
+          <div class="card stack tight">
+            {#each pack.voidedPassports as oldPassport, idx (idx)}
+              <p class="muted">
+                {#if oldPassport.voidedOn}{#if oldPassport.voidReason}{#each i18n.parts( i18n.m.compliance.consignments.passportIssuedMarkedNotUsedOn, { notUsed: i18n.m.compliance.consignments.notUsed, issuedOn: dayLabel(oldPassport.issuedOn, now), voidedOn: dayLabel(oldPassport.voidedOn, now), voidReason: oldPassport.voidReason } ) as part, index (index)}{#if part.key === "notUsed"}<strong>
+                          {part.text}
+                        </strong>{:else}{part.text}{/if}{/each}{:else}{#each i18n.parts( i18n.m.compliance.consignments.passportIssuedMarkedNotUsedOn2, { notUsed: i18n.m.compliance.consignments.notUsed, issuedOn: dayLabel(oldPassport.issuedOn, now), voidedOn: dayLabel(oldPassport.voidedOn, now) } ) as part, index (index)}{#if part.key === "notUsed"}<strong>
+                          {part.text}
+                        </strong>{:else}{part.text}{/if}{/each}{/if}{:else}{#if oldPassport.voidReason}{#each i18n.parts( i18n.m.compliance.consignments.passportIssued, { notUsed: i18n.m.compliance.consignments.notUsed, issuedOn: dayLabel(oldPassport.issuedOn, now), voidReason: oldPassport.voidReason } ) as part, index (index)}{#if part.key === "notUsed"}<strong>
+                          {part.text}
+                        </strong>{:else}{part.text}{/if}{/each}{:else}{#each i18n.parts( i18n.m.compliance.consignments.passportIssued2, { notUsed: i18n.m.compliance.consignments.notUsed, issuedOn: dayLabel(oldPassport.issuedOn, now) } ) as part, index (index)}{#if part.key === "notUsed"}<strong>
+                          {part.text}
+                        </strong>{:else}{part.text}{/if}{/each}{/if}{/if}
+              </p>
+            {/each}
+          </div>
         {/if}
         {#if pack.passport}
           <PackagePassportCard
-            caption="Passport for package {pack.number}"
+            caption={i18n.t(i18n.m.compliance.consignments.passportCaption, {
+              number: pack.number,
+            })}
             partB={pack.passport.partB}
             lines={pack.passport.lines}
           >
-            <span>Issued {dayLabel(pack.passport.issuedOn, now)}</span>
+            <span>
+              {i18n.t(i18n.m.compliance.consignments.issuedOn, {
+                day: dayLabel(pack.passport.issuedOn, now),
+              })}
+            </span>
             {#each pack.passport.lines as line (line.partC + line.partD)}
               <span class="muted">{line.partC}, D: {line.rule}</span>
             {/each}
           </PackagePassportCard>
-          <PrintButton
-            href="/api/labels/passports/{pack.id}"
-            label="Print the passport"
-          />
-        {:else if consignment.passportNeeded}
+          <div class="row">
+            <PrintButton
+              href="/api/labels/passports/{pack.id}"
+              kind="PackagePassport"
+              label={i18n.m.compliance.consignments.printPassport}
+            />
+            {#if !sentInPast}
+              <button
+                type="button"
+                class="secondary"
+                onclick={() => {
+                  voidingPackageId =
+                    voidingPackageId === pack.id ? null : pack.id;
+                  voidPackageReason = "";
+                  voidPackageDate = todayIso();
+                }}
+              >
+                {voidingPackageId === pack.id
+                  ? i18n.m.common.cancel
+                  : i18n.m.compliance.consignments.markNotUsed}
+              </button>
+            {/if}
+          </div>
+          {#if voidingPackageId === pack.id}
+            <form
+              class="card stack tight"
+              onsubmit={(event) => void markPackageNotUsed(event, pack.id)}
+            >
+              <label>
+                {i18n.m.compliance.consignments.voidReasonLabel}
+                <input
+                  bind:value={voidPackageReason}
+                  maxlength="500"
+                  required
+                  placeholder={i18n.m.compliance.consignments
+                    .voidReasonPlaceholder}
+                />
+              </label>
+              <DayPicker
+                bind:value={voidPackageDate}
+                label={i18n.m.compliance.consignments.voidDateLabel}
+                min={pack.passport.issuedOn}
+                max={todayIso()}
+              />
+              <p class="muted">
+                {i18n.m.compliance.consignments.voidKeepNote}
+              </p>
+              <div class="row">
+                <button
+                  type="submit"
+                  disabled={busy || !voidPackageReason.trim()}
+                >
+                  {i18n.m.compliance.consignments.saveAsNotUsed}
+                </button>
+              </div>
+              {#if !busy && !voidPackageReason.trim()}
+                <p class="muted">
+                  {i18n.m.compliance.consignments.voidReasonRequired}
+                </p>
+              {/if}
+              {#if packageProblem[pack.id]}
+                <p class="problem" role="alert">{packageProblem[pack.id]}</p>
+              {/if}
+            </form>
+          {/if}
+        {:else if !neverSent && consignment.passportNeeded && !sentInPast}
           {@const draft = previewFor(pack.id)}
-          <label class="tick"
-            ><input
+          <label class="tick">
+            <input
               type="checkbox"
               bind:checked={activeGrowthConfirmed[pack.id]}
+              onchange={() => void preview(pack.id)}
             />
-            Where origin depends on time here, I confirm active growth for at least
-            two weeks under protection or four weeks outside, without a break. Leave
-            unticked to keep the original country.</label
-          >
+            {i18n.m.compliance.consignments.activeGrowthCheck}
+          </label>
           <div aria-live="polite">
             {#if draft?.passport}
               <PackagePassportCard
-                caption="Preview of the passport for package {pack.number}"
+                caption={i18n.t(
+                  i18n.m.compliance.consignments.passportPreviewCaption,
+                  { number: pack.number },
+                )}
                 partB={draft.passport.partB}
                 lines={draft.passport.lines}
               >
@@ -397,77 +1302,251 @@
                 {/each}
               </PackagePassportCard>
             {:else if draft?.problems.length}
-              <ul class="card notice">
-                {#each draft.problems as message (message)}<li>
-                    {message}
-                  </li>{/each}
-              </ul>
+              <div class="card caution stack tight">
+                {#each draft.problems as message (message)}
+                  <p>{message}</p>
+                {/each}
+                {#if draft.needsNurseryDetails && onOpenNurseryDetails}
+                  <div>
+                    <button
+                      type="button"
+                      class="secondary"
+                      onclick={onOpenNurseryDetails}
+                    >
+                      {i18n.m.buying.invoices.goToNurseryDetails}
+                      <ArrowRight size={16} aria-hidden="true" />
+                    </button>
+                  </div>
+                {/if}
+              </div>
+            {:else}
+              <p class="muted">
+                {i18n.m.compliance.consignments.loadingPreview}
+              </p>
             {/if}
           </div>
           <button
             class="secondary"
             disabled={busy}
             onclick={() => preview(pack.id)}
-            >{draft
-              ? "Refresh the passport preview"
-              : "Preview the passport"}</button
           >
+            {draft
+              ? i18n.m.compliance.consignments.refreshPreview
+              : i18n.m.compliance.consignments.previewPassport}
+          </button>
+          {#if draft?.recipientWarning && draft.recipientWarning !== consignment.recipientWarning}
+            <p class="caution">{draft.recipientWarning}</p>
+          {/if}
+          {#if draft?.pestFreeAreaWarning}
+            <p class="card caution" role="status">
+              {draft.pestFreeAreaWarning}
+            </p>
+          {/if}
+          {#if draft?.missingReceivedPassportWarning}
+            <div class="card caution stack tight" role="status">
+              <p>{draft.missingReceivedPassportWarning}</p>
+              <label class="tick">
+                <input
+                  type="checkbox"
+                  bind:checked={missingReceivedPassportConfirmed[pack.id]}
+                />
+                {i18n.m.compliance.consignments.confirmMissingReceivedPassport}
+              </label>
+            </div>
+          {/if}
+          {#if draft?.authorisationWarning}
+            <p class="caution">{draft.authorisationWarning}</p>
+          {/if}
+          {#if draft?.authorisationNeedsConfirmation}
+            <label class="tick">
+              <input
+                type="checkbox"
+                bind:checked={authorisationConfirmed[pack.id]}
+              />
+              {i18n.m.compliance.consignments.confirmAuthorisation}
+            </label>
+          {/if}
           <label class="tick">
             <input type="checkbox" bind:checked={examined[pack.id]} />
-            I've examined the plants in this package just now and they're fit to move
+            {i18n.m.compliance.consignments.confirmExamined}
           </label>
-          <label
-            >Anything noticed (optional) <input
+          <label>
+            {i18n.m.compliance.consignments.findingsLabel}
+            <input
               bind:value={findings[pack.id]}
               maxlength="200"
               enterkeyhint="done"
-              placeholder="No pests or diseases seen"
-            /></label
-          >
+              placeholder={i18n.m.compliance.consignments.findingsPlaceholder}
+            />
+          </label>
+          <p class="muted">
+            {i18n.m.compliance.consignments.checkPreviewFirst}
+          </p>
+          {@const issueBlockedReason = busy
+            ? ""
+            : !draft?.fingerprint
+              ? i18n.m.compliance.consignments.issueBlockedPreview
+              : draft.authorisationNeedsConfirmation &&
+                  !authorisationConfirmed[pack.id]
+                ? i18n.m.compliance.consignments.issueBlockedAuth
+                : draft.missingReceivedPassportNeedsConfirmation &&
+                    !missingReceivedPassportConfirmed[pack.id]
+                  ? i18n.m.compliance.consignments.issueBlockedMissingReceived
+                  : !examined[pack.id]
+                    ? i18n.m.compliance.consignments.issueBlockedExamined
+                    : ""}
           <button
-            disabled={busy || !examined[pack.id] || !draft?.fingerprint}
-            onclick={() => issue(pack.id)}>Issue its passport</button
+            disabled={busy ||
+              !examined[pack.id] ||
+              !draft?.fingerprint ||
+              (draft.authorisationNeedsConfirmation &&
+                !authorisationConfirmed[pack.id]) ||
+              (draft.missingReceivedPassportNeedsConfirmation &&
+                !missingReceivedPassportConfirmed[pack.id])}
+            onclick={() => issue(pack.id)}
           >
+            {i18n.m.compliance.consignments.issuePassportButton}
+          </button>
+          {#if issueBlockedReason}
+            <p class="muted">{issueBlockedReason}</p>
+          {/if}
+          {#if packageProblem[pack.id]}
+            <p class="problem" role="alert">{packageProblem[pack.id]}</p>
+          {/if}
         {/if}
       </section>
     {/each}
-    {#if consignment.passportNeeded}
+    {#if !neverSent && consignment.passportNeeded}
       <p class="muted">
-        One passport covers each package: part B once, then each batch's
-        botanical name, code and origin together. The examination is recorded on
-        each tray with your name.
+        {i18n.m.compliance.consignments.onePassportFootnote}
       </p>
     {/if}
-    {#if consignment.packages.every((pack) => !pack.passport)}
-      <button class="secondary danger" disabled={busy} onclick={remove}
-        >Remove this consignment</button
-      >
+    {#if consignment.sentOnChanges?.length}
+      <section class="card stack tight" aria-labelledby="date-sent-changes">
+        <h2 id="date-sent-changes" class="form-heading">
+          {i18n.m.compliance.consignments.dateChangesHeading}
+        </h2>
+        <ul class="plain-list">
+          {#each consignment.sentOnChanges as change (change.changedAt)}
+            <li>{dateChangeWords(change, now)}</li>
+          {/each}
+        </ul>
+      </section>
+    {/if}
+    {#if !neverSent}
+      <div class="stack">
+        {#if !offersDateAbove && editingSentOn}
+          {@render dateSentForm("card stack")}
+        {:else if markingNotSent}
+          <form
+            class="card stack"
+            tabindex="-1"
+            onsubmit={saveNotSent}
+            {@attach takeFocus}
+          >
+            <p>
+              {hasActivePassports
+                ? i18n.m.compliance.consignments.notSentWithPassportBody
+                : i18n.m.compliance.consignments.notSentConfirmBody}
+            </p>
+            <label>
+              {hasActivePassports
+                ? i18n.m.compliance.consignments.notSentReasonNeededLabel
+                : i18n.m.compliance.consignments.notSentReasonLabel}
+              <input
+                bind:value={notSentReason}
+                maxlength="500"
+                required={hasActivePassports}
+                placeholder={i18n.m.compliance.consignments
+                  .notSentReasonPlaceholder}
+              />
+            </label>
+            {#if notSentProblem}
+              <p class="problem" role="alert">{notSentProblem}</p>
+            {/if}
+            <div class="row">
+              <button type="submit" disabled={busy}>
+                {i18n.m.compliance.consignments.confirmPlantsNeverWent}
+              </button>
+              <button
+                type="button"
+                class="secondary"
+                onclick={() => (markingNotSent = false)}
+              >
+                {i18n.m.common.cancel}
+              </button>
+            </div>
+          </form>
+        {:else}
+          <div class="row">
+            {#if !offersDateAbove}
+              <button
+                type="button"
+                class="secondary"
+                disabled={busy}
+                onclick={() => toggleDateSent(consignment.sentOn)}
+              >
+                {i18n.m.compliance.consignments.changeDateSent}
+              </button>
+            {/if}
+            <button
+              type="button"
+              class="secondary"
+              disabled={busy}
+              onclick={() => {
+                markingNotSent = true;
+                notSentProblem = "";
+              }}
+            >
+              {i18n.m.compliance.consignments.plantsNeverWentButton}
+            </button>
+            {#if !hasActivePassports && !hasVoidedPassports}
+              <button
+                type="button"
+                class="secondary"
+                disabled={busy}
+                onclick={remove}
+              >
+                {i18n.m.compliance.consignments.removeConsignment}
+              </button>
+            {/if}
+          </div>
+        {/if}
+        {#if removeProblem}
+          <p class="problem" role="alert">{removeProblem}</p>
+        {/if}
+      </div>
     {/if}
   </main>
 {:else if writing}
   <main class="page-form">
     <div class="detail-top">
-      <button
-        type="button"
-        class="secondary detail-back"
-        onclick={() => {
-          writing = false;
-          problem = "";
-        }}
-      >
+      <button type="button" class="secondary detail-back" onclick={closeToList}>
         <ArrowLeft size={16} aria-hidden="true" />
-        Back to consignments
+        {i18n.m.compliance.consignments.backToConsignments}
       </button>
     </div>
-    <h1>New consignment</h1>
-    <p class="caution">
-      If these are ornamental propagating material (including seeds, plugs,
-      cuttings or liners), prepare a separate supplier document to travel with
-      them. A passport does not replace it.
-    </p>
+    <h1 tabindex="-1" bind:this={writeHeading}>
+      {i18n.m.compliance.consignments.crumbNew}
+    </h1>
+    {#if kind !== "InPerson"}
+      <p class="muted">
+        {i18n.m.compliance.consignments.propagatingWarningNew}
+      </p>
+    {/if}
+    {#if kind === "DistanceSale"}
+      <p class="card caution" role="status">
+        {i18n.m.compliance.consignments.ukPlantPassportsCoverGreatBritain}
+        {looksLikeNorthernIreland
+          ? i18n.m.compliance.consignments.sendingPlantsToNorthernIrelandNeeds
+          : i18n.m.compliance.consignments.sendingPlantsToNorthernIrelandNeeds2}
+      </p>
+    {/if}
     <form class="stack" onsubmit={record}>
       <fieldset class="form-card">
-        <legend class="field-label">How are they going?</legend>
+        <legend class="field-label">
+          {i18n.m.compliance.consignments.howAreTheyGoing}
+        </legend>
         <div class="stack">
           <div class="segmented two">
             {#each kindChoices as item (item.kind)}
@@ -475,110 +1554,197 @@
                 type="button"
                 class={kind === item.kind ? "" : "secondary"}
                 aria-pressed={kind === item.kind}
-                onclick={() => (kind = item.kind)}>{item.label}</button
+                onclick={() => {
+                  kind = item.kind;
+                  if (item.kind !== "OwnSite") ownSiteOverTenMiles = null;
+                }}
               >
+                {item.label}
+              </button>
             {/each}
           </div>
-          <p class={choice.needed ? "card" : "muted"} role="status">
-            <strong
-              >{choice.needed
-                ? "A passport is needed."
-                : "No passport is needed."}</strong
-            >
-            {choice.why}
+          {#if kind === "OwnSite"}
+            <div class="segmented two">
+              <button
+                type="button"
+                class={ownSiteOverTenMiles === false ? "" : "secondary"}
+                aria-pressed={ownSiteOverTenMiles === false}
+                onclick={() => (ownSiteOverTenMiles = false)}
+              >
+                {i18n.m.compliance.consignments.withinTenMiles}
+              </button>
+              <button
+                type="button"
+                class={ownSiteOverTenMiles === true ? "" : "secondary"}
+                aria-pressed={ownSiteOverTenMiles === true}
+                onclick={() => (ownSiteOverTenMiles = true)}
+              >
+                {i18n.m.compliance.consignments.overTenMiles}
+              </button>
+            </div>
+          {/if}
+          <p class={effectiveNeeded ? "card" : "muted"} role="status">
+            {#if kind !== "OwnSite" || ownSiteOverTenMiles !== null}
+              <strong>
+                {effectiveNeeded
+                  ? i18n.m.compliance.consignments.passportNeededLead
+                  : i18n.m.compliance.consignments.noPassportNeededLead}
+              </strong>
+            {/if}
+            {effectiveWhy}
           </p>
         </div>
       </fieldset>
 
       <div class="form-card stack">
-        <label
-          >Going to
-          <select bind:value={customerId}>
-            <option value="">Someone not on the customer list</option>
-            {#each customers as customer (customer.id)}
-              <option value={customer.id}>{customer.name}</option>
-            {/each}
-          </select></label
-        >
+        {#if customersFailed}
+          <LoadError
+            message={i18n.m.compliance.consignments.customersLoadError}
+            onRetry={() => void retryCustomers()}
+          />
+        {:else}
+          <label>
+            {i18n.m.compliance.consignments.goingTo}
+            <select bind:value={customerId}>
+              <option value="">
+                {i18n.m.compliance.consignments.notOnCustomerList}
+              </option>
+              {#each customers as customer (customer.id)}
+                <option value={customer.id}>{customer.name}</option>
+              {/each}
+            </select>
+          </label>
+        {/if}
         {#if !customerId}
-          <label
-            >Name <input
+          <label>
+            {i18n.m.compliance.consignments.recipientNameLabel}
+            <input
               bind:value={sentTo}
               maxlength="200"
               autocapitalize="words"
-              placeholder="Who the plants go to"
-            /></label
-          >
+              placeholder={i18n.m.compliance.consignments
+                .recipientNamePlaceholder}
+            />
+          </label>
+        {/if}
+        {#if needsHomeGardenerConfirm}
+          <div class="card caution stack tight" role="status">
+            <p>
+              {i18n.t(i18n.m.compliance.consignments.vatCustomerNotice, {
+                name: chosenCustomer?.name,
+                vat: chosenCustomer?.vatNumber,
+              })}
+            </p>
+            <label class="tick">
+              <input type="checkbox" bind:checked={homeGardenerConfirmed} />
+              {i18n.m.compliance.consignments.confirmHomeGardener}
+            </label>
+          </div>
         {/if}
         <DayPicker
           bind:value={sentOn}
-          label="Going on"
+          label={i18n.m.compliance.consignments.goingOn}
           max={addDays(isoDay(new Date()), 14)}
         />
-        <label
-          >Notes (optional) <input
+        <label>
+          {i18n.m.compliance.consignments.notesOptional}
+          <input
             bind:value={notes}
             maxlength="200"
-            placeholder="Courier, order number…"
-          /></label
-        >
+            placeholder={i18n.m.compliance.consignments.notesPlaceholder}
+          />
+        </label>
       </div>
+
+      {#if stockFailed || invoicedFailed}
+        <LoadError
+          message={stockFailed && invoicedFailed
+            ? i18n.m.compliance.consignments.bothStockAndInvoicedFailed
+            : stockFailed
+              ? i18n.m.compliance.consignments.stockLoadFailed
+              : i18n.m.compliance.consignments.invoicedLoadFailed}
+          onRetry={() => void loadStockChoices()}
+        />
+      {/if}
+
+      <p class="muted">
+        {i18n.m.compliance.consignments.doesntTakeOffTray}
+      </p>
 
       {#each packages as lines, index (index)}
         <fieldset class="form-card">
-          <legend>Package {index + 1}</legend>
+          <legend>
+            {i18n.t(i18n.m.compliance.consignments.packageHeading, {
+              number: index + 1,
+            })}
+          </legend>
           <div class="stack">
-            {#if trays.length === 0 && invoiced.length === 0}
-              <p class="muted">There are no counted trays to send from.</p>
+            {#if !stockFailed && trays.length === 0 && invoiced.length === 0}
+              <p class="muted">
+                {i18n.m.compliance.consignments.noCountedTrays}
+              </p>
             {/if}
             {#each lines as line, lineIndex (lineIndex)}
               <div class="consignment-line">
-                <label
-                  >Tray <select
+                <label>
+                  {i18n.m.compliance.consignments.trayLabel}
+                  <select
                     bind:value={line.tray}
                     required
-                    onchange={() => fromInvoice(line.tray)}
+                    onchange={() => fromInvoice(line)}
                   >
-                    <option value="">Choose…</option>
-                    <optgroup label="In the trays">
+                    <option value="">
+                      {i18n.m.compliance.consignments.chooseOption}
+                    </option>
+                    <optgroup
+                      label={i18n.m.compliance.consignments.inTraysGroup}
+                    >
                       {#each trays as row (trayKey(row))}
                         <option value={trayKey(row)}>{trayWords(row)}</option>
                       {/each}
                     </optgroup>
                     {#if invoiced.length > 0}
-                      <optgroup label="Already invoiced">
+                      <optgroup
+                        label={i18n.m.compliance.consignments
+                          .alreadyInvoicedGroup}
+                      >
                         {#each invoiced as row (row.invoiceLineId)}
-                          <option value={invoicedKey(row)}
-                            >Invoice {row.invoiceNumber} · {row.left}
-                            {row.plantName} · {row.customerName}</option
-                          >
+                          <option value={invoicedKey(row)}>
+                            {i18n.t(i18n.m.compliance.consignments.invoice, {
+                              invoiceNumber: row.invoiceNumber,
+                            })} · {`${row.left} ${row.plantName}`} · {row.customerName}
+                          </option>
                         {/each}
                       </optgroup>
                     {/if}
-                  </select></label
-                >
-                <label
-                  >Plants <input
+                  </select>
+                </label>
+                <label>
+                  {i18n.m.compliance.consignments.plantsLabel}
+                  <input
                     type="number"
                     inputmode="numeric"
                     min="1"
                     bind:value={line.quantity}
                     required
-                  /></label
-                >
+                  />
+                </label>
                 {#if lines.length > 1}
                   <button
                     type="button"
                     class="link-button"
                     onclick={() => lines.splice(lineIndex, 1)}
-                    ><Trash2 size={16} aria-hidden="true" />Remove this tray</button
                   >
+                    <Trash2 size={16} aria-hidden="true" />{i18n.m.compliance
+                      .consignments.removeTray}
+                  </button>
                 {/if}
               </div>
               {#if tooMany.includes(line.tray)}
                 <p class="problem">
-                  That tray holds {holds(line.tray)}, fewer than asked for
-                  across the packages.
+                  {i18n.t(i18n.m.compliance.consignments.overdrawnError, {
+                    holds: holds(line.tray),
+                  })}
                 </p>
               {/if}
             {/each}
@@ -587,15 +1753,18 @@
                 type="button"
                 class="secondary"
                 onclick={() => lines.push({ tray: "", quantity: 1 })}
-                >Add another tray</button
               >
+                {i18n.m.compliance.consignments.addAnotherTray}
+              </button>
               {#if packages.length > 1}
                 <button
                   type="button"
                   class="link-button"
                   onclick={() => packages.splice(index, 1)}
-                  ><Trash2 size={16} aria-hidden="true" />Remove this package</button
                 >
+                  <Trash2 size={16} aria-hidden="true" />{i18n.m.compliance
+                    .consignments.removePackage}
+                </button>
               {/if}
             </div>
           </div>
@@ -605,61 +1774,162 @@
         type="button"
         class="secondary"
         onclick={() => packages.push([{ tray: "", quantity: 1 }])}
-        >Add another package</button
       >
-      <p class="muted">
-        Plants can come from the trays, or from an invoice if they've been
-        invoiced already. Recording a consignment doesn't change what's in the
-        trays: an invoice or a loss does that.
-      </p>
-      {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
-      <div class="row">
-        <button type="submit" disabled={busy || !ready}
-          >Record the consignment</button
-        >
-        <button
-          type="button"
-          class="secondary"
-          onclick={() => (writing = false)}>Cancel</button
-        >
-      </div>
+        {i18n.m.compliance.consignments.addAnotherPackage}
+      </button>
+      {#if recipientWarning}
+        <p class="caution" role="status">{recipientWarning}</p>
+      {/if}
+      <FormFooter
+        primaryLabel={i18n.m.compliance.consignments.recordConsignment}
+        primaryType="submit"
+        saving={busy}
+        primaryDisabled={!ready}
+        cancelLabel={i18n.m.common.cancel}
+        onCancel={closeToList}
+        status={recordBlockedReason}
+        {problem}
+      />
     </form>
   </main>
 {:else}
-  <main>
-    <h1>Consignments</h1>
+  <main class="page-wide">
+    <PageHeader
+      title={i18n.m.compliance.consignments.title}
+      helpTopic="consignments"
+      helpText={i18n.m.compliance.consignments.helpText}
+      actionLabel={!loader.failed
+        ? i18n.m.compliance.consignments.sendPlants
+        : ""}
+      actionDisabled={!loader.loaded}
+      onAction={() => start()}
+    />
     <HubNav page="consignments" />
-    <p class="muted">
-      A consignment is a set of plants going out together, packed in one or more
-      packages. A package going to a business, or by post or courier, gets one
-      plant passport covering everything in it.
-    </p>
-    {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
-    <button onclick={start}>Send plants</button>
-    <ul class="place-tree place-list">
-      {#each list as item (item.id)}
-        <li>
-          <button class="place-row" onclick={() => open(item.id)}>
-            <span class="plant-names">
-              <strong>{item.number} · {item.sentTo}</strong>
-              <em
-                >{kindLabel(item.kind)}, {dayLabel(item.sentOn, now)} · {plural(
-                  item.packages,
-                  "package",
-                )}{item.passportNeeded
-                  ? passportsLeft(item) > 0
-                    ? ` · ${plural(passportsLeft(item), "passport")} to issue`
-                    : " · passports issued"
-                  : ""}</em
-              >
-            </span>
-          </button>
-        </li>
-      {/each}
-    </ul>
-    {#if list.length === 0}
-      <p class="note-empty muted">No consignments have been recorded yet.</p>
+    {#if loader.loading}
+      <Loading text={i18n.m.compliance.consignments.loading} />
+    {:else if loader.failed}
+      <LoadError message={loader.problem} onRetry={() => void load(true)} />
+    {:else}
+      {#if loader.reloadFailed}
+        <LoadError message={loader.problem} onRetry={() => void load()} />
+      {/if}
+      {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
+      {#if list.length > 0}
+        <ListToolbar
+          bind:query={search}
+          searchLabel={i18n.m.compliance.consignments.searchLabel}
+          searchPlaceholder={i18n.m.compliance.consignments.searchPlaceholder}
+        />
+      {/if}
+      {#if pagedActive.length > 0}
+        <ul class="place-tree consignment-grid">
+          {#each pagedActive as item (item.id)}
+            <li>
+              <button class="place-row" onclick={() => open(item.id)}>
+                <span class="plant-names">
+                  <strong>{item.number} · {item.sentTo}</strong>
+                  <em>
+                    {`${kindLabel(item.kind)}, ${dayLabel(item.sentOn, now)}`} · {item.passportNeeded
+                      ? passportsLeft(item) > 0
+                        ? item.sentOn < todayIso()
+                          ? i18n.t(
+                              i18n.m.compliance.consignments
+                                .wentWithoutAPassport,
+                              { packages: packagesCount(item.packages) },
+                            )
+                          : `${packagesCount(item.packages)} · ${i18n.plural(i18n.m.compliance.consignments.passportsToIssueCount, passportsLeft(item))}`
+                        : i18n.t(
+                            i18n.m.compliance.consignments.passportsIssued,
+                            { packages: packagesCount(item.packages) },
+                          )
+                      : packagesCount(item.packages)}
+                  </em>
+                </span>
+              </button>
+            </li>
+          {/each}
+        </ul>
+      {/if}
+      <ShowMore
+        total={filteredActive.length}
+        shown={pagedActive.length}
+        noun={i18n.m.compliance.consignments.helpTopic}
+        onMore={() => (shownCount += 25)}
+      />
+      {#if filteredPastGaps.length > 0}
+        <section class="stack" aria-labelledby="past-gaps-heading">
+          <h2 id="past-gaps-heading">
+            {i18n.m.compliance.consignments.pastGapsHeading}
+          </h2>
+          <p class="muted">
+            {i18n.m.compliance.consignments.pastGapsIntro}
+          </p>
+          <ul class="place-tree consignment-grid">
+            {#each filteredPastGaps as item (item.id)}
+              <li>
+                <button class="place-row" onclick={() => open(item.id)}>
+                  <span class="plant-names">
+                    <strong>{item.number} · {item.sentTo}</strong>
+                    <em>
+                      {`${kindLabel(item.kind)}, ${dayLabel(item.sentOn, now)}`} ·
+                      {i18n.t(i18n.m.compliance.consignments.actionRecordedOn, {
+                        day: dayLabel(item.latePassportActionDate!, now),
+                      })}
+                    </em>
+                  </span>
+                </button>
+              </li>
+            {/each}
+          </ul>
+        </section>
+      {/if}
+      {#if filteredNotSent.length > 0}
+        <section class="stack" aria-labelledby="not-sent-heading">
+          <h2 id="not-sent-heading">
+            {i18n.m.compliance.consignments.notSentHeading}
+          </h2>
+          <p class="muted">
+            {i18n.m.compliance.consignments.notSentIntro}
+          </p>
+          <ul class="place-tree consignment-grid">
+            {#each filteredNotSent as item (item.id)}
+              <li>
+                <button class="place-row" onclick={() => open(item.id)}>
+                  <span class="plant-names">
+                    <strong>{item.number} · {item.sentTo}</strong>
+                    <em>
+                      {`${kindLabel(item.kind)}, ${dayLabel(item.sentOn, now)}`} ·
+                      {i18n.m.compliance.consignments.plantsNeverWentTag}
+                    </em>
+                  </span>
+                </button>
+              </li>
+            {/each}
+          </ul>
+        </section>
+      {/if}
+      {#if list.length === 0}
+        <p class="note-empty muted">{i18n.m.compliance.consignments.empty}</p>
+      {:else if totalMatches === 0 && search.trim()}
+        <p class="note-empty muted">
+          {i18n.m.compliance.consignments.noSearchMatches}
+        </p>
+      {/if}
     {/if}
-    <button class="back" onclick={onBack}>Back</button>
+    <button class="back mobile-only" onclick={onBack}>
+      {i18n.m.common.back}
+    </button>
   </main>
 {/if}
+
+<style>
+  .consignment-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 21rem), 1fr));
+    gap: 0.7rem;
+  }
+
+  .consignment-grid li {
+    margin: 0;
+  }
+</style>

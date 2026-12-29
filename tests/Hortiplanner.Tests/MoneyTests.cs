@@ -138,8 +138,11 @@ public sealed class MoneyTests(PostgresFixture database)
     private static async Task<Guid> AddPurchaseLinesAsync(HttpClient owner, Guid supplierId, DateOnly purchasedOn, string reference, params object[] lines) =>
         Json(await PostForTextAsync(owner, "/api/purchases", new { supplierId, purchasedOn, reference, lines })).GetProperty("id").GetGuid();
 
-    private static async Task<Guid> AddCustomerAsync(HttpClient owner) =>
-        Json(await PostForTextAsync(owner, "/api/customers", new { name = "Hilltop Garden Centre", address = "1 High Street", email = "buyer@example.com" })).GetProperty("id").GetGuid();
+    private static async Task<Guid> AddCustomerAsync(HttpClient owner)
+    {
+        await NameNurseryAsync(owner);
+        return Json(await PostForTextAsync(owner, "/api/customers", new { name = "Hilltop Garden Centre", address = "1 High Street", email = "buyer@example.com" })).GetProperty("id").GetGuid();
+    }
 
     private static async Task<Guid> IssueInvoiceAsync(HttpClient owner, Guid customerId, DateOnly issuedOn, string description, int quantity, decimal unitPrice, decimal vatRate) =>
         Json(await PostForTextAsync(owner, "/api/invoices", new { customerId, issuedOn, notes = "", lines = new[] { new { description, quantity, unitPrice, vatRate } } })).GetProperty("id").GetGuid();

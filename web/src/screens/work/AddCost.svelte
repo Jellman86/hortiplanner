@@ -2,14 +2,16 @@
   import Check from "@lucide/svelte/icons/check";
   import {
     costWork,
-    materialWord,
+    costSubject,
     moneyProblem,
     readMoney,
   } from "../../lib/costs";
-  import { describeWaiting, recordWork } from "../../lib/queue";
+  import { describeWaiting } from "../../lib/queue";
+  import { useScreenWork } from "../../lib/screenWork";
   import type { Schemas } from "../../lib/types";
   import { isRecorded, outcomeProblem, plantName } from "../../lib/work";
   import ActionFrame from "./ActionFrame.svelte";
+  import { i18n } from "../../lib/i18n";
 
   // What a batch's seed or plants cost, asked of anyone at the tray. Kept on the phone without a signal, and the
   // amount isn't shown again afterwards to anyone but the owner.
@@ -27,8 +29,11 @@
   let nothing = $state(false);
   let problem = $state("");
   let busy = $state(false);
+  const screenWork = useScreenWork();
 
-  const what = $derived(materialWord(line.source));
+  const what = $derived(costSubject(line.source));
+  const batchCost = () =>
+    i18n.t(i18n.m.money.costs.batchCost[what], { code: line.traceabilityCode });
   const plants = $derived(line.source === "BoughtIn");
 
   async function save(event: SubmitEvent) {
@@ -37,34 +42,36 @@
     const paid = nothing ? 0 : readMoney(amount);
 
     if (paid === null) {
-      problem = moneyProblem;
+      problem = moneyProblem();
       return;
     }
 
     busy = true;
     // Nought is taken as it costing nothing.
-    const outcome = await recordWork(
+    const outcome = await screenWork.record(
       costWork(line.batchId, {
         kind: "Material",
         answer: paid === 0 ? "Free" : "Amount",
         amount: paid === 0 ? null : paid,
       }),
+      batchCost(),
     );
     busy = false;
 
     if (outcome.kind === "queued") {
       // Named, so it's recognisable if it later can't be sent.
-      describeWaiting(
-        outcome.eventId,
-        `What batch ${line.traceabilityCode}'s ${what} cost`,
-      );
+      describeWaiting(outcome.eventId, batchCost());
+    }
+
+    if (!screenWork.isOpen()) {
+      return;
     }
 
     if (isRecorded(outcome)) {
       onSaved(
         outcome.kind === "queued"
-          ? "The cost is kept on this device, and it will be sent when there's a signal."
-          : "The cost is saved.",
+          ? i18n.m.money.addCost.theCostIsKeptOnThis
+          : i18n.m.money.batchCosting.theCostIsSaved,
       );
     } else {
       problem = outcomeProblem(outcome);
@@ -72,37 +79,45 @@
   }
 </script>
 
-<ActionFrame title="What did it cost?" {problem} {onCancel}>
+<ActionFrame
+  title={i18n.m.money.addCost.whatDidItCost}
+  {problem}
+  {onCancel}
+  {busy}
+>
   <p class="action-for">
-    <strong>Batch {line.traceabilityCode}</strong>
+    <strong>
+      {i18n.t(i18n.m.money.batchCosting.batch, {
+        traceabilityCode: line.traceabilityCode,
+      })}
+    </strong>
     {plantName(line.commonName, line.variety)}
   </p>
   <form class="stack" onsubmit={save}>
-    <label
-      >{plants
-        ? "What did these plants cost altogether? (£)"
-        : `What did this ${what} cost? (£)`}
+    <label>
+      {i18n.m.money.costs.whatDidItCost[what]}
       <input
         bind:value={amount}
         inputmode="decimal"
         autocomplete="off"
         disabled={nothing}
         aria-describedby="cost-help"
-      /></label
-    >
+      />
+    </label>
     <p class="muted" id="cost-help">
       {plants
-        ? "Put in what was paid for all of them, with any VAT included, and not the price of one."
-        : "Put in what was paid for the seed this batch was sown from, with any VAT included, as it's printed on the packet or the receipt. If only part of a packet was sown, put in roughly that part of its price."}
+        ? i18n.m.money.addCost.putInWhatWasPaidFor
+        : i18n.m.money.addCost.putInWhatWasPaidFor2}
     </p>
-    <label class="tick"
-      ><input type="checkbox" bind:checked={nothing} />
+    <label class="tick">
+      <input type="checkbox" bind:checked={nothing} />
       {plants
-        ? "They cost nothing, because they were a gift."
-        : "It cost nothing, because it was our own seed or a gift."}</label
-    >
-    <button type="submit" disabled={busy}
-      ><Check size={18} aria-hidden="true" /> Save the cost</button
-    >
+        ? i18n.m.money.batchCosting.theyCostNothingBecauseTheyWere
+        : i18n.m.money.batchCosting.itCostNothingBecauseItWas}
+    </label>
+    <button type="submit" disabled={busy}>
+      <Check size={18} aria-hidden="true" />
+      {i18n.m.money.addCost.saveTheCost}
+    </button>
   </form>
 </ActionFrame>

@@ -4,6 +4,7 @@
   .bottom-nav,
   .topbar,
   .hub-nav,
+  .hub-nav-shell,
   .no-print {
     display: none !important;
   }
@@ -147,7 +148,7 @@
 
 .passport-list {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
   gap: 0.9rem;
 }
 
@@ -243,6 +244,7 @@
 /* The day work on a tray is recorded for; picked out when it isn't today. */
 .work-day {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
@@ -301,20 +303,16 @@
   min-width: 0;
 }
 
-/* The code, the place and the pot on one line: if it's too long, the place is shortened, never the code or pot. */
+/* The code, the place and the pot flow naturally and wrap cleanly if needed so long place names aren't clipped. */
 .production-where {
-  display: flex;
-  gap: 0.35rem;
+  display: block;
   min-width: 0;
-  white-space: nowrap;
-}
-
-.production-where > * {
-  flex: none;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .production-where > * + *::before {
-  content: "· ";
+  content: " · ";
 }
 
 .production-table .data-table :is(th, td) {
@@ -326,10 +324,9 @@
 }
 
 .production-where > .production-place {
-  flex: 0 1 auto;
+  flex: 1 1 auto;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
 }
 
 .month-figures {
@@ -353,17 +350,65 @@ button.production-row.chosen:hover:not(:disabled) {
   color: var(--text);
 }
 
+/* The pale tint is easy to miss in a bright greenhouse, so each tray has a box that's plainly ticked or empty. */
+.choose-mark {
+  flex: none;
+  display: grid;
+  place-items: center;
+  align-self: center;
+  width: 1.6rem;
+  height: 1.6rem;
+  border: 2px solid var(--border);
+  border-radius: 0.4rem;
+  background: var(--surface);
+}
+
+.chosen > .choose-mark {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
 @media (hover: hover) {
   button.production-row[aria-pressed]:not(.chosen):hover:not(:disabled) {
     border-color: var(--primary);
   }
 }
 
+.tray-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.35rem 0.6rem;
+}
+
+.tray-code-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.12rem 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface-subtle, var(--surface));
+  color: var(--muted);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  vertical-align: middle;
+}
+
 .many-trays {
   position: sticky;
   /* Above the phone's bottom bar; at the foot of the page on a desk. */
-  bottom: calc(4.25rem + env(safe-area-inset-bottom));
-  z-index: 5;
+  bottom: calc(4.5rem + env(safe-area-inset-bottom));
+  z-index: 6;
+  /* A long form, such as Treatment, scrolls inside itself on a small phone rather than reaching over the bottom bar. */
+  max-height: calc(
+    100dvh - var(--topbar-height) - 5.5rem - env(safe-area-inset-top) -
+      env(safe-area-inset-bottom)
+  );
+  overflow-y: auto;
+  overscroll-behavior: contain;
   box-shadow: var(--paper-edge);
 }
 
@@ -403,6 +448,7 @@ button.production-row.chosen:hover:not(:disabled) {
 
   .many-trays {
     bottom: 1rem;
+    max-height: calc(100dvh - var(--topbar-height) - 2rem);
   }
 }
 
@@ -412,7 +458,7 @@ button.production-row.chosen:hover:not(:disabled) {
 
 .consignment-line {
   display: grid;
-  grid-template-columns: 1fr 6rem;
+  grid-template-columns: minmax(0, 1fr) 6rem;
   gap: 0.5rem;
   align-items: end;
 }
@@ -548,6 +594,7 @@ button.production-row.chosen:hover:not(:disabled) {
 
 .climate-chart svg {
   display: block;
+  max-width: 100%;
   touch-action: pan-y;
   user-select: none;
 }
@@ -618,6 +665,18 @@ button.production-row.chosen:hover:not(:disabled) {
   font-variant-numeric: tabular-nums;
 }
 
+.table-wrap:has(> .climate-table) {
+  margin-top: 0.5rem;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.table-wrap > .climate-table {
+  margin-top: 0;
+}
+
 .climate-table th,
 .climate-table td {
   padding: 0.35rem 0.25rem;
@@ -646,11 +705,23 @@ button.production-row.chosen:hover:not(:disabled) {
   overflow-x: auto;
 }
 
+.package-passport .table-wrap {
+  margin-top: 0.35rem;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
 .package-passport table {
   width: 100%;
   margin-top: 0.35rem;
   border-collapse: collapse;
   font-family: ui-monospace, "DejaVu Sans Mono", monospace;
+}
+
+.package-passport .table-wrap table {
+  margin-top: 0;
 }
 
 .package-passport th {
@@ -706,34 +777,84 @@ button.production-row.chosen:hover:not(:disabled) {
   width: 6rem;
 }
 
-/* Settings, Features: a switch per optional part of Hortiplanner. */
+/* Settings, Features: a card for each optional part of Hortiplanner, with its switch at the end of its name. */
+.feature-group {
+  margin-top: 0.75rem;
+}
+
 .feature-list {
   display: grid;
   gap: 0.75rem;
 }
 
-.feature-switch label {
-  display: flex;
-  flex-direction: row;
-  gap: 0.9rem;
-  align-items: flex-start;
+.feature-switch {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 0.15rem 0.75rem;
+  align-items: center;
+  align-content: start;
+  height: 100%;
   cursor: pointer;
 }
 
-.feature-switch .muted {
+.feature-switch strong {
+  overflow-wrap: anywhere;
+}
+
+.feature-icon {
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 0.6rem;
+  background: var(--growing-tag-bg);
+  color: var(--growing-tag-text);
+}
+
+.feature-about {
+  grid-column: 2 / -1;
   font-weight: 400;
 }
 
-.feature-switch input[role="switch"] {
-  appearance: none;
-  flex: none;
+.feature-while-off {
+  display: block;
+  margin-top: 0.25rem;
+  color: var(--text);
+}
+
+.feature-switch.off {
+  background: transparent;
+  box-shadow: none;
+}
+
+.feature-switch.off .feature-icon {
+  background: var(--track);
+  color: var(--muted);
+}
+
+/* The word On or Off sits inside the switch, in the half the knob has left free. */
+.switch {
+  --knob: 1.2rem;
+  --gap: 0.25rem;
   position: relative;
-  width: 2.75rem;
-  height: 1.6rem;
+  display: inline-grid;
+  align-items: center;
+  height: calc(var(--knob) + 2 * var(--gap));
+  font-size: 0.85rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.switch input[role="switch"] {
+  appearance: none;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
   min-height: 0;
-  margin: 0.1rem 0 0;
+  margin: 0;
   padding: 0;
-  border: 2px solid var(--border);
+  border: 1.5px solid var(--border);
   border-radius: 999px;
   background: var(--surface);
   cursor: pointer;
@@ -742,38 +863,112 @@ button.production-row.chosen:hover:not(:disabled) {
     border-color 0.15s;
 }
 
-/* Off: an outline with a dark knob on the left. On: filled, with a light knob on the right. */
-.feature-switch input[role="switch"]::after {
+.switch input[role="switch"]::after {
   content: "";
   position: absolute;
-  top: 0.175rem;
-  left: 0.175rem;
-  width: 1rem;
-  height: 1rem;
+  top: 50%;
+  left: calc(var(--gap) - 1.5px);
+  width: var(--knob);
+  height: var(--knob);
   border-radius: 50%;
   background: var(--border);
+  transform: translateY(-50%);
   transition:
-    transform 0.15s,
+    left 0.15s,
     background 0.15s;
 }
 
-.feature-switch input[role="switch"]:checked {
+.switch input[role="switch"]:checked {
   border-color: var(--primary);
   background: var(--primary);
 }
 
-.feature-switch input[role="switch"]:checked::after {
-  background: var(--surface);
-  transform: translateX(1.15rem);
+.switch input[role="switch"]:checked::after {
+  left: calc(100% - var(--knob) - var(--gap) + 1.5px);
+  background: var(--on-primary);
 }
 
-.feature-switch input[role="switch"]:focus-visible {
+.switch input[role="switch"]:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 
-.feature-switch input[role="switch"]:disabled {
-  opacity: 0.6;
+.switch input[role="switch"]:disabled {
+  cursor: default;
+}
+
+.switch-words {
+  position: relative;
+  display: grid;
+  pointer-events: none;
+}
+
+.switch-words > span {
+  grid-area: 1 / 1;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.switch-on {
+  padding: 0 calc(var(--knob) + 2 * var(--gap)) 0 0.7rem;
+  color: var(--on-primary);
+}
+
+.switch-off {
+  padding: 0 0.6rem 0 calc(var(--knob) + 2 * var(--gap));
+  color: var(--text);
+}
+
+.switch input:checked + .switch-words .switch-off,
+.switch input:not(:checked) + .switch-words .switch-on {
+  visibility: hidden;
+}
+
+/* Windows high contrast drops the fill, so the knob and the words take the system's own colours. */
+@media (forced-colors: active) {
+  .switch input[role="switch"]::after {
+    background: CanvasText;
+  }
+
+  .switch-words > span {
+    color: CanvasText;
+  }
+}
+
+/* Settings, Your data and privacy: one row for each thing kept. On a phone each row becomes a small list. */
+.kept-head {
+  display: none;
+}
+
+.kept-list > li {
+  display: grid;
+  gap: 0.15rem 0.75rem;
+  padding: 0.85rem 0;
+  border-top: 1px solid var(--line);
+}
+
+.kept-list > li:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.kept-list > li:last-child {
+  padding-bottom: 0;
+}
+
+.kept-label {
+  color: var(--muted);
+}
+
+.kept-label::after {
+  content: ":";
+}
+
+.kept-notes {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0;
+  padding-left: 1.2rem;
 }
 
 /* Settings, Map: the nursery's own picture, small enough to check at a glance. */
@@ -825,6 +1020,12 @@ button.production-row.chosen:hover:not(:disabled) {
   font: inherit;
 }
 
+@media (pointer: coarse) {
+  .breadcrumbs .crumb {
+    min-height: 2.6rem;
+  }
+}
+
 .breadcrumbs a.crumb {
   color: var(--primary);
   text-decoration: underline;
@@ -846,6 +1047,51 @@ button.production-row.chosen:hover:not(:disabled) {
 .breadcrumbs + main,
 .breadcrumbs + .settings-layout {
   padding-top: 0.35rem;
+}
+
+/* On a phone, one compact "< Parent" row replaces both breadcrumbs and the stacked Back button. */
+.breadcrumbs.phone-crumb-bar {
+  padding: 0.2rem 0.9rem 0;
+}
+
+.breadcrumbs.phone-crumb-bar + main,
+.breadcrumbs.phone-crumb-bar + .settings-layout,
+.breadcrumbs.phone-crumb-bar + .settings-layout > main {
+  padding-top: 0.2rem;
+}
+
+.crumb-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  min-height: max(2.75rem, 44px);
+  padding: 0.15rem 0.5rem 0.15rem 0;
+  border: 0;
+  background: transparent;
+  color: var(--primary);
+  font-family: inherit;
+  font-size: 0.94rem;
+  font-weight: 600;
+  box-shadow: none;
+  cursor: pointer;
+}
+
+.crumb-back:hover:not(:disabled) {
+  border: 0;
+  background: transparent;
+  color: var(--primary-hover);
+  text-decoration: underline;
+}
+
+.with-sidebar:has(.phone-crumb-bar)
+  main
+  :is(button.back, button.detail-back):not([data-keep-back]),
+.with-sidebar:has(.phone-crumb-bar)
+  main
+  .detail-top:not(:has(> :not(.detail-back))),
+.with-sidebar main.lifecycles-screen > button.back,
+.with-sidebar main.bottom-bar-root > button.back {
+  display: none;
 }
 
 @media (min-width: 900px) {
@@ -1131,15 +1377,16 @@ button.icon-button:hover:not(:disabled) {
   position: absolute;
   top: 0.2rem;
   right: 0.2rem;
-  width: 1.75rem;
-  min-width: 1.75rem;
-  height: 1.75rem;
-  min-height: 1.75rem;
+  width: 2.6rem;
+  min-width: 2.6rem;
+  height: 2.6rem;
+  min-height: 2.6rem;
 }
 
 .ask-composer {
   position: sticky;
   bottom: calc(4.75rem + env(safe-area-inset-bottom));
+  z-index: 4;
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
@@ -1167,10 +1414,10 @@ button.icon-button:hover:not(:disabled) {
 }
 
 .ask-context .icon-button {
-  width: 1.75rem;
-  min-width: 1.75rem;
-  height: 1.75rem;
-  min-height: 1.75rem;
+  width: 2.6rem;
+  min-width: 2.6rem;
+  height: 2.6rem;
+  min-height: 2.6rem;
 }
 
 .ask-input {
@@ -1202,7 +1449,7 @@ button.icon-button:hover:not(:disabled) {
 }
 
 .ask-camera:focus-within {
-  outline: 2px solid var(--focus);
+  outline: 3px solid var(--accent);
   outline-offset: 2px;
 }
 
@@ -1278,22 +1525,12 @@ button.icon-button:hover:not(:disabled) {
   gap: 0.75rem;
 }
 
-.scan-row {
-  display: flex;
-  align-items: stretch;
-  gap: 0.5rem;
-}
-
-.scan-row input {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
+/* The way to scan with a phone, drawn large enough for a gloved thumb. */
 button.scan-camera {
-  flex: none;
-  width: var(--target);
-  min-width: var(--target);
-  padding: 0;
+  gap: 0.65rem;
+  width: 100%;
+  min-height: calc(var(--target) * 1.2);
+  font-size: 1.1rem;
 }
 
 .home-lookup-rule {

@@ -1,0 +1,80 @@
+export const common = {
+  appName: "Hortiplanner",
+  loading: "Chargement…",
+  back: "Retour",
+  cancel: "Annuler",
+  close: "Fermer",
+  save: "Enregistrer",
+  saving: "Enregistrement…",
+  done: "Terminé",
+  change: "Modifier",
+  remove: "Retirer",
+  undo: "Annuler l'action",
+  tryAgain: "Réessayer",
+  add: "Ajouter",
+  edit: "Modifier",
+  delete: "Supprimer",
+  search: "Rechercher",
+  clear: "Effacer",
+  next: "Suivant",
+  continue: "Continuer",
+  yes: "Oui",
+  no: "Non",
+  more: "Plus",
+  optional: "Facultatif",
+  find: "Rechercher",
+  findPlaceholder: "Rechercher…",
+  sortBy: "Trier par",
+  filters: "Filtres",
+  filtersCount: "Filtres ({count})",
+  items: "éléments",
+  showingOf: "{shown} sur {total} {noun}.",
+  showMore: "Afficher {count} de plus",
+  showAll: "Afficher les {total}",
+  savedWork: "Travail enregistré",
+  offline:
+    "Cet appareil ne parvient pas à joindre Hortiplanner. Vérifiez la connexion et réessayez.",
+  serverProblem:
+    "Hortiplanner n'a pas pu charger cela. Veuillez réessayer dans un instant.",
+  mayBeOutOfDate: "{base} L'affichage n'est peut-être plus à jour.",
+  lazy: {
+    staleChunk: "Hortiplanner a été mis à jour. Veuillez le rouvrir.",
+    screenUnavailable: "Cet écran n'a pas pu être ouvert pour le moment.",
+    fetchingUpdate: "Récupération de la nouvelle version…",
+    reopenFailed:
+      "La nouvelle version n'a pas pu être récupérée. Vérifiez votre réseau et réessayez.",
+    reopenApp: "Rouvrir Hortiplanner",
+    screenNeedsConnection:
+      "Cet écran a besoin d'une connexion pour s'ouvrir. Vérifiez votre réseau et réessayez.",
+  },
+  appUpdate: {
+    ready:
+      "Une nouvelle version d'Hortiplanner est prête. Enregistrez votre travail en cours avant de recharger.",
+    waitingWork:
+      "Ce qui attend déjà sur cet appareil reste enregistré après le rechargement.",
+    pendingPhotos: {
+      one: "{count} photo attend encore d'être enregistrée. Enregistrez-la avant de recharger, sinon elle sera perdue.",
+      other:
+        "{count} photos attendent encore d'être enregistrées. Enregistrez-les avant de recharger, sinon elles seront perdues.",
+    },
+  },
+  language: {
+    heading: "Langue",
+    label: "Langue",
+    hint: "Choisissez la langue d'Hortiplanner sur cet appareil. Les noms saisis par la pépinière, les notes et les documents légaux imprimés restent tels quels.",
+    switching: "Chargement de la langue…",
+    loadFailed:
+      "Impossible de charger cette langue pour le moment. Vérifiez la connexion et réessayez.",
+  },
+  dates: {
+    today: "Aujourd'hui",
+    yesterday: "Hier",
+    todayLower: "aujourd'hui",
+    yesterdayLower: "hier",
+    todayAt: "aujourd'hui à {time}",
+    yesterdayAt: "hier à {time}",
+    dayAt: "{day} à {time}",
+    onDay: "le {day}",
+  },
+  someone: "Quelqu'un",
+} as const;

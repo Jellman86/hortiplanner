@@ -9,7 +9,7 @@ using MoneyPair = Hortiplanner.Api.Costs.BatchCostings.MoneyPair;
 namespace Hortiplanner.Api.Costs;
 
 /// <summary>
-/// What it costs to pot one plant into each size, set under Settings, Pot sizes, and what potting has cost a batch.
+/// What it costs to pot one plant into each size, set under Seed store, Pot sizes, and what potting has cost a batch.
 /// The owner's alone: staff never see an allowance.
 /// </summary>
 internal static class PotAllowances
@@ -104,21 +104,34 @@ internal static class PotAllowances
     }
 
     /// <summary>
-    /// What potting has cost a batch: for each time plants of it were pricked out or potted on into a size, how many
-    /// times that size's allowance on that day. Undone potting isn't charged, and a corrected one is charged as
+    /// What potting has cost a batch: for each time plants of it were pricked out or potted on into a non-tray
+    /// container with a pot size, how many times that size's allowance on that day. Plants going into a tray (seed or
+    /// module tray) are never charged as pots. Undone potting isn't charged, and a corrected one is charged as
     /// corrected. Sizes with no allowance, and potting with no size, are named rather than charged.
     /// </summary>
     /// <remarks>Also gives each potting's charge with its time, so what lost plants had cost can be worked out.</remarks>
     internal static async Task<Dictionary<Guid, (PotsCost Pots, List<PlantCosts.Charge> Charges)>> ForBatchesAsync(
         BatchLedger.Ledger ledger, HortiplannerDbContext db, TimeProvider clock, CancellationToken cancellationToken)
     {
-        var potting = ledger.Rows
+        var transfers = ledger.Rows
             .Where(row => row.Type is EventType.PrickedOut or EventType.PottedOn
                 && row.Line.QuantityChange > 0 && row.Line.ContainerId == row.Event.ContainerId)
-            .Select(row => new Potting(row.Line.BatchId,
+            .Select(row => new Potting(row.Line.BatchId, row.Line.ContainerId,
                 row.Event.CorrectsEventId is { } original ? ledger.Events[original].OccurredAt : row.Event.OccurredAt,
                 row.Event.PotSizeId, row.Line.QuantityChange))
-            .ToLookup(row => row.BatchId);
+            .ToList();
+        if (transfers.Count == 0)
+        {
+            return [];
+        }
+
+        var containerIds = transfers.Select(row => row.ContainerId).Distinct().ToArray();
+        var trayIds = (await db.Containers.AsNoTracking()
+            .Where(container => containerIds.Contains(container.Id) && container.Kind == ContainerKind.Tray)
+            .Select(container => container.Id)
+            .ToListAsync(cancellationToken)).ToHashSet();
+
+        var potting = transfers.Where(row => !trayIds.Contains(row.ContainerId)).ToLookup(row => row.BatchId);
         if (potting.Count == 0)
         {
             return [];
@@ -168,7 +181,7 @@ internal static class PotAllowances
     }
 
 
-    private sealed record Potting(Guid BatchId, DateTimeOffset OccurredAt, Guid? PotSizeId, int Plants);
+    private sealed record Potting(Guid BatchId, Guid ContainerId, DateTimeOffset OccurredAt, Guid? PotSizeId, int Plants);
 
     internal sealed record AllowanceRequest(decimal? CostEach, bool IncludesVat = true);
 

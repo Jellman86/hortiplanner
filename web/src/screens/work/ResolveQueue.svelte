@@ -13,9 +13,10 @@
   import Trash2 from "@lucide/svelte/icons/trash-2";
   import { onMount, tick } from "svelte";
   import { api } from "../../api/client";
+  import { originCountryWords } from "../../lib/countries";
   import {
     costDay,
-    materialWord,
+    costSubject,
     moneyProblem,
     readMoney,
   } from "../../lib/costs";
@@ -40,8 +41,9 @@
     type NormalizedResolveQueue,
     type ResolveFilter,
     type ResolveQueueItem,
+    supplierPassportRequestText,
   } from "../../lib/resolve";
-  import { recordWork } from "../../lib/queue";
+  import { useScreenWork } from "../../lib/screenWork";
   import {
     formatSeedAmount,
     formatSeedRemaining,
@@ -49,7 +51,9 @@
   } from "../../lib/seedStock";
   import { sowByWords } from "../../lib/sowBy";
   import { tooltip } from "../../lib/tooltip.svelte";
-  import { optional, unreachable, type Schemas } from "../../lib/types";
+  import { i18n } from "../../lib/i18n";
+  import { certificateProblem } from "../../lib/passports";
+  import { optional, type Schemas } from "../../lib/types";
   import {
     hasFullBotanicalName,
     isRecorded,
@@ -84,6 +88,7 @@
   } = $props();
 
   const todayIso = isoDay(new Date());
+  const screenWork = useScreenWork();
 
   let queue = $state<NormalizedResolveQueue | null>(null);
   let plants = $state<Schemas["PlantResponse"][]>([]);
@@ -104,6 +109,7 @@
   let remainingInputs = $state<Record<string, string>>({});
   let seedsPerPacketInputs = $state<Record<string, string>>({});
   let selectedPlants = $state<Record<string, string>>({});
+  let prefillPlantQuery = $state<Record<string, string>>({});
   let trayCounts = $state<Record<string, string>>({});
   let costInputs = $state<Record<string, string>>({});
   let botanicalInputs = $state<Record<string, string>>({});
@@ -112,13 +118,22 @@
 
   // Inline received plant passport form (one open at a time)
   let passportOpenId = $state<string | null>(null);
+  let ppMode = $state<"yes" | "asked" | "phyto">("yes");
   let ppSupplierId = $state("");
   let ppReceivedOn = $state(todayIso);
   let ppPartA = $state("");
   let ppPartB = $state("");
   let ppPartC = $state("");
-  let ppPartD = $state("GB");
+  let ppPartD = $state("");
   let ppPartE = $state("");
+  let ppHintPartB = $state("");
+  let ppHintPartD = $state("");
+  let ppCopiedConfirmed = $state(false);
+  let ppAskedOn = $state(todayIso);
+  let ppAskedNote = $state("");
+  let ppCopiedNotice = $state("");
+  let ppCertNumber = $state("");
+  let ppCertDate = $state(todayIso);
 
   const categories = $derived(queue ? activeCategories(queue) : []);
   const visibleItems = $derived(
@@ -184,15 +199,15 @@
               requestId: crypto.randomUUID(),
               remainingAmount: 0,
               seedsPerPacket: null,
-              note: "Bulk confirmed empty in Missing details",
+              note: i18n.m.compliance.resolveQueue
+                .bulkConfirmedEmptyInMissingDetails,
             },
           },
         );
         if (response.ok || response.status === 409) {
           confirmedCount += 1;
         } else {
-          problem =
-            "One of the seed packets couldn't be updated just now. Refreshing the list.";
+          problem = i18n.m.compliance.resolve.bulkEmptyError;
           break;
         }
       }
@@ -201,10 +216,13 @@
       await load();
       void loadNeeds();
       if (confirmedCount > 0 && !problem) {
-        said = `Marked ${confirmedCount} single-packet ${confirmedCount === 1 ? "lot" : "lots"} as empty and finished.`;
+        said = i18n.plural(
+          i18n.m.compliance.resolveQueue.markedSinglePacketLotsAsEmpty,
+          confirmedCount,
+        );
       }
     } catch {
-      problem = unreachable;
+      problem = i18n.m.common.offline;
     } finally {
       bulkBusy = false;
     }
@@ -214,8 +232,7 @@
     try {
       const { data, response } = await api.GET("/api/resolve");
       if (!response.ok) {
-        problem =
-          "Missing details couldn't be fetched just now. Please try again in a minute.";
+        problem = i18n.m.compliance.resolve.loadError;
         return;
       }
 
@@ -264,7 +281,7 @@
         }
       }
     } catch {
-      problem = unreachable;
+      problem = i18n.m.common.offline;
     } finally {
       loading = false;
     }
@@ -306,26 +323,43 @@
   function itemHeading(item: ResolveQueueItem): string {
     switch (item.category) {
       case "SeedBalanceUncertain":
-        return item.plantName ?? item.description ?? "Seed packet";
+        return (
+          item.plantName ??
+          item.description ??
+          i18n.m.compliance.resolveQueue.seedPacket
+        );
       case "SeedPlantUnmatched":
-        return item.description ?? "Unmatched seed packet";
+        return (
+          item.description ??
+          i18n.m.compliance.resolve.fallbacks.unmatchedSeedPacket
+        );
       case "SeedPassportMissing":
-        return item.plantName ?? item.description ?? "Seed lot";
+        return (
+          item.plantName ??
+          item.description ??
+          i18n.m.compliance.resolveQueue.seedLot
+        );
       case "TrayUncounted":
-        return `${item.plantName ?? "Seedlings"}, tray ${item.containerLabel ?? ""}`;
+        return i18n.t(i18n.m.compliance.resolveQueue.tray, {
+          plantName: item.plantName ?? i18n.m.compliance.resolveQueue.seedlings,
+          containerLabel: item.containerLabel ?? "",
+        });
       case "BatchProvenanceGap":
       case "BatchCostMissing":
-        return `${item.plantName ?? "Batch"}, batch ${item.traceabilityCode ?? ""}`;
+        return i18n.t(i18n.m.compliance.resolveQueue.batch2, {
+          plantName: item.plantName ?? i18n.m.compliance.resolveQueue.batch,
+          traceabilityCode: item.traceabilityCode ?? "",
+        });
       case "PlantBotanicalMissing":
       case "PlantXylellaUnchecked":
-        return item.plantName ?? "Plant";
+        return item.plantName ?? i18n.m.compliance.resolveQueue.plant;
     }
   }
 
   function formatUnmeasuredList(item: ResolveQueueItem): string {
     const batches = item.unmeasuredBatches ?? [];
     if (batches.length === 0) {
-      return "An unmeasured sowing was taken from this packet.";
+      return i18n.m.compliance.resolve.unmeasuredFallback;
     }
 
     const parts = batches.map((batch) =>
@@ -333,9 +367,11 @@
         ? `${batch.traceabilityCode} (${costDay(batch.sownAt)})`
         : batch.traceabilityCode,
     );
-    return batches.length === 1
-      ? `Unmeasured sowing: ${parts[0]}.`
-      : `Unmeasured sowings: ${parts.join(", ")}.`;
+    return i18n.plural(
+      i18n.m.compliance.resolveQueue.unmeasuredSowings,
+      batches.length,
+      { parts: parts.join(", "), part: parts[0] },
+    );
   }
 
   function maxRemainingFor(item: ResolveQueueItem): number {
@@ -378,29 +414,24 @@
       );
 
       if (response.status === 409) {
-        await resolved(
-          item,
-          "This seed packet was already updated, so it is no longer on this list.",
-        );
+        await resolved(item, i18n.m.compliance.resolve.alreadyUpdated);
         return;
       }
 
       if (response.status === 400) {
-        problems[item.id] =
-          "Check the amount left and seeds per packet, then try again.";
+        problems[item.id] = i18n.m.compliance.resolve.balanceBadRequest;
         return;
       }
 
       if (!response.ok) {
-        problems[item.id] =
-          "That seed balance couldn't be saved just now. Please try again in a minute.";
+        problems[item.id] = i18n.m.compliance.resolve.balanceSaveError;
         return;
       }
 
       otherBalanceOpen[item.id] = false;
       await resolved(item, doneMessage);
     } catch {
-      problems[item.id] = unreachable;
+      problems[item.id] = i18n.m.common.offline;
     } finally {
       busyId = null;
     }
@@ -439,8 +470,13 @@
     const unit = asSeedUnit(item.unit);
     const doneMessage =
       parsedAmount.value === 0
-        ? `${label} is marked empty and finished.`
-        : `Updated ${label} to ${formatSeedAmount(parsedAmount.value, unit)} left.`;
+        ? i18n.t(i18n.m.compliance.resolve.markedEmptyDone, {
+            label,
+          })
+        : i18n.t(i18n.m.compliance.resolveQueue.updatedToLeft, {
+            label,
+            parsedAmount: formatSeedAmount(parsedAmount.value, unit),
+          });
 
     await confirmBalance(
       item,
@@ -453,11 +489,7 @@
 
   async function discardSeedStock(item: ResolveQueueItem) {
     if (!item.seedStockId) return;
-    if (
-      !confirm(
-        "Mark this seed packet as discarded? It will leave your active seed stock.",
-      )
-    ) {
+    if (!confirm(i18n.m.compliance.resolve.confirmDiscard)) {
       return;
     }
 
@@ -472,19 +504,23 @@
           adjustmentId: crypto.randomUUID(),
           kind: "Discard",
           amount: null,
-          note: "Discarded from Missing details",
+          note: i18n.m.compliance.resolveQueue.discardedFromMissingDetails,
         },
       });
 
       if (!response.ok) {
-        problems[item.id] =
-          "That packet couldn't be marked discarded just now. Please try again.";
+        problems[item.id] = i18n.m.compliance.resolve.discardError;
         return;
       }
 
-      await resolved(item, `${itemHeading(item)} is marked as discarded.`);
+      await resolved(
+        item,
+        i18n.t(i18n.m.compliance.resolveQueue.isMarkedAsDiscarded, {
+          item: itemHeading(item),
+        }),
+      );
     } catch {
-      problems[item.id] = unreachable;
+      problems[item.id] = i18n.m.common.offline;
     } finally {
       busyId = null;
     }
@@ -494,7 +530,7 @@
     if (!item.seedStockId) return;
     const plantId = selectedPlants[item.id] ?? "";
     if (!plantId) {
-      problems[item.id] = "Choose a plant from your list first.";
+      problems[item.id] = i18n.m.compliance.resolve.choosePlantFirst;
       return;
     }
 
@@ -511,58 +547,179 @@
       if (!response.ok) {
         problems[item.id] =
           response.status === 400
-            ? "That plant couldn't be linked. Choose an active plant and try again."
-            : "That plant match couldn't be saved just now. Please try again.";
+            ? i18n.m.compliance.resolve.plantMatchBadRequest
+            : i18n.m.compliance.resolve.plantMatchError;
         return;
       }
 
-      await resolved(item, `${itemHeading(item)} is now matched to a plant.`);
+      await resolved(
+        item,
+        i18n.t(i18n.m.compliance.resolveQueue.isNowMatchedToAPlant, {
+          item: itemHeading(item),
+        }),
+      );
     } catch {
-      problems[item.id] = unreachable;
+      problems[item.id] = i18n.m.common.offline;
     } finally {
       busyId = null;
     }
   }
 
   async function openPassportForm(item: ResolveQueueItem) {
-    if (!item.seedStockId) return;
+    if (!item.seedStockId && !item.batchId) return;
     busyId = item.id;
     problems[item.id] = "";
 
     try {
-      const { data } = await api.GET(
-        "/api/seed-stock/{id}/received-passport-draft",
-        {
-          params: { path: { id: item.seedStockId } },
-        },
-      );
+      let data: Schemas["PassportDraft"] | undefined;
+      let acquiredOn: string | null | undefined;
+      if (item.seedStockId) {
+        const [draftRes, stockRes] = await Promise.all([
+          api.GET("/api/seed-stock/{id}/received-passport-draft", {
+            params: { path: { id: item.seedStockId } },
+          }),
+          api
+            .GET("/api/seed-stock/{id}", {
+              params: { path: { id: item.seedStockId } },
+            })
+            .catch(() => null),
+        ]);
+        if (!draftRes.response.ok || (stockRes && !stockRes.response.ok)) {
+          problems[item.id] = i18n.m.compliance.passports.draftLoadError;
+          return;
+        }
+        data = draftRes.data;
+        acquiredOn = stockRes?.response.ok
+          ? stockRes.data?.item?.acquiredOn
+          : undefined;
+      } else if (item.batchId) {
+        const draftRes = await api.GET(
+          "/api/batches/{id}/received-passport-draft",
+          {
+            params: { path: { id: item.batchId } },
+          },
+        );
+        if (!draftRes.response.ok) {
+          problems[item.id] = i18n.m.compliance.passports.draftLoadError;
+          return;
+        }
+        data = draftRes.data;
+        acquiredOn = item.startedAt ? isoDay(new Date(item.startedAt)) : null;
+      }
+      ppMode = "yes";
       ppSupplierId = data?.supplierId ?? item.supplierId ?? "";
-      ppReceivedOn = todayIso;
+      ppReceivedOn = acquiredOn ?? todayIso;
       ppPartA = data?.partA ?? item.botanicalName ?? "";
-      ppPartB = data?.partB ?? "";
+      ppPartB = "";
       ppPartC = data?.partC ?? item.sourceReference ?? "";
-      ppPartD = data?.partD ?? item.originCountry ?? "GB";
+      ppPartD = "";
       ppPartE = "";
+      ppHintPartB = data?.partB ?? "";
+      ppHintPartD = data?.partD ?? item.originCountry ?? "";
+      ppCopiedConfirmed = false;
+      ppAskedOn = item.supplierPassportAskedOn ?? todayIso;
+      ppAskedNote = item.supplierPassportAskedNote ?? "";
+      ppCopiedNotice = "";
+      ppCertNumber = "";
+      ppCertDate = acquiredOn ?? todayIso;
       passportOpenId = item.id;
     } catch {
-      problems[item.id] = unreachable;
+      problems[item.id] = i18n.m.common.offline;
     } finally {
       busyId = null;
     }
   }
 
+  async function copySupplierRequest(item: ResolveQueueItem) {
+    try {
+      await navigator.clipboard?.writeText(supplierPassportRequestText(item));
+      ppCopiedNotice = i18n.m.compliance.resolveQueue.messageCopied;
+    } catch {
+      ppCopiedNotice = i18n.m.compliance.resolve.copyFallback;
+    }
+  }
+
   async function savePassport(event: SubmitEvent, item: ResolveQueueItem) {
     event.preventDefault();
-    if (!item.seedStockId) return;
+    if (!item.seedStockId && !item.batchId) return;
+
+    if (ppMode === "asked" || ppMode === "phyto") {
+      if (ppMode === "phyto" && (!ppCertNumber.trim() || !ppCertDate)) {
+        problems[item.id] = i18n.m.compliance.resolve.phytoRequired;
+        return;
+      }
+
+      busyId = item.id;
+      said = "";
+      problems[item.id] = "";
+      try {
+        const body =
+          ppMode === "asked"
+            ? {
+                action: "AskedSupplier",
+                askedOn: ppAskedOn,
+                note: optional(ppAskedNote),
+              }
+            : {
+                action: "PhytosanitaryCertificate",
+                certificateNumber: ppCertNumber.trim(),
+                certificateDate: ppCertDate,
+              };
+        const { error, response } = item.seedStockId
+          ? await api.POST("/api/seed-stock/{id}/missing-passport", {
+              params: { path: { id: item.seedStockId } },
+              body,
+            })
+          : await api.POST("/api/batches/{id}/missing-passport", {
+              params: { path: { id: item.batchId! } },
+              body,
+            });
+        if (!response.ok) {
+          problems[item.id] =
+            ppMode === "asked"
+              ? i18n.m.compliance.passports.askedValidationError
+              : certificateProblem(
+                  response.status,
+                  (error as { problem?: string } | undefined)?.problem,
+                );
+          return;
+        }
+
+        passportOpenId = null;
+        if (ppMode === "asked") {
+          said = i18n.t(
+            i18n.m.compliance.resolveQueue.recordedThatYouAskedTheSupplier,
+            { item: itemHeading(item) },
+          );
+          await load();
+        } else {
+          await resolved(
+            item,
+            i18n.t(
+              i18n.m.compliance.resolveQueue
+                .recordedPhytosanitaryCertificateFor,
+              { ppCertNumber: ppCertNumber.trim(), item: itemHeading(item) },
+            ),
+          );
+        }
+      } catch {
+        problems[item.id] = i18n.m.common.offline;
+      } finally {
+        busyId = null;
+      }
+      return;
+    }
 
     if (
       !ppSupplierId ||
       !ppPartA.trim() ||
       !ppPartB.trim() ||
-      !ppPartD.trim()
+      !ppPartD.trim() ||
+      !ppCopiedConfirmed
     ) {
-      problems[item.id] =
-        "Please check the supplier, received date and passport parts A, B and D.";
+      problems[item.id] = !ppCopiedConfirmed
+        ? i18n.m.compliance.passports.copiedConfirmError
+        : i18n.m.compliance.resolve.passportFieldsRequired;
       return;
     }
 
@@ -571,10 +728,10 @@
     problems[item.id] = "";
 
     try {
-      const { response } = await api.POST("/api/received-passports", {
+      const { response, error } = await api.POST("/api/received-passports", {
         body: {
-          batchId: null,
-          seedStockId: item.seedStockId,
+          batchId: item.seedStockId ? null : (item.batchId ?? null),
+          seedStockId: item.seedStockId ?? null,
           supplierId: ppSupplierId,
           receivedOn: ppReceivedOn,
           partA: ppPartA.trim(),
@@ -582,22 +739,27 @@
           partC: optional(ppPartC),
           partD: ppPartD.trim().toUpperCase(),
           partE: optional(ppPartE),
+          copiedFromLabelConfirmed: ppCopiedConfirmed,
         },
       });
 
       if (!response.ok) {
         problems[item.id] =
-          "Please check the supplier, received date and passport parts (A, B and D are required).";
+          (error as { message?: string } | undefined)?.message ??
+          i18n.m.compliance.resolve.passportSaveError;
         return;
       }
 
       passportOpenId = null;
       await resolved(
         item,
-        `Recorded the received plant passport for ${itemHeading(item)}.`,
+        i18n.t(
+          i18n.m.compliance.resolveQueue.recordedTheReceivedPlantPassportFor,
+          { item: itemHeading(item) },
+        ),
       );
     } catch {
-      problems[item.id] = unreachable;
+      problems[item.id] = i18n.m.common.offline;
     } finally {
       busyId = null;
     }
@@ -615,8 +777,7 @@
       counted < 1 ||
       counted > 1_000_000
     ) {
-      problems[item.id] =
-        "Enter a whole number of at least 1 plant, or open the tray to record all plants lost.";
+      problems[item.id] = i18n.m.compliance.resolve.countInvalid;
       await tick();
       document.getElementById(`resolve-count-${item.id}`)?.focus();
       return;
@@ -627,27 +788,42 @@
     problems[item.id] = "";
 
     try {
-      const outcome = await recordWork(
+      const label = item.containerLabel ?? "tray";
+      const outcome = await screenWork.record(
         work.count(item.containerId, {
           batchId: item.batchId,
           counted,
           rough: false,
         }),
+        i18n.plural(i18n.m.compliance.resolveQueue.countedPlantsIn, counted, {
+          label,
+        }),
       );
+
+      if (!screenWork.isOpen()) {
+        return;
+      }
 
       if (!isRecorded(outcome)) {
         problems[item.id] = outcomeProblem(outcome);
         return;
       }
 
-      const label = item.containerLabel ?? "tray";
       const message =
         outcome.kind === "queued"
-          ? `Saved ${counted} ${counted === 1 ? "plant" : "plants"} in tray ${label} on this device.`
-          : `Saved ${counted} ${counted === 1 ? "plant" : "plants"} in tray ${label}.`;
+          ? i18n.plural(
+              i18n.m.compliance.resolveQueue.savedPlantsInTrayOnThis,
+              counted,
+              { label },
+            )
+          : i18n.plural(
+              i18n.m.compliance.resolveQueue.savedPlantsInTray,
+              counted,
+              { label },
+            );
       await resolved(item, message);
     } catch {
-      problems[item.id] = unreachable;
+      problems[item.id] = i18n.m.common.offline;
     } finally {
       busyId = null;
     }
@@ -677,20 +853,25 @@
       if (response.status === 409) {
         await resolved(
           item,
-          `Someone else has already answered for batch ${item.traceabilityCode}, so it is no longer on this list.`,
+          i18n.t(
+            i18n.m.compliance.resolveQueue.someoneElseHasAlreadyAnsweredFor,
+            { traceabilityCode: item.traceabilityCode },
+          ),
         );
         return;
       }
 
       if (!response.ok) {
-        problems[item.id] =
-          `The cost for batch ${item.traceabilityCode} couldn't be saved. Please try again in a minute.`;
+        problems[item.id] = i18n.t(
+          i18n.m.compliance.resolveQueue.theCostForBatchCouldntBe,
+          { traceabilityCode: item.traceabilityCode },
+        );
         return;
       }
 
       await resolved(item, doneMessage);
     } catch {
-      problems[item.id] = unreachable;
+      problems[item.id] = i18n.m.common.offline;
     } finally {
       busyId = null;
     }
@@ -701,7 +882,7 @@
     const paid = readMoney(costInputs[item.id] ?? "");
 
     if (paid === null) {
-      problems[item.id] = moneyProblem;
+      problems[item.id] = moneyProblem();
       await tick();
       document.getElementById(`resolve-cost-${item.id}`)?.focus();
       return;
@@ -711,8 +892,12 @@
       item,
       paid === 0 ? { answer: "Free" } : { answer: "Amount", amount: paid },
       paid === 0
-        ? `Batch ${item.traceabilityCode} is saved as costing nothing.`
-        : `The cost of batch ${item.traceabilityCode} is saved.`,
+        ? i18n.t(i18n.m.compliance.resolveQueue.batchIsSavedAsCostingNothing, {
+            traceabilityCode: item.traceabilityCode,
+          })
+        : i18n.t(i18n.m.compliance.resolveQueue.theCostOfBatchIsSaved, {
+            traceabilityCode: item.traceabilityCode,
+          }),
     );
   }
 
@@ -720,9 +905,7 @@
     const trays = item.trays ?? [];
     if (
       trays.length === 0 &&
-      !confirm(
-        "Say that nobody knows what this batch cost? It'll be left out of the cost and profit figures, and as it isn't in a tray now, this can't be changed afterwards.",
-      )
+      !confirm(i18n.m.compliance.resolve.confirmNotKnown)
     ) {
       return;
     }
@@ -730,7 +913,9 @@
     void answerBatchCost(
       item,
       { answer: "NotKnown" },
-      `You've said nobody knows what batch ${item.traceabilityCode} cost.`,
+      i18n.t(i18n.m.compliance.resolveQueue.youveSaidNobodyKnowsWhatBatch, {
+        traceabilityCode: item.traceabilityCode,
+      }),
     );
   }
 
@@ -748,8 +933,7 @@
       );
 
       if (!response.ok || !data) {
-        problem =
-          "Botanical names couldn't be enriched just now. Please try again in a minute.";
+        problem = i18n.m.compliance.resolve.enrichError;
         return;
       }
 
@@ -759,14 +943,26 @@
       const updated = Number(data.updatedCount ?? 0);
       const remaining = Number(data.remainingCount ?? 0);
       if (updated > 0 && remaining === 0) {
-        said = `Filled in botanical names for all ${updated} ${updated === 1 ? "plant" : "plants"}.`;
+        said = i18n.plural(
+          i18n.m.compliance.resolveQueue.filledInBotanicalNamesForAll,
+          updated,
+        );
       } else if (updated > 0) {
-        said = `Updated ${updated} ${updated === 1 ? "plant" : "plants"}. ${remaining} still ${remaining === 1 ? "needs" : "need"} a species check.`;
+        said = [
+          i18n.plural(i18n.m.compliance.resolveQueue.updatedPlants, updated),
+          i18n.plural(
+            i18n.m.compliance.resolveQueue.stillNeedASpeciesCheck,
+            remaining,
+          ),
+        ].join(" ");
       } else {
-        said = `No automatic species match was found for ${remaining === 1 ? "this plant" : `these ${remaining} plants`}. Match from the plant lists or enter genus and species below.`;
+        said = i18n.plural(
+          i18n.m.compliance.resolve.enrichNoneFound,
+          remaining,
+        );
       }
     } catch {
-      problem = unreachable;
+      problem = i18n.m.common.offline;
     } finally {
       enrichBusy = false;
     }
@@ -779,8 +975,7 @@
     if (!item.plantId) return;
     const raw = (overrideName ?? botanicalInputs[item.id] ?? "").trim();
     if (!hasFullBotanicalName(raw)) {
-      problems[item.id] =
-        'Enter genus and species, or genus followed by "sp.".';
+      problems[item.id] = i18n.m.compliance.resolve.botanicalValidation;
       await tick();
       document.getElementById(`resolve-botanical-${item.id}`)?.focus();
       return;
@@ -803,18 +998,21 @@
       if (!response.ok) {
         problems[item.id] =
           response.status === 400
-            ? 'Enter genus and species, or genus followed by "sp.".'
-            : "That botanical name couldn't be saved just now. Please try again.";
+            ? i18n.m.compliance.resolve.botanicalValidation
+            : i18n.m.compliance.resolve.botanicalSaveError;
         return;
       }
 
       botanicalSearchOpen[item.id] = false;
       await resolved(
         item,
-        `${itemHeading(item)} botanical name saved as ${raw}.`,
+        i18n.t(i18n.m.compliance.resolveQueue.botanicalNameSavedAs, {
+          item: itemHeading(item),
+          raw,
+        }),
       );
     } catch {
-      problems[item.id] = unreachable;
+      problems[item.id] = i18n.m.common.offline;
     } finally {
       busyId = null;
     }
@@ -833,18 +1031,20 @@
       });
 
       if (!response.ok) {
-        problems[item.id] =
-          "That species couldn't be linked just now. Please try again.";
+        problems[item.id] = i18n.m.compliance.resolve.speciesLinkError;
         return;
       }
 
       botanicalSearchOpen[item.id] = false;
       await resolved(
         item,
-        `Matched ${itemHeading(item)} to ${picked.scientificName}.`,
+        i18n.t(i18n.m.compliance.resolveQueue.matchedTo, {
+          item: itemHeading(item),
+          scientificName: picked.scientificName,
+        }),
       );
     } catch {
-      problems[item.id] = unreachable;
+      problems[item.id] = i18n.m.common.offline;
     } finally {
       busyId = null;
     }
@@ -870,17 +1070,22 @@
       });
 
       if (!response.ok) {
-        problems[item.id] =
-          "That Xylella check couldn't be saved just now. Please try again.";
+        problems[item.id] = i18n.m.compliance.resolve.xylellaSaveError;
         return;
       }
 
       await resolved(
         item,
-        `${itemHeading(item)} marked as ${xylellaHost ? "a Xylella host" : "not a Xylella host"}.`,
+        xylellaHost
+          ? i18n.t(i18n.m.compliance.resolveQueue.markedAsAXylellaHost, {
+              item: itemHeading(item),
+            })
+          : i18n.t(i18n.m.compliance.resolveQueue.markedAsNotAXylellaHost, {
+              item: itemHeading(item),
+            }),
       );
     } catch {
-      problems[item.id] = unreachable;
+      problems[item.id] = i18n.m.common.offline;
     } finally {
       busyId = null;
     }
@@ -902,8 +1107,7 @@
       });
 
       if (!response.ok) {
-        problem =
-          "Xylella checks couldn't be saved just now. Please try again.";
+        problem = i18n.m.compliance.resolve.xylellaBulkError;
         return;
       }
 
@@ -912,9 +1116,12 @@
       void loadNeeds();
 
       const count = Number(data?.updatedCount ?? ids.length);
-      said = `Confirmed ${count} non-high-risk ${count === 1 ? "plant" : "plants"} as not Xylella hosts.`;
+      said = i18n.plural(
+        i18n.m.compliance.resolveQueue.confirmedNonHighRiskPlantsAs,
+        count,
+      );
     } catch {
-      problem = unreachable;
+      problem = i18n.m.common.offline;
     } finally {
       bulkBusy = false;
     }
@@ -931,8 +1138,7 @@
       );
 
       if (!response.ok || !data) {
-        problem =
-          "Automatic Xylella checks couldn't run just now. Please try again in a minute.";
+        problem = i18n.m.compliance.resolve.xylellaAutoError;
         return;
       }
 
@@ -943,18 +1149,33 @@
       const updated = Number(data.updatedCount ?? 0);
       const remaining = Number(data.remainingUncheckedCount ?? 0);
       if (updated === 1 && remaining === 0) {
-        said = "Checked Xylella host rules automatically for 1 plant.";
+        said = i18n.m.compliance.resolveQueue.markedWhether1PlantIsA;
       } else if (updated > 1 && remaining === 0) {
-        said = `Checked Xylella host rules automatically for all ${updated} plants.`;
+        said = i18n.t(
+          i18n.m.compliance.resolveQueue.markedWhetherAllPlantsAreXylella,
+          { updated },
+        );
       } else if (updated > 0) {
-        said = `Checked Xylella host rules automatically for ${updated} ${updated === 1 ? "plant" : "plants"}. ${remaining} still ${remaining === 1 ? "needs" : "need"} a species check.`;
+        said = [
+          i18n.plural(
+            i18n.m.compliance.resolveQueue.markedWhetherPlantsAreXylellaHosts,
+            updated,
+          ),
+          i18n.plural(
+            i18n.m.compliance.resolveQueue.stillNeedASpeciesCheck,
+            remaining,
+          ),
+        ].join(" ");
       } else if (remaining === 0) {
-        said = "Every active plant has already been checked for Xylella.";
+        said = i18n.m.compliance.resolve.xylellaAutoAlreadyDone;
       } else {
-        said = `No automatic Xylella decision was available for ${remaining === 1 ? "this plant" : `these ${remaining} plants`}. Please confirm each one below.`;
+        said = i18n.plural(
+          i18n.m.compliance.resolve.xylellaAutoNoneFound,
+          remaining,
+        );
       }
     } catch {
-      problem = unreachable;
+      problem = i18n.m.common.offline;
     } finally {
       xylellaAutoBusy = false;
     }
@@ -964,11 +1185,11 @@
 <section class="resolve-queue stack" aria-labelledby="resolve-queue-heading">
   <h2
     id="resolve-queue-heading"
-    class="resolve-heading"
+    class="visually-hidden"
     tabindex="-1"
     bind:this={queueHeading}
   >
-    Resolve missing details
+    {i18n.m.compliance.resolveQueue.missingDetails}
   </h2>
 
   {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
@@ -979,7 +1200,7 @@
       batchId={linkingItem.batchId}
       traceabilityCode={linkingItem.traceabilityCode ?? ""}
       plantId={linkingItem.plantId}
-      plantLabel={linkingItem.plantName ?? "Batch"}
+      plantLabel={linkingItem.plantName ?? i18n.m.compliance.resolveQueue.batch}
       source={linkingItem.source}
       {isOwner}
       onLinked={async (message) => {
@@ -990,22 +1211,24 @@
       onCancel={() => (linkingItem = null)}
     />
   {:else if loading && !queue}
-    <p class="muted">Checking for missing details…</p>
+    <p class="muted">
+      {i18n.m.compliance.resolve.checkingMissing}
+    </p>
   {:else if queue && queue.totalCount === 0}
     <p class="note-empty muted">
-      Everything is filled in. There are no missing details to resolve just now.
+      {isOwner
+        ? i18n.m.compliance.resolve.emptyOwner
+        : i18n.m.compliance.resolve.emptyStaff}
     </p>
   {:else if queue}
     <p class="muted page-intro">
-      Work straight down the list to fill in missing packet balances, plant
-      matches, regulated seed passports, tray counts, provenance gaps, batch
-      costs, botanical names and Xylella checks without switching screens.
+      {i18n.m.compliance.resolve.intro}
     </p>
 
     <div
       class="filter-pills"
       role="group"
-      aria-label="Filter missing details by kind"
+      aria-label={i18n.m.compliance.resolve.filterAria}
     >
       <button
         type="button"
@@ -1013,7 +1236,9 @@
         aria-pressed={filter === "all"}
         onclick={() => (filter = "all")}
       >
-        All ({queue.totalCount})
+        {i18n.t(i18n.m.compliance.resolveQueue.all, {
+          totalCount: queue.totalCount,
+        })}
       </button>
       {#each categories as cat (cat.category)}
         <button
@@ -1036,8 +1261,10 @@
     {#if (filter === "all" || filter === "SeedBalanceUncertain") && singlePacketUncertainItems.length >= 2}
       <div class="card row resolve-bulk-bar">
         <span>
-          {singlePacketUncertainItems.length} single-packet sowings need their empty
-          packet confirming.
+          {i18n.t(
+            i18n.m.compliance.resolveQueue.singlePacketSowingsNeedTheirEmpty,
+            { count: singlePacketUncertainItems.length },
+          )}
         </span>
         {#if bulkEmptyConfirm}
           <div class="row">
@@ -1047,7 +1274,9 @@
               onclick={confirmAllSinglePacketsEmpty}
             >
               <CheckCircle2 size={16} aria-hidden="true" />
-              Confirm all {singlePacketUncertainItems.length} empty
+              {i18n.t(i18n.m.compliance.resolve.confirmAllEmpty, {
+                count: singlePacketUncertainItems.length,
+              })}
             </button>
             <button
               type="button"
@@ -1055,7 +1284,7 @@
               disabled={bulkBusy}
               onclick={() => (bulkEmptyConfirm = false)}
             >
-              Cancel
+              {i18n.m.common.cancel}
             </button>
           </div>
         {:else}
@@ -1065,7 +1294,9 @@
             disabled={bulkBusy || !!busyId}
             onclick={() => (bulkEmptyConfirm = true)}
           >
-            Mark all single packets empty ({singlePacketUncertainItems.length})
+            {i18n.t(i18n.m.compliance.resolve.markAllSingleEmpty, {
+              count: singlePacketUncertainItems.length,
+            })}
           </button>
         {/if}
       </div>
@@ -1074,10 +1305,10 @@
     {#if (filter === "all" || filter === "PlantBotanicalMissing") && botanicalMissingItems.length > 0}
       <div class="card row resolve-bulk-bar">
         <span>
-          {botanicalMissingItems.length} growing {botanicalMissingItems.length ===
-          1
-            ? "plant needs"
-            : "plants need"} a full botanical name for UK Plant Passports.
+          {i18n.plural(
+            i18n.m.compliance.resolveQueue.growingPlantsNeedAFullBotanical,
+            botanicalMissingItems.length,
+          )}
         </span>
         <button
           type="button"
@@ -1088,8 +1319,8 @@
         >
           <SearchCheck size={16} aria-hidden="true" />
           {enrichBusy
-            ? "Enriching botanical names…"
-            : "Auto-fill botanical names"}
+            ? i18n.m.compliance.resolve.enrichingBotanical
+            : i18n.m.compliance.resolve.autoFillBotanical}
         </button>
       </div>
     {/if}
@@ -1097,10 +1328,10 @@
     {#if (filter === "all" || filter === "PlantXylellaUnchecked") && autoCheckableXylellaItems.length > 0}
       <div class="card row resolve-bulk-bar">
         <span>
-          {autoCheckableXylellaItems.length}
-          {autoCheckableXylellaItems.length === 1
-            ? "plant has a clear botanical name for an automatic Xylella check."
-            : "plants have clear botanical names for an automatic Xylella check."}
+          {i18n.plural(
+            i18n.m.compliance.resolveQueue.plantsHaveClearBotanicalNamesSo,
+            autoCheckableXylellaItems.length,
+          )}
         </span>
         <button
           type="button"
@@ -1111,8 +1342,8 @@
         >
           <ShieldCheck size={16} aria-hidden="true" />
           {xylellaAutoBusy
-            ? "Checking Xylella hosts…"
-            : "Auto-check Xylella hosts"}
+            ? i18n.m.compliance.resolve.checkingXylella
+            : i18n.m.compliance.resolve.autoCheckXylella}
         </button>
       </div>
     {/if}
@@ -1121,8 +1352,9 @@
       <div class="card stack resolve-bulk-bar">
         <div class="row resolve-bulk-row">
           <span>
-            {nonHighRiskXylellaItems.length} unchecked plants are not on the GB high-risk
-            Xylella host list.
+            {i18n.t(i18n.m.compliance.resolveQueue.unmarkedPlantsAreNotOnThe, {
+              count: nonHighRiskXylellaItems.length,
+            })}
           </span>
           {#if bulkXylellaConfirm}
             <div class="row">
@@ -1132,7 +1364,9 @@
                 onclick={confirmNonHighRiskNotXylella}
               >
                 <CheckCircle2 size={16} aria-hidden="true" />
-                Confirm all {nonHighRiskXylellaItems.length} not Xylella hosts
+                {i18n.t(i18n.m.compliance.resolve.confirmAllNotXylella, {
+                  count: nonHighRiskXylellaItems.length,
+                })}
               </button>
               <button
                 type="button"
@@ -1140,7 +1374,7 @@
                 disabled={bulkBusy}
                 onclick={() => (bulkXylellaConfirm = false)}
               >
-                Cancel
+                {i18n.m.common.cancel}
               </button>
             </div>
           {:else}
@@ -1151,12 +1385,16 @@
               use:tooltip={helpCopy.resolve.xylellaCheck}
               onclick={() => (bulkXylellaConfirm = true)}
             >
-              Mark {nonHighRiskXylellaItems.length} non-high-risk plants as not hosts
+              {i18n.t(i18n.m.compliance.resolve.markNonHighRiskNotHosts, {
+                count: nonHighRiskXylellaItems.length,
+              })}
             </button>
           {/if}
         </div>
         <p class="muted resolve-bulk-note">
-          Excludes high-risk Xylella hosts: {GB_HIGH_RISK_XYLELLA_SUMMARY}.
+          {i18n.t(i18n.m.compliance.resolveQueue.excludesHighRiskXylellaHosts, {
+            GB_HIGH_RISK_XYLELLA_SUMMARY,
+          })}
         </p>
       </div>
     {/if}
@@ -1176,9 +1414,9 @@
                 <h3 id="resolve-{item.id}" tabindex="-1">
                   {itemHeading(item)}
                 </h3>
-                <span class="kind-pill"
-                  >{resolveCategoryMeta[item.category].shortLabel}</span
-                >
+                <span class="kind-pill">
+                  {resolveCategoryMeta[item.category].shortLabel}
+                </span>
               </div>
 
               {#if item.category === "SeedBalanceUncertain"}
@@ -1187,19 +1425,37 @@
                   <p class="muted">{item.description}</p>
                 {/if}
                 <p class="muted">
-                  Started with {formatSeedAmount(
-                    Number(item.initialAmount ?? 0),
-                    unit,
-                  )}{Number(item.usedAmount ?? 0) > 0
-                    ? ` · ${formatSeedAmount(Number(item.usedAmount), unit)} already measured`
-                    : ""}. {formatUnmeasuredList(item)}
+                  {Number(item.usedAmount ?? 0) > 0
+                    ? i18n.t(
+                        i18n.m.compliance.resolveQueue
+                          .startedWithAlreadyMeasured,
+                        {
+                          initialAmount: formatSeedAmount(
+                            Number(item.initialAmount ?? 0),
+                            unit,
+                          ),
+                          usedAmount: formatSeedAmount(
+                            Number(item.usedAmount),
+                            unit,
+                          ),
+                        },
+                      )
+                    : i18n.t(i18n.m.compliance.resolveQueue.startedWith, {
+                        initialAmount: formatSeedAmount(
+                          Number(item.initialAmount ?? 0),
+                          unit,
+                        ),
+                      })}
+                  {formatUnmeasuredList(item)}
                 </p>
                 {#if item.supplierName || item.sourceReference || item.locationName}
                   <p class="muted">
                     {[
                       item.supplierName,
                       item.sourceReference
-                        ? `Lot ${item.sourceReference}`
+                        ? i18n.t(i18n.m.compliance.resolveQueue.lot, {
+                            sourceReference: item.sourceReference,
+                          })
                         : null,
                       item.locationName,
                     ]
@@ -1215,9 +1471,19 @@
                     Boolean(item.remainingUncertain),
                   )}{[
                     item.supplierName,
-                    item.sourceReference ? `Lot ${item.sourceReference}` : null,
-                    item.sowBy ? `Sow by ${sowByWords(item.sowBy)}` : null,
-                    item.originCountry ? `Origin ${item.originCountry}` : null,
+                    item.sourceReference
+                      ? i18n.t(i18n.m.compliance.resolveQueue.lot, {
+                          sourceReference: item.sourceReference,
+                        })
+                      : null,
+                    item.sowBy
+                      ? i18n.t(i18n.m.compliance.resolveQueue.sowBy, {
+                          sowBy: sowByWords(item.sowBy),
+                        })
+                      : null,
+                    item.originCountry
+                      ? originCountryWords(item.originCountry)
+                      : null,
                   ]
                     .filter(Boolean)
                     .map((part) => ` · ${part}`)
@@ -1229,37 +1495,156 @@
                     item.description && item.description !== item.plantName
                       ? item.description
                       : null,
-                    item.supplierName ?? "Supplier not set",
-                    item.sourceReference ? `Lot ${item.sourceReference}` : null,
-                    `Origin ${item.originCountry ?? "GB"}`,
+                    item.supplierName ??
+                      i18n.m.compliance.resolve.supplierNotSet,
+                    item.sourceReference
+                      ? i18n.t(i18n.m.compliance.resolveQueue.lot, {
+                          sourceReference: item.sourceReference,
+                        })
+                      : null,
+                    originCountryWords(item.originCountry ?? "GB"),
                   ]
                     .filter(Boolean)
                     .join(" · ")}
                 </p>
+                {#if item.supplierPassportAskedOn}
+                  <p class="muted">
+                    {item.supplierPassportAskedNote
+                      ? i18n.t(i18n.m.compliance.resolveQueue.askedSupplierOn, {
+                          supplierPassportAskedOn: costDay(
+                            item.supplierPassportAskedOn,
+                          ),
+                          supplierPassportAskedNote:
+                            item.supplierPassportAskedNote,
+                        })
+                      : i18n.t(
+                          i18n.m.compliance.resolveQueue.askedSupplierOn2,
+                          {
+                            supplierPassportAskedOn: costDay(
+                              item.supplierPassportAskedOn,
+                            ),
+                          },
+                        )}
+                  </p>
+                {/if}
               {:else if item.category === "TrayUncounted"}
                 <p class="muted">
-                  {trayStageLabel(item.stage)}{item.stageSince
-                    ? ` since ${costDay(item.stageSince)}`
-                    : ""}{item.sownSummary
-                    ? ` · Sown: ${item.sownSummary}`
-                    : ""}{item.locationName
-                    ? ` · ${item.locationName}`
-                    : ""}{item.traceabilityCode
-                    ? ` · Batch ${item.traceabilityCode}`
-                    : ""}
+                  {item.stageSince
+                    ? item.sownSummary
+                      ? item.locationName
+                        ? item.traceabilityCode
+                          ? i18n.t(
+                              i18n.m.compliance.resolveQueue.sinceSownBatch,
+                              {
+                                stage: trayStageLabel(item.stage),
+                                stageSince: costDay(item.stageSince),
+                                sownSummary: item.sownSummary,
+                                locationName: item.locationName,
+                                traceabilityCode: item.traceabilityCode,
+                              },
+                            )
+                          : i18n.t(i18n.m.compliance.resolveQueue.sinceSown, {
+                              stage: trayStageLabel(item.stage),
+                              stageSince: costDay(item.stageSince),
+                              sownSummary: item.sownSummary,
+                              locationName: item.locationName,
+                            })
+                        : item.traceabilityCode
+                          ? i18n.t(
+                              i18n.m.compliance.resolveQueue.sinceSownBatch2,
+                              {
+                                stage: trayStageLabel(item.stage),
+                                stageSince: costDay(item.stageSince),
+                                sownSummary: item.sownSummary,
+                                traceabilityCode: item.traceabilityCode,
+                              },
+                            )
+                          : i18n.t(i18n.m.compliance.resolveQueue.sinceSown2, {
+                              stage: trayStageLabel(item.stage),
+                              stageSince: costDay(item.stageSince),
+                              sownSummary: item.sownSummary,
+                            })
+                      : item.locationName
+                        ? item.traceabilityCode
+                          ? i18n.t(i18n.m.compliance.resolveQueue.sinceBatch, {
+                              stage: trayStageLabel(item.stage),
+                              stageSince: costDay(item.stageSince),
+                              locationName: item.locationName,
+                              traceabilityCode: item.traceabilityCode,
+                            })
+                          : i18n.t(i18n.m.compliance.resolveQueue.since, {
+                              stage: trayStageLabel(item.stage),
+                              stageSince: costDay(item.stageSince),
+                              locationName: item.locationName,
+                            })
+                        : item.traceabilityCode
+                          ? i18n.t(i18n.m.compliance.resolveQueue.sinceBatch2, {
+                              stage: trayStageLabel(item.stage),
+                              stageSince: costDay(item.stageSince),
+                              traceabilityCode: item.traceabilityCode,
+                            })
+                          : i18n.t(i18n.m.compliance.resolveQueue.since2, {
+                              stage: trayStageLabel(item.stage),
+                              stageSince: costDay(item.stageSince),
+                            })
+                    : item.sownSummary
+                      ? item.locationName
+                        ? item.traceabilityCode
+                          ? i18n.t(i18n.m.compliance.resolveQueue.sownBatch, {
+                              stage: trayStageLabel(item.stage),
+                              sownSummary: item.sownSummary,
+                              locationName: item.locationName,
+                              traceabilityCode: item.traceabilityCode,
+                            })
+                          : i18n.t(i18n.m.compliance.resolveQueue.sown, {
+                              stage: trayStageLabel(item.stage),
+                              sownSummary: item.sownSummary,
+                              locationName: item.locationName,
+                            })
+                        : item.traceabilityCode
+                          ? i18n.t(i18n.m.compliance.resolveQueue.sownBatch2, {
+                              stage: trayStageLabel(item.stage),
+                              sownSummary: item.sownSummary,
+                              traceabilityCode: item.traceabilityCode,
+                            })
+                          : i18n.t(i18n.m.compliance.resolveQueue.sown2, {
+                              stage: trayStageLabel(item.stage),
+                              sownSummary: item.sownSummary,
+                            })
+                      : item.locationName
+                        ? item.traceabilityCode
+                          ? i18n.t(i18n.m.compliance.resolveQueue.batch3, {
+                              stage: trayStageLabel(item.stage),
+                              locationName: item.locationName,
+                              traceabilityCode: item.traceabilityCode,
+                            })
+                          : `${trayStageLabel(item.stage)} · ${item.locationName}`
+                        : item.traceabilityCode
+                          ? i18n.t(i18n.m.compliance.resolveQueue.batch4, {
+                              stage: trayStageLabel(item.stage),
+                              traceabilityCode: item.traceabilityCode,
+                            })
+                          : `${trayStageLabel(item.stage)}`}
                 </p>
               {:else if item.category === "BatchProvenanceGap"}
                 <p class="muted">
                   {provenanceGapCopy(item.gapReason, item.source)}
                 </p>
                 <p class="muted">
-                  {batchDetailSentence(
-                    item.startedAt,
-                    item.source,
-                    item.trays ?? [],
-                  )}{item.supplierName
-                    ? ` Supplier: ${item.supplierName}.`
-                    : ""}
+                  {item.supplierName
+                    ? i18n.t(i18n.m.compliance.resolveQueue.supplier, {
+                        startedAt: batchDetailSentence(
+                          item.startedAt,
+                          item.source,
+                          item.trays ?? [],
+                        ),
+                        supplierName: item.supplierName,
+                      })
+                    : `${batchDetailSentence(
+                        item.startedAt,
+                        item.source,
+                        item.trays ?? [],
+                      )}`}
                 </p>
               {:else if item.category === "BatchCostMissing"}
                 <p class="muted">
@@ -1272,24 +1657,54 @@
               {:else if item.category === "PlantBotanicalMissing"}
                 <p class="muted">
                   {item.botanicalName?.trim()
-                    ? `Currently "${item.botanicalName.trim()}" (only one word).`
-                    : "No botanical name recorded yet."}{(item.trays?.length ??
-                    0) > 0
-                    ? ` Growing in ${item.trays!.length === 1 ? "tray" : "trays"} ${trayListText(item.trays!)}.`
-                    : ""}
+                    ? (item.trays?.length ?? 0) > 0
+                      ? i18n.plural(
+                          i18n.m.compliance.resolveQueue
+                            .currentlyOnlyOneWordGrowingIn,
+                          item.trays!.length,
+                          {
+                            botanicalName: item.botanicalName.trim(),
+                            trays: trayListText(item.trays!),
+                          },
+                        )
+                      : i18n.t(
+                          i18n.m.compliance.resolveQueue.currentlyOnlyOneWord,
+                          { botanicalName: item.botanicalName.trim() },
+                        )
+                    : (item.trays?.length ?? 0) > 0
+                      ? i18n.plural(
+                          i18n.m.compliance.resolve.botanicalNoneInTrays,
+                          item.trays!.length,
+                          { trays: trayListText(item.trays!) },
+                        )
+                      : i18n.m.compliance.resolve.botanicalNone}
                 </p>
               {:else if item.category === "PlantXylellaUnchecked"}
                 <p class="muted">
                   {item.botanicalName?.trim()
-                    ? `${item.botanicalName.trim()} · `
-                    : ""}{(item.trays?.length ?? 0) > 0
-                    ? `Growing in ${item.trays!.length === 1 ? "tray" : "trays"} ${trayListText(item.trays!)}`
-                    : "In your plant list"}
+                    ? (item.trays?.length ?? 0) > 0
+                      ? i18n.plural(
+                          i18n.m.compliance.resolveQueue.growingInTrays,
+                          item.trays!.length,
+                          {
+                            botanicalName: item.botanicalName.trim(),
+                            trays: trayListText(item.trays!),
+                          },
+                        )
+                      : i18n.t(i18n.m.compliance.resolveQueue.inYourPlantList, {
+                          botanicalName: item.botanicalName.trim(),
+                        })
+                    : (item.trays?.length ?? 0) > 0
+                      ? i18n.plural(
+                          i18n.m.compliance.resolve.growingInTrays,
+                          item.trays!.length,
+                          { trays: trayListText(item.trays!) },
+                        )
+                      : i18n.m.compliance.resolve.inYourPlantList}
                 </p>
                 {#if item.xylellaHighRisk}
                   <p class="xylella-risk-note">
-                    GB high-risk Xylella fastidiosa host. Check and confirm
-                    before issuing UK Plant Passports.
+                    {i18n.m.compliance.resolve.highRiskNote}
                   </p>
                 {/if}
               {/if}
@@ -1317,12 +1732,15 @@
                     item,
                     0,
                     null,
-                    "Confirmed empty in Missing details",
-                    `${itemHeading(item)} is marked empty and finished.`,
+                    i18n.m.compliance.resolveQueue
+                      .confirmedEmptyInMissingDetails,
+                    i18n.t(i18n.m.compliance.resolve.markedEmptyDone, {
+                      label: itemHeading(item),
+                    }),
                   )}
               >
                 <CheckCircle2 size={16} aria-hidden="true" />
-                Empty, mark finished
+                {i18n.m.compliance.resolve.emptyMarkFinished}
               </button>
               {#each presets as preset (preset.value)}
                 <button
@@ -1335,7 +1753,13 @@
                       preset.value,
                       null,
                       null,
-                      `Updated ${itemHeading(item)} to ${formatSeedAmount(preset.value, asSeedUnit(item.unit))} left.`,
+                      i18n.t(i18n.m.compliance.resolveQueue.updatedToLeft, {
+                        label: itemHeading(item),
+                        parsedAmount: formatSeedAmount(
+                          preset.value,
+                          asSeedUnit(item.unit),
+                        ),
+                      }),
                     )}
                 >
                   {preset.label}
@@ -1357,7 +1781,7 @@
                   }
                 }}
               >
-                Other amount left
+                {i18n.m.compliance.resolve.otherAmountLeft}
               </button>
               <button
                 type="button"
@@ -1366,7 +1790,7 @@
                 onclick={() => discardSeedStock(item)}
               >
                 <Trash2 size={16} aria-hidden="true" />
-                Discard packet
+                {i18n.m.compliance.resolveQueue.discardPacket}
               </button>
               {#if onOpenSeedStock && item.seedStockId}
                 <button
@@ -1375,7 +1799,7 @@
                   disabled={itemBusy}
                   onclick={() => onOpenSeedStock!(item.seedStockId!)}
                 >
-                  Open seed details
+                  {i18n.m.compliance.resolve.openSeedDetails}
                   <ArrowRight size={16} aria-hidden="true" />
                 </button>
               {/if}
@@ -1388,7 +1812,9 @@
               >
                 <div class="field-row">
                   <label for="resolve-balance-{item.id}">
-                    Amount left ({seedUnitLabel(asSeedUnit(item.unit), 2)})
+                    {i18n.t(i18n.m.compliance.resolve.amountLeftUnit, {
+                      unit: seedUnitLabel(asSeedUnit(item.unit), 2),
+                    })}
                     <input
                       id="resolve-balance-{item.id}"
                       bind:value={remainingInputs[item.id]}
@@ -1400,7 +1826,7 @@
                     />
                   </label>
                   <label for="resolve-seeds-{item.id}">
-                    Approx. seeds per packet (optional)
+                    {i18n.m.compliance.resolve.approxSeedsPerPacket}
                     <input
                       id="resolve-seeds-{item.id}"
                       bind:value={seedsPerPacketInputs[item.id]}
@@ -1412,7 +1838,7 @@
                 <div class="row">
                   <button type="submit" disabled={itemBusy}>
                     <Check size={16} aria-hidden="true" />
-                    Save balance
+                    {i18n.m.compliance.resolveQueue.saveBalance}
                   </button>
                   <button
                     type="button"
@@ -1420,24 +1846,45 @@
                     disabled={itemBusy}
                     onclick={() => (otherBalanceOpen[item.id] = false)}
                   >
-                    Cancel
+                    {i18n.m.common.cancel}
                   </button>
                 </div>
               </form>
             {/if}
           {:else if item.category === "SeedPlantUnmatched"}
             <div class="resolve-subform stack">
-              <SeedPlantPicker
-                bind:plantId={selectedPlants[item.id]}
-                {plants}
-                label="Match to a plant"
-                searchLabel="Search your plants or add one from the plant lists"
-                initialQuery=""
-                disabled={itemBusy}
-                onPlantCreated={(plant) => {
-                  plants = [...plants.filter((p) => p.id !== plant.id), plant];
-                }}
-              />
+              {#if item.description && !prefillPlantQuery[item.id]}
+                <div class="resolve-actions">
+                  <button
+                    type="button"
+                    class="secondary"
+                    disabled={itemBusy}
+                    onclick={() => {
+                      prefillPlantQuery[item.id] = item.description ?? "";
+                    }}
+                  >
+                    {i18n.t(i18n.m.compliance.resolve.searchForDescription, {
+                      description: item.description,
+                    })}
+                  </button>
+                </div>
+              {/if}
+              {#key prefillPlantQuery[item.id] ?? ""}
+                <SeedPlantPicker
+                  bind:plantId={selectedPlants[item.id]}
+                  {plants}
+                  label={i18n.m.compliance.resolve.matchToPlantLabel}
+                  searchLabel={i18n.m.compliance.resolve.matchToPlantSearch}
+                  initialQuery={prefillPlantQuery[item.id] ?? ""}
+                  disabled={itemBusy}
+                  onPlantCreated={(plant) => {
+                    plants = [
+                      ...plants.filter((p) => p.id !== plant.id),
+                      plant,
+                    ];
+                  }}
+                />
+              {/key}
               <div class="resolve-actions">
                 <button
                   type="button"
@@ -1446,7 +1893,7 @@
                   onclick={() => savePlantMatch(item)}
                 >
                   <Sprout size={16} aria-hidden="true" />
-                  Save plant
+                  {i18n.m.compliance.resolveQueue.savePlant}
                 </button>
                 {#if onOpenSeedStock && item.seedStockId}
                   <button
@@ -1455,7 +1902,21 @@
                     disabled={itemBusy}
                     onclick={() => onOpenSeedStock!(item.seedStockId!)}
                   >
-                    Open seed details
+                    {i18n.m.compliance.resolve.openSeedDetails}
+                    <ArrowRight size={16} aria-hidden="true" />
+                  </button>
+                {:else if onOpenLifecycle && item.batchId}
+                  <button
+                    type="button"
+                    class="secondary"
+                    disabled={itemBusy}
+                    onclick={() =>
+                      onOpenLifecycle!({
+                        kind: "batch",
+                        id: item.batchId!,
+                      })}
+                  >
+                    {i18n.m.compliance.resolveQueue.openBatch}
                     <ArrowRight size={16} aria-hidden="true" />
                   </button>
                 {/if}
@@ -1467,62 +1928,205 @@
                 class="resolve-subform stack"
                 onsubmit={(event) => savePassport(event, item)}
               >
-                <div class="field-row">
-                  <label>
-                    Supplier
-                    <select bind:value={ppSupplierId} required>
-                      <option value="">Choose a supplier…</option>
-                      {#each suppliers as sup (sup.id)}
-                        <option value={sup.id}>{sup.name}</option>
-                      {/each}
-                    </select>
-                  </label>
-                  <label>
-                    Date received
-                    <input type="date" bind:value={ppReceivedOn} required />
-                  </label>
-                </div>
-                <div class="field-row">
-                  <label>
-                    Part A (botanical name)
+                <fieldset class="stack tight">
+                  <legend class="field-label">
+                    {i18n.m.compliance.passports.receivedQuestion}
+                  </legend>
+                  <label class="tick">
                     <input
-                      bind:value={ppPartA}
+                      type="radio"
+                      name="pp-mode-{item.id}"
+                      value="yes"
+                      bind:group={ppMode}
+                    />
+                    {i18n.m.compliance.passports.modeYes}
+                  </label>
+                  <label class="tick">
+                    <input
+                      type="radio"
+                      name="pp-mode-{item.id}"
+                      value="asked"
+                      bind:group={ppMode}
+                    />
+                    {i18n.m.compliance.passports.modeAsked}
+                  </label>
+                  <label class="tick">
+                    <input
+                      type="radio"
+                      name="pp-mode-{item.id}"
+                      value="phyto"
+                      bind:group={ppMode}
+                    />
+                    {i18n.m.compliance.passports.modePhyto}
+                  </label>
+                </fieldset>
+
+                {#if ppMode === "asked"}
+                  <div class="card stack tight">
+                    <p class="muted">
+                      {i18n.m.compliance.resolve.supplierMessageIntro}
+                    </p>
+                    <p>{supplierPassportRequestText(item)}</p>
+                    <div>
+                      <button
+                        type="button"
+                        class="secondary"
+                        onclick={() => void copySupplierRequest(item)}
+                      >
+                        {i18n.m.compliance.resolveQueue.copyMessage}
+                      </button>
+                      {#if ppCopiedNotice}
+                        <span class="muted">{ppCopiedNotice}</span>
+                      {/if}
+                    </div>
+                  </div>
+                  <label>
+                    {i18n.m.compliance.resolveQueue.dateYouAsked}
+                    <input
+                      type="date"
+                      bind:value={ppAskedOn}
+                      max={todayIso}
                       required
-                      placeholder="Solanum lycopersicum"
                     />
                   </label>
                   <label>
-                    Part B (supplier registration)
+                    {i18n.m.compliance.resolveQueue.noteOptional}
                     <input
-                      bind:value={ppPartB}
-                      required
-                      placeholder="UK-12345"
+                      bind:value={ppAskedNote}
+                      maxlength="500"
+                      placeholder={i18n.m.compliance.resolve
+                        .askedNotePlaceholder}
                     />
                   </label>
-                </div>
-                <div class="field-row">
+                  <p class="muted">
+                    {i18n.m.compliance.resolve.staysOpenUntilArrives}
+                  </p>
+                {:else if ppMode === "phyto"}
+                  <div class="field-row">
+                    <label>
+                      {i18n.m.compliance.passports.phytoNumberLabel}
+                      <input
+                        bind:value={ppCertNumber}
+                        maxlength="100"
+                        required
+                        placeholder={i18n.m.compliance.resolve.phytoPlaceholder}
+                      />
+                    </label>
+                    <label>
+                      {i18n.m.compliance.passports.phytoDateLabel}
+                      <input
+                        type="date"
+                        bind:value={ppCertDate}
+                        max={todayIso}
+                        required
+                      />
+                    </label>
+                  </div>
+                {:else}
+                  <p class="muted">
+                    {i18n.m.compliance.resolve.copyPartBDNote}
+                  </p>
+                  <div class="field-row">
+                    <label>
+                      {i18n.m.compliance.resolveQueue.supplier2}
+                      <select bind:value={ppSupplierId} required>
+                        <option value="">
+                          {i18n.m.compliance.resolve.chooseSupplierOption}
+                        </option>
+                        {#each suppliers as sup (sup.id)}
+                          <option value={sup.id}>{sup.name}</option>
+                        {/each}
+                      </select>
+                    </label>
+                    <label>
+                      {i18n.m.compliance.resolveQueue.dateReceived}
+                      <input type="date" bind:value={ppReceivedOn} required />
+                    </label>
+                  </div>
+                  <div class="field-row">
+                    <label>
+                      {i18n.m.compliance.resolve.partALabel}
+                      <input
+                        bind:value={ppPartA}
+                        required
+                        placeholder={i18n.m.compliance.resolve.partAPlaceholder}
+                      />
+                    </label>
+                    <label>
+                      {i18n.m.compliance.resolve.partBLabel}
+                      <input
+                        bind:value={ppPartB}
+                        required
+                        placeholder={i18n.m.compliance.resolveQueue
+                          .copyFromLabel}
+                        aria-describedby="resolve-passport-part-b-note"
+                      />
+                      {#if ppHintPartB}
+                        <span class="muted">
+                          {i18n.t(
+                            i18n.m.compliance.resolveQueue
+                              .supplierRecordSaysCheckTheLabel,
+                            { ppHintPartB },
+                          )}
+                        </span>
+                      {/if}
+                    </label>
+                  </div>
+                  <p
+                    class="muted part-b-note"
+                    id="resolve-passport-part-b-note"
+                  >
+                    {helpCopy.terms.receivedPartB}
+                  </p>
+                  <div class="field-row">
+                    <label>
+                      {i18n.m.compliance.resolve.partCLabel}
+                      <input
+                        bind:value={ppPartC}
+                        placeholder={i18n.m.compliance.resolveQueue.lotNumber}
+                      />
+                    </label>
+                    <label>
+                      {i18n.m.compliance.resolve.partDLabel}
+                      <input
+                        bind:value={ppPartD}
+                        required
+                        maxlength="2"
+                        autocapitalize="characters"
+                        placeholder={i18n.m.compliance.resolveQueue.eGGbOrNl}
+                      />
+                      {#if ppHintPartD}
+                        <span class="muted">
+                          {i18n.t(
+                            i18n.m.compliance.resolveQueue
+                              .batchRecordSaysCheckTheLabel,
+                            { ppHintPartD },
+                          )}
+                        </span>
+                      {/if}
+                    </label>
+                  </div>
                   <label>
-                    Part C (traceability code)
-                    <input bind:value={ppPartC} placeholder="Lot number" />
+                    {i18n.m.compliance.resolve.partELabel}
+                    <input bind:value={ppPartE} />
                   </label>
-                  <label>
-                    Part D (country of origin)
-                    <input
-                      bind:value={ppPartD}
-                      required
-                      maxlength="2"
-                      autocapitalize="characters"
-                    />
+                  <label class="tick">
+                    <input type="checkbox" bind:checked={ppCopiedConfirmed} />
+                    {i18n.m.compliance.passports.copiedConfirmTick}
                   </label>
-                </div>
-                <label>
-                  Part E (optional, protected zone)
-                  <input bind:value={ppPartE} />
-                </label>
+                {/if}
                 <div class="row">
-                  <button type="submit" disabled={itemBusy}>
+                  <button
+                    type="submit"
+                    disabled={itemBusy ||
+                      (ppMode === "yes" && !ppCopiedConfirmed)}
+                  >
                     <ShieldCheck size={16} aria-hidden="true" />
-                    Save passport
+                    {ppMode === "asked"
+                      ? i18n.m.compliance.resolveQueue.saveDateAsked
+                      : ppMode === "phyto"
+                        ? i18n.m.compliance.passports.saveCertificate
+                        : i18n.m.compliance.resolveQueue.savePassport}
                   </button>
                   <button
                     type="button"
@@ -1530,9 +2134,14 @@
                     disabled={itemBusy}
                     onclick={() => (passportOpenId = null)}
                   >
-                    Cancel
+                    {i18n.m.common.cancel}
                   </button>
                 </div>
+                {#if !itemBusy && ppMode === "yes" && !ppCopiedConfirmed}
+                  <p class="muted">
+                    {i18n.m.compliance.passports.copiedBlockedStatus}
+                  </p>
+                {/if}
               </form>
             {:else}
               <div class="resolve-actions">
@@ -1543,7 +2152,7 @@
                   onclick={() => openPassportForm(item)}
                 >
                   <ShieldCheck size={16} aria-hidden="true" />
-                  Record received passport
+                  {i18n.m.compliance.resolve.recordReceivedPassport}
                 </button>
                 {#if onOpenSeedStock && item.seedStockId}
                   <button
@@ -1552,7 +2161,21 @@
                     disabled={itemBusy}
                     onclick={() => onOpenSeedStock!(item.seedStockId!)}
                   >
-                    Open seed details
+                    {i18n.m.compliance.resolve.openSeedDetails}
+                    <ArrowRight size={16} aria-hidden="true" />
+                  </button>
+                {:else if onOpenLifecycle && item.batchId}
+                  <button
+                    type="button"
+                    class="secondary"
+                    disabled={itemBusy}
+                    onclick={() =>
+                      onOpenLifecycle!({
+                        kind: "batch",
+                        id: item.batchId!,
+                      })}
+                  >
+                    {i18n.m.compliance.resolveQueue.openBatch}
                     <ArrowRight size={16} aria-hidden="true" />
                   </button>
                 {/if}
@@ -1564,7 +2187,7 @@
               onsubmit={(event) => saveTrayCount(event, item)}
             >
               <label for="resolve-count-{item.id}">
-                How many plants are there?
+                {i18n.m.compliance.resolve.howManyPlantsLabel}
               </label>
               <div class="resolve-entry">
                 <input
@@ -1583,7 +2206,7 @@
                   use:tooltip={helpCopy.resolve.countTray}
                 >
                   <Check size={16} aria-hidden="true" />
-                  Save count
+                  {i18n.m.compliance.resolveQueue.saveCount}
                 </button>
                 {#if onOpenTray && item.containerLabel}
                   <button
@@ -1592,7 +2215,7 @@
                     disabled={itemBusy}
                     onclick={() => onOpenTray!(item.containerLabel!)}
                   >
-                    Open tray
+                    {i18n.m.compliance.resolveQueue.openTray}
                     <ArrowRight size={16} aria-hidden="true" />
                   </button>
                 {/if}
@@ -1608,7 +2231,7 @@
                   onclick={() => (linkingItem = item)}
                 >
                   <Link2 size={16} aria-hidden="true" />
-                  Link supplier or seed
+                  {i18n.m.compliance.resolve.sayWhereFrom}
                 </button>
               {/if}
               {#if onOpenLifecycle && item.batchId}
@@ -1619,7 +2242,7 @@
                   onclick={() =>
                     onOpenLifecycle!({ kind: "batch", id: item.batchId! })}
                 >
-                  Open lifecycle
+                  {i18n.m.compliance.resolveQueue.openBatch}
                   <ArrowRight size={16} aria-hidden="true" />
                 </button>
               {:else if onOpenSeedStock && item.seedStockId}
@@ -1629,7 +2252,7 @@
                   disabled={itemBusy}
                   onclick={() => onOpenSeedStock!(item.seedStockId!)}
                 >
-                  Open seed details
+                  {i18n.m.compliance.resolve.openSeedDetails}
                   <ArrowRight size={16} aria-hidden="true" />
                 </button>
               {/if}
@@ -1640,7 +2263,9 @@
               onsubmit={(event) => saveBatchCost(event, item)}
             >
               <label for="resolve-cost-{item.id}">
-                What the {materialWord(item.source ?? "SeedLot")} cost, with VAT (£)
+                {i18n.t(i18n.m.compliance.resolveQueue.whatTheCostWithVat, {
+                  source: costSubject(item.source ?? "SeedLot"),
+                })}
               </label>
               <div class="resolve-entry">
                 <input
@@ -1649,7 +2274,7 @@
                   inputmode="decimal"
                   autocomplete="off"
                   placeholder="e.g. 2.99"
-                  aria-invalid={problems[item.id] === moneyProblem
+                  aria-invalid={problems[item.id] === moneyProblem()
                     ? "true"
                     : undefined}
                   aria-describedby={problems[item.id]
@@ -1662,7 +2287,7 @@
                   use:tooltip={helpCopy.resolve.batchCost}
                 >
                   <Check size={16} aria-hidden="true" />
-                  Save cost
+                  {i18n.m.compliance.resolveQueue.saveCost}
                 </button>
               </div>
             </form>
@@ -1675,7 +2300,7 @@
                   onclick={() => (linkingItem = item)}
                 >
                   <Link2 size={16} aria-hidden="true" />
-                  Link to purchase or seed
+                  {i18n.m.compliance.resolve.sayWhereFrom}
                 </button>
               {/if}
               <button
@@ -1686,11 +2311,15 @@
                   answerBatchCost(
                     item,
                     { answer: "Free" },
-                    `Batch ${item.traceabilityCode} is saved as costing nothing.`,
+                    i18n.t(
+                      i18n.m.compliance.resolveQueue
+                        .batchIsSavedAsCostingNothing,
+                      { traceabilityCode: item.traceabilityCode },
+                    ),
                   )}
               >
                 <Gift size={16} aria-hidden="true" />
-                It cost nothing
+                {i18n.m.compliance.resolveQueue.itCostNothing}
               </button>
               <button
                 type="button"
@@ -1699,7 +2328,7 @@
                 onclick={() => batchCostNotKnown(item)}
               >
                 <CircleHelp size={16} aria-hidden="true" />
-                I don't know
+                {i18n.m.compliance.resolveQueue.iDontKnow}
               </button>
             </div>
           {:else if item.category === "PlantBotanicalMissing"}
@@ -1713,7 +2342,9 @@
                     savePlantBotanical(item, item.suggestedBotanicalName!)}
                 >
                   <Check size={16} aria-hidden="true" />
-                  Use "{item.suggestedBotanicalName}"
+                  {i18n.t(i18n.m.compliance.resolveQueue.use, {
+                    suggestedBotanicalName: item.suggestedBotanicalName,
+                  })}
                 </button>
               {/if}
               <button
@@ -1726,7 +2357,7 @@
                     !botanicalSearchOpen[item.id])}
               >
                 <Search size={16} aria-hidden="true" />
-                Match from plant lists
+                {i18n.m.compliance.resolve.matchFromPlantLists}
               </button>
             </div>
 
@@ -1741,7 +2372,7 @@
                     .replace(/\s+sp\.?$/i, "") ||
                     item.plantName ||
                     ""}
-                  label="Choose the species for this plant"
+                  label={i18n.m.compliance.resolve.chooseSpeciesLabel}
                   onPick={(picked) => void linkPlantSpecies(item, picked)}
                 />
               </div>
@@ -1755,14 +2386,15 @@
               }}
             >
               <label for="resolve-botanical-{item.id}">
-                Botanical name (genus and species)
+                {i18n.m.compliance.resolve.botanicalInputLabel}
               </label>
               <div class="resolve-entry">
                 <input
                   id="resolve-botanical-{item.id}"
                   bind:value={botanicalInputs[item.id]}
                   autocomplete="off"
-                  placeholder="e.g. Rudbeckia hirta or Primula sp."
+                  placeholder={i18n.m.compliance.resolve
+                    .botanicalInputPlaceholder}
                   aria-describedby={problems[item.id]
                     ? `resolve-problem-${item.id}`
                     : undefined}
@@ -1773,7 +2405,7 @@
                   disabled={itemBusy}
                 >
                   <Check size={16} aria-hidden="true" />
-                  Save botanical name
+                  {i18n.m.compliance.resolve.saveBotanicalName}
                 </button>
               </div>
             </form>
@@ -1787,7 +2419,7 @@
                 onclick={() => savePlantXylella(item, false)}
               >
                 <Check size={16} aria-hidden="true" />
-                No, not a host
+                {i18n.m.compliance.resolveQueue.noNotAHost}
               </button>
               <button
                 type="button"
@@ -1796,7 +2428,7 @@
                 onclick={() => savePlantXylella(item, true)}
               >
                 <ShieldCheck size={16} aria-hidden="true" />
-                Yes, Xylella host
+                {i18n.m.compliance.resolve.yesXylellaHost}
               </button>
             </div>
           {/if}
@@ -1807,7 +2439,7 @@
 </section>
 
 <style>
-  .resolve-heading {
+  .part-b-note {
     margin: 0;
   }
 
@@ -1835,6 +2467,12 @@
     font-weight: 600;
   }
 
+  @media (max-width: 899.98px) {
+    .pill-filter {
+      min-height: 2.75rem;
+    }
+  }
+
   .pill-filter:hover:not(:disabled) {
     border-color: transparent;
     background: color-mix(in srgb, var(--surface) 60%, transparent);
@@ -1843,15 +2481,16 @@
 
   .pill-filter[aria-pressed="true"],
   .pill-filter[aria-pressed="true"]:hover:not(:disabled) {
-    border-color: color-mix(in srgb, var(--primary) 26%, var(--line));
-    background: var(--surface);
+    border-color: var(--accent);
+    background: var(--accent);
     box-shadow: 0 1px 3px rgb(24 38 28 / 12%);
-    color: var(--text);
+    color: var(--on-accent);
     font-weight: 700;
   }
 
   .resolve-list {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.85rem;
   }
 
@@ -1876,6 +2515,17 @@
   .resolve-card-copy p {
     margin: 0;
     overflow-wrap: anywhere;
+  }
+
+  /* With large text on a phone, the words go under the picture. */
+  @container page (max-width: 17em) {
+    .resolve-card-head {
+      flex-wrap: wrap;
+    }
+
+    .resolve-card-copy {
+      flex-basis: 100%;
+    }
   }
 
   .resolve-title-row {

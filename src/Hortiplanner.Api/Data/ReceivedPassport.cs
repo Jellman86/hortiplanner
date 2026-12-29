@@ -28,6 +28,9 @@ internal sealed class ReceivedPassport : IAudited
 
     public ReceivedPassportStatus Status { get; set; } = ReceivedPassportStatus.Held;
 
+    /// <summary>True when the user confirmed the parts were copied from the supplier's label.</summary>
+    public bool CopiedFromLabelConfirmed { get; init; }
+
     public required Guid RecordedBy { get; init; }
 
     public DateTimeOffset CreatedAt { get; private set; }

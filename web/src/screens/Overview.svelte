@@ -1,9 +1,6 @@
 <script lang="ts">
   import { isOn } from "../lib/features.svelte";
-  import ArrowRight from "@lucide/svelte/icons/arrow-right";
   import Clock from "@lucide/svelte/icons/clock";
-  import PackageCheck from "@lucide/svelte/icons/package-check";
-  import PoundSterling from "@lucide/svelte/icons/pound-sterling";
   import { onMount } from "svelte";
   import { api } from "../api/client";
   import {
@@ -17,17 +14,33 @@
   import { byContainer } from "../lib/places";
   import type { Schemas } from "../lib/types";
   import { helpCopy } from "../lib/helpCopy";
+  import { formatNumber, i18n } from "../lib/i18n";
+  import { expectLoaded } from "../lib/loadState";
+  import { createLoader } from "../lib/loader.svelte";
   import { tooltip } from "../lib/tooltip.svelte";
   import { describeRecent, money } from "../lib/work";
   import BarList from "./BarList.svelte";
+  import LoadError from "./LoadError.svelte";
 
   // The owner's view of the whole nursery, for a wide screen.
   let {
+    production,
+    productionFailed = false,
+    unreachable = false,
+    onProductionLoaded,
     onOpen,
     onProduction,
     onTrays,
     onMoney,
   }: {
+    /** Production rows already loaded by the parent; omit to load them here. */
+    production?: ProductionRow[] | null;
+    /** Whether the parent's production load failed, so this card doesn't stay on a skeleton. */
+    productionFailed?: boolean;
+    /** The screen already says Hortiplanner can't be reached, so this doesn't say it again. */
+    unreachable?: boolean;
+    /** Called when this component refetches production rows on its own (e.g. via Try again). */
+    onProductionLoaded?: (rows: ProductionRow[]) => void;
     onOpen: (label: string) => void;
     onProduction?: (stage?: Stage | null) => void;
     onTrays?: (stage?: Stage | null) => void;
@@ -37,12 +50,30 @@
   /** Seed usually shows within four weeks; longer is worth a look. */
   const slowToGerminateDays = 28;
 
-  let rows = $state<ProductionRow[]>([]);
+  let fetchedOwn = $state(false);
+  let fetchedForParent = $state.raw<ProductionRow[] | null | undefined>(
+    undefined,
+  );
+  const usesParentProduction = $derived(
+    production !== undefined &&
+      (!fetchedOwn || production !== fetchedForParent),
+  );
+  let fetchedRows = $state<ProductionRow[]>([]);
   let owed = $state(0);
   let today = $state<Schemas["RecentAction"][]>([]);
-  let loaded = $state(false);
-  // Without a signal there are no figures, which is said rather than shown as noughts.
-  let unreachable = $state(false);
+  const loader = createLoader(i18n.m.nav.overview.loadFailed);
+
+  const rows = $derived(
+    usesParentProduction ? (production ?? []) : fetchedRows,
+  );
+  const loaded = $derived(
+    !loader.loading &&
+      (!usesParentProduction || production !== null || productionFailed),
+  );
+  const failed = $derived(
+    loader.failed ||
+      (usesParentProduction && production === null && productionFailed),
+  );
 
   const now = new Date();
   const daysSince = (since: string | null | undefined) =>
@@ -70,6 +101,7 @@
   );
   /** How many slow trays are offered to open, so the card stays short. */
   const slowShown = 6;
+  let expanded = $state(false);
   const ready = $derived(
     trays.filter(
       (lines) =>
@@ -78,37 +110,53 @@
     ),
   );
 
-  onMount(async () => {
-    try {
-      const startOfDay = new Date(
-        now.getFullYear(),
-        now.getMonth(),
-        now.getDate(),
-      );
-      const [productionRes, moneyRes, recentRes] = await Promise.all([
-        api.GET("/api/production"),
-        isOn("Purchases") ? api.GET("/api/money/summary") : null,
-        api.GET("/api/events/recent", {
-          params: { query: { limit: 50, everyone: true } },
-        }),
-      ]);
-      rows = productionRes.data ?? [];
-      owed = Number(moneyRes?.data?.owed ?? 0);
-      today = (recentRes.data ?? []).filter(
-        (action) => new Date(action.occurredAt) >= startOfDay,
-      );
-    } catch {
-      unreachable = true;
-    } finally {
-      loaded = true;
-    }
-  });
+  async function load(reset = false) {
+    const fetchOwnProduction = production === undefined || fetchedOwn || reset;
+    await loader.run(
+      async () => {
+        const startOfDay = new Date(
+          now.getFullYear(),
+          now.getMonth(),
+          now.getDate(),
+        );
+        const [productionRes, moneyRes, recentRes] = await Promise.all([
+          fetchOwnProduction ? api.GET("/api/production") : null,
+          isOn("Purchases") ? api.GET("/api/money/summary") : null,
+          api.GET("/api/events/recent", {
+            params: { query: { limit: 50, everyone: true } },
+          }),
+        ]);
+        if (fetchOwnProduction && productionRes) {
+          const nextRows = expectLoaded(
+            productionRes,
+            i18n.m.nav.overview.loadFailed,
+          );
+          fetchedRows = nextRows;
+          fetchedOwn = true;
+          fetchedForParent = production;
+          onProductionLoaded?.(nextRows);
+        }
+        if (moneyRes) {
+          owed = Number(
+            expectLoaded(moneyRes, i18n.m.nav.overview.loadFailed).owed ?? 0,
+          );
+        }
+        const recent = expectLoaded(recentRes, i18n.m.nav.overview.loadFailed);
+        today = recent.filter(
+          (action) => new Date(action.occurredAt) >= startOfDay,
+        );
+      },
+      { failedMessage: i18n.m.nav.overview.loadFailed, reset },
+    );
+  }
+
+  onMount(() => void load());
 </script>
 
 {#if !loaded}
   <section
     class="stack overview"
-    aria-label="The nursery at a glance"
+    aria-label={i18n.m.nav.overview.regionAria}
     aria-busy="true"
   >
     <div class="stat-tiles">
@@ -120,15 +168,18 @@
       {/each}
     </div>
   </section>
-{:else if unreachable}
-  <section class="stack overview" aria-label="The nursery at a glance">
-    <p class="muted">
-      The nursery at a glance can't be shown without a signal. Work you record
-      is still saved on this device.
-    </p>
+{:else if failed && unreachable}
+  <!-- Record work has said why there's nothing here. -->
+{:else if failed}
+  <section class="stack overview" aria-label={i18n.m.nav.overview.regionAria}>
+    <LoadError
+      message={loader.problem || i18n.m.nav.overview.unreachable}
+      onRetry={() => void load(true)}
+    />
   </section>
 {:else}
-  <section class="stack overview" aria-label="The nursery at a glance">
+  <section class="stack overview" aria-label={i18n.m.nav.overview.regionAria}>
+    <h2 class="home-col-heading">{i18n.m.nav.overview.heading}</h2>
     <div class="stat-tiles">
       <button
         type="button"
@@ -136,9 +187,9 @@
         use:tooltip={helpCopy.overview.plantsGrowing}
         onclick={() => onProduction?.(null)}
       >
-        <strong>{totalPlants(rows)}</strong><span
-          >{totalPlants(rows) === 1 ? "plant growing" : "plants growing"}</span
-        >
+        <strong>{formatNumber(totalPlants(rows), i18n.locale)}</strong><span>
+          {i18n.plural(i18n.m.nav.overview.plantsGrowing, totalPlants(rows))}
+        </span>
       </button>
       <button
         type="button"
@@ -146,11 +197,9 @@
         use:tooltip={helpCopy.overview.traysActive}
         onclick={() => (onTrays ?? onProduction)?.(null)}
       >
-        <strong>{trays.length}</strong><span
-          >{trays.length === 1
-            ? "tray or pot group"
-            : "trays and pot groups"}</span
-        >
+        <strong>{formatNumber(trays.length, i18n.locale)}</strong><span>
+          {i18n.plural(i18n.m.nav.overview.traysActive, trays.length)}
+        </span>
       </button>
       <button
         type="button"
@@ -158,7 +207,9 @@
         use:tooltip={helpCopy.overview.readyTrays}
         onclick={() => onProduction?.("Ready")}
       >
-        <strong>{ready.length}</strong><span>ready</span>
+        <strong>{formatNumber(ready.length, i18n.locale)}</strong><span>
+          {i18n.m.nav.overview.ready}
+        </span>
       </button>
       {#if isOn("Purchases")}
         <button
@@ -167,81 +218,52 @@
           use:tooltip={helpCopy.overview.owedToSuppliers}
           onclick={() => onMoney?.()}
         >
-          <strong>{money(owed)}</strong><span>owed to suppliers</span>
+          <strong>{money(owed)}</strong><span>
+            {i18n.m.nav.overview.owedToSuppliers}
+          </span>
         </button>
       {/if}
     </div>
 
     {#if rows.length > 0}
       <div class="card">
-        <h2>Plants at each stage</h2>
-        <BarList rows={stageBars} caption="Plants at each stage" />
+        <h2>{i18n.m.nav.overview.plantsAtEachStage}</h2>
+        <BarList
+          rows={stageBars}
+          caption={i18n.m.nav.overview.plantsAtEachStage}
+        />
       </div>
     {/if}
 
-    {#if slow.length > 0 || ready.length > 0 || owed > 0}
+    {#if slow.length > 0}
       <div class="card">
-        <h2>Worth a look</h2>
+        <h2>{i18n.m.nav.overview.worthALook}</h2>
         <ul class="attention">
           {#if slow.length > 0}
             <li>
               <Clock size={18} aria-hidden="true" />
               <div class="stack tight">
                 <p>
-                  {slow.length === 1
-                    ? `1 sown tray hasn't germinated after ${slowToGerminateDays} days.`
-                    : `${slow.length} sown trays haven't germinated after ${slowToGerminateDays} days.`}
+                  {i18n.plural(i18n.m.nav.overview.slowTrays, slow.length, {
+                    days: slowToGerminateDays,
+                  })}
                   {#if slow.length > slowShown}
-                    Here are the {slowShown} that have waited longest.
+                    {` ${i18n.t(i18n.m.nav.overview.slowTraysShown, { shown: slowShown })}`}
                   {/if}
                 </p>
                 <div class="tray-codes">
                   {#each slow.slice(0, slowShown) as lines (lines[0].containerId)}
                     <button
                       class="link-button"
-                      aria-label="Open tray {lines[0].labelCode}"
+                      aria-label={i18n.t(i18n.m.nav.overview.openTrayAria, {
+                        code: lines[0].labelCode,
+                      })}
                       onclick={() => onOpen(lines[0].labelCode)}
-                      >{lines[0].labelCode}</button
                     >
+                      {lines[0].labelCode}
+                    </button>
                   {/each}
                 </div>
-              </div>
-            </li>
-          {/if}
-          {#if ready.length > 0}
-            <li>
-              <PackageCheck size={18} aria-hidden="true" />
-              <div class="stack tight">
-                <p>
-                  {ready.length}
-                  {ready.length === 1 ? "tray is" : "trays are"} ready to sell.
-                </p>
-                {#if onTrays || onProduction}
-                  <button
-                    class="link-button"
-                    onclick={() => (onTrays ?? onProduction)?.("Ready")}
-                    >See ready trays <ArrowRight
-                      size={16}
-                      aria-hidden="true"
-                    /></button
-                  >
-                {/if}
-              </div>
-            </li>
-          {/if}
-          {#if owed > 0}
-            <li>
-              <PoundSterling size={18} aria-hidden="true" />
-              <div class="stack tight">
-                <p>{money(owed)} is still owed to suppliers.</p>
-                {#if onMoney}
-                  <button class="link-button" onclick={onMoney}
-                    >Go to Money <ArrowRight
-                      size={16}
-                      aria-hidden="true"
-                    /></button
-                  >
-                {/if}
               </div>
             </li>
           {/if}
@@ -250,21 +272,58 @@
     {/if}
 
     <div class="card">
-      <h2>Today across the nursery</h2>
-      {#each today as action (action.id)}
+      <h2>{i18n.m.nav.overview.todayAcrossNursery}</h2>
+      {#each expanded ? today : today.slice(0, 3) as action (action.id)}
         <p>
-          {describeRecent(action)}<span class="muted"
-            >{action.recordedBy ? ` · ${action.recordedBy}` : ""}</span
-          >
+          {describeRecent(action)}<span class="muted">
+            {action.recordedBy ? ` · ${action.recordedBy}` : ""}
+          </span>
         </p>
       {:else}
-        <p class="muted">Nothing has been recorded yet today.</p>
+        <p class="muted">{i18n.m.nav.overview.nothingRecordedToday}</p>
       {/each}
+      {#if today.length > 3}
+        <button
+          class="link-button"
+          aria-expanded={expanded}
+          onclick={() => (expanded = !expanded)}
+        >
+          {expanded
+            ? i18n.m.nav.overview.showFewerEntries
+            : i18n.m.nav.overview.showAllToday}
+        </button>
+      {/if}
     </div>
   </section>
 {/if}
 
 <style>
+  .overview {
+    gap: 0.8rem;
+  }
+  .overview > h2 {
+    grid-column: 1 / -1;
+  }
+  /* Two and two on a phone or in a column, or all in a row, so there's never an empty space beside the last one. An
+     odd one out takes the rest of its row. */
+  .overview .stat-tiles {
+    display: flex;
+    flex-wrap: wrap;
+  }
+  .overview .stat-tiles > :global(*) {
+    flex: 1 1
+      clamp(calc(25% - 1px), calc((34rem - 100%) * 999), calc(50% - 1px));
+  }
+  .stat-tile.stat-tile-button {
+    padding: 0.7rem 0.75rem;
+  }
+  .stat-tile strong {
+    font-size: clamp(1.15rem, 15cqi, 1.45rem);
+  }
+  .stat-tile span {
+    font-size: 0.84rem;
+  }
+
   /* A row of tray codes to open, beneath what's worth a look about them. */
   .tray-codes {
     display: flex;

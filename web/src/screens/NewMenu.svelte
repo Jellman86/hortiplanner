@@ -1,5 +1,6 @@
 <script lang="ts">
   import { helpCopy } from "../lib/helpCopy";
+  import { i18n } from "../lib/i18n";
   import { tooltip } from "../lib/tooltip.svelte";
   import Plus from "@lucide/svelte/icons/plus";
   import X from "@lucide/svelte/icons/x";
@@ -49,9 +50,12 @@
   }
 
   function keydown(event: KeyboardEvent) {
-    if (event.defaultPrevented || !trigger?.getClientRects().length) return;
+    if (!trigger?.getClientRects().length) return;
+    const isOpen = panel?.matches(":popover-open") ?? false;
+    // A tip showing on another button takes Escape first, and the same press closes the menu too.
+    if (event.defaultPrevented && !(isOpen && event.key === "Escape")) return;
     const target = event.target;
-    if (panel?.matches(":popover-open")) {
+    if (panel && isOpen) {
       if (event.key === "Escape") {
         event.preventDefault();
         close();
@@ -100,7 +104,7 @@
   type="button"
   bind:this={trigger}
   class={variant === "bar" ? "icon-button topbar-new" : "dock-new"}
-  aria-label="+ New"
+  aria-label={i18n.m.nav.newMenu.triggerAria}
   aria-haspopup="menu"
   aria-expanded={expanded}
   aria-controls={id}
@@ -109,11 +113,13 @@
   onclick={toggle}
 >
   {#if variant === "bar"}
-    <Plus size={17} aria-hidden="true" /><span class="topbar-words">New</span>
+    <Plus size={17} aria-hidden="true" /><span class="topbar-words">
+      {i18n.m.nav.newMenu.barLabel}
+    </span>
     <kbd class="topbar-search-kbd" aria-hidden="true" data-shortcut="N"></kbd>
   {:else}
     <span class="bottom-nav-icon" aria-hidden="true"><Plus size={21} /></span>
-    <span>New</span>
+    <span>{i18n.m.nav.newMenu.dockLabel}</span>
   {/if}
 </button>
 
@@ -136,25 +142,27 @@
   }}
 >
   <div class="new-menu-head">
-    <h2 id={`${id}-title`}>Start something new</h2>
+    <h2 id={`${id}-title`}>{i18n.m.nav.newMenu.heading}</h2>
     {#if variant === "dock"}
       <button
         type="button"
         class="icon-button new-menu-close"
-        aria-label="Close this menu"
-        onclick={() => close()}><X size={20} aria-hidden="true" /></button
+        aria-label={i18n.m.nav.newMenu.closeAria}
+        onclick={() => close()}
       >
+        <X size={20} aria-hidden="true" />
+      </button>
     {/if}
   </div>
   <div {id} class="new-menu-groups" role="menu" aria-labelledby={`${id}-title`}>
-    {#each groups as { group, items: groupItems } (group)}
+    {#each groups as { group, label, items: groupItems } (group)}
       <div
         role="group"
-        aria-label={group}
+        aria-label={label}
         class="new-item-group"
         class:new-item-lists={group === "Lists"}
       >
-        <p class="new-group-title" aria-hidden="true">{group}</p>
+        <p class="new-group-title" aria-hidden="true">{label}</p>
         {#each groupItems as item (item.id)}
           <button
             type="button"
@@ -167,11 +175,11 @@
             }}
           >
             <item.icon size={18} aria-hidden="true" />
-            <span
-              ><strong>{item.label}</strong>{#if item.hint}<small
-                  >{item.hint}</small
-                >{/if}</span
-            >
+            <span>
+              <strong>{item.label}</strong>{#if item.hint}<small>
+                  {item.hint}
+                </small>{/if}
+            </span>
           </button>
         {/each}
       </div>

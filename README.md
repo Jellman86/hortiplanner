@@ -1,13 +1,13 @@
 <p align="center">
-  <img src="web/public/icon-192.png" alt="Hortiplanner app icon: a linen-bound ledger with a sprig of rosemary" width="128" height="128">
+  <img src="web/public/icon-192.png" alt="Hortiplanner app icon: a cream letter H on dark green, with a seedling growing from its crossbar" width="128" height="128">
 </p>
 <h1 align="center">Hortiplanner</h1>
-<p align="center"><strong>Simple, open-source record keeping for small plant nurseries.</strong></p>
+<p align="center"><strong>Open-source record keeping and UK plant passport software for small plant nurseries.</strong></p>
 <p align="center">
-  <a href="docs/index.md">Docs</a> &bull;
-  <a href="#quick-start">Quick Start</a> &bull;
-  <a href="docs/spec.md">Product Spec</a> &bull;
-  <a href="CHANGELOG.md">Changelog</a>
+  <a href="docs/index.md">Guides</a> &bull;
+  <a href="#quick-start">Quick start</a> &bull;
+  <a href="docs/spec.md">Product specification</a> &bull;
+  <a href="CHANGELOG.md">Change log</a>
 </p>
 <p align="center">
   <a href="https://github.com/Jellman86/hortiplanner" target="_blank" rel="noopener noreferrer">
@@ -15,99 +15,50 @@
   </a>
 </p>
 
-> [!NOTE]
-> **Early preview (`v0.2.0`).** Hortiplanner (formerly GrowLog) is actively developed and targets small plant nurseries in England and Wales. Scotland has a separate plant health authority and is not yet verified. Early releases are ready to evaluate and test with regular PostgreSQL backups in place, rather than unattended production use without review.
+Hortiplanner is free, self-hosted nursery software for the people doing the work at the potting bench. Scan a label, press what happened, and get on with the day. Your seed stock, plant labels and plant passport records all come from that work, so there's no separate paperwork.
 
-Hortiplanner is built for the people doing the work at the bench. Scan a label, press what happened, and get on with the day. Stock counts, survival figures, plant labels, and UK Plant Passport records come straight from that daily work, with no separate paperwork.
+It's made for small nurseries in England and Wales. Scotland and Northern Ireland have different plant health rules, and it doesn't cover them. If your nursery is somewhere else, you can switch off **UK plant passports** and use the rest. Money is always in pounds.
+
+> [!NOTE]
+> This is an early version. Make backups, and test them, before you rely on it.
 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/record-work-desktop-dark.png">
-    <img src="docs/images/record-work-desktop-light.png" alt="Hortiplanner Record work dashboard showing label scanning, recent activity with Do it again and Undo, live nursery totals, and plants at each stage" width="100%">
+    <img src="docs/images/record-work-desktop-light.png" alt="The first screen in Hortiplanner, with a box for scanning a tray label and buttons for starting new work" width="100%">
   </picture>
 </p>
-<p align="center"><sub>Screenshots use Hortiplanner's built-in example data; no real nursery or customer records are shown. See <a href="docs/images/README.md">screenshot capture notes</a>.</sub></p>
+<p align="center"><sub>The pictures show made-up example records.</sub></p>
 
 ## What it does
 
-- **Production lifecycles, daily work, and bell compliance:** Record sowing, cuttings from numbered mother plants, bought-in stock, germination (including uncounted seed and rough seedling counts), pricking out, potting on, moves, losses, treatments, stock counts, and tray sales across trays, groups of pots, bench lots, and garden beds, with separate **For sale**, **Display or seed saving**, and **Personal use** batch purposes, across the **Lifecycle Bench**, unified **Production** plant lifecycles, **Trays & bulk work**, and **New plant lifecycle** wizard. Every change is stored in an append-only event log with one-press repeats, undo, and batch photo strips, while the **Needs a look** bell (**Alerts** and **Missing details**) puts APHA checks, botanical name auto-fill and *Xylella* confirmations, provenance gaps, uncounted trays, and packet balance checks (`Check packet`) in one inline queue.
-- **Start work from + New:** Open a batch, bulk treatment or tray move from the top bar on a desk, the bottom bar on a phone, or **Start something new** on Record work. With Plant passports on, choose places and check their trays in the plant health wizard. Owners also get the office and list forms available to their nursery.
-- **Seed stock ledger and smart species search:** Recognise packets by their photos, group them by box, plant type or supplier, and scan a box label to see what is inside. Put away several entries together and sow from the list or cards. Track packets, seeds, and grams held before sowing (including **own-saved seed** linked to its parent batch). Seed lines from saved purchases appear in **Seed store** automatically (or via **Add seed stock** and **Link to a purchase invoice**), with derived remaining balances, partial-packet cost sharing, automatic drawdown on sowing, and smart species search that ranks full species ahead of genus records, handles multi-word fallback, and enriches botanical names cleanly.
-- **Purchases and suppliers:** Record supplier purchases with per-line VAT at historical UK rates, supplier logos, a 4-step **Add a supplier** wizard, a numbered **Add a purchase** wizard (flowing into **Put new seed in stock** when seed lines are present), and tabbed **Purchase details** (**Overview**, **Invoice**, and **New seed**). Read digital PDFs (including forwarded email and Shopify-style order confirmations), mixed PDFs, scanned PDFs, or phone photos (with browser-side conversion for iPhone HEIC and other image formats) locally, re-read saved receipts into **Change this purchase**, soft-remove receipts, or use opt-in AI invoice reading when **Ask Hortiplanner** is configured.
-- **UK Plant Passports, inspection readiness, and email alerts:** Keep permanent received-passport records and 3-year issued-passport records (for single trays or multi-package consignments, with country-of-origin rules, GB high-risk *Xylella* warnings, and package passport previews). Record tray examinations one tray at a time or a whole bench at once (telling minor problems apart from notifiable ones), place holds across affected batches and their descendants when a notifiable pest or disease is suspected, follow any batch in **Trace a batch**, check **Inspection readiness** and print or export CSV from the **Plant health register**, and send checklist emails or scheduled alert digests via **Settings** > **Email & alerts**.
-- **Costing, invoicing, and seasonal money ledger:** Track seed, plant, and pot-size potting costs, issue trade invoices and credit notes, record daily till totals, review cash flow, cumulative running net, and spending mix in the **Money** seasonal ledger, and inspect per-plant and per-batch takings, costs, profit, and lost-plant costs in **Figures** (with CSV export).
-- **Printing labels and bench cards:** Print container, plant, and place labels and bench cards as PDFs via Typst (individually or on A4 sticker sheets), or send directly to network ZPL and TSPL thermal label printers.
-- **Places, mapping, and climate:** Nest sites, greenhouses, polytunnels, benches, and bays freely; see the crops, stages, and trays in a place and everywhere inside it, and open those containers in **Trays & bulk work**, where bulk selection follows the places shown; draw outlines on a map or on your own uploaded nursery photo; attach place photos; and chart temperature and humidity from greenhouse sensors.
-- **Offline mobile work, flexible sign-in, and API/MCP access:** Queue daily work offline on phones with per-person queues and camera QR scanning, sign in with passkeys, passwords, name-tap, bench PINs, or OpenID Connect (OIDC), and issue owner Bearer tokens under **Settings** > **API access** for the REST API and built-in `/mcp` server.
-- **Optional AI assistant, packet reading, and invoice reading:** Connect an OpenRouter API key under **Settings** > **AI assistant** to enable the **Ask Hortiplanner** panel alongside your nursery work (with embedded documentation lookup, live nursery records, per-person spend tracking, and opt-in owner-only financial access), seed packet photo reading, and opt-in AI invoice reading (`data_collection: "deny"` and Mistral OCR for scanned PDFs). Buying screen details are shared only when finance sharing is enabled and the person can see purchases.
-- **Glasshouse Ledger interface:** Warm botanical light and dark themes across phone, tablet, and desktop layouts, plain-English help tooltips, top-bar **Search**, and 10 selectable botanical app icons in **My account**.
+- **Everyday work:** record sowing, pricking out, moving, losses and sales by scanning a tray's label. It keeps working when the greenhouse has no signal.
+- **Growing:** follow every batch from seed packet or cutting to sale, and see what's on each bench.
+- **Seed store:** know what seed you have, where it is, and when to sow it by.
+- **Buying:** put in a supplier's invoice once, from a PDF or a photo. Seed, plants and costs all come from it.
+- **Plant passports and plant health:** see what the law asks for today, make plant passports, and be ready when an inspector visits.
+- **Labels:** print tray, bench and plant labels on ordinary sticker sheets or on a label printer.
+- **Selling and money:** write invoices, put in the day's takings, and see which plants pay their way.
+- **Ask Hortiplanner:** if you choose to set it up, ask questions about your records in your own words.
 
-## Documentation
+## Guides
 
-Start with the [documentation index](docs/index.md):
+Start with [the guides](docs/index.md). If you're setting Hortiplanner up, go straight to [Getting started](docs/setup/getting-started.md).
 
-- [Getting started](docs/setup/getting-started.md): deploy with Docker Compose, finish first-run setup, load optional example data, and plan backups.
-- [Configuration and settings](docs/setup/configuration.md): environment variables, sign-in levels, OIDC, feature toggles, printers, sensors, and optional AI setup.
-- [Daily work and production](docs/usage/daily-work.md): starting batches (including multi-packet sowings), recording work on phones and bench tablets, offline queues, checking and changing seed and module tray sizes before recording them together, managing trays and places, editing seed used on linked batches, and linking existing batches with automatic seed drawdown.
-- [Purchases, invoices, and seed stock](docs/usage/purchases-and-seed-stock.md): suppliers, the purchase wizard, local and optional AI invoice reading, the seed stock ledger with honest **Check packet** confirmations and cost sharing, and linking stock to invoices.
-- [UK Plant Passports and plant health](docs/usage/plant-passports.md): received and issued passports, regulated-seed markings on plants and lifecycles, growth rules, pest holds, consignments, tracing, and the register.
-- [Printing, costing, selling, and backups](docs/usage/printing-and-costs.md): Typst PDFs, thermal printers, batch costing, trade invoices, till totals, figures, and CSV import/export.
-- [Product specification](docs/spec.md) and [Changelog](CHANGELOG.md).
+## Quick start
 
-## Quick Start
+You need [Docker](https://docs.docker.com/get-docker/) with Docker Compose.
 
-Container images are published to GitHub Container Registry for tagged releases (such as `:v0.2.0`) and the rolling development branch (`:dev`):
+1. Follow steps 1 and 2 of [Getting started](docs/setup/getting-started.md#1-make-the-settings-file). They give you a settings file to copy, and the command that starts Hortiplanner.
+2. Open `http://localhost:8080` and make your owner account.
+3. Follow the **Get your nursery ready** card on the first screen.
 
-- **Application (`ghcr.io/jellman86/hortiplanner`):** ASP.NET Core on .NET 10 serving the Svelte 5 web app and API on HTTP port `8080`, with Typst bundled for label PDFs. Health checks are exposed at `/api/health` (readiness, checking PostgreSQL) and `/api/health/live` (liveness).
-- **Optional OCR sidecar (`ghcr.io/jellman86/hortiplanner-ocr`):** Local Python OCR service on port `8081` (with `/health`) for reading scanned supplier PDFs and invoice photos. Models are baked into the image so it can run on an internal Docker network without outbound internet access.
-- **Database:** PostgreSQL 18 (`postgres:18-alpine`).
+Before you use it for real, do [step 6](docs/setup/getting-started.md#6-get-ready-for-real-use): a web address for phones, and backups.
 
-Minimal Docker Compose example (replace placeholders before running, and see [Getting started](docs/setup/getting-started.md) for HTTPS, reverse-proxy, Data Protection key encryption, and backup setup):
+These images are published for each release, and as `:dev` for the version being worked on:
 
-```yaml
-services:
-  db:
-    image: postgres:18-alpine
-    environment:
-      POSTGRES_DB: hortiplanner
-      POSTGRES_USER: hortiplanner
-      POSTGRES_PASSWORD: change-me
-    volumes:
-      - pgdata:/var/lib/postgresql
-
-  ocr:
-    image: ghcr.io/jellman86/hortiplanner-ocr:v0.2.0
-    restart: unless-stopped
-
-  app:
-    image: ghcr.io/jellman86/hortiplanner:v0.2.0
-    depends_on:
-      - db
-      - ocr
-    ports:
-      - "8080:8080"
-    environment:
-      ConnectionStrings__Hortiplanner: Host=db;Database=hortiplanner;Username=hortiplanner;Password=change-me
-      Passkeys__ServerDomain: localhost
-      Passkeys__Origin: http://localhost:8080
-      TZ: Europe/London
-      InvoiceOcr__Url: http://ocr:8081
-      Demo__Enabled: "false"
-
-volumes:
-  pgdata:
-```
-
-Open `http://localhost:8080` to create the first owner account. For real nursery deployments behind HTTPS, set `Passkeys__ServerDomain` to your domain, remove `Passkeys__Origin` (it defaults to `https://<Passkeys__ServerDomain>`), and see [Configuration and settings](docs/setup/configuration.md) and [src/Hortiplanner.Api/Accounts/README.md](src/Hortiplanner.Api/Accounts/README.md).
-
-## Try reading a supplier invoice
-
-1. Under **Buying**, open **Purchases** and choose **Add a purchase**.
-2. On step 1 (**Invoice and details**) of the **Add a purchase** wizard, choose **Fill in from an invoice** (or **Read an invoice with AI** when **Ask Hortiplanner** is configured). Upload a digital PDF, a scanned PDF, or a photo up to 10 MB (the browser converts iPhone HEIC and other image formats automatically before upload).
-3. Follow the steps to check the supplier, date, and reference, then check each item (**Seed**, **Plants**, or **Sundries**), quantity, cost before VAT, and VAT against the invoice. Adjust any differences before saving, and put any new seed lines into **Seed stock**.
-4. To try the reader without saving a purchase, choose **Clear the form** in the notice card after checking the draft, or stop reading while it is in progress.
-
-Hortiplanner reads files within its own deployment (digital PDFs directly in the application, and scans or photos in the local OCR container when configured). If a scan or photo is hard to read, try the supplier's digital PDF or enter the purchase by hand.
+- `ghcr.io/jellman86/hortiplanner` is Hortiplanner itself. It needs PostgreSQL 18.
+- `ghcr.io/jellman86/hortiplanner-ocr` reads scanned invoices and photos on your own server. You don't have to use it.
 
 ## Local development
 

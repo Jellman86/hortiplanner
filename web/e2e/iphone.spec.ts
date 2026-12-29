@@ -163,7 +163,9 @@ test("Edit batch adds a seed packet photo on a phone", async ({ page }) => {
 
   expect(
     await page.evaluate(
-      () => document.documentElement.scrollWidth <= innerWidth,
+      () =>
+        document.documentElement.scrollWidth <=
+        document.documentElement.clientWidth,
     ),
   ).toBe(true);
 });

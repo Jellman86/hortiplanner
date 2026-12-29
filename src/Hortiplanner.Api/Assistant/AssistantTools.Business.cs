@@ -24,12 +24,12 @@ internal static partial class AssistantTools
         }
 
         var period = (Text(arguments, "period") ?? "12m").ToLowerInvariant();
-        if (period is not ("12m" or "year" or "all"))
+        if (period is not ("12m" or "tax-year" or "year" or "all"))
         {
             period = "12m";
         }
 
-        var summary = await MoneyEndpoints.GetSummaryAsync(context.Db, context.Cancellation);
+        var summary = await MoneyEndpoints.GetSummaryAsync(context.Db, context.Clock, context.Cancellation);
         var takings = await MoneyEndpoints.ListTakingsAsync(context.Db, context.Cancellation);
         context.Saw("money", "summary", "Money");
 
@@ -42,16 +42,19 @@ internal static partial class AssistantTools
             period,
             vatMode = useNet ? "Excluding VAT" : "Including VAT",
             vatRegistered = summary.VatRegistered,
+            rolling12MonthsIncome = summary.VatRegistered ? (decimal?)null : summary.Rolling12MonthsIncome,
+            vatThresholdLevel = summary.VatRegistered ? null : summary.VatThresholdLevel,
             ledger.TotalIncome,
             ledger.TotalSpending,
             netPosition = decimal.Round(ledger.TotalIncome - ledger.TotalSpending, 2),
-            owedToSuppliers = useNet ? summary.OwedNet : summary.Owed,
-            owedByCustomers = useNet ? summary.OwedToUsNet : summary.OwedToUs,
+            basis = "Use issue dates for invoices and credits, supplier invoice dates for spending and the day taken for till totals. Payment dates can differ. Till totals have no VAT breakdown. Current unpaid balances include VAT across all dates.",
+            owedToSuppliers = summary.Owed,
+            owedByCustomers = summary.OwedToUs,
             unpaidPurchasesCount = summary.UnpaidPurchases,
             unpaidInvoicesCount = summary.UnpaidInvoices,
             notForNurseryLeftOut = summary.CountsNotForNursery ? (decimal?)null : useNet ? summary.NotForNurseryLeftOutNet : summary.NotForNurseryLeftOut,
             trough = ledger.Trough is { } t ? new { month = t.Month, runningNet = t.RunningNet } : null,
-            breakEven = ledger.BreakEven is { } b ? new { month = b.Month, runningNet = b.RunningNet } : null,
+            firstRecoveryToZeroOrAbove = ledger.BreakEven is { } b ? new { month = b.Month, runningNet = b.RunningNet } : null,
             ledger.SpendingMix,
             ledger.Months,
             recentTakings = takings.Take(15).Select(taking => new
@@ -73,7 +76,10 @@ internal static partial class AssistantTools
 
     private static MoneyLedgerSummary BuildMoneyLedger(MoneyEndpoints.MoneySummary summary, string period, bool useNet, TimeProvider clock)
     {
-        var byMonth = summary.Months.ToDictionary(month => month.Month, StringComparer.Ordinal);
+        var sourceMonths = string.Equals(period, "tax-year", StringComparison.Ordinal) && summary.TaxYearMonths is not null
+            ? summary.TaxYearMonths
+            : summary.Months;
+        var byMonth = sourceMonths.ToDictionary(month => month.Month, StringComparer.Ordinal);
         var keys = SelectMoneyMonthKeys([.. byMonth.Keys], period, clock);
         decimal runningNet = 0m, totalIncome = 0m, totalSpending = 0m, seedSpend = 0m, plantsSpend = 0m, sundriesSpend = 0m;
         var rows = new List<(string Month, decimal Income, decimal Spending, decimal Difference, decimal RunningNet)>();
@@ -148,6 +154,14 @@ internal static partial class AssistantTools
             var end = string.Compare(latest, todayMonth, StringComparison.Ordinal) > 0 ? latest : todayMonth;
             var endOrdinal = MonthOrdinal(end);
             return Enumerable.Range(0, 12).Select(offset => OrdinalToMonth(endOrdinal - 11 + offset)).ToList();
+        }
+
+        if (string.Equals(period, "tax-year", StringComparison.Ordinal))
+        {
+            var startYear = today.Month > 4 || (today.Month == 4 && today.Day >= 6) ? today.Year : today.Year - 1;
+            var startOrdTax = MonthOrdinal($"{startYear:D4}-04");
+            var endOrdTax = MonthOrdinal(todayMonth);
+            return endOrdTax < startOrdTax ? [] : Enumerable.Range(startOrdTax, endOrdTax - startOrdTax + 1).Select(OrdinalToMonth).ToList();
         }
 
         var jan = $"{today.Year:D4}-01";
@@ -238,7 +252,7 @@ internal static partial class AssistantTools
         var single = await PurchaseEndpoints.GetPurchaseAsync(purchaseId, context.Db, context.Cancellation);
         if (single is null)
         {
-            return new { problem = "There's no such purchase." };
+            return new { problem = "There's no such supplier invoice." };
         }
 
         context.Saw("purchase", single.Id.ToString(), $"{single.SupplierName} ({single.PurchasedOn:d MMM yyyy})");
@@ -252,7 +266,6 @@ internal static partial class AssistantTools
             notes = single.Notes,
             paidOn = single.PaidOn?.ToString("d MMM yyyy", CultureInfo.GetCultureInfo("en-GB")),
             voided = single.Voided,
-            voidedBy = single.VoidedByName,
             voidReason = single.VoidReason,
             netTotal = single.NetTotal,
             vatTotal = single.VatTotal,
@@ -269,6 +282,9 @@ internal static partial class AssistantTools
                 batchCount = line.BatchCount,
                 seedStockId = line.SeedStockId,
                 notForNursery = line.NotForNursery,
+                inConsumables = line.InConsumables,
+                potSize = line.StockPotSizeName,
+                potsReceived = line.PotsReceived,
             }).ToList(),
         };
     }

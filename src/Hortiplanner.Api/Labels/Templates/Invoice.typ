@@ -22,6 +22,7 @@
     #text(size: 22pt, weight: "bold", doc.title) \
     No. #doc.number \
     #doc.issued
+    #if doc.supplied != "" [ \ Supplied #doc.supplied ]
     #if doc.due != "" [ \ Due by #doc.due ]
     #if doc.credits != "" [ \ #doc.credits ]
     #if doc.paid != "" [ \ *#doc.paid* ]
@@ -57,21 +58,35 @@
 
 #v(4mm)
 #align(right)[
-  #grid(
-    columns: (auto, 28mm),
-    row-gutter: 2mm,
-    column-gutter: 6mm,
-    align: (right, right),
-    ..if doc.vatCharged {
-      ([Net], doc.net) + doc.vat.map(rate => ([VAT at #rate.rate], rate.vat)).flatten()
-    } else { () },
-    text(weight: "bold")[Total], text(weight: "bold", doc.total),
-  )
+  #if doc.vatCharged [
+    #for rate in doc.rates [
+      Goods at #rate.rate: #rate.net, #rate.vatLabel \
+    ]
+    #v(1mm)
+    #grid(
+      columns: (auto, 28mm),
+      row-gutter: 2mm,
+      column-gutter: 6mm,
+      align: (right, right),
+      [Net], doc.net,
+      [Total VAT], doc.totalVat,
+      text(weight: "bold")[Total], text(weight: "bold", doc.total),
+    )
+  ] else [
+    #grid(
+      columns: (auto, 28mm),
+      row-gutter: 2mm,
+      column-gutter: 6mm,
+      align: (right, right),
+      text(weight: "bold")[Total], text(weight: "bold", doc.total),
+    )
+  ]
 ]
 
-#if not doc.vatCharged [
-  #v(4mm)
-  #text(size: 9pt)[No VAT is charged: the nursery is not registered for VAT.]
+#if doc.paymentDetails.len() > 0 [
+  #v(6mm)
+  *How to pay*
+  #for line in doc.paymentDetails [ \ #line ]
 ]
 
 #if doc.notes != "" [

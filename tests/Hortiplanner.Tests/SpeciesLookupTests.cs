@@ -578,7 +578,8 @@ public sealed class SpeciesLookupTests(PostgresFixture database)
         await AllowNameOnlyAsync(owner);
         var staffId = Json(await PostForTextAsync(owner, "/api/staff", new { name = "Jo Reed", nameOnly = true })).GetProperty("id").GetGuid();
         using var staff = Client(app);
-        await PostStatusAsync(staff, "/api/account/sign-in/name", new { userId = staffId });
+        await RecogniseAsync(staff, key);
+        Assert.Equal(HttpStatusCode.NoContent, await PostStatusAsync(staff, "/api/account/sign-in/name", new { userId = staffId }));
 
         var staffs = Json(await PostForTextAsync(staff, "/api/plants/from-species", new { speciesId, variety = "Hidcote", vatBand = "Zero" })).GetProperty("id").GetGuid();
         Assert.Equal("Standard", await VatBandAsync(owner, staffs));
@@ -596,7 +597,8 @@ public sealed class SpeciesLookupTests(PostgresFixture database)
         await AllowNameOnlyAsync(owner);
         var staffId = Json(await PostForTextAsync(owner, "/api/staff", new { name = "Jo Reed", nameOnly = true })).GetProperty("id").GetGuid();
         using var staff = Client(app);
-        await PostStatusAsync(staff, "/api/account/sign-in/name", new { userId = staffId });
+        await RecogniseAsync(staff, key);
+        Assert.Equal(HttpStatusCode.NoContent, await PostStatusAsync(staff, "/api/account/sign-in/name", new { userId = staffId }));
 
         Assert.Equal(HttpStatusCode.Created, await PostStatusAsync(owner, $"/api/plants/{plantId}/notes", new { text = "First note" }));
         Assert.Equal(HttpStatusCode.Created, await PostStatusAsync(staff, $"/api/plants/{plantId}/notes", new { text = "Second note" }));

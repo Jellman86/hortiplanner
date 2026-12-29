@@ -6,6 +6,7 @@ import {
   type AskSource,
 } from "./assistant.svelte";
 import { isOn } from "./features.svelte";
+import { i18n } from "./i18n";
 import { currentPage, type WhereAsked } from "./pageContext.svelte";
 import type { Schemas } from "./types";
 
@@ -30,10 +31,8 @@ const longestPage = 80;
 const longestShowing = 400;
 export const mostPhotos = 4;
 
-const cantReach =
-  "This device can't reach Hortiplanner. Please check the connection and try again.";
-const couldntDelete =
-  "That couldn't be deleted. Please check the connection and try again.";
+const cantReach = () => i18n.m.common.offline;
+const couldntDelete = () => i18n.m.ask.errors.couldntDelete;
 
 /** What a subject is, to tell when the page has moved on to another. */
 const subjectKey = (about: AskAbout | null) => JSON.stringify(about);
@@ -149,9 +148,14 @@ export class AskSession {
 
   async loadList() {
     try {
-      const { data } = await api.GET("/api/assistant/conversations");
-      this.conversations = data ?? [];
-      this.listLoaded = true;
+      const { data, response } = await api.GET("/api/assistant/conversations");
+      if (response.ok && data) {
+        this.conversations = data;
+        this.listLoaded = true;
+      } else {
+        this.problem ||=
+          i18n.m.ask.askSession.pastConversationsCouldntBeLoadedJust;
+      }
     } catch {
       // Without a connection the list waits; the conversation open still works.
     }
@@ -167,18 +171,26 @@ export class AskSession {
     this.problem = "";
 
     try {
-      const { data } = await api.GET("/api/assistant/conversations/{id}", {
-        params: { path: { id } },
-      });
+      const { data, response } = await api.GET(
+        "/api/assistant/conversations/{id}",
+        {
+          params: { path: { id } },
+        },
+      );
 
       if (!this.#alive || generation !== this.#historyGeneration) return false;
 
-      if (!data) {
-        this.problem =
-          "That conversation isn't here any more. It may have been deleted.";
+      if (response.status === 404) {
+        this.problem = i18n.m.ask.errors.conversationGone;
         this.conversationId = null;
         this.#keep();
         await this.loadList();
+        return false;
+      }
+
+      if (!response.ok || !data) {
+        this.problem =
+          i18n.m.ask.askSession.thatConversationCouldntBeLoadedJust;
         return false;
       }
 
@@ -197,7 +209,7 @@ export class AskSession {
       return true;
     } catch {
       if (this.#alive && generation === this.#historyGeneration) {
-        this.problem = cantReach;
+        this.problem = cantReach();
       }
       return false;
     }
@@ -227,10 +239,9 @@ export class AskSession {
         return true;
       }
 
-      this.problem = "That name couldn't be saved. Please try again.";
+      this.problem = i18n.m.ask.errors.renameFailed;
     } catch {
-      this.problem =
-        "That name couldn't be saved. Please check the connection and try again.";
+      this.problem = i18n.m.ask.errors.renameOffline;
     }
 
     return false;
@@ -249,11 +260,11 @@ export class AskSession {
       );
 
       if (!response.ok && response.status !== 404) {
-        this.problem = couldntDelete;
+        this.problem = couldntDelete();
         return false;
       }
     } catch {
-      this.problem = couldntDelete;
+      this.problem = couldntDelete();
       return false;
     }
 
@@ -272,11 +283,11 @@ export class AskSession {
       const { response } = await api.DELETE("/api/assistant/conversations");
 
       if (!response.ok) {
-        this.problem = couldntDelete;
+        this.problem = couldntDelete();
         return false;
       }
     } catch {
-      this.problem = couldntDelete;
+      this.problem = couldntDelete();
       return false;
     }
 
@@ -363,7 +374,7 @@ export class AskSession {
         return;
       }
 
-      this.problem = cantReach;
+      this.problem = cantReach();
       this.lines = this.lines.slice(0, -1);
       this.question = wanted;
       this.photos = sent;
@@ -379,10 +390,10 @@ export class AskSession {
     this.problem =
       (reason && askRefusals[reason]) ??
       (status === 403
-        ? "The owner hasn't let staff use Ask Hortiplanner."
+        ? i18n.m.ask.errors.staffForbidden
         : gone && this.conversationId
-          ? "That conversation isn't here any more. It may have been deleted. Your question is still in the box, so you can ask it in a new conversation."
-          : "That couldn't be asked. Please try again.");
+          ? i18n.m.ask.errors.conversationGoneKeepQuestion
+          : i18n.m.ask.errors.genericFailed);
 
     // A conversation that has gone takes its lines with it.
     this.lines = gone ? [] : this.lines.slice(0, -1);
@@ -465,81 +476,39 @@ export class AskSession {
 /** Questions to start with, to suit what's being asked about. */
 export function suggestionsFor(subject: AskAbout | null): string[] {
   const business = assistant.canAskBusinessData;
+  const s = i18n.m.ask.suggestions;
   const questions = ((): (string | null | false)[] => {
     switch (subject?.kind) {
       case "tray":
-        return [
-          "How is this tray doing?",
-          "What should I do with this tray next?",
-        ];
+        return [s.tray1, s.tray2];
       case "plant":
-        return [
-          "How do I look after this plant?",
-          "When and how should I propagate this plant?",
-        ];
+        return [s.plant1, s.plant2];
       case "place":
-        return [
-          "What needs doing here this week?",
-          "Has anything here been waiting too long?",
-          isOn("Climate") && "Has it been too cold or too hot here?",
-        ];
+        return [s.place1, s.place2, isOn("Climate") && s.placeClimate];
       case "seed-stock":
-        return [
-          "Should we sow or check this seed soon?",
-          "Which batches have already been sown from this seed lot?",
-        ];
+        return [s.seed1, s.seed2];
       case "lifecycle":
-        return [
-          "Summarise this crop's progress and any gaps.",
-          "What should happen next in this lifecycle?",
-        ];
+        return [s.lifecycle1, s.lifecycle2];
       case "batch":
-        return [
-          "Trace where this batch came from and what is growing now.",
-          "Have any losses or treatments been recorded on this batch?",
-        ];
+        return [s.batch1, s.batch2];
       case "supplier":
-        return [
-          "What seed stock and trays do we have from this supplier?",
-          business &&
-            "Summarise recent purchases and totals for this supplier.",
-        ];
+        return [s.supplier1, business && s.supplier2];
       case "purchase":
-        return business
-          ? [
-              "Summarise this bill and whether its lines are linked to seed store or batches.",
-              "Are any items on this purchase still missing provenance links?",
-            ]
-          : [];
+        return business ? [s.purchase1, s.purchase2] : [];
       case "money":
-        return business
-          ? [
-              "Summarise cash position, income vs spending mix, and unpaid totals.",
-              "Which months had the largest deficit or break-even point?",
-            ]
-          : [];
+        return business ? [s.money1, s.money2] : [];
       case "figures":
-        return [
-          business &&
-            isOn("Costs") &&
-            "Which plants have the best margin and which batches still lack costs?",
-          "Which plants have the highest germination and propagation survival rates?",
-        ];
+        return [business && isOn("Costs") && s.figures1, s.figures2];
       case "photo":
-        return [
-          subject.placePhotoId
-            ? "What can you see in this photo?"
-            : "What can you see in this photo, and is anything wrong?",
-        ];
+        return [subject.placePhotoId ? s.photoPlace : s.photoPlant];
       default:
         return [
-          "What needs attention this week?",
-          "Which sown trays have waited longest without germinating?",
-          "What did we lose in the last month, and why?",
-          isOn("Climate") && "How cold did the greenhouses get this week?",
-          business &&
-            "Summarise income, spending and unpaid bills for the last 12 months.",
-          "How do I take lavender cuttings, and when?",
+          s.default1,
+          s.default2,
+          s.default3,
+          isOn("Climate") && s.defaultClimate,
+          business && s.defaultBusiness,
+          s.defaultGeneral,
         ];
     }
   })();

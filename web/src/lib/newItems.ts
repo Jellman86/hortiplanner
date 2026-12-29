@@ -1,3 +1,5 @@
+import Banknote from "@lucide/svelte/icons/banknote";
+import CircleDot from "@lucide/svelte/icons/circle-dot";
 import ClipboardCheck from "@lucide/svelte/icons/clipboard-check";
 import ClipboardList from "@lucide/svelte/icons/clipboard-list";
 import Contact from "@lucide/svelte/icons/contact";
@@ -7,13 +9,15 @@ import Flower2 from "@lucide/svelte/icons/flower-2";
 import MapPin from "@lucide/svelte/icons/map-pin";
 import Move from "@lucide/svelte/icons/move";
 import Package from "@lucide/svelte/icons/package";
+import PackagePlus from "@lucide/svelte/icons/package-plus";
 import SprayCan from "@lucide/svelte/icons/spray-can";
 import Sprout from "@lucide/svelte/icons/sprout";
 import Truck from "@lucide/svelte/icons/truck";
 import type { Feature } from "./features.svelte";
+import { i18n } from "./i18n";
 
 // Everything + New can start, in one list, so the menu in the top bar, the phone's sheet and Record work's "Start
-// something new" always offer the same things in the same words.
+// something new" shortcuts share the same words and permission checks.
 
 export type NewItemId =
   | "batch"
@@ -23,10 +27,13 @@ export type NewItemId =
   | "supplier-invoice"
   | "sale"
   | "consignment"
+  | "takings"
   | "plant"
   | "place"
   | "supplier"
   | "customer"
+  | "seed-packet"
+  | "pot-size"
   | "job";
 
 export type NewGroup = "Growing" | "Office" | "Lists";
@@ -40,7 +47,12 @@ export type NewItem = {
   icon: typeof Sprout;
 };
 
-type Rule = NewItem & {
+type Rule = {
+  id: NewItemId;
+  group: NewGroup;
+  getLabel: () => string;
+  getHint?: () => string;
+  icon: typeof Sprout;
   /** Only the owner may start it. */
   ownerOnly?: true;
   /** Shown while any of these parts of Hortiplanner is on. */
@@ -51,37 +63,37 @@ const all: Rule[] = [
   {
     id: "batch",
     group: "Growing",
-    label: "Batch",
-    hint: "Sow seed, take cuttings or bring in plants.",
+    getLabel: () => i18n.m.nav.newMenu.items.batch.label,
+    getHint: () => i18n.m.nav.newMenu.items.batch.hint,
     icon: Sprout,
   },
   {
     id: "health-check",
     group: "Growing",
-    label: "Plant health check",
-    hint: "Check every tray on a bench or in an area.",
+    getLabel: () => i18n.m.nav.newMenu.items.healthCheck.label,
+    getHint: () => i18n.m.nav.newMenu.items.healthCheck.hint,
     icon: ClipboardCheck,
     features: ["Passports"],
   },
   {
     id: "treatment",
     group: "Growing",
-    label: "Treatment",
-    hint: "Spray or feed several trays.",
+    getLabel: () => i18n.m.nav.newMenu.items.treatment.label,
+    getHint: () => i18n.m.nav.newMenu.items.treatment.hint,
     icon: SprayCan,
   },
   {
     id: "move-trays",
     group: "Growing",
-    label: "Move trays",
-    hint: "Choose the place, then scan the trays.",
+    getLabel: () => i18n.m.nav.newMenu.items.moveTrays.label,
+    getHint: () => i18n.m.nav.newMenu.items.moveTrays.hint,
     icon: Move,
   },
   {
     id: "supplier-invoice",
     group: "Office",
-    label: "Supplier invoice",
-    hint: "Upload or photograph an invoice.",
+    getLabel: () => i18n.m.nav.newMenu.items.supplierInvoice.label,
+    getHint: () => i18n.m.nav.newMenu.items.supplierInvoice.hint,
     icon: FileUp,
     ownerOnly: true,
     features: ["Purchases"],
@@ -89,8 +101,8 @@ const all: Rule[] = [
   {
     id: "sale",
     group: "Office",
-    label: "Sale",
-    hint: "Write a trade invoice.",
+    getLabel: () => i18n.m.nav.newMenu.items.sale.label,
+    getHint: () => i18n.m.nav.newMenu.items.sale.hint,
     icon: FileText,
     ownerOnly: true,
     features: ["Invoices"],
@@ -98,45 +110,67 @@ const all: Rule[] = [
   {
     id: "consignment",
     group: "Office",
-    label: "Consignment",
-    hint: "Send plants with their plant passports.",
+    getLabel: () => i18n.m.nav.newMenu.items.consignment.label,
+    getHint: () => i18n.m.nav.newMenu.items.consignment.hint,
     icon: Package,
     ownerOnly: true,
     features: ["Passports"],
   },
   {
+    id: "takings",
+    group: "Office",
+    getLabel: () => i18n.m.nav.newMenu.items.takings.label,
+    getHint: () => i18n.m.nav.newMenu.items.takings.hint,
+    icon: Banknote,
+    ownerOnly: true,
+  },
+  {
     id: "plant",
     group: "Lists",
-    label: "Plant",
+    getLabel: () => i18n.m.nav.newMenu.items.plant,
     icon: Flower2,
     ownerOnly: true,
   },
   {
     id: "place",
     group: "Lists",
-    label: "Place",
+    getLabel: () => i18n.m.nav.newMenu.items.place,
     icon: MapPin,
     ownerOnly: true,
   },
   {
     id: "supplier",
     group: "Lists",
-    label: "Supplier",
+    getLabel: () => i18n.m.nav.newMenu.items.supplier,
     icon: Truck,
     ownerOnly: true,
   },
   {
     id: "customer",
     group: "Lists",
-    label: "Customer",
+    getLabel: () => i18n.m.nav.newMenu.items.customer,
     icon: Contact,
     ownerOnly: true,
     features: ["Invoices", "Passports"],
   },
   {
+    id: "seed-packet",
+    group: "Lists",
+    getLabel: () => i18n.m.nav.newMenu.items.seedPacket,
+    icon: PackagePlus,
+    ownerOnly: true,
+  },
+  {
+    id: "pot-size",
+    group: "Lists",
+    getLabel: () => i18n.m.nav.newMenu.items.potSize,
+    icon: CircleDot,
+    ownerOnly: true,
+  },
+  {
     id: "job",
     group: "Lists",
-    label: "Job",
+    getLabel: () => i18n.m.nav.newMenu.items.job,
     icon: ClipboardList,
     ownerOnly: true,
     features: ["Jobs"],
@@ -155,11 +189,11 @@ export function newItems(
         (who.isOwner || !rule.ownerOnly) &&
         (!rule.features || rule.features.some(on)),
     )
-    .map(({ id, group, label, hint, icon }) => ({
+    .map(({ id, group, getLabel, getHint, icon }) => ({
       id,
       group,
-      label,
-      hint,
+      label: getLabel(),
+      hint: getHint?.(),
       icon,
     }));
 }
@@ -169,10 +203,11 @@ const groups: NewGroup[] = ["Growing", "Office", "Lists"];
 /** The items under their headings, leaving out a heading with nothing under it. */
 export function groupNewItems(
   items: NewItem[],
-): { group: NewGroup; items: NewItem[] }[] {
+): { group: NewGroup; label: string; items: NewItem[] }[] {
   return groups
     .map((group) => ({
       group,
+      label: i18n.m.nav.newMenu.groups[group],
       items: items.filter((item) => item.group === group),
     }))
     .filter((group) => group.items.length > 0);

@@ -1,10 +1,11 @@
 <script lang="ts">
+  import { onMount } from "svelte";
   import { describePage } from "../../lib/pageContext.svelte";
   import Archive from "@lucide/svelte/icons/archive";
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
   import Pencil from "@lucide/svelte/icons/pencil";
-  import { onMount } from "svelte";
   import { api } from "../../api/client";
+  import LoadError from "../LoadError.svelte";
   import { dayLabel } from "../../lib/dates";
   import { isOn } from "../../lib/features.svelte";
   import {
@@ -19,6 +20,7 @@
   import AskAboutButton from "../AskAboutButton.svelte";
   import HelpTip from "../HelpTip.svelte";
   import SupplierBadge from "./SupplierBadge.svelte";
+  import { i18n } from "../../lib/i18n";
 
   type Supplier = Schemas["SupplierResponse"];
 
@@ -43,6 +45,11 @@
   let purchases = $state<Purchase[]>([]);
   let loadingPurchases = $state(false);
   let loadProblem = $state("");
+  let headingEl = $state<HTMLHeadingElement>();
+
+  onMount(() => {
+    headingEl?.focus({ preventScroll: true });
+  });
 
   async function loadPurchases(supplierId: string) {
     if (!isOn("Purchases")) {
@@ -52,21 +59,20 @@
     loadingPurchases = true;
     loadProblem = "";
     try {
-      const { data } = await api.GET("/api/purchases", {
+      const { data, response } = await api.GET("/api/purchases", {
         params: { query: { supplierId } },
       });
-      purchases = data ?? [];
+      if (!response.ok || !data) {
+        purchases = [];
+        loadProblem =
+          i18n.m.buying.supplierDetail.supplierInvoicesForThisSupplierCouldnt;
+        return;
+      }
+      purchases = data;
     } finally {
       loadingPurchases = false;
     }
   }
-
-  onMount(() => {
-    void attempt(
-      () => loadPurchases(supplier.id),
-      (message) => (loadProblem = message),
-    );
-  });
 
   $effect(() => {
     const id = supplier.id;
@@ -81,9 +87,9 @@
 
 <div class="stack">
   <div class="detail-top">
-    <button type="button" class="secondary" onclick={onBack}>
+    <button type="button" class="secondary detail-back" onclick={onBack}>
       <ArrowLeft size={16} aria-hidden="true" />
-      Back to suppliers
+      {i18n.m.buying.supplierDetail.backToSuppliers}
     </button>
   </div>
 
@@ -98,7 +104,7 @@
           size="lg"
         />
         <div class="supplier-title-copy">
-          <h1>{supplier.name}</h1>
+          <h1 tabindex="-1" bind:this={headingEl}>{supplier.name}</h1>
           {#if supplier.supplies}
             <p class="muted">{supplier.supplies}</p>
           {/if}
@@ -112,15 +118,7 @@
           onclick={() => onEdit(supplier)}
         >
           <Pencil size={16} aria-hidden="true" />
-          Change
-        </button>
-        <button
-          type="button"
-          class="link-button"
-          onclick={() => onArchive(supplier)}
-        >
-          <Archive size={16} aria-hidden="true" />
-          Stop using
+          {i18n.m.common.change}
         </button>
       </div>
     </div>
@@ -128,29 +126,34 @@
     <div class="supplier-facts">
       {#if supplier.totalSpend !== null && supplier.totalSpend !== undefined}
         <div>
-          <span class="muted">Total spend</span>
+          <span class="muted">{i18n.m.buying.supplierDetail.totalSpend}</span>
           <strong>{money(Number(supplier.totalSpend))}</strong>
         </div>
         <div>
-          <span class="muted">Purchases</span>
+          <span class="muted">
+            {i18n.m.buying.purchases.supplierInvoices}
+          </span>
           <strong>{supplier.purchaseCount ?? 0}</strong>
         </div>
         <div>
-          <span class="muted">Last purchase</span>
+          <span class="muted">{i18n.m.buying.supplierDetail.lastInvoice}</span>
           <strong>
             {supplier.lastPurchaseOn
               ? dayLabel(supplier.lastPurchaseOn)
-              : "None yet"}
+              : i18n.m.buying.supplierDetail.noneYet}
           </strong>
         </div>
       {/if}
       {#if supplier.typicalLeadTimeDays !== null && supplier.typicalLeadTimeDays !== undefined}
         <div>
-          <span class="muted">Typical lead time</span>
+          <span class="muted">
+            {i18n.m.buying.supplierDetail.typicalLeadTime}
+          </span>
           <strong>
-            {supplier.typicalLeadTimeDays === 1
-              ? "1 day"
-              : `${supplier.typicalLeadTimeDays} days`}
+            {i18n.plural(
+              i18n.m.buying.supplierDetail.days,
+              supplier.typicalLeadTimeDays,
+            )}
           </strong>
         </div>
       {/if}
@@ -158,45 +161,49 @@
   </header>
 
   <div class="supplier-details-grid">
-    <section class="card stack" aria-label="Contact details and registrations">
-      <h2>Details</h2>
+    <section
+      class="card stack"
+      aria-label={i18n.m.buying.supplierDetail.contactDetailsAndRegistrations}
+    >
+      <h2>{i18n.m.buying.supplierDetail.details}</h2>
       <dl class="detail-dl">
         {#if supplier.contactName}
           <div>
-            <dt>Contact</dt>
+            <dt>{i18n.m.buying.supplierDetail.contact}</dt>
             <dd>{supplier.contactName}</dd>
           </div>
         {/if}
         {#if supplier.phone}
           <div>
-            <dt>Phone</dt>
+            <dt>{i18n.m.buying.supplierDetail.phone}</dt>
             <dd>{supplier.phone}</dd>
           </div>
         {/if}
         {#if supplier.email}
           <div>
-            <dt>Email</dt>
+            <dt>{i18n.m.buying.supplierDetail.email}</dt>
             <dd>{supplier.email}</dd>
           </div>
         {/if}
         {#if supplier.address}
           <div>
-            <dt>Address</dt>
+            <dt>{i18n.m.buying.supplierDetail.address}</dt>
             <dd class="preserve">{supplier.address}</dd>
           </div>
         {/if}
         {#if supplier.accountReference}
           <div>
-            <dt>Account reference</dt>
+            <dt>{i18n.m.buying.supplierDetail.accountReference}</dt>
             <dd>{supplier.accountReference}</dd>
           </div>
         {/if}
-        {#if supplier.passportRegistrationNumber}
+        {#if isOn("Passports") && supplier.passportRegistrationNumber}
           <div>
             <dt class="dt-with-help">
-              <span>Passport registration</span>
+              <span>{i18n.m.buying.supplierDetail.passportRegistration}</span>
               <HelpTip
-                topic="supplier passport registration"
+                topic={i18n.m.buying.supplierDetail
+                  .supplierPassportRegistration}
                 text={helpCopy.terms.passportRegistration}
               />
             </dt>
@@ -205,34 +212,58 @@
         {/if}
         {#if supplier.otherRegistrations}
           <div>
-            <dt>Other registrations</dt>
+            <dt class="dt-with-help">
+              <span>
+                {isOn("Passports")
+                  ? i18n.m.buying.supplierDetail.otherRegistrationNumbers
+                  : i18n.m.buying.supplierDetail.registrationNumbers}
+              </span>
+              <HelpTip
+                topic={i18n.m.buying.supplierDetail
+                  .supplierOtherRegistrationNumbers}
+                text={helpCopy.terms.otherRegistrations}
+              />
+            </dt>
             <dd class="preserve">{supplier.otherRegistrations}</dd>
           </div>
         {/if}
         {#if supplier.notes}
           <div>
-            <dt>Notes</dt>
+            <dt>{i18n.m.buying.supplierDetail.notes}</dt>
             <dd class="preserve">{supplier.notes}</dd>
           </div>
         {/if}
       </dl>
-      {#if !supplier.contactName && !supplier.phone && !supplier.email && !supplier.address && !supplier.accountReference && !supplier.passportRegistrationNumber && !supplier.otherRegistrations && !supplier.notes}
+      {#if !supplier.contactName && !supplier.phone && !supplier.email && !supplier.address && !supplier.accountReference && !(isOn("Passports") && supplier.passportRegistrationNumber) && !supplier.otherRegistrations && !supplier.notes}
         <p class="muted">
-          No contact details or registration numbers have been added yet.
+          {i18n.m.buying.supplierDetail.noContactDetailsOrRegistrationNumbers}
         </p>
       {/if}
     </section>
 
     {#if isOn("Purchases")}
-      <section class="card stack" aria-label="Purchases from this supplier">
-        <h2>Purchases</h2>
+      <section
+        class="card stack"
+        aria-label={i18n.m.buying.supplierDetail
+          .supplierInvoicesFromThisSupplier}
+      >
+        <h2>{i18n.m.buying.purchases.supplierInvoices}</h2>
         {#if loadProblem}
-          <p class="problem" role="alert">{loadProblem}</p>
+          <LoadError
+            message={loadProblem}
+            onRetry={() =>
+              void attempt(
+                () => loadPurchases(supplier.id),
+                (message) => (loadProblem = message),
+              )}
+          />
         {:else if loadingPurchases}
-          <p class="muted">Loading purchases…</p>
+          <p class="muted">
+            {i18n.m.buying.purchases.loadingSupplierInvoices}
+          </p>
         {:else if purchases.length === 0}
           <p class="muted">
-            No purchases have been recorded from this supplier yet.
+            {i18n.m.buying.supplierDetail.noSupplierInvoicesHaveBeenRecorded}
           </p>
         {:else}
           <ul class="supplier-purchases">
@@ -248,9 +279,9 @@
                     {#if purchase.reference}
                       <span class="muted">· {purchase.reference}</span>
                     {/if}
-                    <span class="muted sp-items"
-                      >{purchaseItemSummary(purchase.lines)}</span
-                    >
+                    <span class="muted sp-items">
+                      {purchaseItemSummary(purchase.lines)}
+                    </span>
                   </div>
                   <div class="sp-right">
                     <strong>{money(purchaseTotal(purchase))}</strong>
@@ -260,8 +291,10 @@
                       class:unpaid={!purchase.paidOn}
                     >
                       {purchase.paidOn
-                        ? `Paid ${dayLabel(purchase.paidOn)}`
-                        : "Not paid"}
+                        ? i18n.t(i18n.m.buying.supplierDetail.paid, {
+                            paidOn: dayLabel(purchase.paidOn),
+                          })
+                        : i18n.m.buying.supplierDetail.notPaid}
                     </span>
                   </div>
                 </button>
@@ -272,6 +305,33 @@
       </section>
     {/if}
   </div>
+
+  <section
+    class="card stack tight"
+    aria-label={i18n.m.buying.supplierDetail.archiveSupplier}
+  >
+    <h2>
+      {i18n.t(i18n.m.buying.supplierDetail.noLongerBuyingFrom, {
+        name: supplier.name,
+      })}
+    </h2>
+    <p class="muted">
+      {i18n.m.buying.supplierDetail.stoppingUseHidesThemFromNew}
+    </p>
+    <div>
+      <button
+        type="button"
+        class="secondary destructive"
+        aria-label={i18n.t(i18n.m.buying.supplierDetail.stopUsing, {
+          name: supplier.name,
+        })}
+        onclick={() => onArchive(supplier)}
+      >
+        <Archive size={16} aria-hidden="true" />
+        {i18n.m.buying.supplierDetail.stopUsing2}
+      </button>
+    </div>
+  </section>
 </div>
 
 <style>
@@ -303,7 +363,7 @@
 
   .supplier-title-copy h1 {
     margin: 0;
-    font-size: 1.5rem;
+    font-size: min(1.5rem, 10.5vw);
     line-height: 1.2;
     overflow-wrap: anywhere;
   }

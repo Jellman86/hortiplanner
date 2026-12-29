@@ -1,24 +1,32 @@
 using System.Security.Claims;
+using System.Text.Json.Serialization;
+using Hortiplanner.Api.Accounts;
 using Hortiplanner.Api.Data;
+using Hortiplanner.Api.Localization;
 using Hortiplanner.Api.Settings;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using Npgsql;
 
 namespace Hortiplanner.Api.Passports;
 
 internal static class ReceivedPassportEndpoints
 {
-    private static readonly EventType[] ChangesThePlants = [EventType.PottedOn, EventType.PrickedOut, EventType.Split];
+    private static readonly EventType[] ChangesThePlants = [EventType.PottedOn, EventType.PrickedOut];
 
     public static void MapReceivedPassportEndpoints(this IEndpointRouteBuilder app)
     {
         app.MapGet("/api/batches/{id:guid}/received-passport-draft", GetDraftAsync).Produces<PassportDraft>().RequireFeature(NurseryFeature.Passports);
         app.MapGet("/api/seed-stock/{id:guid}/received-passport-draft", GetSeedStockDraftAsync).Produces<PassportDraft>().RequireFeature(NurseryFeature.Passports);
+        app.MapPost("/api/batches/{id:guid}/missing-passport", RecordBatchMissingPassportAsync).RequireAuthorization(AccountServices.OwnerPolicy).RequireFeature(NurseryFeature.Passports).Produces(StatusCodes.Status204NoContent).Produces<ConsignmentEndpoints.PassportRefused>(StatusCodes.Status409Conflict);
+        app.MapPost("/api/seed-stock/{id:guid}/missing-passport", RecordSeedMissingPassportAsync).RequireAuthorization(AccountServices.OwnerPolicy).RequireFeature(NurseryFeature.Passports).Produces(StatusCodes.Status204NoContent).Produces<ConsignmentEndpoints.PassportRefused>(StatusCodes.Status409Conflict);
 
         var passports = app.MapGroup("/api/received-passports").RequireFeature(NurseryFeature.Passports);
         passports.MapGet("/", ListAsync).Produces<List<PassportResponse>>();
-        passports.MapPost("/", AddAsync).Produces<PassportCreated>(StatusCodes.Status201Created);
+        passports.MapPost("/", AddAsync)
+            .Produces<PassportCreated>(StatusCodes.Status201Created)
+            .Produces<ReceivedPassportRefused>(StatusCodes.Status400BadRequest);
         passports.MapPost("/{id:guid}/status", SetStatusAsync);
     }
 
@@ -120,8 +128,15 @@ internal static class ReceivedPassportEndpoints
         return TypedResults.Ok(rows);
     }
 
-    private static async Task<IResult> AddAsync(PassportRequest request, ClaimsPrincipal user, HortiplannerDbContext db, CancellationToken cancellationToken)
+    private static async Task<IResult> AddAsync(PassportRequest request, ClaimsPrincipal user, HortiplannerDbContext db, TimeProvider clock, CancellationToken cancellationToken)
     {
+        if (!request.CopiedFromLabelConfirmed)
+        {
+            return TypedResults.BadRequest(new ReceivedPassportRefused(
+                "CopiedFromLabelRequired",
+                ServerText.Say("receivedPassports.confirmCopied")));
+        }
+
         var hasBatch = request.BatchId is { } batchId && batchId != Guid.Empty;
         var hasStock = request.SeedStockId is { } stockId && stockId != Guid.Empty;
         if (hasBatch == hasStock
@@ -130,7 +145,7 @@ internal static class ReceivedPassportEndpoints
             || Clean(request.PartD)?.ToUpperInvariant() is not { } partD
             || !PassportParts.Botanical(partA)
             || !PassportParts.Country(partD)
-            || request.ReceivedOn > DateOnly.FromDateTime(DateTime.UtcNow.AddDays(1)))
+            || request.ReceivedOn > DateOnly.FromDateTime(clock.GetLocalNow().DateTime).AddDays(1))
         {
             return TypedResults.BadRequest();
         }
@@ -146,6 +161,7 @@ internal static class ReceivedPassportEndpoints
             PartC = Clean(request.PartC),
             PartD = partD,
             PartE = Clean(request.PartE),
+            CopiedFromLabelConfirmed = request.CopiedFromLabelConfirmed,
             RecordedBy = Guid.Parse(user.FindFirstValue(ClaimTypes.NameIdentifier)!),
         };
 
@@ -177,6 +193,137 @@ internal static class ReceivedPassportEndpoints
         return TypedResults.NoContent();
     }
 
+    private static async Task<IResult> RecordBatchMissingPassportAsync(
+        Guid id, MissingPassportRequest request, ClaimsPrincipal user, HortiplannerDbContext db, TimeProvider clock, CancellationToken cancellationToken)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        await db.Database.ExecuteSqlAsync($"SELECT 1 FROM batches WHERE id = {id} FOR UPDATE", cancellationToken);
+        if (await db.Batches.FirstOrDefaultAsync(item => item.Id == id, cancellationToken) is not { } batch)
+        {
+            return TypedResults.NotFound();
+        }
+
+        var saving = MissingPassport(
+            request, clock, UserId(user),
+            new Certificate(batch.PhytosanitaryCertificateNumber, batch.PhytosanitaryCertificateDate, batchId: id),
+            (on, note) => (batch.SupplierPassportAskedOn, batch.SupplierPassportAskedNote) = (on, note),
+            (number, date, by, at) => (batch.PhytosanitaryCertificateNumber, batch.PhytosanitaryCertificateDate, batch.PhytosanitaryCertificateRecordedBy, batch.PhytosanitaryCertificateRecordedAt) = (number, date, by, at));
+        return await SaveMissingPassportAsync(saving, db, transaction, cancellationToken);
+    }
+
+    private static async Task<IResult> RecordSeedMissingPassportAsync(
+        Guid id, MissingPassportRequest request, ClaimsPrincipal user, HortiplannerDbContext db, TimeProvider clock, CancellationToken cancellationToken)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        await db.Database.ExecuteSqlAsync($"SELECT 1 FROM seed_stock WHERE id = {id} FOR UPDATE", cancellationToken);
+        if (await db.SeedStock.FirstOrDefaultAsync(item => item.Id == id, cancellationToken) is not { } stock)
+        {
+            return TypedResults.NotFound();
+        }
+
+        var saving = MissingPassport(
+            request, clock, UserId(user),
+            new Certificate(stock.PhytosanitaryCertificateNumber, stock.PhytosanitaryCertificateDate, seedStockId: id),
+            (on, note) => (stock.SupplierPassportAskedOn, stock.SupplierPassportAskedNote) = (on, note),
+            (number, date, by, at) => (stock.PhytosanitaryCertificateNumber, stock.PhytosanitaryCertificateDate, stock.PhytosanitaryCertificateRecordedBy, stock.PhytosanitaryCertificateRecordedAt) = (number, date, by, at));
+        return await SaveMissingPassportAsync(saving, db, transaction, cancellationToken);
+    }
+
+    private static Guid UserId(ClaimsPrincipal user) => Guid.Parse(user.FindFirstValue(ClaimTypes.NameIdentifier)!);
+
+    private static async Task<IResult> SaveMissingPassportAsync(
+        (IResult? Refused, RecordCorrection? Correction) saving, HortiplannerDbContext db, IDbContextTransaction transaction, CancellationToken cancellationToken)
+    {
+        if (saving.Refused is { } refused)
+        {
+            return refused;
+        }
+
+        if (saving.Correction is { } correction)
+        {
+            db.RecordCorrections.Add(correction);
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return TypedResults.NoContent();
+    }
+
+    private static (IResult? Refused, RecordCorrection? Correction) MissingPassport(
+        MissingPassportRequest request, TimeProvider clock, Guid userId, Certificate held,
+        Action<DateOnly, string?> setAsked, Action<string?, DateOnly?, Guid?, DateTimeOffset?> setCertificate)
+    {
+        var today = DateOnly.FromDateTime(clock.GetLocalNow().DateTime);
+        var note = Clean(request.Note);
+        if (note?.Length > RecordCorrections.LongestReason)
+        {
+            return (TypedResults.BadRequest(), null);
+        }
+
+        switch (request.Action)
+        {
+            case "AskedSupplier" when (request.AskedOn ?? today) <= today:
+                setAsked(request.AskedOn ?? today, note);
+                return (null, null);
+
+            case "PhytosanitaryCertificate" when Clean(request.CertificateNumber) is { Length: <= 100 } number && request.CertificateDate is { } date && date <= today:
+                if (held.Is(number, date))
+                {
+                    return (null, null);
+                }
+
+                if (held.Number is not null && note is null)
+                {
+                    return (TypedResults.Conflict(new ConsignmentEndpoints.PassportRefused("ReasonNeeded")), null);
+                }
+
+                setCertificate(number, date, userId, clock.GetUtcNow());
+                return (null, held.Number is null ? null : held.Corrected(number, date, note!, userId, clock));
+
+            case "RemovePhytosanitaryCertificate":
+                if (held.Number is null || note is null)
+                {
+                    return (TypedResults.Conflict(new ConsignmentEndpoints.PassportRefused(held.Number is null ? "NoCertificate" : "ReasonNeeded")), null);
+                }
+
+                setCertificate(null, null, null, null);
+                return (null, held.Corrected(null, null, note, userId, clock));
+
+            default:
+                return (TypedResults.BadRequest(), null);
+        }
+    }
+
+    /// <summary>The phytosanitary certificate a batch or seed packet has now.</summary>
+    private sealed class Certificate(string? number, DateOnly? date, Guid? batchId = null, Guid? seedStockId = null)
+    {
+        public string? Number => number;
+
+        public bool Is(string otherNumber, DateOnly otherDate) => string.Equals(number, otherNumber, StringComparison.Ordinal) && date == otherDate;
+
+        public RecordCorrection Corrected(string? newNumber, DateOnly? newDate, string reason, Guid userId, TimeProvider clock) => new()
+        {
+            BatchId = batchId,
+            SeedStockId = seedStockId,
+            PreviousNumber = number,
+            PreviousDate = date,
+            NewNumber = newNumber,
+            NewDate = newDate,
+            Reason = reason,
+            CorrectedBy = userId,
+            CorrectedAt = clock.GetUtcNow(),
+        };
+    }
+
+    /// <param name="Action">AskedSupplier, PhytosanitaryCertificate or RemovePhytosanitaryCertificate.</param>
+    /// <param name="Note">What was said to the supplier, or why a certificate is being replaced or taken off.</param>
+    internal sealed record MissingPassportRequest(
+        string Action,
+        DateOnly? AskedOn = null,
+        string? Note = null,
+        string? CertificateNumber = null,
+        DateOnly? CertificateDate = null);
+
     internal sealed record PassportDraft(Guid? SupplierId, string? PartA, string? PartB, string PartD, string? PartC = null);
 
     internal sealed record PassportRequest(
@@ -188,9 +335,12 @@ internal static class ReceivedPassportEndpoints
         string? PartC,
         string PartD,
         string? PartE,
-        Guid? SeedStockId = null);
+        Guid? SeedStockId = null,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool CopiedFromLabelConfirmed = false);
 
     internal sealed record PassportCreated(Guid Id);
+
+    internal sealed record ReceivedPassportRefused(string Problem, string Message);
 
     internal sealed record StatusRequest(ReceivedPassportStatus Status);
 

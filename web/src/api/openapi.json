@@ -46,6 +46,47 @@
         }
       }
     },
+    "/api/account/confirm-password": {
+      "post": {
+        "tags": [
+          "SignInEndpoints"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmPasswordRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CredentialCheckRefused"
+                }
+              }
+            }
+          },
+          "423": {
+            "description": "Locked"
+          },
+          "429": {
+            "description": "Too Many Requests"
+          }
+        }
+      }
+    },
     "/api/people/{id}/picture": {
       "get": {
         "tags": [
@@ -195,6 +236,13 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/PictureSize"
+            }
           }
         ],
         "responses": {
@@ -277,6 +325,14 @@
             "schema": {
               "$ref": "#/components/schemas/PlantPhotoKind"
             }
+          },
+          {
+            "name": "makeMain",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
           }
         ],
         "responses": {
@@ -339,6 +395,13 @@
             "schema": {
               "type": "string",
               "format": "uuid"
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/PictureSize"
             }
           }
         ],
@@ -424,6 +487,39 @@
             }
           }
         ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/plants/{id}/species-photo": {
+      "put": {
+        "tags": [
+          "PlantPhotoEndpoints"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SpeciesPhotoVisibilityRequest"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
@@ -1154,6 +1250,153 @@
         }
       }
     },
+    "/api/production/bench-counts": {
+      "get": {
+        "tags": [
+          "ProductionEndpoints"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BenchCounts"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/consumables": {
+      "get": {
+        "tags": [
+          "InputEndpoints"
+        ],
+        "parameters": [
+          {
+            "name": "includeArchived",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SupplyResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "InputEndpoints"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SupplyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InputProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/batches/{batchId}/inputs": {
+      "post": {
+        "tags": [
+          "InputEndpoints"
+        ],
+        "parameters": [
+          {
+            "name": "batchId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InputProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/inputs/{id}/undo": {
+      "post": {
+        "tags": [
+          "InputEndpoints"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
     "/api/figures": {
       "get": {
         "tags": [
@@ -1226,6 +1469,92 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/PassportDraft"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/batches/{id}/missing-passport": {
+      "post": {
+        "tags": [
+          "ReceivedPassportEndpoints"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MissingPassportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportRefused"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/seed-stock/{id}/missing-passport": {
+      "post": {
+        "tags": [
+          "ReceivedPassportEndpoints"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MissingPassportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportRefused"
                 }
               }
             }
@@ -1352,6 +1681,79 @@
         }
       }
     },
+    "/api/where-we-stand": {
+      "get": {
+        "tags": [
+          "WhereWeStandEndpoints"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WhereWeStandReport"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/settings/compliance-declarations": {
+      "put": {
+        "tags": [
+          "WhereWeStandEndpoints"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateDeclarationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ComplianceDeclarationItem"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request"
+          }
+        }
+      }
+    },
+    "/api/staff-home-health": {
+      "get": {
+        "tags": [
+          "WhereWeStandEndpoints"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffHomeHealth"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/settings/email": {
       "get": {
         "tags": [
@@ -1394,6 +1796,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/EmailActionProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CredentialCheckRefused"
                 }
               }
             }
@@ -1797,8 +2209,15 @@
           "required": true
         },
         "responses": {
-          "200": {
-            "description": "OK"
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetupRefused"
+                }
+              }
+            }
           }
         }
       }
@@ -1819,8 +2238,15 @@
           "required": true
         },
         "responses": {
-          "200": {
-            "description": "OK"
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetupRefused"
+                }
+              }
+            }
           }
         }
       }
@@ -1841,8 +2267,28 @@
           "required": true
         },
         "responses": {
-          "200": {
-            "description": "OK"
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PasswordRefused"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetupRefused"
+                }
+              }
+            }
           }
         }
       }
@@ -1889,6 +2335,21 @@
         "responses": {
           "200": {
             "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/account/sign-out-everywhere": {
+      "post": {
+        "tags": [
+          "AccountEndpoints"
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "403": {
+            "description": "Forbidden"
           }
         }
       }
@@ -1960,6 +2421,16 @@
           },
           "400": {
             "description": "Bad Request"
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CredentialCheckRefused"
+                }
+              }
+            }
           }
         }
       }
@@ -2050,8 +2521,17 @@
           "required": true
         },
         "responses": {
-          "200": {
-            "description": "OK"
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "423": {
+            "description": "Locked"
+          },
+          "429": {
+            "description": "Too Many Requests"
           }
         }
       }
@@ -2122,8 +2602,34 @@
           "required": true
         },
         "responses": {
-          "200": {
-            "description": "OK"
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PasswordRefused"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CredentialCheckRefused"
+                }
+              }
+            }
+          },
+          "423": {
+            "description": "Locked"
+          },
+          "429": {
+            "description": "Too Many Requests"
           }
         }
       }
@@ -2284,6 +2790,16 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CredentialCheckRefused"
+                }
+              }
+            }
           }
         }
       }
@@ -2330,6 +2846,26 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/StaffCreated"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PasswordRefused"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CredentialCheckRefused"
                 }
               }
             }
@@ -2397,8 +2933,28 @@
           "required": true
         },
         "responses": {
-          "200": {
-            "description": "OK"
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PasswordRefused"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CredentialCheckRefused"
+                }
+              }
+            }
           }
         }
       }
@@ -2420,8 +2976,15 @@
           }
         ],
         "responses": {
-          "200": {
-            "description": "OK"
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CredentialCheckRefused"
+                }
+              }
+            }
           }
         }
       }
@@ -2456,6 +3019,65 @@
         }
       }
     },
+    "/api/staff/{id}/owner": {
+      "put": {
+        "tags": [
+          "StaffEndpoints"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetOwnerRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CredentialCheckRefused"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnerChangeRefused"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/staff/{id}/archive": {
       "post": {
         "tags": [
@@ -2473,8 +3095,24 @@
           }
         ],
         "responses": {
-          "200": {
-            "description": "OK"
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnerChangeRefused"
+                }
+              }
+            }
           }
         }
       }
@@ -2498,6 +3136,59 @@
         "responses": {
           "200": {
             "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/staff/{id}/erase": {
+      "post": {
+        "tags": [
+          "StaffEndpoints"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EraseStaffResult"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CredentialCheckRefused"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnerChangeRefused"
+                }
+              }
+            }
           }
         }
       }
@@ -2535,8 +3226,18 @@
           "required": true
         },
         "responses": {
-          "200": {
-            "description": "OK"
+          "204": {
+            "description": "No Content"
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CredentialCheckRefused"
+                }
+              }
+            }
           }
         }
       }
@@ -2566,6 +3267,38 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/api/invites/details": {
+      "post": {
+        "tags": [
+          "StaffEndpoints"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InviteRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InviteDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden"
           }
         }
       }
@@ -2630,8 +3363,21 @@
           "required": true
         },
         "responses": {
-          "200": {
-            "description": "OK"
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PasswordRefused"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden"
           }
         }
       }
@@ -2904,8 +3650,14 @@
           "required": true
         },
         "responses": {
-          "200": {
-            "description": "OK"
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "423": {
+            "description": "Locked"
           }
         }
       }
@@ -4656,6 +5408,66 @@
         }
       }
     },
+    "/api/containers/{id}/plant-health/apha-report": {
+      "post": {
+        "tags": [
+          "WorkEndpoints"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AphaReportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkRecorded"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkRecorded"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkRefused"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/containers/{id}/sold": {
       "post": {
         "tags": [
@@ -4742,6 +5554,19 @@
               "type": "boolean",
               "default": false
             }
+          },
+          {
+            "name": "skip",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32",
+              "default": 0
+            }
           }
         ],
         "responses": {
@@ -4817,6 +5642,76 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/api/treatments": {
+      "get": {
+        "tags": [
+          "TreatmentEndpoints"
+        ],
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TreatmentRecord"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/treatments/export.csv": {
+      "get": {
+        "tags": [
+          "TreatmentEndpoints"
+        ],
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
           }
         }
       }
@@ -5441,6 +6336,343 @@
         }
       }
     },
+    "/api/printers/{id}/loaded-stock": {
+      "patch": {
+        "tags": [
+          "PrinterEndpoints"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoadedStockRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/printers/{id}/darkness": {
+      "patch": {
+        "tags": [
+          "PrinterEndpoints"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PrinterDarknessRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/printers/{id}/labels": {
+      "patch": {
+        "tags": [
+          "PrinterEndpoints"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PrinterLabelsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/printers/ping": {
+      "post": {
+        "tags": [
+          "PrinterEndpoints"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PingAddressRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrinterPingResponse"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Bad Gateway",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrintProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/printers/identify": {
+      "post": {
+        "tags": [
+          "PrinterEndpoints"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IdentifyAddressRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrinterStatusResponse"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Bad Gateway",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrintProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/printers/{id}/ping": {
+      "post": {
+        "tags": [
+          "PrinterEndpoints"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrinterPingResponse"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Bad Gateway",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrintProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/printers/{id}/status": {
+      "get": {
+        "tags": [
+          "PrinterEndpoints"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrinterStatusResponse"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Bad Gateway",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrintProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/printers/{id}/calibrate": {
+      "post": {
+        "tags": [
+          "PrinterEndpoints"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "502": {
+            "description": "Bad Gateway",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrintProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/printers/{id}/action": {
+      "post": {
+        "tags": [
+          "PrinterEndpoints"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PrinterActionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrinterActionResponse"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Bad Gateway",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrintProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/printers/{id}/test": {
       "post": {
         "tags": [
@@ -5457,6 +6689,22 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/TestPrintRequest"
+                  }
+                ]
+              }
+            }
+          }
+        },
         "responses": {
           "502": {
             "description": "Bad Gateway",
@@ -5507,6 +6755,119 @@
                 }
               }
             }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrintProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/label-stocks": {
+      "get": {
+        "tags": [
+          "LabelStockEndpoints"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/LabelStockDetails"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "LabelStockEndpoints"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LabelStockRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LabelStockAdded"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/label-stocks/{id}": {
+      "put": {
+        "tags": [
+          "LabelStockEndpoints"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LabelStockRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "LabelStockEndpoints"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
           }
         }
       }
@@ -5894,8 +7255,49 @@
           "required": true
         },
         "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeatureRefused"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/getting-started": {
+      "get": {
+        "tags": [
+          "GettingStartedEndpoints"
+        ],
+        "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GettingStartedStatus"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/getting-started/dismiss": {
+      "post": {
+        "tags": [
+          "GettingStartedEndpoints"
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
           }
         }
       }
@@ -5988,6 +7390,156 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/api/consumables/{id}": {
+      "put": {
+        "tags": [
+          "InputEndpoints"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SupplyCount"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InputProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/consumables/from-purchase/{lineId}": {
+      "post": {
+        "tags": [
+          "InputEndpoints"
+        ],
+        "parameters": [
+          {
+            "name": "lineId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SupplyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InputProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/pot-sizes/from-purchase/{lineId}": {
+      "post": {
+        "tags": [
+          "InputEndpoints"
+        ],
+        "parameters": [
+          {
+            "name": "lineId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PotDelivery"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InputProblem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "InputEndpoints"
+        ],
+        "parameters": [
+          {
+            "name": "lineId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
           }
         }
       }
@@ -6792,6 +8344,16 @@
         "responses": {
           "200": {
             "description": "OK"
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportPrintRefused"
+                }
+              }
+            }
           }
         }
       }
@@ -6943,6 +8505,16 @@
                 }
               }
             }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReceivedPassportRefused"
+                }
+              }
+            }
           }
         }
       }
@@ -7037,6 +8609,46 @@
               }
             }
           },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportRefused"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/passports/{id}/not-used": {
+      "post": {
+        "tags": [
+          "PassportEndpoints"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VoidPassportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
           "409": {
             "description": "Conflict",
             "content": {
@@ -7306,6 +8918,132 @@
         }
       }
     },
+    "/api/consignments/{id}/sent-on": {
+      "put": {
+        "tags": [
+          "ConsignmentEndpoints"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeSentOnRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportRefused"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/consignments/{id}/late-passport-action": {
+      "post": {
+        "tags": [
+          "ConsignmentEndpoints"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LatePassportActionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportRefused"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/consignments/{id}/not-sent": {
+      "post": {
+        "tags": [
+          "ConsignmentEndpoints"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/NotSentRequest"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportRefused"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/consignments/{id}/packages/{packageId}/passport-draft": {
       "get": {
         "tags": [
@@ -7382,6 +9120,55 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/PackagePassportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportRefused"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/consignments/{id}/packages/{packageId}/passport/not-used": {
+      "post": {
+        "tags": [
+          "ConsignmentEndpoints"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "packageId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VoidPassportRequest"
               }
             }
           },
@@ -8513,6 +10300,24 @@
         "tags": [
           "MoneyEndpoints"
         ],
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK"
@@ -8608,6 +10413,40 @@
         "responses": {
           "200": {
             "description": "OK"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "CustomerEndpoints"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerDeleteRefused"
+                }
+              }
+            }
           }
         }
       }
@@ -8950,6 +10789,58 @@
           }
         }
       },
+      "ActiveHoldSummary": {
+        "required": [
+          "containerId",
+          "labelCode",
+          "place",
+          "startedAt",
+          "findings",
+          "relatedTrayCount",
+          "aphaReportedOn"
+        ],
+        "type": "object",
+        "properties": {
+          "containerId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "labelCode": {
+            "type": "string"
+          },
+          "place": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "findings": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "relatedTrayCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "aphaReportedOn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          }
+        }
+      },
       "AddOwnPasskeyRequest": {
         "required": [
           "credential"
@@ -9260,6 +11151,79 @@
           },
           "reachesBack": {
             "type": "boolean"
+          }
+        }
+      },
+      "AphaReportRequest": {
+        "required": [
+          "eventId",
+          "holdId",
+          "reportedBy",
+          "reportedOn"
+        ],
+        "type": "object",
+        "properties": {
+          "eventId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "holdId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "reportedBy": {
+            "type": "string"
+          },
+          "reportedOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "reference": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "notes": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "AphaReportSummary": {
+        "required": [
+          "reportedBy",
+          "reportedOn",
+          "reference",
+          "notes",
+          "recordedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "reportedBy": {
+            "type": "string"
+          },
+          "reportedOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "reference": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "notes": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "recordedAt": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       },
@@ -10133,6 +12097,10 @@
           },
           "purpose": {
             "$ref": "#/components/schemas/BatchPurpose"
+          },
+          "startDateUnknown": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -10388,7 +12356,10 @@
             ]
           },
           "startedAt": {
-            "type": "string",
+            "type": [
+              "null",
+              "string"
+            ],
             "format": "date-time"
           },
           "supplier": {
@@ -10468,6 +12439,124 @@
           },
           "purpose": {
             "$ref": "#/components/schemas/BatchPurpose"
+          },
+          "descendants": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/TraceDescendant"
+            }
+          },
+          "phytosanitaryCertificateNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "phytosanitaryCertificateDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "supplierPassportAskedOn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "supplierPassportAskedNote": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "startDateUnknown": {
+            "type": "boolean",
+            "default": false
+          },
+          "deliveries": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/OnwardRecipient"
+            }
+          },
+          "certificateChanges": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/CertificateChange"
+            }
+          }
+        }
+      },
+      "BenchCounts": {
+        "required": [
+          "buyingWaitingCount",
+          "loggedInvoiceCount",
+          "seedStoreCount",
+          "uncertainSeedCount",
+          "growingTrayCount",
+          "readyTrayCount"
+        ],
+        "type": "object",
+        "properties": {
+          "buyingWaitingCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "loggedInvoiceCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "seedStoreCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "uncertainSeedCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "growingTrayCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "readyTrayCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
           }
         }
       },
@@ -10483,7 +12572,10 @@
             "format": "uuid"
           },
           "pin": {
-            "type": "string"
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -10492,6 +12584,62 @@
           "PotSize",
           "Location"
         ]
+      },
+      "CertificateChange": {
+        "required": [
+          "previousNumber",
+          "previousDate",
+          "newNumber",
+          "newDate",
+          "reason",
+          "changedAt",
+          "changedBy"
+        ],
+        "type": "object",
+        "properties": {
+          "previousNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "previousDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "newNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "newDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "changedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "changedBy": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
       },
       "ChangePlaceKindRequest": {
         "required": [
@@ -10509,6 +12657,24 @@
               "string"
             ],
             "format": "uuid"
+          }
+        }
+      },
+      "ChangeSentOnRequest": {
+        "required": [
+          "sentOn"
+        ],
+        "type": "object",
+        "properties": {
+          "sentOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -10657,6 +12823,34 @@
           }
         }
       },
+      "ComingUpItem": {
+        "required": [
+          "date",
+          "title",
+          "basis",
+          "detail",
+          "target"
+        ],
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "title": {
+            "type": "string"
+          },
+          "basis": {
+            "type": "string"
+          },
+          "detail": {
+            "type": "string"
+          },
+          "target": {
+            "type": "string"
+          }
+        }
+      },
       "CompleteInviteRequest": {
         "required": [
           "userId",
@@ -10694,6 +12888,65 @@
           },
           "password": {
             "type": "string"
+          }
+        }
+      },
+      "ComplianceDeclarationItem": {
+        "required": [
+          "key",
+          "title",
+          "description",
+          "confirmedOn",
+          "confirmedBy",
+          "note",
+          "confirmedThisYear"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "confirmedOn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "confirmedBy": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "confirmedThisYear": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ConfirmPasswordRequest": {
+        "required": [
+          "password"
+        ],
+        "type": "object",
+        "properties": {
+          "password": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -10842,6 +13095,70 @@
             "items": {
               "$ref": "#/components/schemas/PackageDetails"
             }
+          },
+          "overTenMiles": {
+            "type": "boolean",
+            "default": false
+          },
+          "recipientWarning": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "latePassportActionDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "latePassportActionNote": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "latePassportRecordedBy": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "latePassportRecordedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "notSentAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "notSentBy": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "notSentReason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "sentOnChanges": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/DateChange"
+            }
           }
         }
       },
@@ -10938,6 +13255,10 @@
               "string"
             ],
             "format": "uuid"
+          },
+          "overTenMiles": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -10994,6 +13315,24 @@
               "string"
             ],
             "format": "int32"
+          },
+          "overTenMiles": {
+            "type": "boolean",
+            "default": false
+          },
+          "latePassportActionDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "notSentAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
           }
         }
       },
@@ -11116,6 +13455,16 @@
           },
           "purpose": {
             "$ref": "#/components/schemas/BatchPurpose"
+          },
+          "botanicalName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "missingReceivedPassport": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -11731,6 +14080,21 @@
           }
         }
       },
+      "CredentialCheckRefused": {
+        "required": [
+          "problem",
+          "hasPassword"
+        ],
+        "type": "object",
+        "properties": {
+          "problem": {
+            "type": "string"
+          },
+          "hasPassword": {
+            "type": "boolean"
+          }
+        }
+      },
       "Credited": {
         "required": [
           "text",
@@ -11801,6 +14165,17 @@
           "id": {
             "type": "string",
             "format": "uuid"
+          }
+        }
+      },
+      "CustomerDeleteRefused": {
+        "required": [
+          "problem"
+        ],
+        "type": "object",
+        "properties": {
+          "problem": {
+            "type": "string"
           }
         }
       },
@@ -11888,6 +14263,46 @@
           },
           "archived": {
             "type": "boolean"
+          },
+          "canDelete": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      },
+      "DateChange": {
+        "required": [
+          "before",
+          "after",
+          "changedAt",
+          "changedBy",
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "before": {
+            "type": "string",
+            "format": "date"
+          },
+          "after": {
+            "type": "string",
+            "format": "date"
+          },
+          "changedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "changedBy": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -12551,6 +14966,26 @@
           }
         }
       },
+      "EraseStaffResult": {
+        "required": [
+          "nameKeptForPassports",
+          "conversationsRemoved"
+        ],
+        "type": "object",
+        "properties": {
+          "nameKeptForPassports": {
+            "type": "boolean"
+          },
+          "conversationsRemoved": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
       "EventType": {
         "enum": [
           "Sown",
@@ -12671,6 +15106,17 @@
         "properties": {
           "on": {
             "type": "boolean"
+          }
+        }
+      },
+      "FeatureRefused": {
+        "required": [
+          "problem"
+        ],
+        "type": "object",
+        "properties": {
+          "problem": {
+            "type": "string"
           }
         }
       },
@@ -12801,6 +15247,91 @@
           }
         }
       },
+      "GettingStartedStatus": {
+        "required": [
+          "dismissed",
+          "steps"
+        ],
+        "type": "object",
+        "properties": {
+          "dismissed": {
+            "type": "boolean"
+          },
+          "steps": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/GettingStartedSteps"
+              }
+            ]
+          }
+        }
+      },
+      "GettingStartedSteps": {
+        "required": [
+          "nurseryDetailsDone",
+          "passportsDecided",
+          "placesDone",
+          "potSizesDone",
+          "stockStarted",
+          "firstBatchDone",
+          "nurseryName",
+          "address",
+          "registrationNumber",
+          "passportsOn",
+          "sellsTradeOrDistance"
+        ],
+        "type": "object",
+        "properties": {
+          "nurseryDetailsDone": {
+            "type": "boolean"
+          },
+          "passportsDecided": {
+            "type": "boolean"
+          },
+          "placesDone": {
+            "type": "boolean"
+          },
+          "potSizesDone": {
+            "type": "boolean"
+          },
+          "stockStarted": {
+            "type": "boolean"
+          },
+          "firstBatchDone": {
+            "type": "boolean"
+          },
+          "nurseryName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "address": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "registrationNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "passportsOn": {
+            "type": "boolean"
+          },
+          "sellsTradeOrDistance": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          }
+        }
+      },
       "GroupFigures": {
         "required": [
           "name",
@@ -12851,6 +15382,15 @@
           "germinationApproximate": {
             "type": "boolean",
             "default": false
+          },
+          "adjusted": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32",
+            "default": 0
           }
         }
       },
@@ -12903,6 +15443,33 @@
         "properties": {
           "status": {
             "type": "string"
+          }
+        }
+      },
+      "HeldTraySummary": {
+        "required": [
+          "containerId",
+          "labelCode",
+          "place",
+          "isOrigin"
+        ],
+        "type": "object",
+        "properties": {
+          "containerId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "labelCode": {
+            "type": "string"
+          },
+          "place": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "isOrigin": {
+            "type": "boolean"
           }
         }
       },
@@ -12973,6 +15540,29 @@
                 "$ref": "#/components/schemas/SeedSown"
               }
             ]
+          }
+        }
+      },
+      "IdentifyAddressRequest": {
+        "required": [
+          "address",
+          "port"
+        ],
+        "type": "object",
+        "properties": {
+          "address": {
+            "type": "string"
+          },
+          "port": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "language": {
+            "$ref": "#/components/schemas/PrinterLanguage"
           }
         }
       },
@@ -13179,6 +15769,17 @@
           }
         }
       },
+      "InputProblem": {
+        "required": [
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string"
+          }
+        }
+      },
       "InspectionCheck": {
         "required": [
           "key",
@@ -13223,6 +15824,22 @@
             "items": {
               "$ref": "#/components/schemas/InspectionCheckItem"
             }
+          },
+          "basis": {
+            "type": "string",
+            "default": "GoodPractice"
+          },
+          "why": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "sourceUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -13258,7 +15875,8 @@
           "nurseryName",
           "registrationNumber",
           "authorisationRenewsOn",
-          "checks"
+          "checks",
+          "passportsOn"
         ],
         "type": "object",
         "properties": {
@@ -13317,6 +15935,29 @@
             "items": {
               "$ref": "#/components/schemas/InspectionCheck"
             }
+          },
+          "passportsOn": {
+            "type": "boolean"
+          }
+        }
+      },
+      "InspectorInstruction": {
+        "required": [
+          "who",
+          "instructedOn",
+          "note"
+        ],
+        "type": "object",
+        "properties": {
+          "who": {
+            "type": "string"
+          },
+          "instructedOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "note": {
+            "type": "string"
           }
         }
       },
@@ -13328,6 +15969,31 @@
         "properties": {
           "token": {
             "type": "string"
+          }
+        }
+      },
+      "InviteDetails": {
+        "required": [
+          "inviteeName",
+          "nurseryName",
+          "inviterName"
+        ],
+        "type": "object",
+        "properties": {
+          "inviteeName": {
+            "type": "string"
+          },
+          "nurseryName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "inviterName": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -13616,6 +16282,13 @@
               "string"
             ],
             "format": "uuid"
+          },
+          "suppliedOn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
           }
         }
       },
@@ -13844,6 +16517,32 @@
           "propagatingMaterial": {
             "type": "boolean",
             "default": false
+          },
+          "authorisationNeedsConfirmation": {
+            "type": "boolean",
+            "default": false
+          },
+          "authorisationWarning": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "missingReceivedPassportNeedsConfirmation": {
+            "type": "boolean",
+            "default": false
+          },
+          "missingReceivedPassportWarning": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "pestFreeAreaWarning": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -13909,6 +16608,14 @@
             ]
           },
           "activeGrowthConfirmed": {
+            "type": "boolean",
+            "default": false
+          },
+          "authorisationConfirmed": {
+            "type": "boolean",
+            "default": false
+          },
+          "missingReceivedPassportConfirmed": {
             "type": "boolean",
             "default": false
           }
@@ -13995,6 +16702,28 @@
               "string"
             ],
             "format": "uuid"
+          },
+          "yearlyMonth": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "yearlyDay": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "ownerOnly": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -14075,6 +16804,28 @@
               "string"
             ],
             "format": "int32"
+          },
+          "yearlyMonth": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "yearlyDay": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "ownerOnly": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -14309,6 +17060,284 @@
           }
         }
       },
+      "LabelStockAdded": {
+        "required": [
+          "id"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "LabelStockDetails": {
+        "required": [
+          "id",
+          "name",
+          "form",
+          "widthMm",
+          "heightMm",
+          "mediaType",
+          "gapMm",
+          "printMethod",
+          "coreMm",
+          "ribbonNote",
+          "unprintableLeftMm",
+          "unprintableRightMm",
+          "unprintableTopMm",
+          "unprintableBottomMm",
+          "darkness",
+          "speedIps",
+          "notes"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "form": {
+            "$ref": "#/components/schemas/LabelStockForm"
+          },
+          "widthMm": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "heightMm": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "mediaType": {
+            "$ref": "#/components/schemas/PrinterMediaType"
+          },
+          "gapMm": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "printMethod": {
+            "$ref": "#/components/schemas/PrinterPrintMethod"
+          },
+          "coreMm": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "ribbonNote": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "unprintableLeftMm": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "unprintableRightMm": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "unprintableTopMm": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "unprintableBottomMm": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "darkness": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "speedIps": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "notes": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "LabelStockForm": {
+        "enum": [
+          "SelfAdhesive",
+          "StickIn",
+          "LoopLock",
+          "Card"
+        ]
+      },
+      "LabelStockRequest": {
+        "required": [
+          "name",
+          "form",
+          "widthMm",
+          "heightMm"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "form": {
+            "$ref": "#/components/schemas/LabelStockForm"
+          },
+          "widthMm": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "heightMm": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "mediaType": {
+            "$ref": "#/components/schemas/PrinterMediaType"
+          },
+          "gapMm": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double",
+            "default": 2
+          },
+          "printMethod": {
+            "$ref": "#/components/schemas/PrinterPrintMethod"
+          },
+          "coreMm": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "ribbonNote": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "unprintableLeftMm": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32",
+            "default": 0
+          },
+          "unprintableRightMm": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32",
+            "default": 0
+          },
+          "unprintableTopMm": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32",
+            "default": 0
+          },
+          "unprintableBottomMm": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32",
+            "default": 0
+          },
+          "darkness": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "speedIps": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "notes": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "LabelStyle": {
         "required": [
           "layout",
@@ -14356,8 +17385,76 @@
           "showCare": {
             "type": "boolean"
           },
+          "stockId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "unprintableLeftMm": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32",
+            "default": 0
+          },
+          "unprintableRightMm": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32",
+            "default": 0
+          },
+          "unprintableTopMm": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32",
+            "default": 0
+          },
+          "unprintableBottomMm": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32",
+            "default": 0
+          },
+          "fieldOrder": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
           "isSensible": {
             "type": "boolean"
+          }
+        }
+      },
+      "LatePassportActionRequest": {
+        "required": [
+          "actionDate",
+          "note"
+        ],
+        "type": "object",
+        "properties": {
+          "actionDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "note": {
+            "type": "string"
           }
         }
       },
@@ -14400,7 +17497,10 @@
             "$ref": "#/components/schemas/BatchSource"
           },
           "startedAt": {
-            "type": "string",
+            "type": [
+              "null",
+              "string"
+            ],
             "format": "date-time"
           },
           "seedStockUsed": {
@@ -14514,6 +17614,10 @@
           },
           "purpose": {
             "$ref": "#/components/schemas/BatchPurpose"
+          },
+          "startDateUnknown": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -15032,7 +18136,10 @@
             }
           },
           "startedAt": {
-            "type": "string",
+            "type": [
+              "null",
+              "string"
+            ],
             "format": "date-time"
           },
           "latestActivityAt": {
@@ -15090,6 +18197,10 @@
             }
           },
           "onPlantHealthHold": {
+            "type": "boolean",
+            "default": false
+          },
+          "startDateUnknown": {
             "type": "boolean",
             "default": false
           }
@@ -15303,6 +18414,13 @@
                 "$ref": "#/components/schemas/SeedStockAdjustmentKind"
               }
             ]
+          },
+          "inputUseId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
           }
         }
       },
@@ -15313,6 +18431,7 @@
           "SeedStock",
           "SeedAdjustment",
           "WorkEvent",
+          "Input",
           "BatchCost",
           "Sale",
           "PassportIssued",
@@ -15453,6 +18572,32 @@
           "notForNursery": {
             "type": "boolean",
             "default": false
+          },
+          "inConsumables": {
+            "type": "boolean",
+            "default": false
+          },
+          "stockPotSizeId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "potsReceived": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "stockPotSizeName": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -15569,6 +18714,25 @@
           "speciesId": {
             "type": "string",
             "format": "uuid"
+          }
+        }
+      },
+      "LoadedStockRequest": {
+        "required": [
+          "stockId"
+        ],
+        "type": "object",
+        "properties": {
+          "stockId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "applyStockSettings": {
+            "type": "boolean",
+            "default": true
           }
         }
       },
@@ -15949,6 +19113,43 @@
           }
         }
       },
+      "MissingPassportRequest": {
+        "required": [
+          "action"
+        ],
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string"
+          },
+          "askedOn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "certificateNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "certificateDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          }
+        }
+      },
       "ModelChoice": {
         "required": [
           "id",
@@ -16173,6 +19374,42 @@
           "countsNotForNursery": {
             "type": "boolean",
             "default": false
+          },
+          "rolling12MonthsIncome": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double",
+            "default": 0
+          },
+          "vatThresholdLevel": {
+            "type": "string",
+            "default": "None"
+          },
+          "taxYearMonths": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/MonthFigures"
+            }
+          },
+          "taxYearStart": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "taxYearEnd": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
           }
         }
       },
@@ -16316,7 +19553,10 @@
             "format": "int32"
           },
           "startedAt": {
-            "type": "string",
+            "type": [
+              "null",
+              "string"
+            ],
             "format": "date-time"
           }
         }
@@ -16490,6 +19730,16 @@
           "locationId": {
             "type": "string",
             "format": "uuid"
+          },
+          "inspectorInstruction": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/InspectorInstruction"
+              }
+            ]
           }
         }
       },
@@ -16552,6 +19802,17 @@
               "type": "string",
               "format": "uuid"
             }
+          }
+        }
+      },
+      "NotSentRequest": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -16642,6 +19903,36 @@
               "null",
               "boolean"
             ]
+          },
+          "clearRegistrationNumber": {
+            "type": "boolean",
+            "default": false
+          },
+          "paymentDetails": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "passportAuthorisationStatus": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "setsAuthorisationStatus": {
+            "type": "boolean",
+            "default": false
+          },
+          "sellsTradeOrDistance": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "setsTradeOrDistance": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -16660,6 +19951,81 @@
           "Costs",
           "TraySales"
         ]
+      },
+      "OnwardRecipient": {
+        "required": [
+          "date",
+          "recipient",
+          "quantity",
+          "reference"
+        ],
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "recipient": {
+            "type": "string"
+          },
+          "quantity": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "reference": {
+            "type": "string"
+          },
+          "credited": {
+            "type": "boolean",
+            "default": false
+          },
+          "consignmentNumber": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "withoutPassport": {
+            "type": "boolean",
+            "default": false
+          },
+          "billedTo": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "passportCodes": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "invoiceNumbers": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          }
+        }
       },
       "OtherSizeCreated": {
         "required": [
@@ -16750,6 +20116,17 @@
           }
         }
       },
+      "OwnerChangeRefused": {
+        "required": [
+          "problem"
+        ],
+        "type": "object",
+        "properties": {
+          "problem": {
+            "type": "string"
+          }
+        }
+      },
       "OwnPlantResult": {
         "required": [
           "id",
@@ -16820,6 +20197,15 @@
                 "$ref": "#/components/schemas/PackagePassport"
               }
             ]
+          },
+          "voidedPassports": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/VoidedPackagePassport"
+            }
           }
         }
       },
@@ -16866,6 +20252,12 @@
           "propagatingMaterial": {
             "type": "boolean",
             "default": false
+          },
+          "invoicedCustomerName": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -16921,6 +20313,42 @@
             "items": {
               "type": "string"
             }
+          },
+          "authorisationNeedsConfirmation": {
+            "type": "boolean",
+            "default": false
+          },
+          "authorisationWarning": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "recipientWarning": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "missingReceivedPassportNeedsConfirmation": {
+            "type": "boolean",
+            "default": false
+          },
+          "missingReceivedPassportWarning": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "pestFreeAreaWarning": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "needsNurseryDetails": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -16981,6 +20409,14 @@
               "null",
               "string"
             ]
+          },
+          "authorisationConfirmed": {
+            "type": "boolean",
+            "default": false
+          },
+          "missingReceivedPassportConfirmed": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -17210,6 +20646,21 @@
           }
         }
       },
+      "PassportPrintRefused": {
+        "required": [
+          "problem",
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "problem": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
       "PassportRefused": {
         "required": [
           "problem"
@@ -17228,7 +20679,9 @@
           "to",
           "issued",
           "received",
-          "examinations"
+          "examinations",
+          "phytosanitaryCertificates",
+          "certificateChanges"
         ],
         "type": "object",
         "properties": {
@@ -17259,6 +20712,21 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/RegisterExamination"
+            }
+          },
+          "phytosanitaryCertificates": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/RegisterPhytosanitaryCertificate"
+            }
+          },
+          "certificateChanges": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RegisterCertificateChange"
             }
           }
         }
@@ -17318,6 +20786,10 @@
               "string"
             ],
             "format": "uuid"
+          },
+          "copiedFromLabelConfirmed": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -17462,6 +20934,34 @@
               "null",
               "string"
             ]
+          },
+          "voidedOn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "voidReason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "PasswordRefused": {
+        "required": [
+          "problem",
+          "detail"
+        ],
+        "type": "object",
+        "properties": {
+          "problem": {
+            "type": "string"
+          },
+          "detail": {
+            "type": "string"
           }
         }
       },
@@ -17473,11 +20973,69 @@
         "type": "object",
         "properties": {
           "userId": {
-            "type": "string",
+            "type": [
+              "null",
+              "string"
+            ],
             "format": "uuid"
           },
           "password": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "PastGapItem": {
+        "required": [
+          "consignmentId",
+          "number",
+          "sentTo",
+          "sentOn",
+          "actionDate",
+          "actionNote",
+          "recordedBy"
+        ],
+        "type": "object",
+        "properties": {
+          "consignmentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "number": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "sentTo": {
             "type": "string"
+          },
+          "sentOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "actionDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "actionNote": {
+            "type": "string"
+          },
+          "recordedBy": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -17632,6 +21190,26 @@
           "Plant",
           "Species"
         ]
+      },
+      "PingAddressRequest": {
+        "required": [
+          "address",
+          "port"
+        ],
+        "type": "object",
+        "properties": {
+          "address": {
+            "type": "string"
+          },
+          "port": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
       },
       "PlaceClimate": {
         "required": [
@@ -17964,6 +21542,14 @@
               "null",
               "string"
             ]
+          },
+          "usingSpeciesPhoto": {
+            "type": "boolean",
+            "default": false
+          },
+          "speciesPhotoHidden": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -18072,6 +21658,24 @@
           "germinationApproximate": {
             "type": "boolean",
             "default": false
+          },
+          "sold": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32",
+            "default": 0
+          },
+          "growingNow": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32",
+            "default": 0
           }
         }
       },
@@ -18213,6 +21817,12 @@
               "string"
             ],
             "format": "uuid"
+          },
+          "releaseKind": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -18232,6 +21842,66 @@
               "string"
             ],
             "format": "uuid"
+          },
+          "originContainerId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "originTrayCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "holdStartedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "holdFindings": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "relatedTrays": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/HeldTraySummary"
+            }
+          },
+          "onwardRecipients": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/OnwardRecipient"
+            }
+          },
+          "aphaReport": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AphaReportSummary"
+              }
+            ]
+          },
+          "ownerName": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -18712,6 +22382,32 @@
           }
         }
       },
+      "PotDelivery": {
+        "required": [
+          "potSizeId",
+          "quantity"
+        ],
+        "type": "object",
+        "properties": {
+          "potSizeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "quantity": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "fromEmpty": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      },
       "PotLine": {
         "required": [
           "size",
@@ -18847,6 +22543,60 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          "estimated": {
+            "type": "boolean",
+            "default": false
+          },
+          "needsCount": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      },
+      "PrinterAction": {
+        "enum": [
+          "Resume",
+          "CancelQueue",
+          "PrintConfig",
+          "SaveDefaults",
+          "DarknessSweep"
+        ]
+      },
+      "PrinterActionRequest": {
+        "required": [
+          "action"
+        ],
+        "type": "object",
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/PrinterAction"
+          }
+        }
+      },
+      "PrinterActionResponse": {
+        "required": [
+          "action",
+          "levels"
+        ],
+        "type": "object",
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/PrinterAction"
+          },
+          "levels": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
           }
         }
       },
@@ -18859,6 +22609,37 @@
           "id": {
             "type": "string",
             "format": "uuid"
+          }
+        }
+      },
+      "PrinterDarknessRequest": {
+        "required": [
+          "darkness",
+          "speedIps"
+        ],
+        "type": "object",
+        "properties": {
+          "darkness": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "speedIps": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "saveToRoll": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -18908,6 +22689,120 @@
             "items": {
               "$ref": "#/components/schemas/LabelKind"
             }
+          },
+          "loadedStockId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "loadedStock": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/LabelStockDetails"
+              }
+            ]
+          },
+          "printMethod": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PrinterPrintMethod"
+              }
+            ]
+          },
+          "mediaType": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PrinterMediaType"
+              }
+            ]
+          },
+          "gapMm": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "darkness": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "speedIps": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "offsetXMm": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double",
+            "default": 0
+          },
+          "offsetYMm": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double",
+            "default": 0
+          },
+          "rotation": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32",
+            "default": 0
+          },
+          "maxWidthMm": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32",
+            "default": 104
+          }
+        }
+      },
+      "PrinterLabelsRequest": {
+        "required": [
+          "labels"
+        ],
+        "type": "object",
+        "properties": {
+          "labels": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LabelKind"
+            }
           }
         }
       },
@@ -18915,6 +22810,39 @@
         "enum": [
           "Zpl",
           "Tspl"
+        ]
+      },
+      "PrinterMediaType": {
+        "enum": [
+          "Gap",
+          "BlackMark",
+          "Continuous"
+        ]
+      },
+      "PrinterPingResponse": {
+        "required": [
+          "latencyMs",
+          "resolvedAddress"
+        ],
+        "type": "object",
+        "properties": {
+          "latencyMs": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "resolvedAddress": {
+            "type": "string"
+          }
+        }
+      },
+      "PrinterPrintMethod": {
+        "enum": [
+          "ThermalTransfer",
+          "DirectThermal"
         ]
       },
       "PrinterRequest": {
@@ -18958,6 +22886,146 @@
             "items": {
               "$ref": "#/components/schemas/LabelKind"
             }
+          },
+          "loadedStockId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "printMethod": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PrinterPrintMethod"
+              }
+            ]
+          },
+          "mediaType": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PrinterMediaType"
+              }
+            ]
+          },
+          "gapMm": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "darkness": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "speedIps": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "offsetXMm": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double",
+            "default": 0
+          },
+          "offsetYMm": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double",
+            "default": 0
+          },
+          "rotation": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32",
+            "default": 0
+          },
+          "maxWidthMm": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32",
+            "default": 104
+          }
+        }
+      },
+      "PrinterStatusResponse": {
+        "required": [
+          "online",
+          "latencyMs",
+          "resolvedAddress",
+          "twoWaySupported",
+          "identity",
+          "liveStatus"
+        ],
+        "type": "object",
+        "properties": {
+          "online": {
+            "type": "boolean"
+          },
+          "latencyMs": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "resolvedAddress": {
+            "type": "string"
+          },
+          "twoWaySupported": {
+            "type": "boolean"
+          },
+          "identity": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ZplHostIdentity"
+              }
+            ]
+          },
+          "liveStatus": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ZplLiveStatus"
+              }
+            ]
           }
         }
       },
@@ -18969,6 +23037,12 @@
         "properties": {
           "problem": {
             "type": "string"
+          },
+          "message": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -19403,6 +23477,14 @@
           },
           "share": {
             "$ref": "#/components/schemas/MoneyPair"
+          },
+          "otherBatches": {
+            "type": "boolean",
+            "default": false
+          },
+          "seedRemaining": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -19533,6 +23615,21 @@
             "format": "uuid"
           },
           "contentType": {
+            "type": "string"
+          }
+        }
+      },
+      "ReceivedPassportRefused": {
+        "required": [
+          "problem",
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "problem": {
+            "type": "string"
+          },
+          "message": {
             "type": "string"
           }
         }
@@ -19677,7 +23774,8 @@
           "source",
           "sourceReference",
           "supplierId",
-          "originCountry"
+          "originCountry",
+          "purpose"
         ],
         "type": "object",
         "properties": {
@@ -19729,6 +23827,9 @@
           "originCountry": {
             "type": "string"
           },
+          "purpose": {
+            "$ref": "#/components/schemas/BatchPurpose"
+          },
           "motherPlantId": {
             "type": [
               "null",
@@ -19737,6 +23838,128 @@
             "format": "uuid"
           },
           "motherPlant": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "seedStockId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
+      "RecordInput": {
+        "required": [
+          "requestId",
+          "consumableId",
+          "potSizeId",
+          "quantity"
+        ],
+        "type": "object",
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "consumableId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "potSizeId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "quantity": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "estimated": {
+            "type": "boolean",
+            "default": true
+          }
+        }
+      },
+      "RegisterCertificateChange": {
+        "required": [
+          "previousNumber",
+          "previousDate",
+          "newNumber",
+          "newDate",
+          "reason",
+          "changedAt",
+          "changedBy",
+          "batchId",
+          "batchCode",
+          "plantName",
+          "supplier"
+        ],
+        "type": "object",
+        "properties": {
+          "previousNumber": {
+            "type": "string"
+          },
+          "previousDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "newNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "newDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "changedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "changedBy": {
+            "type": "string"
+          },
+          "batchId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "batchCode": {
+            "type": "string"
+          },
+          "plantName": {
+            "type": "string"
+          },
+          "supplier": {
             "type": [
               "null",
               "string"
@@ -19784,6 +24007,10 @@
           },
           "forPassport": {
             "type": "boolean"
+          },
+          "kind": {
+            "type": "string",
+            "default": "Routine"
           }
         }
       },
@@ -19791,6 +24018,7 @@
         "required": [
           "id",
           "issuedOn",
+          "sentOn",
           "issuedTo",
           "quantity",
           "partA",
@@ -19810,7 +24038,11 @@
           "findings",
           "issuedBy",
           "boughtFrom",
-          "supplierPassportCodes"
+          "supplierPassportCodes",
+          "voidedOn",
+          "voidReason",
+          "voidedBy",
+          "sentOnChanges"
         ],
         "type": "object",
         "properties": {
@@ -19819,6 +24051,10 @@
             "format": "uuid"
           },
           "issuedOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "sentOn": {
             "type": "string",
             "format": "date"
           },
@@ -19921,6 +24157,31 @@
               "null",
               "string"
             ]
+          },
+          "voidedOn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "voidReason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "voidedBy": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "sentOnChanges": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DateChange"
+            }
           }
         }
       },
@@ -19950,6 +24211,55 @@
               "string"
             ],
             "format": "date"
+          },
+          "passportAuthorisationStatus": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "RegisterPhytosanitaryCertificate": {
+        "required": [
+          "certificateDate",
+          "certificateNumber",
+          "supplier",
+          "batchId",
+          "batchCode",
+          "plantName",
+          "originCountry"
+        ],
+        "type": "object",
+        "properties": {
+          "certificateDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "certificateNumber": {
+            "type": "string"
+          },
+          "supplier": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "batchId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "batchCode": {
+            "type": "string"
+          },
+          "plantName": {
+            "type": "string"
+          },
+          "originCountry": {
+            "type": "string"
           }
         }
       },
@@ -20444,6 +24754,19 @@
           "xylellaHighRisk": {
             "type": "boolean",
             "default": false
+          },
+          "supplierPassportAskedOn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "supplierPassportAskedNote": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -20824,7 +25147,10 @@
             "type": "string"
           },
           "partC": {
-            "type": "string"
+            "type": [
+              "null",
+              "string"
+            ]
           },
           "partD": {
             "type": "string"
@@ -21037,7 +25363,8 @@
           "item",
           "batches",
           "adjustments",
-          "passports"
+          "passports",
+          "certificateChanges"
         ],
         "type": "object",
         "properties": {
@@ -21060,6 +25387,12 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/SeedStockPassportItem"
+            }
+          },
+          "certificateChanges": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CertificateChange"
             }
           }
         }
@@ -21402,6 +25735,36 @@
               "string"
             ]
           },
+          "setAside": {
+            "type": "boolean",
+            "default": false
+          },
+          "supplierPassportAskedOn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "supplierPassportAskedNote": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "phytosanitaryCertificateNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "phytosanitaryCertificateDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
           "locationPath": {
             "type": [
               "null",
@@ -21595,6 +25958,17 @@
           }
         }
       },
+      "SetOwnerRequest": {
+        "required": [
+          "isOwner"
+        ],
+        "type": "object",
+        "properties": {
+          "isOwner": {
+            "type": "boolean"
+          }
+        }
+      },
       "SetOwnPasswordRequest": {
         "required": [
           "currentPassword",
@@ -21609,7 +25983,10 @@
             ]
           },
           "newPassword": {
-            "type": "string"
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -21749,13 +26126,28 @@
           }
         }
       },
+      "SetupRefused": {
+        "required": [
+          "problem"
+        ],
+        "type": "object",
+        "properties": {
+          "problem": {
+            "type": "string"
+          }
+        }
+      },
       "SetupStatus": {
         "required": [
-          "needsSetup"
+          "needsSetup",
+          "setupCodeConfigured"
         ],
         "type": "object",
         "properties": {
           "needsSetup": {
+            "type": "boolean"
+          },
+          "setupCodeConfigured": {
             "type": "boolean"
           }
         }
@@ -22016,6 +26408,17 @@
           }
         }
       },
+      "SpeciesPhotoVisibilityRequest": {
+        "required": [
+          "hidden"
+        ],
+        "type": "object",
+        "properties": {
+          "hidden": {
+            "type": "boolean"
+          }
+        }
+      },
       "SpeciesResult": {
         "required": [
           "id",
@@ -22091,6 +26494,88 @@
           }
         }
       },
+      "StaffDuePlace": {
+        "required": [
+          "name",
+          "trayCount"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "trayCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "StaffHoldTray": {
+        "required": [
+          "containerId",
+          "labelCode",
+          "place"
+        ],
+        "type": "object",
+        "properties": {
+          "containerId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "labelCode": {
+            "type": "string"
+          },
+          "place": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "StaffHomeHealth": {
+        "required": [
+          "duePlacesCount",
+          "dueTraysCount",
+          "duePlaces",
+          "activeHolds"
+        ],
+        "type": "object",
+        "properties": {
+          "duePlacesCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "dueTraysCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "duePlaces": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StaffDuePlace"
+            }
+          },
+          "activeHolds": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StaffHoldTray"
+            }
+          }
+        }
+      },
       "StaffMember": {
         "required": [
           "id",
@@ -22144,6 +26629,18 @@
               "string"
             ],
             "format": "date-time"
+          },
+          "hasPassportRecords": {
+            "type": "boolean",
+            "default": false
+          },
+          "detailsRemoved": {
+            "type": "boolean",
+            "default": false
+          },
+          "nameReplaced": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -22354,6 +26851,20 @@
               "string"
             ],
             "format": "int32"
+          },
+          "startingStage": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ProductionStage"
+              }
+            ]
+          },
+          "startDateUnknown": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -22625,6 +27136,135 @@
           }
         }
       },
+      "SupplyCount": {
+        "required": [
+          "quantity"
+        ],
+        "type": "object",
+        "properties": {
+          "quantity": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "archived": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          }
+        }
+      },
+      "SupplyRequest": {
+        "required": [
+          "name",
+          "unit",
+          "quantity"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "quantity": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          }
+        }
+      },
+      "SupplyResponse": {
+        "required": [
+          "id",
+          "name",
+          "unit",
+          "quantity",
+          "estimated",
+          "needsCount",
+          "archived",
+          "source"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "quantity": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "estimated": {
+            "type": "boolean"
+          },
+          "needsCount": {
+            "type": "boolean"
+          },
+          "archived": {
+            "type": "boolean"
+          },
+          "source": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SupplySource"
+              }
+            ]
+          }
+        }
+      },
+      "SupplySource": {
+        "required": [
+          "id",
+          "supplierName",
+          "purchasedOn",
+          "reference"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "supplierName": {
+            "type": "string"
+          },
+          "purchasedOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "reference": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "TakingCreated": {
         "required": [
           "id"
@@ -22799,6 +27439,29 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "TestPrintRequest": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/LabelKind"
+              }
+            ]
+          },
+          "alignmentGrid": {
+            "type": "boolean",
+            "default": false
+          },
+          "useLoadedStock": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -23009,6 +27672,76 @@
           }
         }
       },
+      "TraceDescendant": {
+        "required": [
+          "id",
+          "traceabilityCode",
+          "commonName",
+          "variety",
+          "parentCode",
+          "depth",
+          "now",
+          "notCounted",
+          "places",
+          "recipients"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "traceabilityCode": {
+            "type": "string"
+          },
+          "commonName": {
+            "type": "string"
+          },
+          "variety": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "parentCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "depth": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "now": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "notCounted": {
+            "type": "boolean"
+          },
+          "places": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "recipients": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
       "TraceIssued": {
         "required": [
           "id",
@@ -23060,6 +27793,19 @@
           },
           "originRule": {
             "type": "string"
+          },
+          "voidedOn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "voidReason": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -23094,8 +27840,15 @@
             "$ref": "#/components/schemas/BatchSource"
           },
           "startedAt": {
-            "type": "string",
+            "type": [
+              "null",
+              "string"
+            ],
             "format": "date-time"
+          },
+          "startDateUnknown": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -23361,6 +28114,12 @@
               "null",
               "string"
             ]
+          },
+          "otherRegistrations": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -23532,6 +28291,76 @@
           }
         }
       },
+      "TreatmentRecord": {
+        "required": [
+          "eventId",
+          "treatedAt",
+          "trayCode",
+          "crop",
+          "product",
+          "mappNumber",
+          "dose",
+          "area",
+          "recordedBy"
+        ],
+        "type": "object",
+        "properties": {
+          "eventId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "treatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "trayCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "crop": {
+            "type": "string"
+          },
+          "product": {
+            "type": "string"
+          },
+          "mappNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "dose": {
+            "type": "string"
+          },
+          "area": {
+            "type": "string"
+          },
+          "recordedBy": {
+            "type": "string"
+          },
+          "inspectorWho": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "inspectorInstructedOn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "inspectorNote": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "TreatmentRequest": {
         "required": [
           "eventId",
@@ -23558,6 +28387,22 @@
           },
           "area": {
             "type": "string"
+          },
+          "inspectorInstruction": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/InspectorInstruction"
+              }
+            ]
+          },
+          "mappNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -23569,6 +28414,24 @@
         "properties": {
           "on": {
             "type": "boolean"
+          }
+        }
+      },
+      "UpdateDeclarationRequest": {
+        "required": [
+          "key",
+          "note"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -23810,6 +28673,51 @@
           }
         }
       },
+      "VoidedPackagePassport": {
+        "required": [
+          "issuedOn",
+          "voidedOn",
+          "voidReason"
+        ],
+        "type": "object",
+        "properties": {
+          "issuedOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "voidedOn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "voidReason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "VoidPassportRequest": {
+        "required": [
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string"
+          },
+          "date": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          }
+        }
+      },
       "VoidRequest": {
         "required": [
           "reason"
@@ -23821,6 +28729,138 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "WhereWeStandItem": {
+        "required": [
+          "id",
+          "kind",
+          "sentence",
+          "basis",
+          "why",
+          "ruleUrl",
+          "target",
+          "targetId",
+          "actionLabel"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "sentence": {
+            "type": "string"
+          },
+          "basis": {
+            "type": "string"
+          },
+          "why": {
+            "type": "string"
+          },
+          "ruleUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "target": {
+            "type": "string"
+          },
+          "targetId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "actionLabel": {
+            "type": "string"
+          }
+        }
+      },
+      "WhereWeStandReport": {
+        "required": [
+          "checkedAt",
+          "nurseryName",
+          "registrationNumber",
+          "passportAuthorisationStatus",
+          "authorisationRenewsOn",
+          "needsDoingToday",
+          "comingUp",
+          "goodPractice",
+          "declarations",
+          "pastGaps",
+          "activeHolds"
+        ],
+        "type": "object",
+        "properties": {
+          "checkedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "nurseryName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "registrationNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "passportAuthorisationStatus": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "authorisationRenewsOn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "needsDoingToday": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WhereWeStandItem"
+            }
+          },
+          "comingUp": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ComingUpItem"
+            }
+          },
+          "goodPractice": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WhereWeStandItem"
+            }
+          },
+          "declarations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ComplianceDeclarationItem"
+            }
+          },
+          "pastGaps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PastGapItem"
+            }
+          },
+          "activeHolds": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ActiveHoldSummary"
+            }
           }
         }
       },
@@ -23881,6 +28921,92 @@
             "format": "double"
           }
         }
+      },
+      "ZplHostIdentity": {
+        "required": [
+          "model",
+          "firmware",
+          "dotsPerInch",
+          "memory"
+        ],
+        "type": "object",
+        "properties": {
+          "model": {
+            "type": "string"
+          },
+          "firmware": {
+            "type": "string"
+          },
+          "dotsPerInch": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "memory": {
+            "type": "string"
+          }
+        }
+      },
+      "ZplLiveStatus": {
+        "required": [
+          "paperOut",
+          "paused",
+          "headOpen",
+          "ribbonOut",
+          "bufferFull",
+          "headTooHot",
+          "headTooCold",
+          "thermalTransferMode",
+          "formatsInBuffer",
+          "labelLengthDots"
+        ],
+        "type": "object",
+        "properties": {
+          "paperOut": {
+            "type": "boolean"
+          },
+          "paused": {
+            "type": "boolean"
+          },
+          "headOpen": {
+            "type": "boolean"
+          },
+          "ribbonOut": {
+            "type": "boolean"
+          },
+          "bufferFull": {
+            "type": "boolean"
+          },
+          "headTooHot": {
+            "type": "boolean"
+          },
+          "headTooCold": {
+            "type": "boolean"
+          },
+          "thermalTransferMode": {
+            "type": "boolean"
+          },
+          "formatsInBuffer": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "labelLengthDots": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
       }
     }
   },
@@ -23890,6 +29016,9 @@
     },
     {
       "name": "HealthEndpoints"
+    },
+    {
+      "name": "SignInEndpoints"
     },
     {
       "name": "PersonPictureEndpoints"
@@ -23943,6 +29072,9 @@
       "name": "ProductionEndpoints"
     },
     {
+      "name": "InputEndpoints"
+    },
+    {
       "name": "FigureEndpoints"
     },
     {
@@ -23956,6 +29088,9 @@
     },
     {
       "name": "InspectionReadinessEndpoints"
+    },
+    {
+      "name": "WhereWeStandEndpoints"
     },
     {
       "name": "EmailEndpoints"
@@ -23988,9 +29123,6 @@
       "name": "ApiTokenEndpoints"
     },
     {
-      "name": "SignInEndpoints"
-    },
-    {
       "name": "ExternalSignInEndpoints"
     },
     {
@@ -24015,6 +29147,9 @@
       "name": "PlaceEndpoints"
     },
     {
+      "name": "TreatmentEndpoints"
+    },
+    {
       "name": "MapPictureEndpoints"
     },
     {
@@ -24025,6 +29160,9 @@
     },
     {
       "name": "PrinterEndpoints"
+    },
+    {
+      "name": "LabelStockEndpoints"
     },
     {
       "name": "NurserySettingsEndpoints"
@@ -24043,6 +29181,9 @@
     },
     {
       "name": "FeatureEndpoints"
+    },
+    {
+      "name": "GettingStartedEndpoints"
     },
     {
       "name": "LifecycleEndpoints"

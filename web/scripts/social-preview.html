@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en-GB">
+  <head>
+    <meta charset="utf-8" />
+    <title>Hortiplanner social preview</title>
+    <link rel="stylesheet" href="../src/styles/tokens.css" />
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        width: 1280px;
+        height: 640px;
+        overflow: hidden;
+        background: var(--background);
+        color: var(--text);
+      }
+
+      .card {
+        width: 1280px;
+        height: 640px;
+        padding: 56px 56px 56px 64px;
+        display: grid;
+        grid-template-columns: 516px 1fr;
+        gap: 44px;
+        align-items: center;
+        background: var(--background);
+      }
+
+      .copy {
+        display: flex;
+        flex-direction: column;
+        gap: 28px;
+      }
+
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 22px;
+      }
+
+      .icon {
+        width: 84px;
+        height: 84px;
+        border-radius: 18px;
+        display: block;
+        flex-shrink: 0;
+        box-shadow: 0 4px 14px rgb(24 38 28 / 16%);
+      }
+
+      h1 {
+        margin: 0;
+        font-family: var(--heading);
+        font-size: 66px;
+        font-weight: 700;
+        line-height: 1.05;
+        letter-spacing: -0.02em;
+        color: var(--text);
+      }
+
+      .tagline {
+        margin: 0;
+        font-size: 35px;
+        font-weight: 500;
+        line-height: 1.32;
+        color: var(--primary);
+      }
+
+      .rule {
+        width: 72px;
+        height: 5px;
+        border-radius: 3px;
+        background: var(--primary);
+      }
+
+      .shot-frame {
+        width: 600px;
+        height: 528px;
+        border-radius: 16px;
+        overflow: hidden;
+        background: var(--background);
+        border: 1px solid #d5cebe;
+        box-shadow:
+          0 16px 36px rgb(24 38 28 / 14%),
+          0 2px 8px rgb(24 38 28 / 8%);
+        position: relative;
+      }
+
+      .shot-frame img {
+        display: block;
+        width: 1060px;
+        height: auto;
+        transform: translate(-174px, -42px);
+      }
+    </style>
+  </head>
+  <body>
+    <div class="card">
+      <div class="copy">
+        <div class="brand">
+          <img class="icon" src="./app-icon/icon.svg" alt="Hortiplanner icon" />
+          <h1>Hortiplanner</h1>
+        </div>
+        <div class="rule" aria-hidden="true"></div>
+        <p class="tagline">
+          Record keeping, seed stock, labels and UK plant passports for small
+          nurseries.
+        </p>
+      </div>
+      <div class="shot-frame">
+        <img
+          src="../../docs/images/record-work-desktop-light.png"
+          alt="Hortiplanner Record work screen"
+        />
+      </div>
+    </div>
+  </body>
+</html>

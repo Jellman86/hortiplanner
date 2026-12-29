@@ -9,11 +9,12 @@ import {
 describe("production layout", () => {
   afterEach(() => vi.unstubAllGlobals());
 
-  it("starts on the list and only accepts the layouts there are", () => {
-    expect(parseProductionLayout(null)).toBe("list");
+  it("starts on the table on wide screens and only accepts the layouts there are", () => {
+    expect(parseProductionLayout(null)).toBe("table");
     expect(parseProductionLayout("table")).toBe("table");
     expect(parseProductionLayout("cards")).toBe("cards");
-    expect(parseProductionLayout("grid")).toBe("list");
+    expect(parseProductionLayout("list")).toBe("list");
+    expect(parseProductionLayout("grid")).toBe("table");
   });
 
   it("shows the list when there isn't room for cards or a table", () => {
@@ -27,8 +28,8 @@ describe("production layout", () => {
       getItem: (key: string) => kept.get(key) ?? null,
       setItem: (key: string, value: string) => kept.set(key, value),
     });
-    writeProductionLayout("table");
-    expect(readProductionLayout()).toBe("table");
+    writeProductionLayout("list");
+    expect(readProductionLayout()).toBe("list");
 
     vi.stubGlobal("localStorage", {
       getItem: () => {
@@ -38,7 +39,7 @@ describe("production layout", () => {
         throw new Error("blocked");
       },
     });
-    expect(readProductionLayout()).toBe("list");
+    expect(readProductionLayout()).toBe("table");
     expect(() => writeProductionLayout("cards")).not.toThrow();
   });
 });

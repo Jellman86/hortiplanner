@@ -46,6 +46,7 @@ public sealed class InspectionEmailTests(PostgresFixture database)
     private sealed record SeededGaps(
         Guid UncheckedPlantId,
         Guid ContainerId,
+        Guid LavenderContainerId,
         Guid BatchId,
         Guid TomatoSeedStockId,
         Guid ChilliSeedStockId,
@@ -80,7 +81,9 @@ public sealed class InspectionEmailTests(PostgresFixture database)
 
         Assert.Equal("ActionNeeded", before.GetProperty("overallStatus").GetString());
         AssertCheckStatus(before, "operator-registration", "Fail");
-        AssertCheckStatus(before, "health-examinations", "Fail");
+        AssertCheckStatus(before, "consignment-passports", "Pass");
+        AssertCheckStatus(before, "plant-health-holds", "Fail");
+        AssertCheckStatus(before, "health-examinations", "Warn");
         AssertCheckStatus(before, "xylella-checks", "Fail");
         AssertCheckStatus(before, "botanical-names", "Fail");
         AssertCheckStatus(before, "received-passports", "Fail");
@@ -94,7 +97,7 @@ public sealed class InspectionEmailTests(PostgresFixture database)
         Assert.Equal("Ready", after.GetProperty("overallStatus").GetString());
         Assert.Equal(0, after.GetProperty("actionNeededCount").GetInt32());
         Assert.Equal(0, after.GetProperty("attentionCount").GetInt32());
-        Assert.Equal(8, after.GetProperty("readyCount").GetInt32());
+        Assert.Equal(10, after.GetProperty("readyCount").GetInt32());
         foreach (var check in after.GetProperty("checks").EnumerateArray())
         {
             Assert.Equal("Pass", check.GetProperty("status").GetString());
@@ -179,7 +182,7 @@ public sealed class InspectionEmailTests(PostgresFixture database)
         var started = Json(await PostForTextAsync(nursery.Owner, "/api/batches", new
         {
             eventId = Guid.NewGuid(),
-            occurredAt = clock.GetUtcNow().AddDays(-2),
+            occurredAt = clock.GetUtcNow().AddDays(-16),
             plantId,
             quantity = 20,
             source = "SeedLot",
@@ -196,7 +199,7 @@ public sealed class InspectionEmailTests(PostgresFixture database)
             findings = "Spot observed on leaf",
         }));
 
-        var (tomatoStockId, chilliStockId, uncertainStockId) = await SeedSeedStoreGapsAsync(nursery, supplierId, clock);
+        var (tomatoStockId, chilliStockId, uncertainStockId, lavenderContainerId) = await SeedSeedStoreGapsAsync(nursery, supplierId, clock);
         var purchaseId = await AddIdAsync(nursery.Owner, "/api/purchases", new
         {
             supplierId,
@@ -209,10 +212,10 @@ public sealed class InspectionEmailTests(PostgresFixture database)
             },
         });
 
-        return new SeededGaps(plantId, containerId, batchId, tomatoStockId, chilliStockId, uncertainStockId, purchaseId, supplierId);
+        return new SeededGaps(plantId, containerId, lavenderContainerId, batchId, tomatoStockId, chilliStockId, uncertainStockId, purchaseId, supplierId);
     }
 
-    private static async Task<(Guid TomatoStockId, Guid ChilliStockId, Guid UncertainStockId)> SeedSeedStoreGapsAsync(
+    private static async Task<(Guid TomatoStockId, Guid ChilliStockId, Guid UncertainStockId, Guid LavenderContainerId)> SeedSeedStoreGapsAsync(
         TwoPersonNursery nursery,
         Guid supplierId,
         TestClock clock)
@@ -251,10 +254,10 @@ public sealed class InspectionEmailTests(PostgresFixture database)
             originCountry = "GB",
         });
 
-        Assert.Equal(HttpStatusCode.Created, await PostStatusAsync(nursery.Owner, "/api/batches", new
+        var lavender = Json(await PostForTextAsync(nursery.Owner, "/api/batches", new
         {
             eventId = Guid.NewGuid(),
-            occurredAt = clock.GetUtcNow().AddDays(-1),
+            occurredAt = clock.GetUtcNow().AddDays(-15),
             plantId = lavPlantId,
             seedStockId = uncertainStockId,
             quantity = 10,
@@ -263,7 +266,7 @@ public sealed class InspectionEmailTests(PostgresFixture database)
             containerKind = "Tray",
         }));
 
-        return (tomatoStockId, chilliStockId, uncertainStockId);
+        return (tomatoStockId, chilliStockId, uncertainStockId, lavender.GetProperty("containerId").GetGuid());
     }
 
     private static Task<Guid> CreatePlantAsync(
@@ -284,6 +287,8 @@ public sealed class InspectionEmailTests(PostgresFixture database)
             vatRegistered = false,
             paymentTermsDays = 30,
             registrationNumber = "GB-123456",
+            passportAuthorisationStatus = "Yes",
+            setsAuthorisationStatus = true,
             authorisationRenewsOn = today.AddDays(180),
             setsRenewal = true,
         }, Cancellation);
@@ -310,6 +315,14 @@ public sealed class InspectionEmailTests(PostgresFixture database)
             eventId = Guid.NewGuid(),
             outcome = "Clear",
             findings = "Routine check clear",
+        }));
+
+        var partial = await nursery.Owner.GetFromJsonAsync<JsonElement>(Route("/api/inspection-readiness"), Cancellation);
+        AssertCheckStatus(partial, "health-examinations", "Warn");
+        Assert.Equal(HttpStatusCode.Created, await PostStatusAsync(nursery.Owner, $"/api/containers/{gaps.LavenderContainerId}/plant-health", new
+        {
+            eventId = Guid.NewGuid(),
+            outcome = "Clear",
         }));
 
         using var updatePlant = await nursery.Owner.PutAsJsonAsync(Route($"/api/plants/{gaps.UncheckedPlantId}"), new
@@ -375,6 +388,7 @@ public sealed class InspectionEmailTests(PostgresFixture database)
             partB = "98765",
             partC = "LOT-TOM-1",
             partD = "GB",
+            copiedFromLabelConfirmed = true,
         }));
 
         var checkedHerbId = await CreatePlantAsync(nursery.Owner, "Mint", null, "Mentha spicata", false);
@@ -664,5 +678,68 @@ public sealed class InspectionEmailTests(PostgresFixture database)
         var withRegulated = await nursery.Owner.GetFromJsonAsync<JsonElement>(Route("/api/inspection-readiness"), Cancellation);
         AssertCheckStatus(withRegulated, "received-passports", "Fail");
         Assert.Equal(2, FindCheck(withRegulated, "received-passports").GetProperty("count").GetInt32());
+    }
+
+    private static object SmtpPayload(string host, int port, string security, string? password, bool clearPassword, string? username = "mailer@example.test") => new
+    {
+        smtpHost = host,
+        smtpPort = port,
+        smtpSecurity = security,
+        smtpUsername = username,
+        smtpPassword = password,
+        clearPassword,
+        fromAddress = "nursery@example.test",
+        fromName = "Croft View Nursery",
+        digestEnabled = false,
+        digestFrequency = "Weekly",
+    };
+
+    [Fact]
+    public async Task Changing_smtp_server_username_or_dropping_encryption_requires_reentering_or_clearing_saved_password()
+    {
+        await using var nursery = await TwoPersonNursery.CreateAsync(database);
+
+        using (var initial = await nursery.Owner.PutAsJsonAsync(Route("/api/settings/email"), SmtpPayload("smtp.example.test", 587, "StartTls", "synthetic-smtp-password", false), Cancellation))
+        {
+            Assert.Equal(HttpStatusCode.NoContent, initial.StatusCode);
+        }
+
+        // Changing host without re-entering or clearing the saved password is refused.
+        using (var hostChanged = await nursery.Owner.PutAsJsonAsync(Route("/api/settings/email"), SmtpPayload("smtp.other.test", 587, "StartTls", null, false), Cancellation))
+        {
+            Assert.Equal(HttpStatusCode.BadRequest, hostChanged.StatusCode);
+        }
+
+        // Changing username without re-entering or clearing the saved password is also refused.
+        using (var userChanged = await nursery.Owner.PutAsJsonAsync(Route("/api/settings/email"), SmtpPayload("smtp.example.test", 587, "StartTls", null, false, username: "other@example.test"), Cancellation))
+        {
+            Assert.Equal(HttpStatusCode.BadRequest, userChanged.StatusCode);
+        }
+
+        // Downgrading security to None with a saved password is also refused unless cleared or re-entered.
+        using (var unencrypted = await nursery.Owner.PutAsJsonAsync(Route("/api/settings/email"), SmtpPayload("smtp.example.test", 25, "None", null, false), Cancellation))
+        {
+            Assert.Equal(HttpStatusCode.BadRequest, unencrypted.StatusCode);
+        }
+
+        // Changing only the port keeps the saved password without requiring re-entry.
+        using (var portOnly = await nursery.Owner.PutAsJsonAsync(Route("/api/settings/email"), SmtpPayload("smtp.example.test", 2525, "StartTls", null, false), Cancellation))
+        {
+            Assert.Equal(HttpStatusCode.NoContent, portOnly.StatusCode);
+        }
+
+        var afterPort = await nursery.Owner.GetFromJsonAsync<JsonElement>(Route("/api/settings/email"), Cancellation);
+        Assert.Equal(2525, afterPort.GetProperty("smtpPort").GetInt32());
+        Assert.True(afterPort.GetProperty("hasPassword").GetBoolean());
+
+        // Explicitly clearing the saved password when changing host succeeds and clears the password.
+        using (var cleared = await nursery.Owner.PutAsJsonAsync(Route("/api/settings/email"), SmtpPayload("smtp.other.test", 25, "None", null, true), Cancellation))
+        {
+            Assert.Equal(HttpStatusCode.NoContent, cleared.StatusCode);
+        }
+
+        var settings = await nursery.Owner.GetFromJsonAsync<JsonElement>(Route("/api/settings/email"), Cancellation);
+        Assert.Equal("smtp.other.test", settings.GetProperty("smtpHost").GetString());
+        Assert.False(settings.GetProperty("hasPassword").GetBoolean());
     }
 }

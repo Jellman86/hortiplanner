@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { GROUPED_LINE_WARNING, groupedLineWarning } from "./groupedLineWarning";
+import { groupedLineMessage, groupedLineWarning } from "./groupedLineWarning";
 
 describe("groupedLineWarning", () => {
   it.each([
@@ -19,7 +19,7 @@ describe("groupedLineWarning", () => {
     ["misc plants", "Plants"],
     ["collection of herb seeds", "Seed"],
   ] as const)("flags vague grouped line %j (%s)", (description, kind) => {
-    expect(groupedLineWarning(description, kind)).toBe(GROUPED_LINE_WARNING);
+    expect(groupedLineWarning(description, kind)).toBe(groupedLineMessage());
   });
 
   it.each([

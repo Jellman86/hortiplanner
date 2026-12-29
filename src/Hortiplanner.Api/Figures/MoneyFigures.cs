@@ -1,6 +1,8 @@
 using Hortiplanner.Api.Accounts;
 using Hortiplanner.Api.Costs;
 using Hortiplanner.Api.Data;
+using Hortiplanner.Api.Localization;
+using Hortiplanner.Api.Production;
 using Hortiplanner.Api.Settings;
 using Hortiplanner.Api.Transfer;
 using Hortiplanner.Api.Work;
@@ -39,8 +41,8 @@ internal static class MoneyFigures
             batches.Count(batch => batch.CostKnown == CostKnown.NoAnswer),
             batches.Count(batch => batch.CostKnown == CostKnown.NotKnown),
             ByPlant(batches, unbatched),
-            Group(batches, batch => batch.Started?.Year.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "Not known"),
-            Group(batches, batch => batch.Supplier ?? "Own seed and cuttings"),
+            Group(batches, batch => batch.Started?.Year.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? ServerText.Say("figures.notKnown")),
+            Group(batches, batch => batch.Supplier ?? ServerText.Say("figures.ownSeedAndCuttings")),
             await TillAsync(from, to, db, clock, cancellationToken));
     }
 
@@ -107,36 +109,15 @@ internal static class MoneyFigures
         };
     }
 
+    private sealed record BatchFact(Guid Id, string CommonName, string? Variety, Guid PlantId, string? Supplier, DateTimeOffset? StartedAt);
+
     /// <summary>Every batch started in the window, each with its costing worked out as Costs and takings does.</summary>
     private static async Task<(List<BatchMoney> Batches, BatchCostings.Costings Costings)> BatchesAsync(
         StartedIn started, HortiplannerDbContext db, TimeProvider clock, CancellationToken cancellationToken, bool includeUnbatched = false)
     {
         var (from, to) = Window(started, clock);
-        var query = db.Batches.AsNoTracking()
-            // A batch whose start was undone was a mistake, with nothing to cost, as Costs to fill in has it.
-            .Where(batch => db.EventLines.Any(line => line.BatchId == batch.Id && !db.Events.Any(correction => correction.CorrectsEventId == line.EventId)))
-            .Join(db.Plants, batch => batch.PlantId, plant => plant.Id, (batch, plant) => new
-            {
-                batch.Id,
-                plant.CommonName,
-                plant.Variety,
-                PlantId = plant.Id,
-                Supplier = db.Suppliers.Where(supplier => supplier.Id == batch.SupplierId).Select(supplier => supplier.Name).FirstOrDefault(),
-                // From work that still stands, so a batch whose start day was put right counts in the year it really started.
-                StartedAt = db.EventLines.Where(line => line.BatchId == batch.Id && !db.Events.Any(correction => correction.CorrectsEventId == line.EventId))
-                    .Join(db.Events, line => line.EventId, e => e.Id, (line, e) => line.EffectiveAt ?? e.OccurredAt)
-                    .Min(at => (DateTimeOffset?)at),
-            });
-
-        if (started != StartedIn.All)
-        {
-            var start = StartOf(from, clock);
-            var end = StartOf(to.AddDays(1), clock);
-            query = query.Where(batch => batch.StartedAt >= start && batch.StartedAt < end);
-        }
-
-        var facts = await query.ToListAsync(cancellationToken);
-        var costings = await BatchCostings.LoadAsync(facts.Select(batch => batch.Id).ToArray(), db, clock, cancellationToken, includeUnbatched ? (from, to) : null);
+        var facts = await LoadBatchFactsAsync(started, from, to, db, clock, cancellationToken);
+        var costings = await BatchCostings.LoadAsync(facts.ConvertAll(batch => batch.Id), db, clock, cancellationToken, includeUnbatched ? (from, to) : null);
 
         var rows = facts
             .Where(batch => costings.Batches.ContainsKey(batch.Id))
@@ -147,6 +128,65 @@ internal static class MoneyFigures
             .ToList();
 
         return (rows, costings);
+    }
+
+    private static async Task<List<BatchFact>> LoadBatchFactsAsync(
+        StartedIn started, DateOnly from, DateOnly to, HortiplannerDbContext db, TimeProvider clock, CancellationToken cancellationToken)
+    {
+        // From work that still stands, so an undone batch is omitted and a corrected start day counts in the year it really started.
+        var startedQuery = db.EventLines.AsNoTracking()
+            .Where(line => !db.Events.Any(correction => correction.CorrectsEventId == line.EventId))
+            .Join(db.Events.AsNoTracking(), line => line.EventId, e => e.Id, (line, e) => new { line.BatchId, At = line.EffectiveAt ?? e.OccurredAt })
+            .GroupBy(row => row.BatchId)
+            .Select(group => new { BatchId = group.Key, StartedAt = group.Min(row => row.At) });
+
+        if (started != StartedIn.All)
+        {
+            var start = StartOf(from, clock);
+            var end = StartOf(to.AddDays(1), clock);
+            startedQuery = startedQuery.Where(row => row.StartedAt >= start && row.StartedAt < end);
+        }
+
+        var startedByBatch = await startedQuery.ToDictionaryAsync(row => row.BatchId, row => row.StartedAt, cancellationToken);
+        var candidateIds = startedByBatch.Keys.ToArray();
+        var unknownStart = candidateIds.Length == 0
+            ? []
+            : await ProductionEndpoints.BatchesWithUnknownStartDateAsync(candidateIds, db, cancellationToken);
+        var selectedIds = started == StartedIn.All
+            ? candidateIds
+            : candidateIds.Where(id => !unknownStart.Contains(id)).ToArray();
+
+        if (selectedIds.Length == 0)
+        {
+            return [];
+        }
+
+        var rawFacts = await db.Batches.AsNoTracking()
+            .Where(batch => selectedIds.Contains(batch.Id))
+            .Join(db.Plants.AsNoTracking(), batch => batch.PlantId, plant => plant.Id, (batch, plant) => new
+            {
+                batch.Id,
+                plant.CommonName,
+                plant.Variety,
+                PlantId = plant.Id,
+                batch.SupplierId,
+            })
+            .ToListAsync(cancellationToken);
+
+        var supplierIds = rawFacts.Select(batch => batch.SupplierId).OfType<Guid>().Distinct().ToArray();
+        var suppliers = supplierIds.Length == 0
+            ? []
+            : await db.Suppliers.AsNoTracking()
+                .Where(supplier => supplierIds.Contains(supplier.Id))
+                .ToDictionaryAsync(supplier => supplier.Id, supplier => supplier.Name, cancellationToken);
+
+        return rawFacts.ConvertAll(batch => new BatchFact(
+            batch.Id,
+            batch.CommonName,
+            batch.Variety,
+            batch.PlantId,
+            batch.SupplierId is { } sid ? suppliers.GetValueOrDefault(sid) : null,
+            unknownStart.Contains(batch.Id) ? null : startedByBatch[batch.Id]));
     }
 
     /// <summary>Plants sold on invoices without saying which batch, in the window: they count in the plant's takings only.</summary>

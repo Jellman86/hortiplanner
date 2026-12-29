@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using System.Text.Json;
 using Hortiplanner.Api.Data;
+using Hortiplanner.Api.Localization;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hortiplanner.Api.Production;
@@ -19,12 +20,22 @@ internal static class SeedStockLinking
 
     private sealed record Change(string? Before, string? After);
 
+    public static Task<IResult> LinkPurchaseLineEndpointAsync(
+        Guid id,
+        LinkSeedStockPurchaseRequest request,
+        HttpContext http,
+        ClaimsPrincipal user,
+        HortiplannerDbContext db,
+        CancellationToken cancellationToken) =>
+        LinkPurchaseLineAsync(id, request, user, db, cancellationToken, AppLanguage.Resolve(http));
+
     public static async Task<IResult> LinkPurchaseLineAsync(
         Guid id,
         LinkSeedStockPurchaseRequest request,
         ClaimsPrincipal user,
         HortiplannerDbContext db,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        string lang = AppLanguage.English)
     {
         if (request.PurchaseLineId == Guid.Empty)
         {
@@ -46,7 +57,7 @@ internal static class SeedStockLinking
             return TypedResults.NotFound();
         }
 
-        var (purchase, validationError) = await ValidateLinkAsync(stock, line, db, cancellationToken);
+        var (purchase, validationError) = await ValidateLinkAsync(stock, line, lang, db, cancellationToken);
         if (validationError is not null)
         {
             return validationError;
@@ -76,12 +87,20 @@ internal static class SeedStockLinking
     private static async Task<(Purchase? Purchase, IResult? Refusal)> ValidateLinkAsync(
         SeedStock stock,
         PurchaseLine line,
+        string lang,
         HortiplannerDbContext db,
         CancellationToken cancellationToken)
     {
+        if (stock.SetAsideAt is not null)
+        {
+            return (null, TypedResults.Conflict(new SeedStockEndpoints.SeedStockRefused(
+                "SeedStockSetAside",
+                ServerText.Get(lang, "seedStock.setAsideLink"))));
+        }
+
         if (stock.OwnSavedSeed)
         {
-            return (null, TypedResults.Conflict(new SeedStockEndpoints.SeedStockRefused("OwnSavedSeed", "Own-saved seed cannot be linked to a supplier purchase invoice.")));
+            return (null, TypedResults.Conflict(new SeedStockEndpoints.SeedStockRefused("OwnSavedSeed", ServerText.Get(lang, "seedStock.ownSavedLink"))));
         }
 
         if (stock.PurchaseLineId is not null && stock.FinancialVoidedAt is null)

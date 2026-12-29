@@ -1,4 +1,5 @@
 using Hortiplanner.Api.Data;
+using Hortiplanner.Api.Localization;
 using Hortiplanner.Api.Production;
 
 namespace Hortiplanner.Api.Assistant;
@@ -45,6 +46,9 @@ internal sealed class ToolContext(HortiplannerDbContext db, EventStore store, Ti
 
     /// <summary>The parts of Hortiplanner turned off, whose tools aren't offered or run.</summary>
     public IReadOnlyCollection<NurseryFeature> FeaturesOff { get; init; } = [];
+
+    /// <summary>The active UI language code resolved from Accept-Language (fallback "en").</summary>
+    public string Language { get; init; } = AppLanguage.English;
 
     /// <summary>Active growing stock, loaded lazily once per request across all tools that inspect trays.</summary>
     public async Task<List<ProductionEndpoints.ProductionRow>> ProductionAsync() =>

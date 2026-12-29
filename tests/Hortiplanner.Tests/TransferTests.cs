@@ -168,4 +168,53 @@ public sealed class TransferTests(PostgresFixture database)
 
         Assert.Equal(HttpStatusCode.Forbidden, await GetStatusAsync(nursery.Staff, "/api/export"));
     }
+
+    [Fact]
+    public async Task Export_includes_seed_balances_changes_costs_batch_links_and_credited_invoices()
+    {
+        await using var nursery = await TwoPersonNursery.CreateAsync(database);
+        var supplier = Json(await PostForTextAsync(nursery.Owner, "/api/suppliers", new { name = "Seed Co" })).GetProperty("id").GetGuid();
+        var plant = Json(await PostForTextAsync(nursery.Owner, "/api/plants", new { commonName = "Tomato", vatBand = "Zero" })).GetProperty("id").GetGuid();
+        var stockId = Guid.CreateVersion7();
+        var today = DateOnly.FromDateTime(DateTime.UtcNow).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+
+        Assert.Equal(HttpStatusCode.Created, await PostStatusAsync(nursery.Owner, "/api/seed-stock", new { id = stockId, plantId = plant, description = "Export test lot", unit = "Packets", initialAmount = 4m, seedsPerPacket = 100, supplierId = supplier, originCountry = "GB", cost = new { eventId = Guid.NewGuid(), answer = "Amount", acquiredOn = today, amount = 13.57m, vatBand = "Zero", includesVat = true } }));
+        var started = Json(await PostForTextAsync(nursery.Staff, "/api/batches", new { eventId = Guid.NewGuid(), occurredAt = DateTimeOffset.UtcNow.AddDays(-1), plantId = plant, quantity = 0, source = "SeedLot", seedStockId = stockId, sownAs = "Packet", packetShare = "Whole", seedStockUsed = 1m, originCountry = "GB", containerKind = "Tray" }));
+        Assert.Equal(HttpStatusCode.Created, await PostStatusAsync(nursery.Owner, $"/api/seed-stock/{stockId}/adjust", new { adjustmentId = Guid.NewGuid(), kind = "Adjust", amount = -2m, note = "mouse" }));
+
+        await NameNurseryAsync(nursery.Owner);
+        var customer = Json(await PostForTextAsync(nursery.Owner, "/api/customers", new { name = "Hilltop", address = "1 Lane" })).GetProperty("id").GetGuid();
+        var invoice = Json(await PostForTextAsync(nursery.Owner, "/api/invoices", new { customerId = customer, lines = new[] { new { description = "Tomato", quantity = 2, unitPrice = 3m, vatRate = 0m } } }));
+        var invoiceNumber = invoice.GetProperty("number").GetInt32();
+        Assert.Equal(HttpStatusCode.Created, await PostStatusAsync(nursery.Owner, $"/api/invoices/{invoice.GetProperty("id").GetGuid()}/credit", new { }));
+
+        using var response = await nursery.Owner.GetAsync(Route("/api/export"), Cancellation);
+        await using var zipped = await response.Content.ReadAsStreamAsync(Cancellation);
+        using var archive = new ZipArchive(zipped);
+
+        var seedStock = await ReadEntryAsync(archive, "seed-stock.csv");
+        Assert.Contains(",Seed stock id,Amount used,Amount left,Amount uncertain,Status,Cost source,Cost with VAT,Cost before VAT,VAT", seedStock, StringComparison.Ordinal);
+        Assert.Contains($"{stockId},1.000,1.000,No,PartlySown,Amount,13.57,13.57,0.00", seedStock, StringComparison.Ordinal);
+
+        Assert.Contains($"{stockId},Export test lot,Adjust,-2.000,mouse,", await ReadEntryAsync(archive, "seed-stock-changes.csv"), StringComparison.Ordinal);
+        Assert.Contains($"{stockId},Export test lot,Amount,13.57,", await ReadEntryAsync(archive, "seed-stock-costs.csv"), StringComparison.Ordinal);
+
+        var batches = await ReadEntryAsync(archive, "batches.csv");
+        Assert.Contains(",Seed stock id,Seed stock,Seed amount used,Purpose,Seed cost with VAT,Seed cost before VAT", batches, StringComparison.Ordinal);
+        Assert.Contains($"{started.GetProperty("traceabilityCode").GetString()},", batches, StringComparison.Ordinal);
+        Assert.Contains($",{stockId},Export test lot,1.000,ForSale,6.79,6.79", batches, StringComparison.Ordinal);
+
+        var invoices = await ReadEntryAsync(archive, "invoices.csv");
+        Assert.Contains(",Notes,Cancels invoice", invoices, StringComparison.Ordinal);
+        Assert.Contains(",CreditNote,", invoices, StringComparison.Ordinal);
+        Assert.Contains($",{invoiceNumber}\r\n", invoices, StringComparison.Ordinal);
+    }
+
+    private static async Task<string> ReadEntryAsync(ZipArchive archive, string name)
+    {
+        var entry = archive.GetEntry(name);
+        Assert.NotNull(entry);
+        using var reader = new StreamReader(entry.Open(), Encoding.UTF8);
+        return await reader.ReadToEndAsync(Cancellation);
+    }
 }

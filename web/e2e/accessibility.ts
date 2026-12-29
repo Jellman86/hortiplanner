@@ -13,12 +13,13 @@ export async function expectAccessible(page: Page, screen: string) {
     () => document.documentElement.dataset.theme ?? null,
   );
   const viewport = page.viewportSize();
-  // Colours mustn't be caught halfway through changing theme.
+  // Colours mustn't be caught halfway through changing theme. The finishing bar is checked where it rests, or a button
+  // the page happens to have scrolled half behind it would count as too small.
   await page.evaluate(() => {
     const still = document.createElement("style");
     still.id = "a11y-still";
     still.textContent =
-      "*, *::before, *::after { transition: none !important; animation: none !important; }";
+      "*, *::before, *::after { transition: none !important; animation: none !important; } .form-footer { position: static !important; }";
     document.head.append(still);
   });
   const found: {
@@ -62,6 +63,8 @@ export async function expectAccessible(page: Page, screen: string) {
     }
   }
   if (!touch) await page.setViewportSize(viewport!);
+  // Until the page has drawn itself at its own size again, a phone shows the Back button its top bar replaces.
+  await page.evaluate(() => new Promise(requestAnimationFrame));
 
   await page.evaluate((t) => {
     if (t === null) delete document.documentElement.dataset.theme;

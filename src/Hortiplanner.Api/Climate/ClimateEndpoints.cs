@@ -26,16 +26,33 @@ internal static class ClimateEndpoints
         var today = StartOfToday(clock);
         var month = clock.GetUtcNow().AddDays(-31);
         var paths = await PlacePaths.LoadAsync(db, cancellationToken);
-        var places = await db.Sensors.Where(sensor => sensor.ArchivedAt == null).Select(sensor => sensor.LocationId)
-            .Union(db.SensorReadings.Where(reading => reading.TakenAt > month).Select(reading => reading.LocationId))
+        var places = await db.Sensors.AsNoTracking().Where(sensor => sensor.ArchivedAt == null).Select(sensor => sensor.LocationId)
+            .Union(db.Locations.AsNoTracking().Where(location => db.SensorReadings.Any(reading => reading.LocationId == location.Id && reading.TakenAt > month)).Select(location => location.Id))
             .ToListAsync(cancellationToken);
-        var latest = await db.SensorReadings
-            .Where(reading => places.Contains(reading.LocationId))
-            .GroupBy(reading => reading.LocationId)
-            .Select(group => group.OrderByDescending(reading => reading.TakenAt).First())
-            .ToDictionaryAsync(reading => reading.LocationId, cancellationToken);
+        if (places.Count == 0)
+        {
+            return [];
+        }
+
+        var placeIds = places.ToArray();
+        var latest = (await db.Database
+            .SqlQuery<LatestPlaceReading>($"""
+                SELECT l.id AS location_id, latest.taken_at, latest.temperature, latest.humidity
+                FROM locations l
+                CROSS JOIN LATERAL (
+                    SELECT sr.taken_at, sr.temperature, sr.humidity
+                    FROM sensor_readings sr
+                    WHERE sr.location_id = l.id
+                    ORDER BY sr.taken_at DESC, sr.id DESC
+                    LIMIT 1
+                ) latest
+                WHERE l.id = ANY({placeIds})
+                """)
+            .ToListAsync(cancellationToken))
+            .ToDictionary(reading => reading.LocationId);
         var todays = await db.SensorReadings
-            .Where(reading => places.Contains(reading.LocationId) && reading.TakenAt >= today)
+            .AsNoTracking()
+            .Where(reading => placeIds.Contains(reading.LocationId) && reading.TakenAt >= today)
             .GroupBy(reading => reading.LocationId)
             .Select(group => new
             {
@@ -98,6 +115,8 @@ internal static class ClimateEndpoints
         var known = values.OfType<decimal>().ToList();
         return known.Count == 0 ? null : Math.Round(known.Average(), 1);
     }
+
+    private sealed record LatestPlaceReading(Guid LocationId, DateTimeOffset TakenAt, decimal? Temperature, decimal? Humidity);
 
     internal sealed record ClimateReading(DateTimeOffset TakenAt, decimal? Temperature, decimal? Humidity);
 

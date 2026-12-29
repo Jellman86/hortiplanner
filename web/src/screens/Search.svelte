@@ -8,13 +8,31 @@
     containers: Schemas["ContainerResponse"][] | null;
     plants: Schemas["PlantResponse"][] | null;
     places: Schemas["LocationResponse"][] | null;
-  } = { person: null, containers: null, plants: null, places: null };
+    seedStock: Schemas["SeedStockResponse"][] | null;
+    suppliers: Schemas["SupplierResponse"][] | null;
+    purchases: Schemas["PurchaseResponse"][] | null;
+    customers: Schemas["CustomerResponse"][] | null;
+    invoices: Schemas["InvoiceSummary"][] | null;
+  } = {
+    person: null,
+    containers: null,
+    plants: null,
+    places: null,
+    seedStock: null,
+    suppliers: null,
+    purchases: null,
+    customers: null,
+    invoices: null,
+  };
 </script>
 
 <script lang="ts">
   import { onMount, tick } from "svelte";
   import { api } from "../api/client";
+  import { anyOn, isOn } from "../lib/features.svelte";
   import { helpCopy } from "../lib/helpCopy";
+  import { i18n } from "../lib/i18n";
+  import { narrowNav } from "../lib/screen";
   import { tooltip } from "../lib/tooltip.svelte";
   import {
     rememberContainers,
@@ -34,13 +52,18 @@
   } from "../lib/search";
   import ArrowRight from "@lucide/svelte/icons/arrow-right";
   import CloudOff from "@lucide/svelte/icons/cloud-off";
+  import Contact from "@lucide/svelte/icons/contact";
   import CornerDownLeft from "@lucide/svelte/icons/corner-down-left";
+  import FileText from "@lucide/svelte/icons/file-text";
   import Flower2 from "@lucide/svelte/icons/flower-2";
   import Grid2x2 from "@lucide/svelte/icons/grid-2x2";
   import MapPin from "@lucide/svelte/icons/map-pin";
+  import PackageOpen from "@lucide/svelte/icons/package-open";
+  import ReceiptText from "@lucide/svelte/icons/receipt-text";
   import RouteIcon from "@lucide/svelte/icons/route";
   import ScanLine from "@lucide/svelte/icons/scan-line";
   import SearchIcon from "@lucide/svelte/icons/search";
+  import Truck from "@lucide/svelte/icons/truck";
   import X from "@lucide/svelte/icons/x";
 
   // Search in the bar along the top, on a desk: a button that opens a panel just beneath it, also opened with Ctrl+K
@@ -62,7 +85,12 @@
     trays: Grid2x2,
     batches: RouteIcon,
     plants: Flower2,
+    seedStock: PackageOpen,
     places: MapPin,
+    suppliers: Truck,
+    purchases: ReceiptText,
+    customers: Contact,
+    invoices: FileText,
     pages: ArrowRight,
   };
 
@@ -95,12 +123,22 @@
       containers: null,
       plants: null,
       places: null,
+      seedStock: null,
+      suppliers: null,
+      purchases: null,
+      customers: null,
+      invoices: null,
     });
   }
 
   let containers = $state(kept.containers ?? []);
   let plants = $state(kept.plants ?? []);
   let places = $state(kept.places ?? []);
+  let seedStock = $state(kept.seedStock ?? []);
+  let suppliers = $state(kept.suppliers ?? []);
+  let purchases = $state(kept.purchases ?? []);
+  let customers = $state(kept.customers ?? []);
+  let invoices = $state(kept.invoices ?? []);
   // "loading" only until the first answer, so results already known aren't hidden while they're fetched afresh.
   let records = $state<"loading" | "ready" | "unavailable">(
     kept.containers && kept.plants && kept.places ? "ready" : "loading",
@@ -108,7 +146,20 @@
   let partly = $state(false);
 
   const groups = $derived(
-    search(query, { containers, plants, places }, { isOwner, canAsk }),
+    search(
+      query,
+      {
+        containers,
+        plants,
+        places,
+        seedStock,
+        suppliers: isOwner ? suppliers : [],
+        purchases: isOwner && isOn("Purchases") ? purchases : [],
+        customers: isOwner && anyOn("Invoices", "Passports") ? customers : [],
+        invoices: isOwner && isOn("Invoices") ? invoices : [],
+      },
+      { isOwner, canAsk, isPhone: narrowNav.current },
+    ),
   );
   const results = $derived(groups.flatMap((group) => group.results));
   const typed = $derived(wordsIn(query).length > 0);
@@ -126,19 +177,56 @@
     `search-option-${result.key.replace(/[^\w-]/gu, "-")}`;
 
   async function load() {
-    const [trays, plantList, placeList] = await Promise.allSettled([
-      api.GET("/api/containers/active"),
-      api.GET("/api/plants"),
-      api.GET("/api/locations"),
-    ]);
-    const value = <T,>(
-      settled: PromiseSettledResult<{ data?: T }>,
-    ): T | undefined =>
-      settled.status === "fulfilled" ? settled.value.data : undefined;
+    const canPurchases = isOwner && isOn("Purchases");
+    const canCustomers = isOwner && anyOn("Invoices", "Passports");
+    const canInvoices = isOwner && isOn("Invoices");
 
-    const freshTrays = value(trays);
-    const freshPlants = value(plantList);
-    const freshPlaces = value(placeList);
+    const [
+      trays,
+      plantList,
+      placeList,
+      seedStockList,
+      supplierList,
+      purchaseList,
+      customerList,
+      invoiceList,
+    ] = await Promise.all([
+      api.GET("/api/containers/active").catch(() => null),
+      api.GET("/api/plants").catch(() => null),
+      api.GET("/api/locations").catch(() => null),
+      api.GET("/api/seed-stock").catch(() => null),
+      isOwner
+        ? api.GET("/api/suppliers").catch(() => null)
+        : Promise.resolve(null),
+      canPurchases
+        ? api.GET("/api/purchases").catch(() => null)
+        : Promise.resolve(null),
+      canCustomers
+        ? api.GET("/api/customers").catch(() => null)
+        : Promise.resolve(null),
+      canInvoices
+        ? api.GET("/api/invoices").catch(() => null)
+        : Promise.resolve(null),
+    ]);
+
+    const freshTrays = trays?.response.ok ? trays.data : undefined;
+    const freshPlants = plantList?.response.ok ? plantList.data : undefined;
+    const freshPlaces = placeList?.response.ok ? placeList.data : undefined;
+    const freshSeedStock = seedStockList?.response.ok
+      ? seedStockList.data
+      : undefined;
+    const freshSuppliers = supplierList?.response.ok
+      ? supplierList.data
+      : undefined;
+    const freshPurchases = purchaseList?.response.ok
+      ? purchaseList.data
+      : undefined;
+    const freshCustomers = customerList?.response.ok
+      ? customerList.data
+      : undefined;
+    const freshInvoices = invoiceList?.response.ok
+      ? invoiceList.data
+      : undefined;
 
     if (freshTrays) {
       containers = kept.containers = freshTrays;
@@ -159,8 +247,44 @@
       plants = kept.plants = freshPlants;
     }
 
-    const any = containers.length > 0 || places.length > 0 || plants.length > 0;
-    partly = !freshTrays || !freshPlants || !freshPlaces;
+    if (freshSeedStock) {
+      seedStock = kept.seedStock = freshSeedStock;
+    }
+
+    if (freshSuppliers) {
+      suppliers = kept.suppliers = freshSuppliers;
+    }
+
+    if (freshPurchases) {
+      purchases = kept.purchases = freshPurchases;
+    }
+
+    if (freshCustomers) {
+      customers = kept.customers = freshCustomers;
+    }
+
+    if (freshInvoices) {
+      invoices = kept.invoices = freshInvoices;
+    }
+
+    const any =
+      containers.length > 0 ||
+      places.length > 0 ||
+      plants.length > 0 ||
+      seedStock.length > 0 ||
+      suppliers.length > 0 ||
+      purchases.length > 0 ||
+      customers.length > 0 ||
+      invoices.length > 0;
+    partly =
+      !freshTrays ||
+      !freshPlants ||
+      !freshPlaces ||
+      !freshSeedStock ||
+      (isOwner && !freshSuppliers) ||
+      (canPurchases && !freshPurchases) ||
+      (canCustomers && !freshCustomers) ||
+      (canInvoices && !freshInvoices);
     records =
       !freshTrays && !freshPlants && !freshPlaces && !any
         ? "unavailable"
@@ -353,7 +477,7 @@
 <button
   bind:this={button}
   class="icon-button topbar-search"
-  aria-label="Search"
+  aria-label={i18n.m.ask.search.buttonLabel}
   use:tooltip={open ? "" : helpCopy.topbar.search}
   aria-keyshortcuts="Control+K Meta+K"
   aria-expanded={open}
@@ -361,7 +485,9 @@
   popovertarget="search-panel"
 >
   <SearchIcon size={17} aria-hidden="true" />
-  <span class="topbar-words" aria-hidden="true">Search</span>
+  <span class="topbar-words" aria-hidden="true">
+    {i18n.m.ask.search.buttonLabel}
+  </span>
   <kbd class="topbar-search-kbd" aria-hidden="true" data-shortcut={shortcut}
   ></kbd>
 </button>
@@ -371,7 +497,7 @@
   class="search-panel"
   popover="auto"
   role="dialog"
-  aria-label="Search Hortiplanner"
+  aria-label={i18n.m.ask.search.dialogAria}
   bind:this={panel}
   onbeforetoggle={opening}
   ontoggle={toggled}
@@ -391,7 +517,7 @@
       onkeydown={keydown}
       type="text"
       role="combobox"
-      aria-label="Search for a tray, batch, plant, place or page"
+      aria-label={i18n.m.ask.search.inputPlaceholder}
       aria-autocomplete="list"
       aria-expanded={results.length > 0}
       aria-controls="search-results"
@@ -400,41 +526,43 @@
       autocapitalize="off"
       spellcheck="false"
       enterkeyhint="go"
-      placeholder="Search for a tray, batch, plant, place or page"
+      placeholder={i18n.m.ask.search.inputPlaceholder}
     />
-    <kbd class="search-key" aria-hidden="true">Esc</kbd>
+    <kbd class="search-key" aria-hidden="true">{i18n.m.ask.search.escKey}</kbd>
     <!-- A phone has no Escape key, so the sheet has a way to close. -->
     <button
       type="button"
       class="icon-button search-close"
-      aria-label="Close search"
-      onclick={hide}><X size={20} aria-hidden="true" /></button
+      aria-label={i18n.m.ask.search.closeAria}
+      onclick={hide}
     >
+      <X size={20} aria-hidden="true" />
+    </button>
   </div>
 
   <div class="search-body" bind:this={list}>
     {#if typed && records === "unavailable"}
       <p class="search-state" role="status">
         <CloudOff size={18} aria-hidden="true" />
-        <span
-          >Hortiplanner can't get to the trays, plants and places just now, so
-          only pages are shown. Close Search and open it again to try once more.</span
-        >
+        <span>
+          {i18n.m.ask.search.unavailable}
+        </span>
       </p>
     {:else if typed && records === "ready" && partly}
       <p class="search-state" role="status">
         <CloudOff size={18} aria-hidden="true" />
-        <span
-          >Hortiplanner couldn't be reached just now, so some of these may be
-          out of date and some may be missing.</span
-        >
+        <span>
+          {i18n.m.ask.search.partlyOffline}
+        </span>
       </p>
     {/if}
 
     <div
       id="search-results"
       role="listbox"
-      aria-label={typed ? "Search results" : "Suggestions"}
+      aria-label={typed
+        ? i18n.m.ask.search.resultsAria
+        : i18n.m.ask.search.suggestionsAria}
     >
       {#each groups as group (group.name)}
         {@const GroupIcon = icons[group.name]}
@@ -464,31 +592,31 @@
               onclick={() => choose(result)}
               onkeydown={keydown}
             >
-              <span class="search-option-icon" aria-hidden="true"
-                ><Icon size={18} /></span
-              >
+              <span class="search-option-icon" aria-hidden="true">
+                <Icon size={18} />
+              </span>
               <span class="search-option-words">
-                <span class="search-option-title"
-                  >{#each highlight(result.title, query) as part, index (index)}{#if part.hit}<mark
-                        >{part.text}</mark
-                      >{:else}{part.text}{/if}{/each}</span
-                >
-                <span class="search-option-detail"
-                  >{result.detail}{#if result.why}<span class="search-why"
-                      >{` · ${result.why}`}</span
-                    >{/if}</span
-                >
+                <span class="search-option-title">
+                  {#each highlight(result.title, query) as part, index (index)}{#if part.hit}<mark>
+                        {part.text}
+                      </mark>{:else}{part.text}{/if}{/each}
+                </span>
+                <span class="search-option-detail">
+                  {result.detail}{#if result.why}<span class="search-why">
+                      {` · ${result.why}`}
+                    </span>{/if}
+                </span>
               </span>
               {#if result.code}
-                <span class="search-code"
-                  >{#each highlight(result.code, query) as part, index (index)}{#if part.hit}<mark
-                        >{part.text}</mark
-                      >{:else}{part.text}{/if}{/each}</span
-                >
+                <span class="search-code">
+                  {#each highlight(result.code, query) as part, index (index)}{#if part.hit}<mark>
+                        {part.text}
+                      </mark>{:else}{part.text}{/if}{/each}
+                </span>
               {/if}
-              <span class="search-enter" aria-hidden="true"
-                ><CornerDownLeft size={16} /></span
-              >
+              <span class="search-enter" aria-hidden="true">
+                <CornerDownLeft size={16} />
+              </span>
             </div>
           {/each}
           {#if group.more > 0}
@@ -501,22 +629,22 @@
     {#if typed && records === "loading"}
       <p class="search-state" role="status">
         <span class="search-spinner" aria-hidden="true"></span>
-        <span>Looking through the trays, plants and places…</span>
+        <span>{i18n.m.ask.search.loading}</span>
       </p>
     {:else if typed && results.length === 0}
       <div class="search-empty">
-        <p>Nothing matches “{query.trim()}”.</p>
+        <p>{i18n.t(i18n.m.ask.search.emptyTitle, { query: query.trim() })}</p>
         <p class="muted">
-          Try part of a plant's name, a place, or the code on a label, such as
-          C000123.
+          {i18n.m.ask.search.emptyHint}
         </p>
       </div>
     {/if}
   </div>
 
   <p class="search-hints" aria-hidden="true">
-    Press <kbd>↑</kbd> or <kbd>↓</kbd> to choose a result and <kbd>Enter</kbd>
-    to go to it. <kbd>{shortcut}</kbd> opens Search from any screen.
+    {#each i18n.parts( i18n.m.ask.search.keyboardHints, { up: "↑", down: "↓", enter: "Enter", shortcut } ) as part, index (index)}{#if part.key}<kbd>
+          {part.text}
+        </kbd>{:else}{part.text}{/if}{/each}
   </p>
   <p class="visually-hidden" aria-live="polite" aria-atomic="true">{said}</p>
 </div>

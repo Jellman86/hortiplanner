@@ -18,8 +18,10 @@ internal static class ApiTokenEndpoints
 
         tokens.MapGet("/", ListAsync);
         tokens.MapPost("/", CreateAsync)
+            .AddEndpointFilter<PersonalCredentialFilter>()
             .Produces<ApiTokenCreatedResponse>(StatusCodes.Status201Created)
-            .Produces(StatusCodes.Status400BadRequest);
+            .Produces(StatusCodes.Status400BadRequest)
+            .Produces<CredentialCheckRefused>(StatusCodes.Status403Forbidden);
         tokens.MapDelete("/{id:guid}", RevokeAsync)
             .Produces(StatusCodes.Status204NoContent)
             .Produces(StatusCodes.Status404NotFound);

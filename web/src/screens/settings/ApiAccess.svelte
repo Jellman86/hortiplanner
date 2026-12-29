@@ -1,12 +1,23 @@
 <script lang="ts">
   import Check from "@lucide/svelte/icons/check";
+  import PageHeader from "../PageHeader.svelte";
   import Copy from "@lucide/svelte/icons/copy";
   import KeyRound from "@lucide/svelte/icons/key-round";
   import Trash2 from "@lucide/svelte/icons/trash-2";
   import { onMount } from "svelte";
   import { api } from "../../api/client";
+  import {
+    readCredentialChallenge,
+    type CredentialChallenge,
+  } from "../../lib/credentialCheck";
   import { momentLabel } from "../../lib/dates";
+  import { expectLoaded } from "../../lib/loadState";
+  import { createLoader } from "../../lib/loader.svelte";
   import { attempt, type Schemas } from "../../lib/types";
+  import LoadError from "../LoadError.svelte";
+  import Loading from "../work/Loading.svelte";
+  import ConfirmSignIn from "./ConfirmSignIn.svelte";
+  import { i18n } from "../../lib/i18n";
 
   // Owner-only API tokens and Streamable HTTP MCP endpoint details for AI agents and scripts.
   let { onBack }: { onBack: () => void } = $props();
@@ -22,6 +33,7 @@
   let busy = $state(false);
   let problem = $state("");
   let notice = $state("");
+  let createChallenge = $state<CredentialChallenge | null>(null);
 
   const mcpUrl = `${window.location.origin}/mcp`;
 
@@ -30,23 +42,28 @@
 
   const setProblem = (message: string) => (problem = message);
 
-  async function load() {
-    const { data, response } = await api.GET("/api/settings/api-tokens");
-    if (!response.ok) {
-      problem = "Your API tokens could not be loaded right now.";
-      return;
-    }
+  const loader = createLoader(
+    i18n.m.settings.apiAccess.yourApiTokensCouldNotBe,
+  );
 
-    tokens = data ?? [];
+  async function load(reset = false) {
+    await loader.run(
+      async () => {
+        tokens = expectLoaded(
+          await api.GET("/api/settings/api-tokens"),
+          i18n.m.settings.apiAccess.yourApiTokensCouldNotBe,
+        );
+      },
+      { reset },
+    );
   }
 
-  onMount(() => void attempt(load, setProblem));
+  onMount(() => void load());
 
   async function copyText(text: string, kind: "url" | "token") {
     problem = "";
     if (!navigator.clipboard?.writeText) {
-      problem =
-        "Your browser could not copy that automatically. Select the text and copy it instead.";
+      problem = i18n.m.settings.apiAccess.yourBrowserCouldNotCopyThat;
       return;
     }
 
@@ -54,41 +71,50 @@
       await navigator.clipboard.writeText(text);
       copiedKind = kind;
     } catch {
-      problem =
-        "Your browser could not copy that automatically. Select the text and copy it instead.";
+      problem = i18n.m.settings.apiAccess.yourBrowserCouldNotCopyThat;
     }
   }
 
-  const createToken = (event: SubmitEvent) => {
-    event.preventDefault();
+  async function submitCreateToken() {
     const trimmed = name.trim();
     if (!trimmed) {
-      problem = "Please give this token a name so you remember what uses it.";
+      problem = i18n.m.settings.apiAccess.pleaseGiveThisTokenAName;
       return;
     }
 
-    return attempt(async () => {
+    await attempt(async () => {
       busy = true;
       problem = "";
       notice = "";
       copiedKind = null;
 
       try {
-        const { data, response } = await api.POST("/api/settings/api-tokens", {
-          body: {
-            name: trimmed,
-            canWrite: accessLevel === "write",
+        const { data, error, response } = await api.POST(
+          "/api/settings/api-tokens",
+          {
+            body: {
+              name: trimmed,
+              canWrite: accessLevel === "write",
+            },
           },
-        });
+        );
 
-        if (!response.ok || !data) {
-          problem =
-            response.status === 400
-              ? "That token could not be created. Choose a shorter name and try again."
-              : "That token could not be created right now. Please try again.";
+        const challenge = readCredentialChallenge(response, error);
+        if (challenge) {
+          createChallenge = challenge;
           return;
         }
 
+        if (!response.ok || !data) {
+          createChallenge = null;
+          problem =
+            response.status === 400
+              ? i18n.m.settings.apiAccess.thatTokenCouldNotBeCreated
+              : i18n.m.settings.apiAccess.thatTokenCouldNotBeCreated2;
+          return;
+        }
+
+        createChallenge = null;
         created = data;
         name = "";
         accessLevel = "read";
@@ -97,12 +123,19 @@
         busy = false;
       }
     }, setProblem);
+  }
+
+  const createToken = (event: SubmitEvent) => {
+    event.preventDefault();
+    void submitCreateToken();
   };
 
   const revokeToken = (token: TokenSummary) => {
     if (
       !confirm(
-        `Revoke "${token.name}"? Anything using this token will lose access straight away.`,
+        i18n.t(i18n.m.settings.apiAccess.revokeAnythingUsingThisTokenWill, {
+          name: token.name,
+        }),
       )
     ) {
       return;
@@ -117,7 +150,7 @@
       });
 
       if (!response.ok) {
-        problem = "That token could not be revoked. Please try again.";
+        problem = i18n.m.settings.apiAccess.thatTokenCouldNotBeRevoked;
         return;
       }
 
@@ -125,30 +158,29 @@
         created = null;
       }
 
-      notice = `"${token.name}" has been revoked and can no longer be used.`;
+      notice = i18n.t(i18n.m.settings.apiAccess.hasBeenRevokedAndCanNo, {
+        name: token.name,
+      });
       await load();
     }, setProblem);
   };
 </script>
 
 <main>
-  <h1>API access</h1>
+  <PageHeader title={i18n.m.settings.apiAccess.apiAccess} />
   <p class="muted">
-    API tokens let AI agents and scripts connect to Hortiplanner through the
-    built-in MCP endpoint or REST API under your owner account. Every change
-    they make is kept in the nursery's change history, and tokens can never
-    access account credentials, staff, nursery settings, AI keys, sensor keys,
-    map keys, bench stations or other tokens.
+    {i18n.m.settings.apiAccess.apiTokensLetAiAgentsAnd}
   </p>
 
   {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
   {#if notice}<p class="card done" role="status">{notice}</p>{/if}
 
   <section class="card stack">
-    <h2 class="form-heading">MCP endpoint</h2>
+    <h2 class="form-heading">{i18n.m.settings.apiAccess.mcpEndpoint}</h2>
     <p class="muted">
-      Point your AI client at this Streamable HTTP address and send your token
-      in an <code>Authorization: Bearer</code> header.
+      {#each i18n.parts( i18n.m.settings.apiAccess.pointYourAiClientAtThis, { authorizationBearer: i18n.m.settings.apiAccess.authorizationBearer } ) as part, index (index)}{#if part.key === "authorizationBearer"}<code>
+            {part.text}
+          </code>{:else}{part.text}{/if}{/each}
     </p>
     <code class="sensor-key">{mcpUrl}</code>
     <div class="row">
@@ -159,10 +191,10 @@
       >
         {#if copiedKind === "url"}
           <Check size={16} aria-hidden="true" />
-          Copied MCP address
+          {i18n.m.settings.apiAccess.copiedMcpAddress}
         {:else}
           <Copy size={16} aria-hidden="true" />
-          Copy MCP address
+          {i18n.m.settings.apiAccess.copyMcpAddress}
         {/if}
       </button>
     </div>
@@ -170,20 +202,23 @@
 
   {#if created}
     <section class="card alert-card level-soon stack" role="status">
-      <h2 class="form-heading">Your new token for {created.name}</h2>
+      <h2 class="form-heading">
+        {i18n.t(i18n.m.settings.apiAccess.yourNewTokenFor, {
+          name: created.name,
+        })}
+      </h2>
       <p>
-        Copy this token now because it will not be shown again once you close
-        this box or leave the page. Keep it somewhere safe like a password.
+        {i18n.m.settings.apiAccess.copyThisTokenNowBecauseIt}
       </p>
       <code class="sensor-key">{created.token}</code>
       <div class="row">
         <button type="button" onclick={() => copyText(created!.token, "token")}>
           {#if copiedKind === "token"}
             <Check size={16} aria-hidden="true" />
-            Copied token
+            {i18n.m.settings.apiAccess.copiedToken}
           {:else}
             <Copy size={16} aria-hidden="true" />
-            Copy token
+            {i18n.m.settings.apiAccess.copyToken}
           {/if}
         </button>
         <button
@@ -194,116 +229,153 @@
             copiedKind = null;
           }}
         >
-          I have saved it
+          {i18n.m.settings.apiAccess.iHaveSavedIt}
         </button>
       </div>
     </section>
   {/if}
 
-  <div class="split">
-    <section>
-      <form class="form-card stack" onsubmit={createToken}>
-        <h2 class="form-heading">Create a token</h2>
-        <label>
-          Name
-          <input
-            bind:value={name}
-            required
-            maxlength="100"
-            autocomplete="off"
-            placeholder="AI agent"
+  {#if loader.loading}
+    <Loading text={i18n.m.settings.apiAccess.loadingApiTokens} />
+  {:else if loader.failed}
+    <LoadError message={loader.problem} onRetry={() => void load(true)} />
+  {:else}
+    {#if loader.reloadFailed}
+      <LoadError message={loader.problem} onRetry={() => void load()} />
+    {/if}
+    <div class="split">
+      <section class="form-card stack">
+        <form class="stack" onsubmit={createToken}>
+          <h2 class="form-heading">{i18n.m.settings.apiAccess.createAToken}</h2>
+          <label>
+            {i18n.m.settings.apiAccess.name}
+            <input
+              bind:value={name}
+              required
+              maxlength="100"
+              autocomplete="off"
+              placeholder={i18n.m.settings.apiAccess.aiAgent}
+            />
+          </label>
+          <label>
+            {i18n.m.settings.apiAccess.accessLevel}
+            <select bind:value={accessLevel}>
+              <option value="read">{i18n.m.settings.apiAccess.readOnly}</option>
+              <option value="write">
+                {i18n.m.settings.apiAccess.readAndWrite}
+              </option>
+            </select>
+          </label>
+          <p class="muted">
+            {#if accessLevel === "read"}
+              {i18n.m.settings.apiAccess.aReadOnlyTokenCannotChange}
+            {:else}
+              {i18n.m.settings.apiAccess.aReadAndWriteTokenCan}
+            {/if}
+          </p>
+          <button type="submit" disabled={busy}>
+            <KeyRound size={16} aria-hidden="true" />
+            {i18n.m.settings.apiAccess.createApiToken}
+          </button>
+        </form>
+        {#if createChallenge}
+          <ConfirmSignIn
+            challenge={createChallenge}
+            onConfirmed={async () => {
+              createChallenge = null;
+              await submitCreateToken();
+            }}
+            onCancel={() => (createChallenge = null)}
           />
-        </label>
-        <label>
-          Access level
-          <select bind:value={accessLevel}>
-            <option value="read">Read only</option>
-            <option value="write">Read and write</option>
-          </select>
-        </label>
-        <p class="muted">
-          {#if accessLevel === "read"}
-            A read-only token can inspect nursery records through the read-only
-            MCP tools and GET requests to the REST API, but cannot change
-            anything.
-          {:else}
-            A read and write token can enrich suppliers, logos, plants, seed
-            stock and provenance links through MCP, and can update nursery
-            records through the owner REST API.
-          {/if}
-        </p>
-        <button type="submit" disabled={busy}>
-          <KeyRound size={16} aria-hidden="true" />
-          Create API token
-        </button>
-      </form>
-    </section>
+        {/if}
+      </section>
 
-    <section class="stack">
-      <h2 class="form-heading">Active tokens</h2>
-      {#if activeTokens.length === 0}
-        <p class="note-empty muted">
-          You have no active API tokens yet. Create one using the form when you
-          want to connect an AI agent or script.
-        </p>
-      {:else}
-        {#each activeTokens as token (token.id)}
-          <article class="card stack">
-            <div class="token-head">
-              <strong>{token.name}</strong>
-              <span class="token-badge {token.canWrite ? 'write' : 'read'}">
-                {token.canWrite ? "Read and write" : "Read only"}
-              </span>
-            </div>
-            <p class="muted token-meta">
-              This token starts with <code>{token.tokenPrefix}...</code>.
-            </p>
-            <p class="muted token-meta">
-              {#if token.lastUsedAt}
-                You created it {momentLabel(token.createdAt)}, and it was last
-                used {momentLabel(token.lastUsedAt)}.
-              {:else}
-                You created it {momentLabel(token.createdAt)}, and it has not
-                been used yet.
-              {/if}
-            </p>
-            <div class="row">
-              <button
-                type="button"
-                class="link-button danger-link"
-                onclick={() => revokeToken(token)}
-              >
-                <Trash2 size={16} aria-hidden="true" />
-                Revoke token
-              </button>
-            </div>
-          </article>
-        {/each}
-      {/if}
+      <section class="stack">
+        <h2 class="form-heading">{i18n.m.settings.apiAccess.activeTokens}</h2>
+        {#if activeTokens.length === 0}
+          <p class="note-empty muted">
+            {i18n.m.settings.apiAccess.youHaveNoActiveApiTokens}
+          </p>
+        {:else}
+          {#each activeTokens as token (token.id)}
+            <article class="card stack">
+              <div class="token-head">
+                <strong>{token.name}</strong>
+                <span class="token-badge {token.canWrite ? 'write' : 'read'}">
+                  {token.canWrite
+                    ? i18n.m.settings.apiAccess.readAndWrite
+                    : i18n.m.settings.apiAccess.readOnly}
+                </span>
+              </div>
+              <p class="muted token-meta">
+                {#each i18n.parts( i18n.m.settings.apiAccess.thisTokenStartsWith, { text: `${token.tokenPrefix}...` } ) as part, index (index)}{#if part.key === "text"}<code>
+                      {part.text}
+                    </code>{:else}{part.text}{/if}{/each}
+              </p>
+              <p class="muted token-meta">
+                {#if token.lastUsedAt}
+                  {i18n.t(i18n.m.settings.apiAccess.youCreatedItAndItWas, {
+                    createdAt: momentLabel(token.createdAt),
+                    lastUsedAt: momentLabel(token.lastUsedAt),
+                  })}
+                {:else}
+                  {i18n.t(i18n.m.settings.apiAccess.youCreatedItAndItHas, {
+                    createdAt: momentLabel(token.createdAt),
+                  })}
+                {/if}
+              </p>
+              <div class="row">
+                <button
+                  type="button"
+                  class="link-button danger-link"
+                  onclick={() => revokeToken(token)}
+                >
+                  <Trash2 size={16} aria-hidden="true" />
+                  {i18n.m.settings.apiAccess.revokeToken}
+                </button>
+              </div>
+            </article>
+          {/each}
+        {/if}
 
-      {#if revokedTokens.length > 0}
-        <h2 class="form-heading">Revoked tokens</h2>
-        {#each revokedTokens as token (token.id)}
-          <article class="card stack token-revoked">
-            <div class="token-head">
-              <strong>{token.name}</strong>
-              <span class="token-badge revoked">Revoked</span>
-            </div>
-            <p class="muted token-meta">
-              This token started with <code>{token.tokenPrefix}...</code>.
-            </p>
-            <p class="muted token-meta">
-              It had {token.canWrite ? "read and write" : "read-only"} access, was
-              created {momentLabel(token.createdAt)} and was revoked
-              {momentLabel(token.revokedAt!)}.
-            </p>
-          </article>
-        {/each}
-      {/if}
-    </section>
-  </div>
+        {#if revokedTokens.length > 0}
+          <h2 class="form-heading">
+            {i18n.m.settings.apiAccess.revokedTokens}
+          </h2>
+          {#each revokedTokens as token (token.id)}
+            <article class="card stack token-revoked">
+              <div class="token-head">
+                <strong>{token.name}</strong>
+                <span class="token-badge revoked">
+                  {i18n.m.settings.apiAccess.revoked}
+                </span>
+              </div>
+              <p class="muted token-meta">
+                {#each i18n.parts( i18n.m.settings.apiAccess.thisTokenStartedWith, { text: `${token.tokenPrefix}...` } ) as part, index (index)}{#if part.key === "text"}<code>
+                      {part.text}
+                    </code>{:else}{part.text}{/if}{/each}
+              </p>
+              <p class="muted token-meta">
+                {token.canWrite
+                  ? i18n.t(i18n.m.settings.apiAccess.itHadReadAndWriteAccess, {
+                      createdAt: momentLabel(token.createdAt),
+                      revokedAt: momentLabel(token.revokedAt!),
+                    })
+                  : i18n.t(i18n.m.settings.apiAccess.itHadReadOnlyAccessWas, {
+                      createdAt: momentLabel(token.createdAt),
+                      revokedAt: momentLabel(token.revokedAt!),
+                    })}
+              </p>
+            </article>
+          {/each}
+        {/if}
+      </section>
+    </div>
+  {/if}
 
-  <button class="back mobile-only" onclick={onBack}>Back</button>
+  <button class="back mobile-only" onclick={onBack}>
+    {i18n.m.common.back}
+  </button>
 </main>
 
 <style>

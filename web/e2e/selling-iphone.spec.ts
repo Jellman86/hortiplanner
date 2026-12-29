@@ -29,6 +29,19 @@ async function standIn(page: Page, off: string[]) {
         "BenchStations",
       ].map((feature) => ({ feature, on: !off.includes(feature) })),
       "/api/money/summary": { months: [], owed: 0, owedToUs: 0 },
+      "/api/where-we-stand": {
+        checkedAt: "2026-12-06T09:00:00Z",
+        nurseryName: "Croft View Nursery",
+        registrationNumber: "123456",
+        passportAuthorisationStatus: "Yes",
+        authorisationRenewsOn: "2027-04-01",
+        needsDoingToday: [],
+        comingUp: [],
+        goodPractice: [],
+        declarations: [],
+        pastGaps: [],
+        activeHolds: [],
+      },
       "/api/passport-register": {
         operator: {
           nurseryName: "Croft View Nursery",
@@ -66,15 +79,19 @@ test("on a desk the sidebar has the places, and Selling goes when nothing in it 
     "Money and figures",
   ]);
 
-  // Selling opens on Invoices, with Customers in a row under the heading.
+  // Selling opens on Trade invoices, with Customers in a row under the heading.
   await sidebar(page).getByRole("button", { name: "Selling" }).click();
-  await expect(page.getByRole("heading", { name: "Invoices" })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Trade invoices" }),
+  ).toBeVisible();
   const row = page.getByRole("navigation", { name: "Selling" });
-  await expect(row.getByRole("button")).toHaveText(["Invoices", "Customers"]);
-  await expect(row.getByRole("button", { name: "Invoices" })).toHaveAttribute(
-    "aria-current",
-    "page",
-  );
+  await expect(row.getByRole("button")).toHaveText([
+    "Trade invoices",
+    "Customers",
+  ]);
+  await expect(
+    row.getByRole("button", { name: "Trade invoices" }),
+  ).toHaveAttribute("aria-current", "page");
   await row.getByRole("button", { name: "Customers" }).click();
   await expect(page.getByRole("heading", { name: "Customers" })).toBeVisible();
   await expect(
@@ -83,15 +100,16 @@ test("on a desk the sidebar has the places, and Selling goes when nothing in it 
   const crumbs = page.getByRole("navigation", { name: "Breadcrumb" });
   await expect(crumbs).toContainText("Selling");
 
-  // Plant passports opens on Plant health register, with Consignments beside it.
+  // Plant passports opens on Where we stand, with Plant health register and Consignments beside it.
   await sidebar(page).getByRole("button", { name: "Plant passports" }).click();
   await expect(
-    page.getByRole("heading", { name: "Plant health register" }),
+    page.getByRole("heading", { name: "Where we stand" }),
   ).toBeVisible();
   const passportsRow = page.getByRole("navigation", {
     name: "Plant passports",
   });
   await expect(passportsRow.getByRole("button")).toHaveText([
+    "Where we stand",
     "Plant health register",
     "Consignments",
   ]);
@@ -131,7 +149,7 @@ test("on a phone More lists the places that aren't in the bar below", async ({
   ]);
   // Purchases is off, so Buying is just Suppliers; and Trace a batch is on Production.
   await expect(
-    page.getByRole("button", { name: "Purchases", exact: true }),
+    page.getByRole("button", { name: "Supplier invoices", exact: true }),
   ).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Trace a batch" })).toHaveCount(
     0,
@@ -141,6 +159,6 @@ test("on a phone More lists the places that aren't in the bar below", async ({
   await expect(page.getByRole("heading", { name: "Suppliers" })).toBeVisible();
   // Alone in its place, so no row.
   await expect(page.getByRole("navigation", { name: "Buying" })).toHaveCount(0);
-  await page.getByRole("button", { name: "Back", exact: true }).click();
+  await page.getByRole("button", { name: "Back to More" }).click();
   await expect(page.getByRole("heading", { name: "More" })).toBeVisible();
 });

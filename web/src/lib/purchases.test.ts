@@ -32,6 +32,7 @@ const makePurchase = (overrides: Partial<Purchase> = {}): Purchase => ({
       vat: 2,
       batchCount: 0,
       isPlants: true,
+      inConsumables: false,
       notForNursery: false,
       kind: "Seed",
     },
@@ -50,7 +51,7 @@ describe("purchases helpers", () => {
         { kind: "Seed" },
         { kind: "Seed" },
       ]),
-    ).toBe("6 items · 6 seed");
+    ).toBe("6 items · seed");
 
     expect(
       purchaseItemSummary([
@@ -58,9 +59,9 @@ describe("purchases helpers", () => {
         { kind: "Plants" },
         { kind: "Sundries" },
       ]),
-    ).toBe("3 items · 2 plants, 1 sundry");
+    ).toBe("3 items · 2 plant lines, 1 sundry");
 
-    expect(purchaseItemSummary([{ kind: "Plants" }])).toBe("1 item · 1 plant");
+    expect(purchaseItemSummary([{ kind: "Plants" }])).toBe("1 item · plants");
 
     expect(
       purchaseItemSummary([
@@ -68,7 +69,7 @@ describe("purchases helpers", () => {
         { kind: "Plants", notForNursery: true },
         { kind: "Plants", notForNursery: true },
       ]),
-    ).toBe("3 items · 1 seed, 2 plants · 2 not for the nursery");
+    ).toBe("3 items · 1 seed, 2 plant lines · 2 not for the nursery");
   });
 
   it("adds up what was bought not for the nursery and tells hand voids from corrections", () => {
@@ -111,6 +112,7 @@ describe("purchases helpers", () => {
           vat: 4,
           batchCount: 0,
           isPlants: false,
+          inConsumables: false,
           notForNursery: false,
           kind: "Sundries",
         },

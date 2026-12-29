@@ -1,20 +1,39 @@
 <script lang="ts">
   import ArrowRight from "@lucide/svelte/icons/arrow-right";
-  import { isOn } from "../../lib/features.svelte";
-  import { onMount } from "svelte";
+  import PageHeader from "../PageHeader.svelte";
+  import Lock from "@lucide/svelte/icons/lock";
+  import PrinterIcon from "@lucide/svelte/icons/printer";
+  import { onDestroy, onMount } from "svelte";
   import { api } from "../../api/client";
+  import { expectLoaded } from "../../lib/loadState";
+  import { createLoader } from "../../lib/loader.svelte";
+  import LoadError from "../LoadError.svelte";
+  import Loading from "../work/Loading.svelte";
   import {
+    describeMargins,
     kindsOfLabel,
     largestSize,
+    normalizeFieldOrder,
     sizeAdvice,
     sizeLabel,
     smallestSize,
     textSizes,
+    type LabelFieldKey,
     type LabelKind,
     type LabelSize,
     type LabelStyle,
   } from "../../lib/labels";
+  import {
+    forgetLabelStyles,
+    kindsInUse,
+    printProblems,
+    type LabelStockDetails,
+    type PrinterDetails,
+  } from "../../lib/printing";
   import { attempt, type Schemas } from "../../lib/types";
+  import FormFooter from "../FormFooter.svelte";
+  import LabelCanvasEditor from "./LabelCanvasEditor.svelte";
+  import { i18n } from "../../lib/i18n";
 
   let {
     onBack,
@@ -26,25 +45,53 @@
     onPrinters: () => void;
   } = $props();
 
-  // Only what the hints below need: whether there's a logo and a name to print.
   let details = $state<Schemas["NurseryDetails"] | null>(null);
   let styles = $state<Record<string, LabelStyle>>({});
   let kept = $state<Record<string, LabelStyle>>({});
+  let stocks = $state<LabelStockDetails[]>([]);
+  let printerList = $state<PrinterDetails[]>([]);
+  let rollsOrPrintersFailed = $state(false);
   let kind = $state<LabelKind>("PlantLabel");
   let problem = $state("");
-  let saved = $state("");
+  /** How saving went, shown beside the button that did it. */
+  let saved = $state<{ ok: boolean; message: string } | null>(null);
   let picture = $state("");
   let testLabel = $state("");
   let previewing = $state(false);
+  let previewProblem = $state("");
+  let testingPrinter = $state(false);
+  let testResult = $state<{ ok: boolean; message: string } | null>(null);
   let ownSize = $state<Record<string, boolean>>({});
+  let marginsOpen = $state<Record<string, boolean>>({});
 
+  const kindsShown = $derived(
+    kindsOfLabel.filter((item) =>
+      kindsInUse().some((used) => used.kind === item.kind),
+    ),
+  );
   const style = $derived(styles[kind]);
   const about = $derived(kindsOfLabel.find((item) => item.kind === kind)!);
+  const allowsSafeMargins = $derived(about.allowsSafeMargins !== false);
+  const linkedStock = $derived(
+    style?.stockId
+      ? (stocks.find((item) => item.id === style.stockId) ?? null)
+      : null,
+  );
   const size = $derived<LabelSize>({
     width: Number(style?.widthMm),
     height: Number(style?.heightMm),
   });
-  const advice = $derived(sizeAdvice(size));
+  const margins = $derived(
+    allowsSafeMargins
+      ? {
+          left: Number(style?.unprintableLeftMm ?? 0),
+          right: Number(style?.unprintableRightMm ?? 0),
+          top: Number(style?.unprintableTopMm ?? 0),
+          bottom: Number(style?.unprintableBottomMm ?? 0),
+        }
+      : { left: 0, right: 0, top: 0, bottom: 0 },
+  );
+  const advice = $derived(sizeAdvice(size, margins));
   const isPreset = $derived(
     about.sizes.some(
       (item) => item.width === size.width && item.height === size.height,
@@ -54,28 +101,73 @@
   const changed = $derived(
     JSON.stringify(style) !== JSON.stringify(kept[kind]),
   );
-  const setProblem = (message: string) => (problem = message);
-
-  async function load() {
-    const { data } = await api.GET("/api/settings/nursery");
-    details = data ?? details;
-  }
-
-  async function loadStyles() {
-    const { data } = await api.GET("/api/settings/labels");
-    styles = (data ?? {}) as Record<string, LabelStyle>;
-    kept = structuredClone($state.snapshot(styles));
-  }
-
-  onMount(
-    () =>
-      void attempt(async () => {
-        await load();
-        await loadStyles();
-      }, setProblem),
+  const fieldOrder = $derived(normalizeFieldOrder(style?.fieldOrder));
+  const reorderableOrder = $derived(
+    about.reorderableFields
+      ? fieldOrder.filter((key) => about.reorderableFields!.includes(key))
+      : [],
+  );
+  const fixedSwitches = $derived(
+    about.reorderableFields
+      ? about.switches.filter((item) => {
+          const fieldKey: LabelFieldKey | null =
+            item.key === "showBotanical"
+              ? "botanical"
+              : item.key === "showCare"
+                ? "care"
+                : item.key === "showPrice"
+                  ? "price"
+                  : item.key === "showNurseryName"
+                    ? "nursery"
+                    : null;
+          return !fieldKey || !about.reorderableFields!.includes(fieldKey);
+        })
+      : about.switches,
+  );
+  const matchingPrinters = $derived(
+    printerList.filter((printer) => printer.labels.includes(kind)),
   );
 
-  // Redraws the sample label a moment after a change, so the owner sees it before saving.
+  const loader = createLoader(
+    i18n.m.settings.labels.labelStylesCouldntBeLoadedJust,
+  );
+
+  async function load(reset = false) {
+    await loader.run(
+      async () => {
+        const [nurseryResp, stylesResp, stockResp, printerResp] =
+          await Promise.all([
+            api.GET("/api/settings/nursery"),
+            api.GET("/api/settings/labels"),
+            api.GET("/api/label-stocks").catch(() => null),
+            api.GET("/api/printers").catch(() => null),
+          ]);
+        details = expectLoaded(
+          nurseryResp,
+          i18n.m.settings.labels.labelStylesCouldntBeLoadedJust,
+        );
+        styles = expectLoaded(
+          stylesResp,
+          i18n.m.settings.labels.labelStylesCouldntBeLoadedJust,
+        ) as Record<string, LabelStyle>;
+        kept = structuredClone($state.snapshot(styles));
+        stocks = stockResp?.response.ok ? (stockResp.data ?? []) : [];
+        printerList = printerResp?.response.ok ? (printerResp.data ?? []) : [];
+        rollsOrPrintersFailed =
+          !stockResp?.response.ok || !printerResp?.response.ok;
+      },
+      { reset },
+    );
+  }
+
+  onMount(() => void load());
+
+  onDestroy(() => {
+    clearTimeout(timer);
+    if (picture) URL.revokeObjectURL(picture);
+    if (testLabel) URL.revokeObjectURL(testLabel);
+  });
+
   let timer: ReturnType<typeof setTimeout> | undefined;
   $effect(() => {
     const chosen = $state.snapshot(style);
@@ -90,27 +182,35 @@
     timer = setTimeout(() => void draw(which, chosen as LabelStyle), 400);
   });
 
-  // The sample comes twice: a picture every phone can show in the page, and the PDF to print.
   let drawing = 0;
   async function draw(which: LabelKind, chosen: LabelStyle) {
     const mine = ++drawing;
     previewing = true;
 
-    const sample = (query: string) =>
-      fetch(`/api/labels/preview/${which}${query}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(chosen),
-      });
+    const headers = { "Content-Type": "application/json" };
+    const body = JSON.stringify(chosen);
 
     try {
+      previewProblem = "";
       const [shown, printable] = await Promise.all([
-        sample("?picture=true"),
-        sample(""),
+        fetch(`/api/labels/preview/${which}?picture=true`, {
+          method: "POST",
+          headers,
+          body,
+        }),
+        fetch(`/api/labels/preview/${which}`, {
+          method: "POST",
+          headers,
+          body,
+        }),
       ]);
 
-      // A newer change has been asked for since, so this sample is already out of date.
-      if (mine !== drawing || !shown.ok || !printable.ok) {
+      if (mine !== drawing) {
+        return;
+      }
+
+      if (!shown.ok || !printable.ok) {
+        previewProblem = i18n.m.settings.labels.theSampleLabelCouldntBeDrawn;
         return;
       }
 
@@ -118,6 +218,10 @@
       URL.revokeObjectURL(testLabel);
       picture = URL.createObjectURL(await shown.blob());
       testLabel = URL.createObjectURL(await printable.blob());
+    } catch {
+      if (mine === drawing) {
+        previewProblem = i18n.m.settings.labels.theSampleLabelCouldntBeDrawn2;
+      }
     } finally {
       if (mine === drawing) {
         previewing = false;
@@ -125,21 +229,119 @@
     }
   }
 
-  const saveStyle = () =>
-    attempt(async () => {
-      const { response } = await api.PUT("/api/settings/labels/{kind}", {
-        params: { path: { kind } },
-        body: style,
-      });
-      saved = response.ok ? `${about.label} saved. New labels use it now.` : "";
-      problem = response.ok
-        ? ""
-        : `Sizes must be between ${smallestSize} and ${largestSize} mm.`;
+  async function saveStyle(): Promise<boolean> {
+    let ok = false;
+    await attempt(
+      async () => {
+        const payload = allowsSafeMargins
+          ? style
+          : {
+              ...style,
+              unprintableLeftMm: 0,
+              unprintableRightMm: 0,
+              unprintableTopMm: 0,
+              unprintableBottomMm: 0,
+            };
+        const { response } = await api.PUT("/api/settings/labels/{kind}", {
+          params: { path: { kind } },
+          body: payload,
+        });
+        ok = response.ok;
+        saved = response.ok
+          ? {
+              ok: true,
+              message: i18n.t(
+                i18n.m.settings.labels.yourLayoutIsSavedNewLabels,
+                { about: i18n.inSentence(about.label) },
+              ),
+            }
+          : {
+              ok: false,
+              message: i18n.t(i18n.m.settings.labels.pleaseCheckTheSizeItCan, {
+                smallestSize,
+                largestSize,
+              }),
+            };
 
-      if (response.ok) {
-        kept[kind] = structuredClone($state.snapshot(style)) as LabelStyle;
+        if (response.ok) {
+          styles[kind] = payload;
+          kept[kind] = structuredClone($state.snapshot(payload)) as LabelStyle;
+          forgetLabelStyles();
+        }
+      },
+      (message) => (saved = message ? { ok: false, message } : null),
+    );
+    return ok;
+  }
+
+  async function testOnPrinter(printer: PrinterDetails) {
+    testingPrinter = true;
+    testResult = null;
+    try {
+      if (changed) {
+        const savedOk = await saveStyle();
+        if (!savedOk) {
+          return;
+        }
       }
-    }, setProblem);
+      const { response, error } = await api.POST("/api/printers/{id}/test", {
+        params: { path: { id: printer.id } },
+        body: { kind, alignmentGrid: false, useLoadedStock: false },
+      });
+      testResult = response.ok
+        ? {
+            ok: true,
+            message: i18n.t(i18n.m.settings.labels.sampleSentTo, {
+              about: i18n.inSentence(about.label),
+              name: printer.name,
+            }),
+          }
+        : {
+            ok: false,
+            message:
+              printProblems[
+                (error as { problem?: string } | undefined)?.problem ?? ""
+              ] ?? i18n.m.settings.labels.thatDidntPrint,
+          };
+    } catch {
+      testResult = {
+        ok: false,
+        message: i18n.m.settings.labels.couldNotReachTheServerTo,
+      };
+    } finally {
+      testingPrinter = false;
+    }
+  }
+
+  function applyStockRoll(stockId: string) {
+    if (!stockId) {
+      styles[kind] = { ...style, stockId: null };
+      return;
+    }
+
+    const roll = stocks.find((item) => item.id === stockId);
+    if (!roll) {
+      return;
+    }
+
+    ownSize[kind] = false;
+    const left = allowsSafeMargins ? Number(roll.unprintableLeftMm ?? 0) : 0;
+    const right = allowsSafeMargins ? Number(roll.unprintableRightMm ?? 0) : 0;
+    const top = allowsSafeMargins ? Number(roll.unprintableTopMm ?? 0) : 0;
+    const bottom = allowsSafeMargins
+      ? Number(roll.unprintableBottomMm ?? 0)
+      : 0;
+    styles[kind] = {
+      ...style,
+      stockId: roll.id,
+      widthMm: roll.widthMm,
+      heightMm: roll.heightMm,
+      unprintableLeftMm: left,
+      unprintableRightMm: right,
+      unprintableTopMm: top,
+      unprintableBottomMm: bottom,
+    };
+  }
 
   function choosePreset(value: string) {
     if (value === "own") {
@@ -148,245 +350,460 @@
     }
 
     const preset = about.sizes.find((item) => sizeLabel(item) === value);
-
     if (preset) {
       ownSize[kind] = false;
+      const left = allowsSafeMargins ? (preset.defaultMargins?.left ?? 0) : 0;
+      const right = allowsSafeMargins ? (preset.defaultMargins?.right ?? 0) : 0;
+      const top = allowsSafeMargins ? (preset.defaultMargins?.top ?? 0) : 0;
+      const bottom = allowsSafeMargins
+        ? (preset.defaultMargins?.bottom ?? 0)
+        : 0;
       styles[kind] = {
         ...style,
+        stockId: null,
         widthMm: preset.width,
         heightMm: preset.height,
+        unprintableLeftMm: left,
+        unprintableRightMm: right,
+        unprintableTopMm: top,
+        unprintableBottomMm: bottom,
       };
     }
   }
 
-  // Shown enlarged where there's room, but never more than three times life size.
-  const pictureWidth = $derived(
-    `min(100%, ${size.width * 3}mm, ${(24 * size.width) / size.height}rem)`,
-  );
+  function updateReorderableOrder(nextVisible: LabelFieldKey[]) {
+    const rest = fieldOrder.filter((key) => !nextVisible.includes(key));
+    styles[kind] = { ...style, fieldOrder: [...nextVisible, ...rest] };
+  }
+
+  function flipTipSide() {
+    styles[kind] = {
+      ...style,
+      unprintableLeftMm: margins.right,
+      unprintableRightMm: margins.left,
+    };
+  }
+
+  function toggleField(key: LabelFieldKey, checked: boolean) {
+    if (key === "botanical")
+      styles[kind] = { ...style, showBotanical: checked };
+    if (key === "care") styles[kind] = { ...style, showCare: checked };
+    if (key === "price") styles[kind] = { ...style, showPrice: checked };
+    if (key === "nursery")
+      styles[kind] = { ...style, showNurseryName: checked };
+  }
 </script>
 
-<main>
-  <h1>Labels</h1>
+<main class="page-wide">
+  <PageHeader title={i18n.m.settings.labels.labels} />
   <p class="muted">
-    This sets how each kind of label looks. A change applies to every label
-    printed after you save it. Which printer prints each kind is set under
-    Printers.
+    {i18n.m.settings.labels.chooseTheSizeOfEachKind}
   </p>
-  <button class="link-button" onclick={onPrinters}
-    ><ArrowRight size={16} aria-hidden="true" />Go to Printers</button
-  >
-  {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
-  {#if saved}<p class="card done" role="status">{saved}</p>{/if}
+  <button class="link-button" onclick={onPrinters}>
+    <ArrowRight size={16} aria-hidden="true" />{i18n.m.settings.labels
+      .goToPrinters}
+  </button>
+  {#if loader.loading}
+    <Loading text={i18n.m.settings.labels.loadingLabelSettings} />
+  {:else if loader.failed}
+    <LoadError message={loader.problem} onRetry={() => void load(true)} />
+  {:else}
+    {#if loader.reloadFailed}
+      <LoadError message={loader.problem} onRetry={() => void load()} />
+    {/if}
+    {#if rollsOrPrintersFailed}
+      <LoadError
+        message={i18n.m.settings.labels.labelRollsOrPrintersCouldntBe}
+        onRetry={() => void load()}
+      />
+    {/if}
+    {#if previewProblem}<p class="problem" role="alert">
+        {previewProblem}
+      </p>{/if}
+    {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
 
-  <section class="stack">
-    <div class="segmented label-kinds" role="group" aria-label="Which label">
-      {#each kindsOfLabel.filter((item) => item.kind !== "PlantPassport" || isOn("Passports")) as item (item.kind)}
-        <button
-          class:secondary={kind !== item.kind}
-          aria-pressed={kind === item.kind}
-          onclick={() => (kind = item.kind)}>{item.label}</button
+    <section class="stack">
+      <div
+        class="segmented label-kinds"
+        role="group"
+        aria-label={i18n.m.settings.labels.whichLabel}
+      >
+        {#each kindsShown as item (item.kind)}
+          <button
+            class:secondary={kind !== item.kind}
+            aria-pressed={kind === item.kind}
+            onclick={() => {
+              kind = item.kind;
+              testResult = null;
+              saved = null;
+            }}
+          >
+            {item.label}
+          </button>
+        {/each}
+      </div>
+
+      {#if style}
+        <div class="label-editor">
+          <div class="form-card stack">
+            <h2 class="form-heading">{about.label}</h2>
+            <p class="muted">{about.use}</p>
+
+            {#if stocks.length > 0}
+              <label>
+                {i18n.m.settings.labels.labelRoll}
+                <select
+                  value={style.stockId ?? ""}
+                  onchange={(e) => applyStockRoll(e.currentTarget.value)}
+                >
+                  <option value="">
+                    {i18n.m.settings.labels.noRollChooseASizeInstead}
+                  </option>
+                  {#each stocks as roll (roll.id)}
+                    <option value={roll.id}>
+                      {roll.name}
+                    </option>
+                  {/each}
+                </select>
+              </label>
+            {/if}
+
+            {#if linkedStock}
+              <p class="muted">
+                {i18n.t(i18n.m.settings.labels.theSizeComesFromTheRoll, {
+                  size: sizeLabel(size),
+                })}
+              </p>
+            {:else}
+              <label>
+                {i18n.m.settings.labels.labelSize}
+                <select
+                  value={custom ? "own" : sizeLabel(size)}
+                  onchange={(event) => choosePreset(event.currentTarget.value)}
+                >
+                  {#each about.sizes as preset, index (sizeLabel(preset))}
+                    <option value={sizeLabel(preset)}>
+                      {preset.note
+                        ? index === 0
+                          ? i18n.t(i18n.m.settings.labels.suggested, {
+                              preset: sizeLabel(preset),
+                              note: preset.note,
+                            })
+                          : `${sizeLabel(preset)} (${preset.note})`
+                        : index === 0
+                          ? i18n.t(i18n.m.settings.labels.suggested2, {
+                              preset: sizeLabel(preset),
+                            })
+                          : `${sizeLabel(preset)}`}
+                    </option>
+                  {/each}
+                  <option value="own">
+                    {i18n.m.settings.labels.anotherSize}
+                  </option>
+                </select>
+              </label>
+
+              {#if custom}
+                <div class="field-grid">
+                  <label>
+                    {i18n.m.settings.labels.widthMm}
+                    <input
+                      type="number"
+                      inputmode="numeric"
+                      min={smallestSize}
+                      max={largestSize}
+                      value={style.widthMm}
+                      onchange={(event) =>
+                        (styles[kind] = {
+                          ...style,
+                          stockId: null,
+                          widthMm: Number(event.currentTarget.value),
+                        })}
+                    />
+                  </label>
+                  <label>
+                    {i18n.m.settings.labels.heightMm}
+                    <input
+                      type="number"
+                      inputmode="numeric"
+                      min={smallestSize}
+                      max={largestSize}
+                      value={style.heightMm}
+                      onchange={(event) =>
+                        (styles[kind] = {
+                          ...style,
+                          stockId: null,
+                          heightMm: Number(event.currentTarget.value),
+                        })}
+                    />
+                  </label>
+                </div>
+                <p class="muted">
+                  {i18n.m.settings.labels.measureOneLabelNotTheBacking}
+                </p>
+              {/if}
+            {/if}
+
+            {#if allowsSafeMargins}
+              <details
+                open={marginsOpen[kind] ?? false}
+                ontoggle={(e) => (marginsOpen[kind] = e.currentTarget.open)}
+              >
+                <summary>
+                  <span class="field-label">
+                    {i18n.m.settings.labels.margins}
+                  </span>
+                  <span class="muted">{describeMargins(margins)}</span>
+                </summary>
+                <p class="muted">
+                  {i18n.m.settings.labels.leaveThePointedEndOfA}
+                </p>
+                <div class="margin-grid">
+                  <label>
+                    {i18n.m.settings.labels.left}
+                    <input
+                      type="number"
+                      min="0"
+                      max="150"
+                      value={style.unprintableLeftMm ?? 0}
+                      oninput={(e) =>
+                        (styles[kind] = {
+                          ...style,
+                          unprintableLeftMm: Number(e.currentTarget.value || 0),
+                        })}
+                    />
+                  </label>
+                  <label>
+                    {i18n.m.settings.labels.right}
+                    <input
+                      type="number"
+                      min="0"
+                      max="150"
+                      value={style.unprintableRightMm ?? 0}
+                      oninput={(e) =>
+                        (styles[kind] = {
+                          ...style,
+                          unprintableRightMm: Number(
+                            e.currentTarget.value || 0,
+                          ),
+                        })}
+                    />
+                  </label>
+                  <label>
+                    {i18n.m.settings.labels.top}
+                    <input
+                      type="number"
+                      min="0"
+                      max="150"
+                      value={style.unprintableTopMm ?? 0}
+                      oninput={(e) =>
+                        (styles[kind] = {
+                          ...style,
+                          unprintableTopMm: Number(e.currentTarget.value || 0),
+                        })}
+                    />
+                  </label>
+                  <label>
+                    {i18n.m.settings.labels.bottom}
+                    <input
+                      type="number"
+                      min="0"
+                      max="150"
+                      value={style.unprintableBottomMm ?? 0}
+                      oninput={(e) =>
+                        (styles[kind] = {
+                          ...style,
+                          unprintableBottomMm: Number(
+                            e.currentTarget.value || 0,
+                          ),
+                        })}
+                    />
+                  </label>
+                </div>
+              </details>
+            {/if}
+
+            {#if advice.problem}
+              <p class="problem" role="alert">{advice.problem}</p>
+            {:else if advice.warning}
+              <p class="caution" role="status">{advice.warning}</p>
+            {/if}
+
+            {#if about.lockedNotice}
+              <p class="card muted locked-notice">
+                <Lock size={16} aria-hidden="true" />
+                <span>{about.lockedNotice}</span>
+              </p>
+            {:else}
+              <div class="stack tight">
+                <p class="field-label" id="text-size">
+                  {i18n.m.settings.labels.textSize}
+                </p>
+                <div class="segmented" role="group" aria-labelledby="text-size">
+                  {#each textSizes as item (item.layout)}
+                    <button
+                      class:secondary={style.layout !== item.layout}
+                      aria-pressed={style.layout === item.layout}
+                      onclick={() =>
+                        (styles[kind] = { ...style, layout: item.layout })}
+                    >
+                      {item.label}
+                    </button>
+                  {/each}
+                </div>
+                <p class="muted">
+                  {i18n.m.settings.labels.aLongNameShrinksAutomaticallySo}
+                </p>
+              </div>
+
+              {#if fixedSwitches.length > 0}
+                <div class="stack tight">
+                  <p class="field-label" id="label-shows">
+                    {reorderableOrder.length > 0
+                      ? i18n.m.settings.labels.additionalItems
+                      : i18n.m.settings.labels.show}
+                  </p>
+                  <div
+                    class="tick-row"
+                    role="group"
+                    aria-labelledby="label-shows"
+                  >
+                    {#each fixedSwitches as item (item.key)}
+                      <label class="tick">
+                        <input
+                          type="checkbox"
+                          checked={style[item.key]}
+                          onchange={(event) =>
+                            (styles[kind] = {
+                              ...style,
+                              [item.key]: event.currentTarget.checked,
+                            })}
+                        />
+                        {item.label}
+                      </label>
+                    {/each}
+                  </div>
+                </div>
+              {/if}
+
+              {#if details && style.showLogo && !details.hasLogo}
+                <p class="muted">
+                  {i18n.m.settings.labels.addALogoUnderNurseryDetails}
+                </p>
+                <button class="link-button" onclick={onNurseryDetails}>
+                  <ArrowRight size={16} aria-hidden="true" />{i18n.m.settings
+                    .labels.goToNurseryDetails}
+                </button>
+              {/if}
+              {#if details && style.showNurseryName && !details.name}
+                <p class="muted">
+                  {i18n.m.settings.labels.fillInTheNurserysNameUnder}
+                </p>
+                <button class="link-button" onclick={onNurseryDetails}>
+                  <ArrowRight size={16} aria-hidden="true" />{i18n.m.settings
+                    .labels.goToNurseryDetails}
+                </button>
+              {/if}
+            {/if}
+          </div>
+
+          <LabelCanvasEditor
+            {kind}
+            labelTitle={about.label}
+            {style}
+            {size}
+            {margins}
+            {linkedStock}
+            reorderableFields={about.reorderableFields ?? []}
+            {fieldOrder}
+            nurseryName={details?.name ?? ""}
+            lockedNotice={about.lockedNotice ?? ""}
+            {picture}
+            {previewing}
+            hasProblem={Boolean(advice.problem)}
+            onReorder={updateReorderableOrder}
+            onToggleField={toggleField}
+            onFlipTip={allowsSafeMargins ? flipTipSide : undefined}
+          />
+        </div>
+
+        {#if saved}
+          <p
+            class={saved.ok ? "card done" : "problem"}
+            role={saved.ok ? "status" : "alert"}
+          >
+            {saved.message}
+          </p>
+        {/if}
+        {#if testResult}
+          <p class={testResult.ok ? "muted" : "problem"} role="status">
+            {testResult.message}
+          </p>
+        {/if}
+
+        <FormFooter
+          primaryLabel={i18n.t(i18n.m.settings.labels.save, {
+            about: i18n.inSentence(about.label),
+          })}
+          primaryDisabled={!!advice.problem}
+          onPrimary={() => void saveStyle()}
+          status={changed
+            ? i18n.m.settings.labels.thisIsntSavedYetSoLabels
+            : ""}
         >
-      {/each}
-    </div>
-
-    {#if style}
-      <div class="label-editor">
-        <div class="form-card stack">
-          <h3 class="form-heading">{about.label}</h3>
-          <p class="muted">{about.use}</p>
-
-          <label>
-            Label size
-            <select
-              value={custom ? "own" : sizeLabel(size)}
-              onchange={(event) => choosePreset(event.currentTarget.value)}
-            >
-              {#each about.sizes as preset, index (sizeLabel(preset))}
-                <option value={sizeLabel(preset)}
-                  >{sizeLabel(preset)}{index === 0
-                    ? " (suggested)"
-                    : ""}</option
-                >
-              {/each}
-              <option value="own">Another size…</option>
-            </select>
-          </label>
-          {#if custom}
-            <div class="field-grid">
-              <label
-                >Width (mm) <input
-                  type="number"
-                  inputmode="numeric"
-                  min={smallestSize}
-                  max={largestSize}
-                  value={style.widthMm}
-                  onchange={(event) =>
-                    (styles[kind] = {
-                      ...style,
-                      widthMm: Number(event.currentTarget.value),
-                    })}
-                /></label
+          {#snippet extra()}
+            {#if matchingPrinters.length > 0 && !advice.problem}
+              <button
+                type="button"
+                class="secondary"
+                disabled={testingPrinter}
+                onclick={() => void testOnPrinter(matchingPrinters[0])}
               >
-              <label
-                >Height (mm) <input
-                  type="number"
-                  inputmode="numeric"
-                  min={smallestSize}
-                  max={largestSize}
-                  value={style.heightMm}
-                  onchange={(event) =>
-                    (styles[kind] = {
-                      ...style,
-                      heightMm: Number(event.currentTarget.value),
-                    })}
-                /></label
-              >
-            </div>
-            <p class="muted">
-              Measure one label, not the backing paper. Width is across the
-              roll.
-            </p>
-          {/if}
-          {#if advice.problem}
-            <p class="problem" role="alert">{advice.problem}</p>
-          {:else if advice.warning}
-            <p class="caution" role="status">{advice.warning}</p>
-          {/if}
-
-          <div class="stack tight">
-            <p class="field-label" id="text-size">Text size</p>
-            <div class="segmented" role="group" aria-labelledby="text-size">
-              {#each textSizes as item (item.layout)}
-                <button
-                  class:secondary={style.layout !== item.layout}
-                  aria-pressed={style.layout === item.layout}
-                  onclick={() =>
-                    (styles[kind] = { ...style, layout: item.layout })}
-                  >{item.label}</button
-                >
-              {/each}
-            </div>
-            <p class="muted">
-              A long name is printed smaller so that it always fits.
-            </p>
-          </div>
-
-          <div class="stack tight">
-            <p class="field-label" id="label-shows">Show</p>
-            <div class="tick-row" role="group" aria-labelledby="label-shows">
-              {#each about.switches as item (item.key)}
-                <label class="tick">
-                  <input
-                    type="checkbox"
-                    checked={style[item.key]}
-                    onchange={(event) =>
-                      (styles[kind] = {
-                        ...style,
-                        [item.key]: event.currentTarget.checked,
+                <PrinterIcon size={16} aria-hidden="true" />
+                {testingPrinter
+                  ? i18n.m.settings.labels.sending
+                  : changed
+                    ? i18n.t(i18n.m.settings.labels.saveAndTestOn, {
+                        name: matchingPrinters[0].name,
+                      })
+                    : i18n.t(i18n.m.settings.labels.testOn, {
+                        name: matchingPrinters[0].name,
                       })}
-                  />
-                  {item.label}
-                </label>
-              {/each}
-            </div>
-            {#if details && style.showLogo && !details.hasLogo}
-              <p class="muted">
-                Add a logo under Nursery details for it to show on the label.
-              </p>
-              <button class="link-button" onclick={onNurseryDetails}
-                ><ArrowRight size={16} aria-hidden="true" />Go to Nursery
-                details</button
-              >
+              </button>
             {/if}
-            {#if details && style.showNurseryName && !details.name}
-              <p class="muted">
-                Fill in the nursery's name under Nursery details for it to show
-                on the label.
-              </p>
-              <button class="link-button" onclick={onNurseryDetails}
-                ><ArrowRight size={16} aria-hidden="true" />Go to Nursery
-                details</button
-              >
-            {/if}
-          </div>
-
-          <div class="form-actions">
-            <button onclick={saveStyle} disabled={!!advice.problem}
-              >Save {about.label.toLowerCase()}</button
-            >
             {#if testLabel && !advice.problem}
               <a
                 class="button secondary"
                 href={testLabel}
                 target="_blank"
-                rel="noopener">Print a test label</a
+                rel="noopener"
               >
+                {i18n.m.settings.labels.openTestPdf}
+              </a>
             {/if}
-          </div>
-          {#if changed}
-            <p class="muted" role="status">
-              This isn't saved yet, so labels print the old way until you save.
-            </p>
-          {/if}
-        </div>
+          {/snippet}
+        </FormFooter>
+      {/if}
+    </section>
+  {/if}
 
-        <figure class="label-preview" aria-busy={previewing}>
-          {#if picture && !advice.problem}
-            <img
-              src={picture}
-              alt="A sample {about.label.toLowerCase()} as it will print"
-              style:width={pictureWidth}
-            />
-            <figcaption class="muted">
-              This is a sample {about.label.toLowerCase()}, {sizeLabel(size)}.
-              It is shown larger than it prints.
-            </figcaption>
-          {:else if advice.problem}
-            <p class="muted">Choose a size to see a sample.</p>
-          {:else}
-            <p class="muted">Drawing a sample…</p>
-          {/if}
-        </figure>
-      </div>
-
-      <details class="form-card printing-tips">
-        <summary>Printing through the print window</summary>
-        <ol>
-          <li>
-            <strong>Buy plastic labels and a resin ribbon.</strong>
-            Polypropylene or polyester labels printed with a resin ribbon stand up
-            to water, soil and sun. Paper labels, and plain thermal labels printed
-            without a ribbon, fade and peel.
-          </li>
-          <li>
-            <strong>Tell the printer the label's size.</strong> In the printer's
-            own settings on the computer, add a label size of exactly
-            {sizeLabel(size)} for this {about.label.toLowerCase()} and choose it when
-            you print. Set it to labels with gaps and to thermal transfer.
-          </li>
-          <li>
-            <strong>Print at actual size.</strong> In the print window choose 100%
-            or "Actual size", never "Fit to page", with margins set to none and headers
-            and footers off.
-          </li>
-          <li>
-            <strong>Let the printer measure a new roll.</strong> After changing rolls,
-            run the printer's calibration so that it finds the gaps between labels.
-          </li>
-          <li>
-            <strong>Print one test label first.</strong> If the print sits off centre
-            or runs over the edge, the size in the printer's settings doesn't match
-            the roll.
-          </li>
-        </ol>
-        <p class="muted">
-          A desktop label printer prints about 104 mm wide at most, so 100 mm
-          rolls are the widest worth buying. A plant passport is printed as its
-          own label, so these designs leave it out.
-        </p>
-      </details>
-    {/if}
-  </section>
-
-  <button class="back mobile-only" onclick={onBack}>Back</button>
+  <button class="back mobile-only" onclick={onBack}>
+    {i18n.m.common.back}
+  </button>
 </main>
+
+<style>
+  .margin-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 6.5rem), 1fr));
+    gap: 0.5rem;
+    margin-top: 0.45rem;
+  }
+
+  .locked-notice {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.55rem;
+    margin: 0;
+  }
+</style>

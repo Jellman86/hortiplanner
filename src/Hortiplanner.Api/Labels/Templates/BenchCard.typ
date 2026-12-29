@@ -1,17 +1,20 @@
 // Stands on the sales bench and is read from a step away: the name, how to grow it, and the prices.
 #import "Shared.typ": *
-#show: sheet.with(margin: calc.clamp(calc.min(width, height).mm() * 0.07, 3, 8) * 1mm)
+#show: sheet.with(margin: calc.clamp(calc.min(printable-width, printable-height).mm() * 0.07, 3, 8) * 1mm)
 
-#let start = calc.min(width, height * 1.2) * choose(0.085, 0.11, 0.14)
+#let start = calc.min(printable-width, printable-height * 1.2) * choose(0.085, 0.11, 0.14)
 #let has-botanical = style.showBotanical and item.botanical != ""
 #let care = if style.showCare {
   (("Position", item.position), ("Watering", item.watering), ("Hardiness", item.hardiness)).filter(entry => entry.at(1) != "")
 } else { () }
 #let prices = if style.showPrice { item.prices } else { () }
 #let has-header = style.showLogo or style.showNurseryName
+#let default-order = ("plant", "botanical", "care", "price", "nursery")
+#let raw-order = style.at("fieldOrder", default: none)
+#let order = if raw-order != none and raw-order.len() > 0 { raw-order } else { default-order }
 
 // A wide card puts the prices beside the words; an upright one puts them along the bottom.
-#let wide = width >= height * 1.6 and prices.len() > 0
+#let wide = printable-width >= printable-height * 1.6 and prices.len() > 0
 #let beside = 0.4
 #let gap = 3mm
 
@@ -40,20 +43,23 @@
     v(calc.max(size * 0.5, 2mm), weak: true)
   }
 
-  let title = {
-    block(text(weight: "bold", item.plant))
-    if has-botanical { block(text(size: calc.max(size * 0.6, 7.5pt), style: "italic", item.botanical)) }
-  }
-
-  let growing = if care.len() > 0 and level < 1 {
-    v(size * 0.5, weak: true)
-    set text(size: small)
-    grid(
-      columns: (auto, 1fr),
-      column-gutter: 0.8em,
-      row-gutter: 0.55em,
-      ..care.map(entry => (text(weight: "bold", entry.at(0)), entry.at(1))).flatten(),
-    )
+  let body-blocks = for key in order {
+    if key == "plant" {
+      block(text(weight: "bold", item.plant))
+    } else if key == "botanical" and has-botanical {
+      block(text(size: calc.max(size * 0.6, 7.5pt), style: "italic", item.botanical))
+    } else if key == "care" and care.len() > 0 and level < 1 {
+      v(size * 0.5, weak: true)
+      block({
+        set text(size: small)
+        grid(
+          columns: (auto, 1fr),
+          column-gutter: 0.8em,
+          row-gutter: 0.55em,
+          ..care.map(entry => (text(weight: "bold", entry.at(0)), entry.at(1))).flatten(),
+        )
+      })
+    }
   }
 
   let price-size = price-size(size)
@@ -72,14 +78,13 @@
     grid(
       columns: (1fr, space.width * beside),
       column-gutter: gap,
-      { header; title; growing },
+      { header; body-blocks },
       grid.vline(stroke: rule),
       block(height: 100%, inset: (left: gap), align(horizon, price-list)),
     )
   } else {
     header
-    title
-    growing
+    body-blocks
     if prices.len() > 0 {
       v(1fr)
       v(size * 0.4)

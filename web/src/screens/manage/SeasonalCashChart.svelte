@@ -6,14 +6,13 @@
     formatMonthAxis,
     formatMonthLong,
     niceMoneyTicks,
-    placeMilestonePills,
     signedMoney,
     type LedgerSeries,
-    type MilestonePillRequest,
   } from "../../lib/money";
   import { helpCopy } from "../../lib/helpCopy";
   import { money } from "../../lib/work";
   import HelpTip from "../HelpTip.svelte";
+  import { i18n } from "../../lib/i18n";
 
   let {
     series,
@@ -52,7 +51,7 @@
   const svgWidth = $derived(Math.max(width, 300));
   const isCompact = $derived(svgWidth < 400);
   const margin = $derived({
-    top: 44,
+    top: 16,
     right: isCompact ? 12 : 16,
     bottom: 32,
     left: isCompact ? 50 : 56,
@@ -120,59 +119,6 @@
     );
   }
 
-  const placedPills = $derived.by(() => {
-    const requests: (MilestonePillRequest & { label: string })[] = [];
-    const charWidth = isCompact ? 6.2 : 6.8;
-
-    if (series.breakEven) {
-      const text = `Break-even: ${formatMonthAxis(series.breakEven.month, false)}`;
-      const rawWidth = Math.max(106, text.length * charWidth + 16);
-      requests.push({
-        id: "breakEven",
-        label: text,
-        anchorX: centerX(series.breakEven.index),
-        anchorY: y(series.breakEven.runningNet),
-        width: Math.min(rawWidth, Math.max(88, plotWidth)),
-        height: 24,
-        preferBelow: false,
-      });
-    }
-
-    if (series.trough) {
-      const text = `Season low: ${signedMoney(series.trough.runningNet)}`;
-      const rawWidth = Math.max(114, text.length * charWidth + 16);
-      requests.push({
-        id: "trough",
-        label: text,
-        anchorX: centerX(series.trough.index),
-        anchorY: y(series.trough.runningNet),
-        width: Math.min(rawWidth, Math.max(88, plotWidth)),
-        height: 24,
-        preferBelow: true,
-      });
-    }
-
-    const placements = placeMilestonePills(
-      {
-        left: margin.left,
-        right: svgWidth - margin.right,
-        top: 6,
-        bottom: margin.top + plotHeight - 4,
-      },
-      requests,
-    );
-
-    return placements.map((placed) => {
-      const source = requests.find((item) => item.id === placed.id)!;
-      return {
-        ...placed,
-        label: source.label,
-        anchorX: source.anchorX,
-        anchorY: source.anchorY,
-      };
-    });
-  });
-
   const inspected = $derived(series.rows[selectedIndex] ?? null);
   const isInspectedTrough = $derived(
     Boolean(
@@ -237,36 +183,63 @@
   <div class="cash-head">
     <div class="stack tight">
       <div class="heading-with-help">
-        <h2 id="cash-flow-heading">Seasonal cash flow</h2>
-        <HelpTip topic="seasonal cash flow" text={helpCopy.money.cashCurve} />
+        <h2 id="cash-flow-heading">
+          {i18n.m.money.seasonalCashChart.incomeAndSpending}
+        </h2>
+        <HelpTip
+          topic={i18n.m.money.seasonalCashChart.incomeAndSpending2}
+          text={helpCopy.money.cashCurve}
+        />
       </div>
       <p class="muted">
-        {periodLabel} ({vatLabel.replace(/^./, (first) =>
-          first.toLowerCase(),
-        )}).
+        {periodLabel} ({vatLabel.charAt(0).toLowerCase() + vatLabel.slice(1)}).
       </p>
     </div>
     {#if series.rows.length > 0}
-      <ul class="cash-legend" aria-label="Chart legend">
-        <li><span class="swatch income" aria-hidden="true"></span>Income</li>
+      <ul
+        class="cash-legend"
+        aria-label={i18n.m.money.seasonalCashChart.chartLegend}
+      >
         <li>
-          <span class="swatch spending" aria-hidden="true"></span>Spending
+          <span class="swatch income" aria-hidden="true"></span>{i18n.m.money
+            .seasonalCashChart.income}
         </li>
-        <li><span class="swatch net" aria-hidden="true"></span>Running net</li>
+        <li>
+          <span class="swatch spending" aria-hidden="true"></span>{i18n.m.money
+            .seasonalCashChart.spending}
+        </li>
+        <li>
+          <span class="swatch net" aria-hidden="true"></span>{i18n.m.money
+            .seasonalCashChart.runningTotal}
+        </li>
+        {#if series.trough}
+          <li>
+            <span class="swatch dot trough" aria-hidden="true"></span>
+            {i18n.t(i18n.m.money.seasonalCashChart.lowestPoint, {
+              runningNet: signedMoney(series.trough.runningNet),
+            })}
+          </li>
+        {/if}
+        {#if series.breakEven}
+          <li>
+            <span class="swatch dot break-even" aria-hidden="true"></span>
+            {i18n.t(i18n.m.money.seasonalCashChart.backToZeroOrAbove, {
+              month: formatMonthAxis(series.breakEven.month, false),
+            })}
+          </li>
+        {/if}
       </ul>
     {/if}
   </div>
 
   {#if series.rows.length === 0}
     <p class="note-empty muted">
-      No income or spending has been recorded yet. Add a day's takings or record
-      a purchase to see your seasonal cash flow here.
+      {i18n.m.money.seasonalCashChart.noIncomeOrSpendingHasBeen}
     </p>
   {:else}
     {#if !series.hasActivity}
       <p class="muted">
-        Nothing was recorded in this period yet. Choose All time to see earlier
-        months.
+        {i18n.m.money.seasonalCashChart.nothingWasRecordedInThisPeriod}
       </p>
     {/if}
 
@@ -278,7 +251,7 @@
         width="100%"
         {height}
         role="group"
-        aria-label="Seasonal cash flow by month"
+        aria-label={i18n.m.money.seasonalCashChart.incomeAndSpendingByMonth}
       >
         {#each ticks as tick (tick)}
           {@const tickY = y(tick)}
@@ -308,11 +281,15 @@
             role="button"
             tabindex="0"
             aria-pressed={isSelected}
-            aria-label="{formatMonthLong(row.month)}: income {money(
-              row.income,
-            )}, spending {money(row.spending)}, running net {signedMoney(
-              row.runningNet,
-            )}"
+            aria-label={i18n.t(
+              i18n.m.money.seasonalCashChart.incomeSpendingRunningTotal,
+              {
+                month: formatMonthLong(row.month),
+                income: money(row.income),
+                spending: money(row.spending),
+                runningNet: signedMoney(row.runningNet),
+              },
+            )}
             onclick={() => selectSlot(index)}
             onkeydown={(event) => handleSlotKey(event, index)}
           >
@@ -384,33 +361,6 @@
             r={isSelected || isTrough || isBreakEven ? 5 : 3.5}
           />
         {/each}
-
-        {#each placedPills as pill (pill.id)}
-          {@const pillCenterX = pill.x + pill.width / 2}
-          {@const pillAnchorY =
-            pill.y + pill.height / 2 < pill.anchorY
-              ? pill.y + pill.height
-              : pill.y}
-          <line
-            class="pill-leader"
-            x1={pill.anchorX}
-            y1={pill.anchorY}
-            x2={pillCenterX}
-            y2={pillAnchorY}
-          />
-          <g class="milestone-pill {pill.id}">
-            <rect
-              x={pill.x}
-              y={pill.y}
-              width={pill.width}
-              height={pill.height}
-              rx="12"
-            />
-            <text x={pillCenterX} y={pill.y + pill.height / 2} dy="0.33em">
-              {pill.label}
-            </text>
-          </g>
-        {/each}
       </svg>
     </div>
 
@@ -420,10 +370,14 @@
           <div class="inspector-title">
             <strong>{formatMonthLong(inspected.month)}</strong>
             {#if isInspectedTrough}
-              <span class="inspector-badge trough">Season low</span>
+              <span class="inspector-badge trough">
+                {i18n.m.money.seasonalCashChart.lowestPoint2}
+              </span>
             {/if}
             {#if isInspectedBreakEven}
-              <span class="inspector-badge break-even">Break-even month</span>
+              <span class="inspector-badge break-even">
+                {i18n.m.money.seasonalCashChart.backToZeroOrAbove2}
+              </span>
             {/if}
           </div>
           <div class="inspector-nav">
@@ -434,7 +388,7 @@
               onclick={() => selectSlot(selectedIndex - 1)}
             >
               <ChevronLeft size={16} aria-hidden="true" />
-              Previous month
+              {i18n.m.money.seasonalCashChart.previousMonth}
             </button>
             <button
               type="button"
@@ -442,28 +396,28 @@
               disabled={selectedIndex >= series.rows.length - 1}
               onclick={() => selectSlot(selectedIndex + 1)}
             >
-              Next month
+              {i18n.m.money.seasonalCashChart.nextMonth}
               <ChevronRight size={16} aria-hidden="true" />
             </button>
           </div>
         </div>
         <dl class="inspector-metrics">
           <div>
-            <dt>Income</dt>
+            <dt>{i18n.m.money.seasonalCashChart.income}</dt>
             <dd>{money(inspected.income)}</dd>
           </div>
           <div>
-            <dt>Spending</dt>
+            <dt>{i18n.m.money.seasonalCashChart.spending}</dt>
             <dd>{money(inspected.spending)}</dd>
           </div>
           <div>
-            <dt>Month difference</dt>
+            <dt>{i18n.m.money.seasonalCashChart.monthDifference}</dt>
             <dd class={netTone(inspected.difference)}>
               {signedMoney(inspected.difference)}
             </dd>
           </div>
           <div>
-            <dt>Running net</dt>
+            <dt>{i18n.m.money.seasonalCashChart.runningTotal}</dt>
             <dd class={netTone(inspected.runningNet)}>
               {signedMoney(inspected.runningNet)}
             </dd>
@@ -522,6 +476,20 @@
     background: var(--accent);
   }
 
+  /* The same dot marks the month on the line. */
+  .swatch.dot {
+    flex: none;
+    border-radius: 50%;
+  }
+
+  .swatch.dot.trough {
+    background: var(--warning);
+  }
+
+  .swatch.dot.break-even {
+    background: var(--growing-tag-text);
+  }
+
   .cash-chart-frame {
     width: 100%;
     min-width: 0;
@@ -550,8 +518,7 @@
     font-variant-numeric: tabular-nums;
   }
 
-  .cash-chart-svg.compact .axis-tick,
-  .cash-chart-svg.compact .milestone-pill text {
+  .cash-chart-svg.compact .axis-tick {
     font-size: 10px;
   }
 
@@ -623,44 +590,6 @@
 
   .net-node.selected {
     stroke: var(--text);
-  }
-
-  .pill-leader {
-    stroke: var(--border);
-    stroke-width: 1;
-    stroke-dasharray: 2 2;
-    pointer-events: none;
-  }
-
-  .milestone-pill {
-    pointer-events: none;
-  }
-
-  .milestone-pill text {
-    font-size: 11px;
-    font-weight: 700;
-    text-anchor: middle;
-    font-variant-numeric: tabular-nums;
-  }
-
-  .milestone-pill.trough rect {
-    fill: var(--callout-warm);
-    stroke: var(--callout-warm-border);
-    stroke-width: 1;
-  }
-
-  .milestone-pill.trough text {
-    fill: var(--warning);
-  }
-
-  .milestone-pill.breakEven rect {
-    fill: var(--growing-tag-bg);
-    stroke: var(--growing-border);
-    stroke-width: 1;
-  }
-
-  .milestone-pill.breakEven text {
-    fill: var(--growing-tag-text);
   }
 
   .month-inspector {
@@ -747,21 +676,11 @@
     color: var(--problem);
   }
 
-  .heading-with-help {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.45rem;
-    flex-wrap: wrap;
-  }
-
-  .heading-with-help h2 {
-    margin: 0;
-  }
-
   @container page (max-width: 30rem) {
     .inspector-nav {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
+      align-items: stretch;
       width: 100%;
       gap: 0.5rem;
     }
@@ -769,8 +688,15 @@
     .inspector-nav :global(.link-button) {
       width: 100%;
       min-width: 0;
-      padding: 0.4rem 0.5rem;
+      padding: 0.4rem 0.25rem;
       font-size: 0.85rem;
+    }
+  }
+
+  @container page (max-width: 17em) {
+    .inspector-nav,
+    .inspector-metrics {
+      grid-template-columns: minmax(0, 1fr);
     }
   }
 

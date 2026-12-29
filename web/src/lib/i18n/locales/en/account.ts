@@ -1,0 +1,116 @@
+export const account = {
+  heading: "My account",
+  signedInAs: "Signed in as {name}.",
+  loadFailed: "Your sign-in settings couldn't be loaded.",
+  loadingSignInSettings: "Loading your sign-in settings…",
+  appearanceHeading: "Appearance",
+  pictureHeading: "Your picture",
+  pictureHint:
+    "It's shown beside your name when you sign in, on a shared device and in Staff.",
+  changePicture: "Change your picture",
+  choosePicture: "Choose a picture",
+  removePicture: "Remove your picture",
+  pictureSaved: "Your picture has been saved.",
+  pictureFailed: "That picture couldn't be saved. Please use a photo.",
+  pictureRemoved: "Your picture has been removed.",
+  pictureRemoveFailed: "Your picture couldn't be removed. Please try again.",
+  tuneHeading: "Sign-in tune",
+  playTuneLabel: "Play my tune when I sign in",
+  tuneSaveFailed: "That couldn't be saved just now. Please try again.",
+  tuneOwnerHint: "You can change it under Staff.",
+  tuneStaffHint: "The owner chose it for you.",
+  teamNote:
+    "This device is signed in as the nursery team. To use your own account, sign in as yourself.",
+  signingInHeading: "Signing in",
+  nameOnlyHint:
+    "You sign in by tapping your name. A password or passkey lets you sign in on other devices too.",
+  currentPasswordLabel: "Current password",
+  enterCurrentPassword: "Please enter your current password.",
+  newPasswordLabel: "New password (at least {min} characters)",
+  changePasswordButton: "Change password",
+  setPasswordButton: "Set a password",
+  passwordSaved: "Your password has been saved.",
+  tooManyWrongTries:
+    "Too many wrong tries. Wait 15 minutes before trying again.",
+  currentPasswordWrong: "Your current password isn't right.",
+  passwordSessionDenied: "Your password can't be changed from this session.",
+  passwordTooShort: "A new password must be at least {min} characters.",
+  passwordRejected:
+    "That new password wasn't accepted. Please choose a different password of at least {min} characters.",
+  passwordSaveFailed:
+    "Your password couldn't be saved just now. Please try again.",
+  externalConnected: "Connected to your {name} login.",
+  externalConnect: "Connect my {name} login",
+  addPasskeyToo: "Add a passkey on this device too",
+  addPasskey: "Add a passkey on this device",
+  passkeyStartFailed: "That didn't start. Please try again.",
+  passkeySaved: "A passkey has been saved on this device.",
+  passkeyFailed: "That didn't finish. Please try again.",
+  newBenchPinLabel: "New PIN for a shared device (4 to 6 digits)",
+  benchPinLabel: "PIN for a shared device (4 to 6 digits)",
+  savePinButton: "Save PIN",
+  pinSaved: "Your PIN has been saved.",
+  pinInvalid: "A PIN must be 4 to 6 digits.",
+  pinSaveFailed: "Your PIN couldn't be saved just now. Please try again.",
+  otherDevicesHeading: "Other devices",
+  otherDevicesHint:
+    "End your sign-in on this device and any other phone or computer where your account is open. Any work waiting to send on this device stays kept for when you sign back in.",
+  signingOut: "Signing out…",
+  signOutEverywhereButton: "Sign out everywhere",
+  signOutEverywhereConfirm:
+    "Sign out on this device and every other phone or computer where you're signed in?",
+  signOutEverywhereFailed:
+    "Other devices couldn't be signed out right now. Please check your connection and try again.",
+  signOutEverywhereOffline:
+    "This device can't reach Hortiplanner. Other devices couldn't be signed out right now.",
+  about: {
+    heading: "About Hortiplanner",
+    loadFailed:
+      "Version details couldn't be loaded just now. Please try again in a moment.",
+    intro:
+      "Simple, open-source record keeping for small plant nurseries. Scan a label, press what happened, and get on with the day.",
+    version: "Version",
+    builtFrom: "Built from",
+    built: "Built",
+    runsOn: "Runs on",
+    rulesHeading: "Where the rules apply",
+    rulesBody:
+      "Hortiplanner is built for small plant nurseries in England and Wales (APHA and Defra plant health rules, and UK VAT and invoice rules).",
+    rulesNote:
+      "It does not cover Scotland (SASA), Northern Ireland (DAERA), plant exports, direct imports beyond recording a phytosanitary certificate number, pesticide approvals, spraying certificates or chemical storage, waste, water, or employment law. Nothing on screen is legal advice.",
+    freeSoftwareHeading: "Free software",
+    freeSoftwareBody:
+      "Hortiplanner is free software. You can use, share and change it under the GNU Affero General Public License, version 3 or any later version. It comes with no warranty.",
+    readLicence: "Read the licence",
+    sourceNote:
+      "Anyone using Hortiplanner is entitled to its source code, including any changes made to this copy. The source of this exact version is here.",
+    sourceCode: "Source code",
+    reportProblem: "Report a problem",
+    builtWithHeading: "Built with",
+    builtWithIntro:
+      "Hortiplanner stands on other people's open-source work. Thank you to everyone behind it.",
+    creditDetail: "{use}, {licence} licence",
+    credits: {
+      dotnet: "the server",
+      postgres: "the database",
+      npgsql: "talking to the database",
+      svelte: "the screens",
+      typst: "label and invoice PDFs",
+      qrcoder: "QR codes on labels and invitations",
+      jsqr: "scanning with the camera",
+      pdfpig: "reading supplier invoices",
+      leaflet: "the places map",
+      geoman: "drawing places on the map",
+      lucide: "icons",
+      skiaSharp: "smaller copies of photos for lists and cards",
+      mailKit: "sending email alerts and checklists",
+      mimeKit: "building email messages",
+      marked: "formatting Ask Hortiplanner answers",
+      domPurify: "keeping formatted answers safe",
+      openapiFetch: "talking to the Hortiplanner server",
+    },
+    rulesElsewhere:
+      "If your nursery is somewhere else, the owner can turn off UK plant passports under Settings, Features. The rest still works, but money is in pounds and you'll need to follow your own country's rules.",
+    readNotices: "Read third-party licence notices",
+  },
+} as const;

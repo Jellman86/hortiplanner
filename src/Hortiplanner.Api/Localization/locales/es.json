@@ -1,0 +1,962 @@
+{
+  "list.two": "{a} y {b}",
+  "list.three": "{a}, {b} y {c}",
+  "list.more": "{a}, {b} y {rest}",
+  "list.andSeparator": " y ",
+  "age.justNow": "ahora mismo",
+  "age.minutesAgo": {
+    "one": "hace 1 minuto",
+    "other": "hace {count} minutos"
+  },
+  "age.hoursAgo": {
+    "one": "hace 1 hora",
+    "other": "hace {count} horas"
+  },
+  "age.daysAgo": {
+    "one": "hace 1 día",
+    "other": "hace {count} días"
+  },
+  "units.packet": {
+    "one": "sobre",
+    "other": "sobres"
+  },
+  "units.seed": {
+    "one": "semilla",
+    "other": "semillas"
+  },
+  "units.grams": "g",
+  "units.pot": "maceta",
+  "common.staff": "Personal",
+  "common.tray": "Bandeja",
+  "common.noPlaceRecorded": "Sin ubicación registrada",
+  "work.seedOnly": "Las bandejas no pueden estar en un almacén o caja de semillas. Elige otra ubicación.",
+  "work.plantHealthHold": "Estas plantas tienen una retención fitosanitaria. Mantenlas aisladas y contacta con la APHA antes de moverlas, venderlas o tratarlas.",
+  "work.notForSaleSold": "Estas plantas están marcadas para exposición, semilla propia o uso personal, así que no se pueden registrar como vendidas.",
+  "work.notForSaleReady": "Estas plantas están marcadas para exposición, semilla propia o uso personal, así que no se pueden marcar como listas para vender.",
+  "trayLayout.halfSeedTray": "media bandeja de siembra",
+  "trayLayout.halfModuleTray": "media bandeja de {cells} alvéolos",
+  "trayLayout.seedTrays": {
+    "one": "{amount} bandeja de siembra",
+    "other": "{amount} bandejas de siembra"
+  },
+  "trayLayout.moduleTrays": {
+    "one": "{amount} bandeja de {cells} alvéolos",
+    "other": "{amount} bandejas de {cells} alvéolos"
+  },
+  "trayLayout.inLayout": "En {trays}",
+  "trayLayout.inLayoutCells": "En {trays} alvéolos",
+  "trayLayout.cellsUsedIn": {
+    "one": "{used} alvéolo usado en {trays}",
+    "other": "{used} alvéolos usados en {trays}"
+  },
+  "alerts.backupsStopped.title": "Es posible que las copias de seguridad se hayan detenido",
+  "alerts.backupsStopped.why": "Los registros del vivero no están protegidos hasta que se resuelva.",
+  "alerts.backupsNeverHeard.title": "Hortiplanner nunca ha recibido aviso de las copias de seguridad",
+  "alerts.backupsNeverHeard.why": "Comprueba que los registros del vivero se están copiando.",
+  "alerts.jobsLate.title": {
+    "one": "1 tarea lleva retraso",
+    "other": "{count} tareas llevan retraso"
+  },
+  "alerts.jobsLate.why": {
+    "one": "Venció hace más de {days} días y todavía nadie la ha marcado como hecha.",
+    "other": "Cada una venció hace más de {days} días y todavía no se ha marcado como hecha."
+  },
+  "alerts.jobsDue.title": {
+    "one": "1 tarea está pendiente",
+    "other": "{count} tareas están pendientes"
+  },
+  "alerts.jobsDue.why": {
+    "one": "Está en Registrar trabajo, lista para marcarla cuando se haga.",
+    "other": "Están en Registrar trabajo, listas para marcarlas a medida que se hagan."
+  },
+  "alerts.plantHealthHold.title": {
+    "one": "1 bandeja está en retención fitosanitaria",
+    "other": "{count} bandejas están en retención fitosanitaria"
+  },
+  "alerts.plantHealthHold.why": "Mantén aisladas las plantas retenidas y revisa el registro antes de moverlas o venderlas.",
+  "alerts.cropHealthCheckDue.title": {
+    "one": "1 bandeja necesita un control fitosanitario",
+    "other": "{count} bandejas necesitan un control fitosanitario"
+  },
+  "alerts.cropHealthCheckDue.why": "Revisa {places}. En estas bandejas hay plantas sin control fitosanitario en los últimos {days} días.",
+  "alerts.operatorMissingBoth.title": "Faltan tu número de registro fitosanitario y la fecha de renovación",
+  "alerts.operatorMissingBoth.why": "Añade tu número de registro fitosanitario y la fecha de renovación de la autorización en Ajustes, Datos del vivero antes de emitir pasaportes.",
+  "alerts.operatorMissingReg.title": "Falta tu número de registro fitosanitario",
+  "alerts.operatorMissingReg.why": "Añade tu número de registro fitosanitario en Ajustes, Datos del vivero para que se imprima la Parte B en los UK Plant Passports.",
+  "alerts.operatorMissingRenewal.title": "Falta la fecha de renovación de tu autorización",
+  "alerts.operatorMissingRenewal.why": "Registra en Ajustes, Datos del vivero, cuándo se renueva tu autorización para emitir pasaportes fitosanitarios.",
+  "alerts.authorisation.title": "Hay que renovar tu autorización fitosanitaria",
+  "alerts.authorisation.whyOverdue": "Venció el {day}. Cuando la renueves, añade la próxima fecha de renovación en Datos del vivero.",
+  "alerts.authorisation.whyToday": "Vence hoy. Cuando esté renovada, añade la próxima fecha en Datos del vivero.",
+  "alerts.authorisation.whySoon": {
+    "one": "Vence el {day}, dentro de 1 día. Pide cita para la inspección y, cuando esté renovada, añade la próxima fecha en Datos del vivero.",
+    "other": "Vence el {day}, dentro de {count} días. Pide cita para la inspección y, cuando esté renovada, añade la próxima fecha en Datos del vivero."
+  },
+  "alerts.batchesNoCost.title": {
+    "one": "1 lote aún no tiene coste",
+    "other": "{count} lotes aún no tienen coste"
+  },
+  "alerts.batchesNoCost.why": {
+    "one": "Nadie ha indicado cuánto costó su semilla o sus plantas, así que no podemos calcular lo que ha rendido. Puedes añadir el coste o indicar que se desconoce.",
+    "other": "Nadie ha indicado cuánto costaron sus semillas o plantas, así que no podemos calcular lo que han rendido. Puedes añadir cada coste o indicar que se desconoce."
+  },
+  "alerts.invoicesOverdue.title": {
+    "one": "1 factura está vencida",
+    "other": "{count} facturas están vencidas"
+  },
+  "alerts.invoicesOverdue.why": {
+    "one": "Todavía no se ha marcado como pagada y venció el {day}.",
+    "other": "Todavía no se han marcado como pagadas. La más antigua venció el {day}."
+  },
+  "alerts.notCountedLong.title": {
+    "one": "1 bandeja de plántulas lleva tres semanas sin contarse",
+    "other": "{count} bandejas de plántulas llevan tres semanas sin contarse"
+  },
+  "alerts.notCountedLong.why": "Sabemos qué se sembró, pero no cuántas plantas nacieron. Contarlas al repicarlas, o ahora si tienes un minuto, mantiene exactas las cifras.",
+  "alerts.readyTooLong.title": {
+    "one": "1 bandeja lleva más de cuatro semanas lista para vender",
+    "other": "{count} bandejas llevan más de cuatro semanas listas para vender"
+  },
+  "alerts.readyTooLong.why": {
+    "one": "Se marcó lista para vender hace más de cuatro semanas. Puede que haga falta venderla, trasplantarla a una maceta mayor o revisar su precio.",
+    "other": "Se marcaron listas para vender hace más de cuatro semanas. Puede que haga falta venderlas, trasplantarlas a macetas mayores o revisar sus precios."
+  },
+  "alerts.seedSowBy.title": {
+    "one": "1 sobre de semillas está cerca o pasado de su fecha límite de siembra",
+    "other": "{count} sobres de semillas están cerca o pasados de su fecha límite de siembra"
+  },
+  "alerts.seedSowBy.whyExpired": "Hay semilla en el almacén con la fecha límite de siembra pasada. Mira si aún vale la pena sembrarla o márcala como desechada.",
+  "alerts.seedSowBy.whySoon": "Hay semilla en el almacén cuya fecha límite de siembra llega en menos de 30 días. Abre el almacén de semillas para ver qué sembrar.",
+  "alerts.seedPassportMissing.bothTitle": {
+    "one": "1 lote comprado o lote de semillas necesita un pasaporte fitosanitario recibido",
+    "other": "{count} lotes comprados y lotes de semillas necesitan un pasaporte fitosanitario recibido"
+  },
+  "alerts.seedPassportMissing.bothWhy": "Estas plantas compradas y semillas reguladas aún no tienen registrado un pasaporte fitosanitario británico recibido.",
+  "alerts.seedPassportMissing.boughtInTitle": {
+    "one": "1 lote comprado necesita un pasaporte fitosanitario recibido",
+    "other": "{count} lotes comprados necesitan un pasaporte fitosanitario recibido"
+  },
+  "alerts.seedPassportMissing.boughtInWhy": "Las plantas compradas para plantar necesitan tener registrado un pasaporte fitosanitario británico recibido.",
+  "alerts.seedPassportMissing.seedTitle": {
+    "one": "1 lote de semillas necesita un pasaporte fitosanitario recibido",
+    "other": "{count} lotes de semillas necesitan un pasaporte fitosanitario recibido"
+  },
+  "alerts.seedPassportMissing.seedWhy": "Estas semillas están en la lista de pasaportes fitosanitarios de GB y todavía no tienen registrado un pasaporte recibido.",
+  "alerts.batchProvenanceGap.title": {
+    "one": "A 1 lote activo le faltan datos del proveedor o el vínculo con la factura",
+    "other": "A {count} lotes activos les faltan datos del proveedor o el vínculo con la factura"
+  },
+  "alerts.batchProvenanceGap.why": "Las normas fitosanitarias obligan a registrar quién suministró tus plantas y su país de origen; vincular una factura de proveedor o un sobre de semillas es buena práctica para los costes y el orden.",
+  "alerts.batchProvenanceGap.whyPlain": "Indica quién suministró tus plantas y de qué país vinieron, para poder rastrearlas si hay un problema. Si vinculas una factura de proveedor o un sobre de semillas, también se completa el coste.",
+  "alerts.botanicalNamesMissing.title": {
+    "one": "1 planta en cultivo necesita un nombre botánico completo",
+    "other": "{count} plantas en cultivo necesitan un nombre botánico completo"
+  },
+  "alerts.botanicalNamesMissing.why": "La Parte A del UK Plant Passport requiere género y especie, o género seguido de sp. Abre Datos faltantes para completarlos automáticamente.",
+  "alerts.xylellaChecksMissing.title": {
+    "one": "Falta indicar si 1 planta es hospedante de Xylella",
+    "other": "Falta indicar si {count} plantas son hospedantes de Xylella"
+  },
+  "alerts.xylellaChecksMissing.whyGrowing": "Indica si cada planta puede llevar Xylella fastidiosa antes de emitir UK Plant Passports, también las que están creciendo ahora.",
+  "alerts.xylellaChecksMissing.whyCatalogue": "Indica con antelación si cada planta del catálogo puede llevar Xylella fastidiosa.",
+  "alerts.seedDetailsMissing.unmatchedTitle": {
+    "one": "1 sobre de semillas sembrado necesita revisar sus datos",
+    "other": "{count} sobres de semillas sembrados necesitan revisar sus datos"
+  },
+  "alerts.seedDetailsMissing.balanceTitle": {
+    "one": "1 sobre de semillas necesita comprobar la cantidad restante",
+    "other": "{count} sobres de semillas necesitan comprobar las cantidades restantes"
+  },
+  "alerts.seedDetailsMissing.unmatchedWhy": {
+    "one": "Un sobre sembrado necesita comprobar su cantidad restante o emparejar una planta. Abre Datos faltantes para actualizarlo de una vez.",
+    "other": "Algunos sobres sembrados necesitan comprobar su cantidad restante o emparejar una planta. Abre Datos faltantes para actualizarlos de una vez."
+  },
+  "alerts.seedDetailsMissing.balanceWhy": {
+    "one": "Parte de este sobre se sembró sin medir cuánto se usó. Abre Datos faltantes para confirmar cuánto queda.",
+    "other": "Parte de estos sobres se sembró sin medir cuánto se usó. Abre Datos faltantes para confirmar cuánto queda."
+  },
+  "alerts.climate.sensorInPlace": "{sensor} en {place}",
+  "alerts.climate.otherPlace": {
+    "one": "1 otra ubicación",
+    "other": "{count} otras ubicaciones"
+  },
+  "alerts.climate.otherSensor": {
+    "one": "1 otro sensor",
+    "other": "{count} otros sensores"
+  },
+  "alerts.climate.frostTitleOne": "Riesgo de helada en {place}",
+  "alerts.climate.frostTitleMany": {
+    "one": "Riesgo de helada en 1 ubicación",
+    "other": "Riesgo de helada en {count} ubicaciones"
+  },
+  "alerts.climate.frostWhyOne": "{place} está a {temp}, registrado {age}. Comprueba calefactores y manta térmica.",
+  "alerts.climate.frostWhyMany": "{places} están a 2 °C o menos, siendo {coldest} la más fría con {temp}, registrado {age}. Comprueba calefactores y manta térmica.",
+  "alerts.climate.hotTitleOne": "Temperatura alta en {place}",
+  "alerts.climate.hotTitleMany": {
+    "one": "Temperatura alta en 1 ubicación",
+    "other": "Temperatura alta en {count} ubicaciones"
+  },
+  "alerts.climate.hotWhyOne": "{place} alcanzó {temp}, registrado {age}. Comprueba ventilación y riego.",
+  "alerts.climate.hotWhyMany": "{places} alcanzaron 38 °C o más, siendo {hottest} la más cálida con {temp}, registrado {age}. Comprueba ventilación y riego.",
+  "alerts.climate.staleTitle": {
+    "one": "1 sensor climático no ha enviado datos",
+    "other": "{count} sensores climáticos no han enviado datos"
+  },
+  "alerts.climate.staleWhyOne": "{sensor} envió su última lectura {age}. Comprueba alimentación y conexión.",
+  "alerts.climate.staleWhyMany": "{sensors} llevan más de {hours} horas sin enviar lectura; el más antiguo ({oldest}) se recibió {age}. Comprueba alimentación y conexiones.",
+  "passportOrigin.raisedHere": "Se criaron aquí a partir de semillas o esquejes, así que se cultivaron en Gran Bretaña.",
+  "passportOrigin.boughtInGb": "Se compraron dentro de Gran Bretaña.",
+  "passportOrigin.uncheckedOverYear": "No se ha indicado si esta planta es hospedante de Xylella, así que se trata como si lo fuera. Lleva aquí más de un año, por lo que ya cuenta como cultivada en Gran Bretaña.",
+  "passportOrigin.uncheckedUnderYear": "No se ha indicado si esta planta es hospedante de Xylella, así que se trata como si lo fuera. Solo pasa a GB tras un año aquí, así que hasta entonces mantiene {country}.",
+  "passportOrigin.xylellaOverYear": "Un hospedante de Xylella lleva aquí más de un año, por lo que ya se considera cultivado en Gran Bretaña.",
+  "passportOrigin.xylellaUnderYear": "Un hospedante de Xylella solo toma origen GB tras un año aquí, así que mantiene {country} hasta entonces.",
+  "passportOrigin.planeOverYear": "Un plátano de sombra (hospedante de Ceratocystis platani) lleva aquí más de un año, por lo que ya se considera cultivado en Gran Bretaña.",
+  "passportOrigin.planeUnderYear": "Un plátano de sombra (hospedante de Ceratocystis platani) solo toma origen GB tras un año aquí, así que mantiene {country} hasta entonces.",
+  "passportOrigin.pottedOnHere": "Se trasplantaron a maceta o se repicaron aquí, por lo que continuaron su cultivo en Gran Bretaña.",
+  "passportOrigin.underCoverConfirmed": "Se confirmó crecimiento activo durante al menos dos semanas seguidas bajo cubierta, por lo que continuaron su cultivo en Gran Bretaña.",
+  "passportOrigin.underCoverConfirm": "No se confirmó crecimiento activo durante al menos dos semanas seguidas a cubierto, así que mantienen {country}.",
+  "passportOrigin.outsideConfirmed": "Se confirmó crecimiento activo durante al menos cuatro semanas seguidas en exterior, por lo que continuaron su cultivo en Gran Bretaña.",
+  "passportOrigin.outsideConfirm": "No se confirmó crecimiento activo durante al menos cuatro semanas seguidas al aire libre, así que mantienen {country}.",
+  "passportOrigin.notGrownOn": "Todavía no se han cultivado aquí, así que mantienen {country}.",
+  "passportDraft.partAMissing": "La Parte A requiere un nombre botánico con género y especie, o género seguido de sp. Añádelo en Plantas.",
+  "passportDraft.partDMissing": "La Parte D requiere un código de país ISO reconocido de dos letras. Corrige el país de origen del lote.",
+  "passportDraft.partBMissing": "No está configurado el número de registro fitosanitario del vivero para la Parte B. El propietario lo añade en Ajustes, Datos del vivero.",
+  "passportDraft.partBMissingOwner": "Todavía no está puesto tu número de registro fitosanitario para la Parte B. Añádelo en Ajustes, Datos del vivero.",
+  "passportDraft.notCounted": "Cuenta primero estas plantas, porque un pasaporte indica cuántas cubre.",
+  "passportDraft.noneInTray": "Ninguna de estas plantas está en esta bandeja.",
+  "passportDraft.authorisationMissing": "Todavía no está registrada la fecha de renovación de tu autorización fitosanitaria. Añádela en Ajustes, Datos del vivero en cuanto la sepas.",
+  "passportDraft.authorisationExpired": "La fecha de renovación de tu autorización fitosanitaria pasó el {day}. Comprueba en eDomero si sigue vigente y actualiza Ajustes, Datos del vivero, o confirma abajo que es válida hoy.",
+  "readiness.operator.title": "Registro de operador",
+  "readiness.operator.failBoth": "Aún no has registrado tu número de registro fitosanitario ni la fecha de renovación de la autorización.",
+  "readiness.operator.failReg": "Aún no has registrado tu número de registro fitosanitario.",
+  "readiness.operator.failExpired": "La fecha de renovación de tu autorización fitosanitaria pasó el {day}.",
+  "readiness.operator.warnDue": "Registrado como operador {partB}, con renovación de autorización prevista para el {day}.",
+  "readiness.operator.warnMissingDate": "Registrado como operador {partB}, pero aún no consta la fecha de renovación de la autorización.",
+  "readiness.operator.pass": "Nos has dicho que el operador {partB} está autorizado hasta el {day}.",
+  "readiness.operator.itemRegMissingLabel": "Falta el número de registro fitosanitario",
+  "readiness.operator.itemRegMissingDetail": "Añade tu número de registro fitosanitario en Ajustes, Datos del vivero.",
+  "readiness.operator.itemDateMissingLabel": "Falta la fecha de renovación de la autorización",
+  "readiness.operator.itemDateMissingDetail": "Registra en Ajustes, Datos del vivero, cuándo se renueva tu autorización para emitir pasaportes fitosanitarios.",
+  "readiness.operator.itemOverdueLabel": "Renovación de autorización vencida",
+  "readiness.operator.itemOverdueDetail": "Tu fecha de renovación fue el {day}. Pide cita para la inspección y actualiza la fecha al renovarla.",
+  "readiness.operator.itemDueSoonLabel": "Renovación de autorización próxima",
+  "readiness.operator.itemDueTodayDetail": "Tu autorización fitosanitaria se renueva hoy. Actualiza la próxima fecha cuando termine.",
+  "readiness.operator.itemDueDaysDetail": {
+    "one": "Tu autorización fitosanitaria se renueva el {day}, dentro de 1 día.",
+    "other": "Tu autorización fitosanitaria se renueva el {day}, dentro de {count} días."
+  },
+  "readiness.health.title": "Controles fitosanitarios",
+  "readiness.health.passEmpty": "No hay bandejas activas en el vivero.",
+  "readiness.health.passAll": "Las plantas de todas las bandejas activas tienen un control fitosanitario reciente.",
+  "readiness.health.dueDetail": "Revisa las plantas de esta bandeja. Algunas no han tenido aquí un control fitosanitario en los últimos {days} días.",
+  "readiness.health.dueSummary": {
+    "one": "1 bandeja necesita un control fitosanitario.",
+    "other": "{count} bandejas necesitan un control fitosanitario."
+  },
+  "readiness.health.heldItemLabel": "Bandeja {code}",
+  "readiness.health.heldItemDetail": "En retención fitosanitaria. Mantén estas plantas aisladas y contacta con la APHA antes de moverlas, venderlas o tratarlas.",
+  "readiness.health.heldSummary": {
+    "one": "1 bandeja está actualmente en retención fitosanitaria.",
+    "other": "{count} bandejas están actualmente en retención fitosanitaria."
+  },
+  "readiness.xylella.title": "Hospedantes de Xylella",
+  "readiness.xylella.hostNote": {
+    "one": " Hay 1 hospedante confirmado de Xylella creciendo ahora ({names}).",
+    "other": " Hay {count} hospedantees confirmados de Xylella creciendo ahora ({names})."
+  },
+  "readiness.xylella.andMore": "{names} y más",
+  "readiness.xylella.itemGrowing": "Está creciendo en bandejas activas y falta indicar si es hospedante de Xylella.",
+  "readiness.xylella.itemCatalogue": "Está en el catálogo de plantas y falta indicar si es hospedante de Xylella.",
+  "readiness.xylella.summaryGrowing": {
+    "one": "Falta indicar si 1 planta es hospedante de Xylella, contando las que crecen ahora.{hostNote}",
+    "other": "Falta indicar si {count} plantas son hospedantes de Xylella, contando las que crecen ahora.{hostNote}"
+  },
+  "readiness.xylella.summaryCatalogue": {
+    "one": "Falta indicar si 1 planta del catálogo es hospedante de Xylella.{hostNote}",
+    "other": "Falta indicar si {count} plantas del catálogo son hospedantes de Xylella.{hostNote}"
+  },
+  "readiness.xylella.passItemDetail": "Marcada como hospedante de Xylella y en cultivo ahora. Ten listas las comprobaciones de traslado y los registros de un año de permanencia.",
+  "readiness.xylella.passSummary": "En todas las plantas activas está indicado si son o no hospedantes de Xylella.{hostNote}",
+  "readiness.botanical.title": "Nombres botánicos en lotes en cultivo",
+  "readiness.botanical.itemMissing": "Falta el nombre botánico. Añade género y especie en Plantas para poder emitir UK Plant Passports.",
+  "readiness.botanical.itemOneWord": "El nombre botánico «{name}» solo tiene una palabra. Añade la especie o «sp.» en Plantas.",
+  "readiness.botanical.failSummary": {
+    "one": "1 lote activo necesita un nombre botánico completo (género y especie) para la Parte A de un UK Plant Passport.",
+    "other": "{count} lotes activos necesitan un nombre botánico completo (género y especie) para la Parte A de un UK Plant Passport."
+  },
+  "readiness.botanical.passSummary": "Todos los lotes activos en cultivo tienen un nombre botánico completo listo para la Parte A del UK Plant Passport.",
+  "readiness.passports.title": "Pasaportes fitosanitarios recibidos",
+  "readiness.passports.reviewNote": {
+    "one": " Hay 1 lote de semillas más por revisar para confirmar las normas de pasaporte.",
+    "other": " Hay {count} lotes de semillas más por revisar para confirmar las normas de pasaporte."
+  },
+  "readiness.passports.boughtInCount": {
+    "one": "1 lote comprado",
+    "other": "{count} lotes comprados"
+  },
+  "readiness.passports.regulatedSeedCount": {
+    "one": "1 lote de semillas reguladas",
+    "other": "{count} lotes de semillas reguladas"
+  },
+  "readiness.passports.failBoth": "A {boughtIn} y {seed} les falta un pasaporte fitosanitario recibido.{reviewNote}",
+  "readiness.passports.failBoughtIn": {
+    "one": "A 1 lote de plantas compradas le falta un pasaporte fitosanitario recibido.{reviewNote}",
+    "other": "A {count} lotes de plantas compradas les falta un pasaporte fitosanitario recibido.{reviewNote}"
+  },
+  "readiness.passports.failSeed": {
+    "one": "A 1 lote de semillas reguladas le falta un pasaporte fitosanitario recibido.{reviewNote}",
+    "other": "A {count} lotes de semillas reguladas les falta un pasaporte fitosanitario recibido.{reviewNote}"
+  },
+  "readiness.passports.warnUnmatched": {
+    "one": "1 sobre de semillas debe asociarse a una planta para confirmar si necesita un pasaporte fitosanitario recibido.",
+    "other": "{count} sobres de semillas deben asociarse a una planta para confirmar si necesitan un pasaporte fitosanitario recibido."
+  },
+  "readiness.passports.warnReview": {
+    "one": "1 lote de semillas necesita que se revisen los datos de la planta para confirmar si requiere un pasaporte fitosanitario recibido.",
+    "other": "{count} lotes de semillas necesitan que se revisen los datos de la planta para confirmar si requieren un pasaporte fitosanitario recibido."
+  },
+  "readiness.passports.passSummary": "Todos los lotes de plantas compradas y de semillas reguladas tienen un pasaporte recibido válido o un certificado fitosanitario archivado.",
+  "readiness.passports.seedItemWithSupplier": "Requiere un pasaporte fitosanitario GB recibido de {supplier} antes de sembrar o mover.",
+  "readiness.passports.seedItemBare": "Requiere un pasaporte fitosanitario GB recibido antes de sembrar o mover.",
+  "readiness.passports.reviewRegulatedHint": "Parece un cultivo regulado. Asócialo a una planta en Almacén de semillas para confirmar si hace falta pasaporte recibido.",
+  "readiness.passports.reviewUnmatched": "Aún no está asociado a una planta. Asócialo en Almacén de semillas para confirmar las reglas de pasaporte.",
+  "readiness.passports.reviewBroadBean": "Comprueba si esta semilla de haba es para siembra hortícola y necesita un pasaporte fitosanitario recibido.",
+  "readiness.passports.reviewBotanical": "Añade el nombre botánico completo de la especie en la ficha de la planta para confirmar si la semilla comprada requiere pasaporte recibido.",
+  "readiness.provenance.title": "Proveedor y origen de los lotes",
+  "readiness.provenance.passEmpty": "A ningún lote en cultivo le faltan datos del proveedor o del origen.",
+  "readiness.provenance.failSummary": {
+    "one": "A 1 lote en cultivo le faltan datos del proveedor, del origen o de la factura.",
+    "other": "A {count} lotes en cultivo les faltan datos del proveedor, del origen o de la factura."
+  },
+  "readiness.provenance.passAll": "Todos los lotes activos en cultivo tienen completos los vínculos de proveedor, origen y factura.",
+  "readiness.provenance.reasonMissingSupplier": "falta proveedor",
+  "readiness.provenance.reasonNoSeedOrInvoice": "sin vincular con semilla ni factura de proveedor",
+  "readiness.provenance.reasonMissingInvoice": "falta el vínculo con la factura de proveedor",
+  "readiness.provenance.reasonMissingOrigin": "falta país de origen",
+  "readiness.provenance.contextSupplier": "proveedor: {supplier}",
+  "readiness.provenance.contextLot": "lote: {lot}",
+  "readiness.provenance.itemDetail": "{reasons}{context}. Vincúlalo en Producción.",
+  "readiness.receipts.title": "Recibos de facturas de proveedor",
+  "readiness.receipts.itemWithRef": "Comprado el {day} (factura {reference}), sin PDF ni foto del recibo.",
+  "readiness.receipts.itemBare": "Comprado el {day}, sin PDF ni foto del recibo.",
+  "readiness.receipts.warnSummary": {
+    "one": "1 factura de proveedor no tiene adjunto el recibo en PDF o foto.",
+    "other": "{count} facturas de proveedor no tienen adjunto el recibo en PDF o foto."
+  },
+  "readiness.receipts.passSummary": "Todas las facturas de proveedor activas tienen adjunto un recibo en PDF o foto.",
+  "readiness.seedBalances.title": "Comprobaciones de saldo en el almacén de semillas",
+  "readiness.seedBalances.itemDetail": "Sembrado sin registrar cuánta semilla se usó, así que hace falta confirmar el saldo restante (hasta {amount} {unit}).",
+  "readiness.seedBalances.warnSummary": {
+    "one": "1 lote de semillas tiene un saldo restante incierto tras una siembra sin medir.",
+    "other": "{count} lotes de semillas tienen un saldo restante incierto tras una siembra sin medir."
+  },
+  "readiness.seedBalances.passSummary": "Todos los lotes de semillas activos en almacén tienen saldos restantes claros.",
+  "timeline.input.stage": "Suministros usados",
+  "timeline.input.amountEstimated": "Unos {amount} {unit}",
+  "timeline.input.amountExact": "{amount} {unit}",
+  "timeline.input.amountUnknown": "Cantidad desconocida",
+  "timeline.batchCode": "Lote {code}",
+  "timeline.batchesCodes": "Lotes {codes}",
+  "timeline.containerCode": "Contenedor {label}",
+  "timeline.gap.stage": "Datos faltantes",
+  "timeline.gap.delta": "Vínculo pendiente",
+  "timeline.gap.missingPlant": "Este sobre aún no está asociado a una planta",
+  "timeline.gap.missingOrigin": "Falta el país de origen para los pasaportes fitosanitarios",
+  "timeline.gap.missingInvoice": "Aún sin factura de proveedor vinculada",
+  "timeline.gap.missingOther": "Aún sin factura de proveedor ni sobre de semillas vinculados",
+  "timeline.gap.detailSeedInvoice": "Vincula una factura de proveedor o un sobre de semillas, o confirma que era semilla propia o sobrante sin factura.",
+  "timeline.gap.detailBoughtInInvoice": "Vincula este lote comprado con su factura de proveedor para que su procedencia y sus costes estén completos.",
+  "timeline.gap.detailOther": "Añade la procedencia para que tus registros de pasaportes estén completos.",
+  "timeline.purchase.stage": "Factura de proveedor",
+  "timeline.purchase.deltaLinked": "Factura vinculada",
+  "timeline.purchase.detailWithCosts": "Factura {reference} · Neto {net} + IVA {vat}",
+  "timeline.purchase.referenceFallback": "registrada",
+  "timeline.purchase.detailNoCosts": "Factura de proveedor vinculada registrada",
+  "timeline.purchase.headlineBare": "Comprado con factura de proveedor",
+  "timeline.purchase.headlineFrom": "Comprado a {supplier}",
+  "timeline.seedStock.stage": "Almacén de semillas",
+  "timeline.seedStock.ownSavedBare": "Semilla propia",
+  "timeline.seedStock.ownSavedFrom": "Semilla propia del lote {code}",
+  "timeline.seedStock.storedIn": "Guardado en {place}",
+  "timeline.seedStock.lot": "Lote {reference}",
+  "timeline.seedStock.sowBy": "Sembrar antes de {monthYear}",
+  "timeline.seedStock.seedsPerPacket": {
+    "one": "{count} semilla por sobre",
+    "other": "{count} semillas por sobre"
+  },
+  "timeline.seedStock.headlineOwnSaved": "Registrados {amount} {unit} de semilla propia",
+  "timeline.seedStock.headlineBought": "Añadido al almacén de semillas: {amount} {unit}",
+  "timeline.seedStock.deltaDiscarded": "Descartado",
+  "timeline.seedStock.deltaFinished": "Agotado",
+  "timeline.seedStock.deltaCheckPacket": "Revisar sobre",
+  "timeline.seedStock.deltaCheckBalance": "Revisar saldo",
+  "timeline.seedStock.deltaLeft": "Quedan {amount} {unit}",
+  "timeline.seedAdj.stage": "Ajuste de semillas",
+  "timeline.seedAdj.finishLot": "Lote de semillas marcado como agotado",
+  "timeline.seedAdj.finishPacket": "Sobre de semillas marcado como agotado",
+  "timeline.seedAdj.discard": "Semilla restante descartada",
+  "timeline.seedAdj.confirm": "Saldo restante de semillas confirmado",
+  "timeline.seedAdj.adjust": "Saldo de semillas ajustado",
+  "timeline.seedAdj.amountWithUnit": "{amount} {unit}",
+  "timeline.event.uncountedRest": "Resto de la bandeja de origen dejado sin contar",
+  "timeline.event.alreadyGrowingStage": "Ya en cultivo",
+  "timeline.event.startDateUnknown": "Fecha de inicio desconocida",
+  "timeline.event.alreadyGrowingSeedHeadline": {
+    "one": "Se añadió {count} planta de semilla ya en cultivo a {target}",
+    "other": "Se añadieron {count} plantas de semilla ya en cultivo a {target}"
+  },
+  "timeline.event.alreadyGrowingBoughtHeadline": {
+    "one": "Se añadió {count} planta comprada ya en cultivo a {target}",
+    "other": "Se añadieron {count} plantas compradas ya en cultivo a {target}"
+  },
+  "timeline.event.alreadyGrowingCuttingsHeadline": {
+    "one": "Se añadió {count} planta de esqueje ya en cultivo a {target}",
+    "other": "Se añadieron {count} plantas de esqueje ya en cultivo a {target}"
+  },
+  "timeline.event.alreadyGrowingHeadline": {
+    "one": "Se añadió {count} planta ya en cultivo a {target}",
+    "other": "Se añadieron {count} plantas ya en cultivo a {target}"
+  },
+  "timeline.event.arrivedStage": "Recibido",
+  "timeline.event.arrivedHeadline": {
+    "one": "Se recibió {count} planta en {target}",
+    "other": "Se recibieron {count} plantas en {target}"
+  },
+  "timeline.event.arrivedDelta": {
+    "one": "+{count} planta",
+    "other": "+{count} plantas"
+  },
+  "timeline.event.cuttingsStage": "Esquejes",
+  "timeline.event.cuttingsHeadline": {
+    "one": "Se puso {count} esqueje en {target}",
+    "other": "Se pusieron {count} esquejes en {target}"
+  },
+  "timeline.event.cuttingsDelta": {
+    "one": "+{count} esqueje",
+    "other": "+{count} esquejes"
+  },
+  "timeline.event.germinatedStage": "Germinado",
+  "timeline.event.germinatedHeadlineQty": {
+    "one": "Germinación: {count} plántula",
+    "other": "Germinación: {count} plántulas"
+  },
+  "timeline.event.germinatedHeadlineBare": "Germinación registrada en {target}",
+  "timeline.event.germinatedDelta": "{qty} germinadas",
+  "timeline.event.prickedOutStage": "Repicado",
+  "timeline.event.prickedOutHeadlineQty": {
+    "one": "Se repicó {count} plántula",
+    "other": "Se repicaron {count} plántulas"
+  },
+  "timeline.event.prickedOutHeadlineBare": "Repicado {target}",
+  "timeline.event.movedDelta": "{qty} movidas",
+  "timeline.event.pottedOnStage": "Trasplantado a maceta",
+  "timeline.event.pottedOnHeadlineInto": "Trasplantado a {potSize}",
+  "timeline.event.pottedOnHeadlineBare": "Trasplantado a maceta",
+  "timeline.event.pottedOnDelta": "{qty} en maceta",
+  "timeline.event.movedStage": "Movido",
+  "timeline.event.movedHeadlineTo": "Movido {target} a {location}",
+  "timeline.event.movedHeadlineBare": "Movido {target}",
+  "timeline.event.containerFallback": "contenedor",
+  "timeline.event.lossStage": "Pérdida",
+  "timeline.event.lossHeadlineQty": {
+    "one": "Se registró la pérdida de {count} planta",
+    "other": "Se registró la pérdida de {count} plantas"
+  },
+  "timeline.event.lossHeadlineBare": "Pérdida registrada en {target}",
+  "timeline.event.lossDelta": "-{qty} perdidas",
+  "timeline.event.lossReasonDetail": "Motivo: {reason}",
+  "timeline.event.splitStage": "Dividido",
+  "timeline.event.splitHeadlineQty": {
+    "one": "Se separó {count} planta de {target}",
+    "other": "Se separaron {count} plantas de {target}"
+  },
+  "timeline.event.splitHeadlineBare": "Contenedor {target} dividido",
+  "timeline.event.creditStage": "Nota de abono",
+  "timeline.event.creditHeadline": {
+    "one": "{count} planta abonada volvió a existencias",
+    "other": "{count} plantas abonadas volvieron a existencias"
+  },
+  "timeline.event.creditDelta": "+{qty} devueltas",
+  "timeline.event.soldStage": "Vendido",
+  "timeline.event.soldHeadline": {
+    "one": "Se vendió {count} planta",
+    "other": "Se vendieron {count} plantas"
+  },
+  "timeline.event.soldDelta": "-{qty} vendidas",
+  "timeline.event.countedStage": "Contado",
+  "timeline.event.roughCountHeadline": "Estimación ajustada ({delta})",
+  "timeline.event.roughCountDeltaZero": "Estimación",
+  "timeline.event.stockCountHeadline": "Recuento de inventario ajustado ({delta})",
+  "timeline.event.stockCountDeltaZero": "Comprobado",
+  "timeline.event.treatedStage": "Tratado",
+  "timeline.event.treatedHeadlineBare": "Tratamiento aplicado en {target}",
+  "timeline.event.treatedHeadlineWith": "Tratado {target} con {product}",
+  "timeline.event.treatedArea": "Zona: {area}",
+  "timeline.inspector.whoAndOn": "Instrucción del inspector ({who}, {on})",
+  "timeline.inspector.who": "Instrucción del inspector ({who})",
+  "timeline.inspector.on": "Instrucción del inspector ({on})",
+  "timeline.inspector.bare": "Instrucción del inspector",
+  "timeline.inspector.whoAndOnNote": "Instrucción del inspector ({who}, {on}): {note}",
+  "timeline.inspector.whoNote": "Instrucción del inspector ({who}): {note}",
+  "timeline.inspector.onNote": "Instrucción del inspector ({on}): {note}",
+  "timeline.inspector.bareNote": "Instrucción del inspector: {note}",
+  "timeline.event.healthHoldStage": "Retención",
+  "timeline.event.healthHoldHeadline": "Sospecha de plaga o enfermedad en {target}",
+  "timeline.event.healthHoldDelta": "Retenida",
+  "timeline.event.healthClearedStage": "Retención levantada",
+  "timeline.event.healthClearedHeadline": "Retención fitosanitaria levantada en {target}",
+  "timeline.event.healthClearedDelta": "Levantada",
+  "timeline.event.healthCheckStage": "Control fitosanitario",
+  "timeline.event.healthClearHeadline": "Control fitosanitario sin problemas en {target}",
+  "timeline.event.healthClearDelta": "Sin problemas",
+  "timeline.event.healthMinorHeadline": "Problema fitosanitario menor en {target}",
+  "timeline.event.healthMinorDelta": "Problema menor",
+  "timeline.event.healthBareHeadline": "Control fitosanitario en {target}",
+  "timeline.event.readyStage": "Listo para vender",
+  "timeline.event.readyHeadline": "{target} marcado como listo para vender",
+  "timeline.event.noteStage": "Nota",
+  "timeline.event.noteHeadline": "Nota registrada en {target}",
+  "timeline.event.workStage": "Trabajo",
+  "timeline.event.workHeadline": "Actualizado {target}",
+  "timeline.lossReason.FailedToGerminate": "No germinó",
+  "timeline.lossReason.DampingOff": "Caída de plántulas (damping-off)",
+  "timeline.lossReason.Pest": "Plaga",
+  "timeline.lossReason.Disease": "Enfermedad",
+  "timeline.lossReason.Frost": "Helada",
+  "timeline.lossReason.Other": "Otro",
+  "timeline.sown.stage": "Sembrado",
+  "timeline.sown.headline": "Sembrado en {target}",
+  "timeline.sown.deltaSeeds": {
+    "one": "{count} semilla",
+    "other": "{count} semillas"
+  },
+  "timeline.sown.deltaAboutSeeds": {
+    "one": "Alrededor de {count} semilla",
+    "other": "Alrededor de {count} semillas"
+  },
+  "timeline.sown.deltaGrams": "{amount} g",
+  "timeline.sown.wholePackets": {
+    "one": "{count} sobre entero",
+    "other": "{count} sobres enteros"
+  },
+  "timeline.sown.wholePacket": "Sobre entero",
+  "timeline.sown.halfPacket": "Medio sobre",
+  "timeline.sown.partPacket": "Parte de un sobre",
+  "timeline.sown.packetSays": "El sobre indica {text}",
+  "timeline.cost.stage": "Coste",
+  "timeline.cost.beforeVat": "Sin IVA",
+  "timeline.cost.withVat": "Con IVA",
+  "timeline.cost.recorded": "Coste de {kind} registrado",
+  "timeline.cost.detail": "Lote {code} · {vatLabel} {amount}",
+  "timeline.seedOrigin.stage": "Origen de la semilla",
+  "timeline.seedOrigin.ownSeed": "Confirmada como semilla propia o sobrante",
+  "timeline.seedOrigin.noInvoice": "Registrado sin factura de proveedor",
+  "timeline.seedOrigin.costUnknown": "Coste desconocido",
+  "timeline.seedOrigin.detailFree": "Lote {code} · Registrado sin factura de proveedor",
+  "timeline.seedOrigin.detailUnknown": "Lote {code} · Excluido de las cifras de coste y beneficio",
+  "timeline.passport.issuedHeadlineTo": {
+    "one": "Pasaporte emitido para {count} planta a {recipient}",
+    "other": "Pasaporte emitido para {count} plantas a {recipient}"
+  },
+  "timeline.passport.issuedHeadlineBare": {
+    "one": "Pasaporte emitido para {count} planta",
+    "other": "Pasaporte emitido para {count} plantas"
+  },
+  "timeline.passport.voidedStage": "UK Plant Passport (no usado)",
+  "timeline.passport.voidedHeadlineTo": {
+    "one": "Pasaporte marcado como no usado ({count} planta, {recipient})",
+    "other": "Pasaporte marcado como no usado ({count} plantas, {recipient})"
+  },
+  "timeline.passport.voidedHeadlineBare": {
+    "one": "Pasaporte marcado como no usado ({count} planta)",
+    "other": "Pasaporte marcado como no usado ({count} plantas)"
+  },
+  "timeline.passport.voidedDetailDated": "Marcado como no usado el {day}: {reason} · Parte A {partA} · Origen {partD}",
+  "timeline.passport.voidedDetailBare": "Marcado como no usado: {reason} · Parte A {partA} · Origen {partD}",
+  "timeline.passport.issuedDetail": "Parte A {partA} · Origen {partD}",
+  "timeline.passport.receivedStage": "Pasaporte de proveedor",
+  "timeline.passport.receivedHeadline": "Pasaporte recibido para {partA}",
+  "timeline.passport.receivedDetailLot": "Lote {partC} · {status}",
+  "inputs.alreadyLinkedPotSizes": "Este artículo ya está vinculado con Tamaños de maceta.",
+  "inputs.alreadyAddedConsumables": "Este artículo ya se ha añadido a Consumibles.",
+  "inputs.alreadyInStock": "Este artículo ya está en existencias. Actualiza la factura de proveedor para comprobarlo.",
+  "inputs.stockCountChanged": "El recuento de existencias ha cambiado. Compruébalo antes de añadir estas macetas.",
+  "inputs.potCountTooHigh": "Comprueba el número de macetas o escribe un recuento nuevo para este tamaño.",
+  "inputs.nameInUse": "Ese nombre ya se usa. Añade el proveedor o la fecha para distinguir los dos lotes.",
+  "inputs.requestConflict": "Estos datos ya se enviaron con otra respuesta.",
+  "seedStock.linkedToPurchaseOwnSaved": "Un sobre de semillas vinculado con una factura de proveedor no se puede marcar como semilla propia.",
+  "seedStock.provenanceCycle": "Elige un lote de origen que no venga de este sobre ni de un lote sembrado con él.",
+  "seedStock.syncRequiresPackets": "Solo la semilla contada en sobres puede actualizar la cantidad de su factura de proveedor.",
+  "seedStock.syncWholePackets": "Las cantidades de una factura vinculada deben ser sobres enteros.",
+  "seedStock.notLinkedToActivePurchase": "Este sobre de semillas no está vinculado a ninguna factura de proveedor activa.",
+  "seedStock.linkedPurchaseVoided": "La factura de proveedor vinculada ya se ha anulado o sustituido.",
+  "seedStock.setAsideCost": "Esta semilla se quitó de las existencias al cambiar o anular su línea de la factura de proveedor, o al marcarla como ajena al vivero, así que no se le puede poner un coste.",
+  "seedStock.notForNursery": "Este artículo está marcado como no destinado al vivero, así que su semilla no entra en Almacén de semillas.",
+  "seedStock.setAsideLink": "Esta semilla se retiró de las existencias cuando se cambió, anuló o marcó como no destinada al vivero su línea de factura de proveedor, así que no se puede vincular con una factura de proveedor.",
+  "seedStock.ownSavedLink": "La semilla recogida en el vivero no se puede vincular a una factura de proveedor.",
+  "timeline.ledger.startedWith": "Empezó con {amount} {unit}",
+  "timeline.ledger.usageUnmeasured": "Uso sin medir",
+  "timeline.ledger.packetSingle": "Sobre {index} de {total}",
+  "timeline.ledger.packetRange": "Sobres {from} a {to} de {total}",
+  "timeline.ledger.packetFraction": "{used} de {total} sobres",
+  "timeline.ledger.usedUp": "Quedan 0 (agotado)",
+  "assistant.lengthCutSuffix": "\n\n(Esta respuesta se cortó por el límite de longitud del modelo. Pídeme que continúe si quieres ver el resto.)",
+  "assistant.lengthLimitFallback": "El modelo agotó su límite de respuesta antes de terminar. Prueba a hacer una pregunta más breve o concreta.",
+  "assistant.emptyAnswerFallback": "No hubo respuesta. Inténtalo de nuevo.",
+  "assistant.tooManyTurnsFallback": "Eso necesitó más consultas de las que permite una sola pregunta. Prueba a preguntar algo más concreto.",
+  "assistant.screenNames": "Record work = Registrar trabajo; Production = Producción; Seed store = Almacén de semillas; Plants = Plantas; Places = Ubicaciones; Selling = Ventas; Buying = Compras; Plant passports = Pasaportes fitosanitarios; Money and figures = Dinero y cifras; Jobs = Tareas; Trays & bulk work = Bandejas y trabajo en lote; Trace a batch = Rastrear un lote; Pot sizes = Tamaños de maceta; Consumables = Consumibles; Mother plants = Plantas madre; Climate = Clima; Trade invoices = Facturas de venta; Customers = Clientes; Supplier invoices = Facturas de proveedor; Suppliers = Proveedores; Where we stand = Cómo estamos; Plant health register = Registro fitosanitario; Consignments = Envíos; Treatments list = Lista de tratamientos; Money = Dinero; Figures = Cifras; Costs to fill in = Costes por completar; My account = Mi cuenta; Your data and privacy = Tus datos y tu privacidad; About Hortiplanner = Acerca de Hortiplanner; Nursery details = Datos del vivero; Email & alerts = Correo y alertas; Features = Funciones; Map = Mapa; AI assistant = Asistente de IA; Sensors = Sensores; API access = Acceso API; Data and backups = Datos y copias de seguridad; Printers = Impresoras; Label rolls = Rollos de etiquetas; Labels = Etiquetas; Staff = Personal; Signing in = Inicio de sesión; Shared devices = Dispositivos compartidos; New = Nuevo; More = Más; Needs a look = Para revisar; Settings = Ajustes; Ask Hortiplanner = Preguntar a Hortiplanner; Edit batch = Editar lote",
+  "labels.stockTooSmall": "La etiqueta es demasiado pequeña para este pasaporte. Elige una más grande.",
+  "list.andMore": {
+    "one": "{names} y 1 más",
+    "other": "{names} y {count} más"
+  },
+  "list.andMorePlaces": {
+    "one": "{names} y 1 ubicación más",
+    "other": "{names} y {count} ubicaciones más"
+  },
+  "standing.declarations.pestPlan.title": "Plan escrito para sospechas de plagas y enfermedades",
+  "standing.declarations.pestPlan.detail": "Quién contacta con la APHA (0300 1000 313) y cómo se aíslan las plantas afectadas si se sospecha una plaga o enfermedad de notificación obligatoria.",
+  "standing.declarations.contactPerson.title": "Persona de contacto para sanidad vegetal",
+  "standing.declarations.contactPerson.detail": "Quién se encarga de la sanidad vegetal y de tratar con los inspectores de la APHA.",
+  "standing.declarations.staffTraining.title": "Formación del personal en sanidad vegetal",
+  "standing.declarations.staffTraining.detail": "Todas las personas que tocan plantas saben qué plagas y enfermedades vigilar y qué hacer si ven algo preocupante.",
+  "standing.declarations.criticalPoints.title": "Puntos críticos por donde podrían entrar plagas",
+  "standing.declarations.criticalPoints.detail": "Revisado por dónde podrían llegar plagas o enfermedades al vivero, como plántulas compradas, entregas de semillas y mesas de expedición.",
+  "standing.declarations.registrationUpdated.title": "Revisión anual de los datos de registro en la APHA (30 de abril)",
+  "standing.declarations.registrationUpdated.detail": "Confirmados con la APHA para este año los datos de registro, los terrenos y los tipos de plantas.",
+  "standing.received.asked": "Preguntaste al proveedor el {day}.",
+  "standing.unplacedTrays": "Bandejas sin ubicación",
+  "common.unknownTray": "Bandeja desconocida",
+  "standing.hold.tray": "{tray} está en retención fitosanitaria.",
+  "standing.hold.trayInPlace": "{tray} ({place}) está en retención fitosanitaria.",
+  "standing.hold.trayAndRelated": {
+    "one": "{tray} (y 1 bandeja relacionada) está en retención fitosanitaria.",
+    "other": "{tray} (y {count} bandejas relacionadas) está en retención fitosanitaria."
+  },
+  "standing.hold.trayInPlaceAndRelated": {
+    "one": "{tray} en {place} (y 1 bandeja relacionada) está en retención fitosanitaria.",
+    "other": "{tray} en {place} (y {count} bandejas relacionadas) está en retención fitosanitaria."
+  },
+  "standing.hold.aphaContacted": "Se contactó con la APHA el {day}.",
+  "standing.hold.contactApha": "Mantén las plantas aisladas y contacta con la APHA en el 0300 1000 313.",
+  "standing.hold.why": "Si se sospecha una plaga o enfermedad de notificación obligatoria, hay que aislar las plantas y notificarlo a la APHA antes de moverlas o venderlas (Reglamento 2016/2031, artículo 14).",
+  "standing.hold.action": "Ver pasos de la retención",
+  "standing.registration.whyOrHomeGardeners": "Toda empresa que emite pasaportes fitosanitarios británicos debe estar registrada en la APHA como operador profesional. Si solo vendes en persona a aficionados a la jardinería, indícalo en Datos del vivero (Reglamento 2016/2031, artículo 65, apartado 3, letra a).",
+  "standing.registration.why": "Toda empresa que emite pasaportes fitosanitarios británicos debe estar registrada en la APHA como operador profesional.",
+  "standing.registration.missing": "Tu número de registro fitosanitario aún no está anotado.",
+  "standing.registration.add": "Añadir en Datos del vivero",
+  "standing.registration.unconfirmed": "No has confirmado que la APHA te ha autorizado a emitir pasaportes fitosanitarios británicos.",
+  "standing.registration.unconfirmedWhy": "Estar registrado como operador es distinto de tener la autorización de la APHA para emitir pasaportes fitosanitarios británicos.",
+  "standing.registration.confirm": "Confirmar en Datos del vivero",
+  "standing.registration.question": "¿Te ha autorizado la APHA a emitir pasaportes fitosanitarios británicos?",
+  "standing.registration.questionWhy": "Ya has emitido pasaportes, así que puedes seguir haciéndolo. Confirma tu autorización de la APHA para dejar el registro en orden.",
+  "standing.registration.answer": "Responder en Datos del vivero",
+  "standing.registration.overdue": "La fecha de renovación de tu autorización de la APHA para pasaportes fitosanitarios pasó el {day}.",
+  "standing.registration.overdueWhy": "La autorización para emitir pasaportes fitosanitarios británicos se renueva cada año con la APHA.",
+  "standing.registration.update": "Actualizar en Datos del vivero",
+  "standing.consignment.wentYesterday.unnamed": {
+    "one": "1 planta salió ayer para {recipient} sin pasaporte fitosanitario.",
+    "other": "{count} plantas salieron ayer para {recipient} sin pasaporte fitosanitario."
+  },
+  "standing.consignment.wentYesterday.oneKind": {
+    "one": "{count} {plant} salió ayer para {recipient} sin pasaporte fitosanitario.",
+    "other": "{count} {plant} salieron ayer para {recipient} sin pasaporte fitosanitario."
+  },
+  "standing.consignment.wentYesterday.severalKinds": {
+    "one": "{count} planta ({plant} y {more} más) salió ayer hacia {recipient} sin pasaporte fitosanitario.",
+    "other": "{count} plantas ({plant} y {more} más) salieron ayer hacia {recipient} sin pasaporte fitosanitario."
+  },
+  "standing.consignment.wentOn.unnamed": {
+    "one": "1 planta salió el {day} para {recipient} sin pasaporte fitosanitario.",
+    "other": "{count} plantas salieron el {day} para {recipient} sin pasaporte fitosanitario."
+  },
+  "standing.consignment.wentOn.oneKind": {
+    "one": "{count} {plant} salió el {day} para {recipient} sin pasaporte fitosanitario.",
+    "other": "{count} {plant} salieron el {day} para {recipient} sin pasaporte fitosanitario."
+  },
+  "standing.consignment.wentOn.severalKinds": {
+    "one": "{count} planta ({plant} y {more} más) salió el {day} hacia {recipient} sin pasaporte fitosanitario.",
+    "other": "{count} plantas ({plant} y {more} más) salieron el {day} hacia {recipient} sin pasaporte fitosanitario."
+  },
+  "standing.consignment.goToday.unnamed": {
+    "one": "1 planta sale hoy para {recipient} y aún necesita un pasaporte fitosanitario antes de salir.",
+    "other": "{count} plantas salen hoy para {recipient} y aún necesitan un pasaporte fitosanitario antes de salir."
+  },
+  "standing.consignment.goToday.oneKind": {
+    "one": "{count} {plant} sale hoy hacia {recipient} y aún necesita un pasaporte fitosanitario.",
+    "other": "{count} {plant} salen hoy hacia {recipient} y aún necesitan un pasaporte fitosanitario."
+  },
+  "standing.consignment.goToday.severalKinds": {
+    "one": "{count} planta ({plant} y {more} más) sale hoy hacia {recipient} y aún necesita un pasaporte fitosanitario.",
+    "other": "{count} plantas ({plant} y {more} más) salen hoy hacia {recipient} y aún necesitan un pasaporte fitosanitario."
+  },
+  "standing.consignment.why": "Hay que poner un pasaporte fitosanitario británico antes de que las plantas reguladas salgan hacia una empresa, para un pedido hecho por internet, por teléfono o por correo, o hacia otro terreno a más de 10 millas (16 km) (Reglamento 2016/2031, artículo 88).",
+  "standing.consignment.seeWhatToDo": "Ver qué hacer",
+  "standing.consignment.open": "Abrir el envío",
+  "standing.received.plantsFrom": "{plants} de {supplier}: llegaron sin pasaporte fitosanitario.",
+  "standing.received.plants": "{plants}: llegaron sin pasaporte fitosanitario.",
+  "standing.received.seedFrom": "La semilla de {plant} de {supplier} llegó sin pasaporte fitosanitario.",
+  "standing.received.seed": "La semilla de {plant} llegó sin pasaporte fitosanitario.",
+  "standing.received.plantsWhy": "Las plantas para plantar compradas necesitan un pasaporte fitosanitario británico recibido (o un certificado fitosanitario si son importación directa), que se guarda tres años (Reglamento 2016/2031, artículo 69).",
+  "standing.received.seedWhy": "Las semillas reguladas (como tomate, pimiento, cebolla, puerro, guisante, judía y girasol anual) necesitan un pasaporte fitosanitario británico recibido, que se guarda tres años (Reglamento 2016/2031, artículo 69).",
+  "standing.received.recordOrAsk": "Registrar el pasaporte o pedirlo al proveedor",
+  "standing.received.recordOrAskAgain": "Registrar el pasaporte o pedirlo otra vez",
+  "standing.received.openPacket": "Abrir el sobre de semillas",
+  "standing.botanical.needed": {
+    "one": "1 planta en cultivo necesita el nombre botánico completo para los pasaportes fitosanitarios británicos ({names}).",
+    "other": "{count} plantas en cultivo necesitan el nombre botánico completo para los pasaportes fitosanitarios británicos ({names})."
+  },
+  "standing.xylella.unmarked": {
+    "one": "En 1 planta en cultivo falta indicar si es hospedante de Xylella ({names}).",
+    "other": "En {count} plantas en cultivo falta indicar si son hospedantes de Xylella ({names})."
+  },
+  "standing.botanical.why": "La parte A de un pasaporte fitosanitario británico debe llevar el nombre botánico de la planta (género y especie, o género seguido de sp.).",
+  "standing.botanical.add": "Añadir nombres botánicos",
+  "standing.xylella.why": "Los hospedantes de Xylella fastidiosa de alto riesgo deben estar en Gran Bretaña un año entero antes de llevar GB como país de origen en un pasaporte fitosanitario británico.",
+  "standing.xylella.mark": "Marcar hospedantes de Xylella",
+  "standing.provenance.missing.supplierAndOrigin": "A {plant} ({batch}) le faltan el proveedor y el país de origen necesarios para la trazabilidad fitosanitaria.",
+  "standing.provenance.missing.supplier": "A {plant} ({batch}) le falta el proveedor necesario para la trazabilidad fitosanitaria.",
+  "standing.provenance.missing.origin": "A {plant} ({batch}) le falta el país de origen necesario para la trazabilidad fitosanitaria.",
+  "standing.provenance.missingSeveral": {
+    "one": "A 1 lote en cultivo le falta el proveedor o el país de origen ({plant}, {batch}).",
+    "other": "A {count} lotes en cultivo les falta el proveedor o el país de origen (entre ellos {plant}, {batch})."
+  },
+  "standing.provenance.why": "Las normas fitosanitarias obligan a guardar durante tres años quién suministró las plantas para plantar y su país de origen (Reglamento 2016/2031, artículo 69).",
+  "standing.provenance.add": "Añadir los datos que faltan",
+  "standing.comingUp.checkRegistration": "Revisar los datos de registro con la APHA",
+  "standing.comingUp.checkRegistrationDetail": "Confirma cada año con la APHA, antes del 30 de abril, tus datos de contacto, terrenos y tipos de plantas.",
+  "standing.comingUp.renew": "Renueva tu autorización de pasaportes fitosanitarios",
+  "standing.comingUp.renewDetail": "Reserva con tiempo la inspección anual de la APHA para renovar la autorización.",
+  "standing.comingUp.recordRenewal": "Anota la fecha de renovación de tu autorización",
+  "standing.comingUp.recordRenewalDetail": "Añade la fecha de renovación en Ajustes, Datos del vivero, para que Hortiplanner te avise con tiempo.",
+  "standing.comingUp.ownerJob": "Tarea de aviso para el propietario.",
+  "standing.exempt.sentence": "Nos has dicho que solo vendes en persona a particulares, así que no necesitas número de registro de APHA salvo que empieces a vender a empresas, o por internet, por teléfono o por correo, o a llevar plantas a más de 10 millas (16 km).",
+  "standing.exempt.why": "Según el Reglamento 2016/2031, artículo 65(3)(a), los viveros que solo venden en persona a particulares no necesitan registrarse como operador profesional. Regístrate en APHA y actualiza los Datos del vivero antes de empezar a vender a empresas, o por internet, por teléfono o por correo, o a llevar plantas a más de 10 millas (16 km).",
+  "standing.checks.due": {
+    "one": "1 bandeja no ha tenido un control fitosanitario en los últimos {days} días ({places}).",
+    "other": "{count} bandejas no han tenido un control fitosanitario en los últimos {days} días ({places})."
+  },
+  "standing.checks.why": "Revisar las bandejas cada 14 días es una ayuda para detectar plagas pronto; la ley exige un examen antes de emitir un pasaporte fitosanitario.",
+  "standing.checks.action": "Revisar sanidad vegetal",
+  "standing.receipts.missing": {
+    "one": "1 factura de proveedor no tiene adjunto el recibo en PDF o foto.",
+    "other": "{count} facturas de proveedor no tienen adjunto el recibo en PDF o foto."
+  },
+  "standing.receipts.why": "Adjuntar los recibos de los proveedores mantiene juntos los datos de costes e impuestos.",
+  "standing.receipts.open": "Abrir Compras",
+  "standing.seedBalances.unconfirmed": {
+    "one": "Falta confirmar la cantidad que queda en 1 sobre de semillas ya sembrado.",
+    "other": "Falta confirmar la cantidad que queda en {count} sobres de semillas ya sembrados."
+  },
+  "standing.seedBalances.why": "Confirmar lo que queda en los sobres abiertos mantiene al día Almacén de semillas y los costes de los lotes.",
+  "standing.seedBalances.check": "Revisar los sobres",
+  "standing.catalogueXylella.unmarked": {
+    "one": "En 1 planta de tu catálogo (sin cultivar ahora) falta indicar si es hospedante de Xylella.",
+    "other": "En {count} plantas de tu catálogo (sin cultivar ahora) falta indicar si son hospedantes de Xylella."
+  },
+  "standing.catalogueXylella.why": "Marcar las plantas del catálogo con antelación ahorra comprobaciones al sembrarlas o comprarlas.",
+  "standing.catalogueXylella.mark": "Marcar plantas del catálogo",
+  "readiness.operator.failUnconfirmed": "Todavía no has confirmado la autorización de APHA para emitir pasaportes fitosanitarios británicos.",
+  "readiness.operator.why": "Todo vivero que emite pasaportes fitosanitarios británicos debe estar registrado y autorizado por la APHA.",
+  "readiness.operator.renewalWhy": "La autorización de pasaportes fitosanitarios se renueva cada año con la APHA.",
+  "readiness.operator.itemUnconfirmedLabel": "Autorización de pasaportes de la APHA sin confirmar",
+  "readiness.operator.itemUnconfirmedDetail": "Estar registrado como operador es distinto de tener autorización para emitir pasaportes fitosanitarios británicos. Confirma tu autorización en Ajustes, Datos del vivero.",
+  "readiness.consignments.why": "Hay que poner un pasaporte fitosanitario británico antes de que las plantas reguladas salgan hacia una empresa, para un pedido hecho por internet, por teléfono o por correo, o hacia otro terreno a más de 10 millas (16 km).",
+  "readiness.consignments.title": "Pasaportes de los envíos de salida",
+  "readiness.consignments.passSummary": "Todos los envíos de hoy o anteriores que necesitan pasaporte lo tienen, o tienen registrado lo que se hizo después.",
+  "readiness.consignments.itemToday": "Sale hoy y aún necesita un pasaporte fitosanitario antes de que salgan las plantas.",
+  "readiness.consignments.itemLabel": "Envío {number} a {recipient}",
+  "readiness.consignments.itemWent": "Salió el {day} sin pasaporte fitosanitario. Contacta con tu inspector fitosanitario y registra lo que se ha hecho.",
+  "readiness.consignments.itemReference": "Envío {number}",
+  "readiness.consignments.failSummary": {
+    "one": "A 1 envío le falta un pasaporte fitosanitario británico.",
+    "other": "A {count} envíos les falta un pasaporte fitosanitario británico."
+  },
+  "readiness.holds.why": "Si se sospecha una plaga o enfermedad de notificación obligatoria, hay que aislar las plantas y notificarlo a la APHA antes de moverlas o venderlas.",
+  "readiness.holds.title": "Retenciones fitosanitarias",
+  "readiness.holds.passSummary": "No hay retenciones fitosanitarias activas.",
+  "readiness.health.why": "Revisar las bandejas cada 14 días es una ayuda para detectar pronto plagas y enfermedades; la ley exige un examen antes de emitir un pasaporte fitosanitario.",
+  "readiness.xylella.why": "Los hospedantes de Xylella fastidiosa de alto riesgo deben estar en Gran Bretaña un año entero antes de llevar GB como país de origen en un pasaporte.",
+  "readiness.botanical.why": "La parte A de un pasaporte fitosanitario británico debe llevar el nombre botánico de la planta.",
+  "readiness.passports.why": "Las plantas para plantar compradas y las semillas reguladas necesitan un pasaporte fitosanitario británico recibido (o un certificado fitosanitario si son importación directa), que se guarda tres años.",
+  "readiness.passports.reviewWhy": "Confirma de qué planta es cada lote de semilla comprado para que Hortiplanner compruebe si hace falta un pasaporte recibido.",
+  "readiness.passports.passWhy": "Las plantas para plantar compradas y las semillas reguladas necesitan un pasaporte fitosanitario británico recibido, que se guarda tres años.",
+  "readiness.provenance.whyAndInvoices": "Las normas fitosanitarias obligan a guardar durante tres años quién suministró las plantas para plantar y su país de origen. Vincular una factura de proveedor es buena práctica para los costes.",
+  "readiness.provenance.why": "Las normas fitosanitarias obligan a guardar durante tres años quién suministró las plantas para plantar y su país de origen.",
+  "readiness.provenance.invoiceWhy": "El proveedor está registrado; vincular cada lote con una factura de proveedor es buena práctica para los costes y la trazabilidad.",
+  "readiness.provenance.warnSummary": {
+    "one": "1 lote en cultivo tiene proveedor registrado, pero aún sin factura de proveedor vinculada.",
+    "other": "{count} lotes en cultivo tienen proveedor registrado, pero aún sin factura de proveedor vinculada."
+  },
+  "readiness.passports.boughtInNeededFrom": "Las plantas compradas necesitan un pasaporte fitosanitario GB recibido de {supplier}.",
+  "readiness.passports.boughtInNeeded": "Las plantas compradas necesitan un pasaporte fitosanitario GB recibido.",
+  "readiness.passports.boughtInRecord": "Regístralo en «Datos faltantes» o en el lote.",
+  "readiness.passports.askedSupplier": "Se preguntó al proveedor el {day}.",
+  "alerts.consignmentPassports.title": {
+    "one": "A {count} envío le falta un pasaporte fitosanitario",
+    "other": "A {count} envíos les falta un pasaporte fitosanitario"
+  },
+  "alerts.consignmentPassports.whyWent": "El envío {number} a {recipient} salió el {day} sin pasaporte fitosanitario. Abre Envíos para ver qué hacer.",
+  "alerts.consignmentPassports.whyToday": "El envío {number} a {recipient} sale hoy y aún necesita un pasaporte fitosanitario antes de que salgan las plantas.",
+  "alerts.consignmentPassports.whySeveral": "Incluye el envío {number} a {recipient} ({day}). Abre Envíos para emitir los pasaportes de hoy o anotar qué se hizo con los que faltaron.",
+  "alerts.operatorUnconfirmed.title": "Confirmar la autorización de la APHA para emitir pasaportes fitosanitarios",
+  "alerts.operatorUnconfirmed.why": "Registrarse como operador no es lo mismo que estar autorizado a emitir pasaportes fitosanitarios británicos. Confirma tu autorización en Ajustes, Datos del vivero.",
+  "resolve.wholePacket": "Un sobre entero",
+  "resolve.halfPacket": "Medio sobre",
+  "resolve.partPacket": "Parte de un sobre",
+  "resolve.boughtInPlants": "Plantas compradas ({batch})",
+  "resolve.aboutSeeds": {
+    "one": "Alrededor de 1 semilla",
+    "other": "Alrededor de {count} semillas"
+  },
+  "passportDraft.receivedMissing": "No hay ningún pasaporte del proveedor registrado para estas plantas. Pídeselo al proveedor antes de enviarlas a otro sitio.",
+  "passportDraft.oakWarning": "Los robles (Quercus) con un perímetro de tronco de 8 cm o más que van a la mayor parte de Gran Bretaña necesitan un pasaporte fitosanitario británico de tipo PFA con el código de plaga THAUPR. Hortiplanner solo imprime pasaportes fitosanitarios británicos normales, no pasaportes PFA.",
+  "passportDraft.unconfirmed": "Aún no has confirmado la autorización de la APHA para emitir pasaportes fitosanitarios británicos. Confírmala en Ajustes, Datos del vivero antes de emitir.",
+  "holdDetails.passport": "Pasaporte fitosanitario ({batch})",
+  "holdDetails.consignment": "Envío {number}",
+  "holdDetails.noPassport": "Sin pasaporte fitosanitario",
+  "holdDetails.somePassport": "Algunas plantas no llevaban pasaporte fitosanitario",
+  "holdDetails.invoice": "Factura {number}",
+  "holdDetails.invoiceCredited": "Factura {number} (abonada)",
+  "consignments.tradeSale": "Las plantas que van a otra empresa necesitan un pasaporte fitosanitario británico.",
+  "consignments.distanceSale": "Las plantas vendidas por internet, por teléfono o por correo necesitan un pasaporte fitosanitario británico, aunque las lleves tú a casa de un particular.",
+  "consignments.overTenMiles": "Las plantas que se mueven más de 10 millas (16 km) entre fincas propias, o a otro operador registrado, necesitan un pasaporte fitosanitario británico.",
+  "consignments.withinTenMiles": "Entre fincas propias a menos de 10 millas (16 km) con el mismo registro no hace falta pasaporte.",
+  "consignments.inPerson": "Las plantas vendidas en persona a un particular no necesitan pasaporte. Un paisajista, jardinero, tienda, ayuntamiento u ONG cuenta como empresa, aunque venga a recogerlas.",
+  "consignments.tooLate": "Estas plantas salieron el {day}. El pasaporte fitosanitario tiene que ir con ellas, así que ya no se puede hacer. Pregunta a tu inspector fitosanitario qué hacer.",
+  "consignments.otherRecipient": {
+    "one": "La factura {invoices} está a nombre de {customers} y no de {recipient}. Revisa el destinatario si no es una entrega a terceros.",
+    "other": "Las facturas {invoices} están a nombre de {customers} y no de {recipient}. Revisa el destinatario si no es una entrega a terceros."
+  },
+  "consignments.neverSent": "Estas plantas están marcadas como nunca enviadas, así que no hace falta pasaporte fitosanitario.",
+  "consignments.alreadyHasPassport": "Este paquete ya tiene pasaporte.",
+  "consignments.heldByOne": "El envío {number} retiene plantas de estas bandejas con un pasaporte activo. Marca ese pasaporte como no usado si nunca se envió.",
+  "consignments.heldBySeveral": "Los envíos {numbers} retienen plantas de estas bandejas con pasaportes activos.",
+  "consignments.tooFewPlants": "En las bandejas hay menos plantas de las que necesita el envío.",
+  "consignments.invoiceCancelled": "Se ha anulado una factura de plantas de este paquete.",
+  "consignments.batchDetailsMissing": "Faltan datos de uno de los lotes.",
+  "buying.keepAsSundries": "Los artículos vinculados a Consumibles o Tamaños de maceta tienen que seguir como material del vivero.",
+  "buying.markedItemInUse": "Un lote o una semilla ya sembrada viene de un artículo marcado como que no es para el vivero. Solo se pueden marcar artículos que no son existencias del vivero.",
+  "buying.alreadySown": {
+    "one": "Ya has sembrado {count} sobre de «{item}».",
+    "other": "Ya has sembrado {count} sobres de «{item}»."
+  },
+  "buying.needsAtLeast": {
+    "one": "Esta compra necesita al menos 1 sobre.",
+    "other": "Esta compra necesita al menos {count} sobres."
+  },
+  "buying.suppliesInUse": "Esta factura de proveedor incluye material en existencias. Deja de usarlo en Consumibles antes de anularla.",
+  "buying.potsLinked": "Quita los vínculos con macetas de esta factura de proveedor antes de anularla.",
+  "buying.batchStarted": "Se empezó un lote con esta factura, así que no se puede anular. Cambia la factura si está mal o marca los artículos que no son para el vivero.",
+  "buying.seedSown": "Se ha sembrado semilla de esta factura, así que no se puede anular. Cambia la factura si está mal o marca los artículos que no son para el vivero.",
+  "buying.seedHeld": "Aún queda semilla de esta factura en el almacén de semillas y no hay existencias iguales en otra copia de la factura. Marca los artículos que no son para el vivero o cambia la factura si está mal.",
+  "buying.itemPotsLinked": "Quita el vínculo con la maceta antes de apartar este artículo.",
+  "buying.itemInConsumables": "Este artículo está vinculado a Consumibles, así que cuenta como existencias del vivero.",
+  "buying.itemBatchStarted": "Se empezó un lote con este artículo, así que es del vivero y no se puede marcar como que no lo es.",
+  "buying.itemSeedSown": "Se ha sembrado semilla de este artículo, así que es del vivero y no se puede marcar como que no lo es.",
+  "selling.nurseryDetailsMissing": "Añade el nombre, la dirección y el número de IVA del vivero en Ajustes, Datos del vivero antes de emitir una factura con IVA.",
+  "selling.nurseryNameMissing": "Añade el nombre y la dirección del vivero en Ajustes, Datos del vivero antes de emitir una factura.",
+  "selling.notForSale": "Uno o más de los lotes elegidos son para exposición, guardar semilla o uso personal, así que no se pueden añadir a una factura de venta.",
+  "labels.passportNotUsed": "Este pasaporte fitosanitario se marcó como no usado el {day} y no se puede imprimir. Emite otro si las plantas todavía van a salir.",
+  "labels.packagePassportNotUsed": "Este pasaporte de paquete se marcó como no usado el {day} y no se puede imprimir. Abre el envío para emitir otro si el paquete todavía va a salir.",
+  "work.batchHasSales": "Este lote ya tiene ventas registradas, así que no se puede cambiar a exposición, guardar semilla o uso personal.",
+  "work.batchHasPassports": "Este lote ya tiene UK Plant Passports emitidos, así que no se puede cambiar a exposición, guardar semilla o uso personal.",
+  "work.batchIsReady": "Una bandeja de este lote está marcada como lista para vender. Deshaz ese paso antes de cambiar para qué es el lote.",
+  "figures.ownSeedAndCuttings": "Semilla y esquejes propios",
+  "figures.notKnown": "Desconocido",
+  "passwords.empty": "Escribe una contraseña.",
+  "passwords.ownerTooShort": "La contraseña de un propietario debe tener al menos 12 caracteres.",
+  "passwords.tooShort": "La contraseña debe tener al menos 8 caracteres.",
+  "passwords.tooCommon": "Esa contraseña es muy fácil de adivinar. Elige algo menos común, como tres palabras corrientes.",
+  "passwords.yourName": "No uses tu nombre como contraseña.",
+  "passwords.nurseryName": "No uses el nombre del vivero como contraseña.",
+  "passwords.notAccepted": "No se ha aceptado esa contraseña. Elige otra.",
+  "accounts.teamNotMade": "No se ha podido crear la cuenta del equipo del vivero.",
+  "features.off": "Desactivada",
+  "features.offDetail": "Esta parte de Hortiplanner está desactivada. El propietario puede activarla en Ajustes, Funciones.",
+  "assistant.someoneWhoLeft": "Alguien que ya no está",
+  "assistant.someone": "Alguien",
+  "assistant.openRouterUnreachable": "No se puede conectar con OpenRouter",
+  "email.settingsWrong": "Esos ajustes de correo no parecen correctos.",
+  "email.passwordAgain": "Vuelve a escribir la contraseña SMTP si cambias el servidor de correo o el nombre de usuario, o si desactivas el cifrado, o borra la contraseña guardada.",
+  "email.hostTooLong": "El nombre del servidor SMTP es demasiado largo.",
+  "email.portRange": "El puerto SMTP debe estar entre 1 y 65535.",
+  "email.security": "Elige StartTls, SslOnConnect o None para la seguridad SMTP.",
+  "email.usernameTooLong": "El nombre de usuario SMTP es demasiado largo.",
+  "email.senderNameTooLong": "El nombre del remitente debe tener 120 caracteres como máximo.",
+  "email.frequency": "Elige «Cada día» o «Cada semana» para el resumen.",
+  "email.senderAddress": "Escribe una dirección de remitente válida.",
+  "email.digestNeedsRecipient": "Añade al menos un destinatario antes de activar los resúmenes programados.",
+  "email.digestListTooLong": "La lista de destinatarios del resumen es demasiado larga.",
+  "email.testAddress": "Escribe una dirección de correo válida para el mensaje de prueba.",
+  "email.testFailed": "No se ha podido enviar el correo de prueba.",
+  "email.checkRecipients": "Revisa los datos del destinatario del correo.",
+  "email.checklistFailed": "No se ha podido enviar el correo con la lista de comprobación.",
+  "email.needsRecipient": "Añade al menos un destinatario.",
+  "email.noteTooLong": "La nota personal debe tener menos de 1.000 caracteres.",
+  "email.recipientNameTooLong": "El nombre del destinatario debe tener menos de 120 caracteres.",
+  "email.digestRecipientFirst": "Añade primero al menos un destinatario del resumen.",
+  "email.digestFailed": "No se ha podido enviar el resumen de avisos.",
+  "email.notSetUp": "El envío de correo aún no está configurado. Añade los datos de tu servidor de correo en Ajustes, Correo y alertas.",
+  "email.digestAddressesWrong": "Estas direcciones para el resumen no parecen correctas: {addresses}.",
+  "email.addressesWrong": "Estas direcciones de correo no parecen correctas: {addresses}.",
+  "email.digestMost": {
+    "one": "Pon como máximo 1 destinatario para el resumen.",
+    "other": "Pon como máximo {count} destinatarios para el resumen."
+  },
+  "email.sendMost": {
+    "one": "Envía como máximo a 1 dirección de correo a la vez.",
+    "other": "Envía como máximo a {count} direcciones de correo a la vez."
+  },
+  "emailFailure.turnedOff": "El envío de correo está desactivado en este servidor.",
+  "emailFailure.notSetUp": "El envío de correo aún no está configurado.",
+  "emailFailure.noRecipient": "Hace falta al menos un destinatario.",
+  "emailFailure.signIn": "El servidor de correo ha rechazado el nombre de usuario o la contraseña.",
+  "emailFailure.secureConnection": "No se ha podido establecer una conexión segura con el servidor de correo. Revisa el puerto y la seguridad.",
+  "emailFailure.unexpectedReply": "El servidor de correo ha dado una respuesta inesperada. Revisa la dirección, el puerto y la seguridad.",
+  "emailFailure.unreachable": "No se ha podido conectar con el servidor de correo. Revisa la dirección y el puerto.",
+  "emailFailure.tooSlow": "El servidor de correo ha tardado demasiado en responder. Revisa la dirección, el puerto y el cortafuegos.",
+  "emailFailure.other": "No se ha podido enviar el correo a través del servidor. Revisa los ajustes de correo e inténtalo de nuevo.",
+  "emailFailure.rejected": "El servidor de correo ha rechazado el mensaje ({code}). Revisa la dirección del remitente y los destinatarios.",
+  "askAbout.photoOfTray": "una foto de la bandeja {tray}",
+  "askAbout.photoOfPlant": "una foto de una planta",
+  "askAbout.photo": "una foto de {name}",
+  "askAbout.tray": "la bandeja {tray}",
+  "askAbout.batch": "el lote {batch}",
+  "import.tooLong": {
+    "one": "{column} tiene más de 1 carácter.",
+    "other": "{column} tiene más de {count} caracteres."
+  },
+  "import.empty": "{column} está vacío.",
+  "import.yesNo": "{column} debe ser «yes» o «no», no «{value}».",
+  "import.wholeNumber": "{column} debe ser un número entero de {least} a {most}, no «{value}».",
+  "import.vatRate": "{column} debe ser «standard», «reduced» o «zero», no «{value}».",
+  "import.earlierRow": "{name} también está en una fila anterior.",
+  "labels.sheet": {
+    "one": "{count} por hoja, {width} × {height} mm (como {like})",
+    "other": "{count} por hoja, {width} × {height} mm (como {like})"
+  },
+  "import.columns.commonName": "Nombre común",
+  "import.columns.variety": "Variedad",
+  "import.columns.botanicalName": "Nombre botánico",
+  "import.columns.category": "Categoría",
+  "import.columns.position": "Exposición",
+  "import.columns.watering": "Riego",
+  "import.columns.hardiness": "Resistencia al frío",
+  "import.columns.xylellaHost": "Hospedante de Xylella",
+  "import.columns.protectedVariety": "Variedad protegida",
+  "import.columns.vatBand": "Tipo de IVA",
+  "import.columns.name": "Nombre",
+  "import.columns.contactName": "Contacto",
+  "import.columns.phone": "Teléfono",
+  "import.columns.email": "Correo",
+  "import.columns.address": "Dirección",
+  "import.columns.accountReference": "Referencia de cuenta",
+  "import.columns.supplies": "Qué suministra",
+  "import.columns.typicalLeadTimeDays": "Plazo de entrega (días)",
+  "import.columns.passportRegistrationNumber": "Registro de pasaporte",
+  "import.columns.otherRegistrations": "Otros registros",
+  "import.columns.notes": "Notas",
+  "import.columns.vatNumber": "número de IVA",
+  "receivedPassports.confirmCopied": "Marca la casilla para confirmar que has copiado estos datos de la etiqueta del pasaporte fitosanitario del proveedor."
+}

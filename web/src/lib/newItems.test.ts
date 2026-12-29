@@ -14,16 +14,19 @@ const staff = { isOwner: false, atBench: false };
 const growing = ["batch", "health-check", "treatment", "move-trays"];
 
 describe("what + New offers", () => {
-  it("offers an owner with everything on all twelve, in order", () => {
+  it("offers an owner with everything on all fifteen, in order", () => {
     expect(ids(newItems(owner, allOn))).toEqual([
       ...growing,
       "supplier-invoice",
       "sale",
       "consignment",
+      "takings",
       "plant",
       "place",
       "supplier",
       "customer",
+      "seed-packet",
+      "pot-size",
       "job",
     ]);
   });

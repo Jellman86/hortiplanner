@@ -56,6 +56,15 @@ Everything people read in Hortiplanner is written as a person would say it to a 
 - **Match the number.** Write separate wording for one and for several ("It was due…" / "Each one was due…"), not "1 trays" or "(s)".
 - **Use everyday words** a nursery worker would use. Avoid system words such as record, entity, status or invalid.
 - **Make actions say where they go or what they do:** "Go to Production", "Remove the picture", not "Open" or "Click here".
+- **Keep tooltips optional.** Phones never show hover tips, so a tooltip (`use:tooltip`) may only repeat or add colour. Anything a person needs goes in the label, a visible line, or a `"?"` (`HelpTip`), kept to 50 words or fewer. Never add a long-press, and never put both a tooltip and a `"?"` on the same control.
+
+## Languages
+
+Every sentence people read is kept in message files, never in a screen or in the server's code: `web/src/lib/i18n/locales` for the screens and `src/Hortiplanner.Api/Localization/locales` for messages from the server.
+
+- **Change the English in the `en` files first**, then the same sentence in the ten other languages. The word lists in [docs/i18n/glossary](docs/i18n/glossary/README.md) say which words to use and how to address people.
+- **Write whole sentences with values filled in.** Don't join translated pieces together, and use the plural forms for counts.
+- **When you've translated a new or changed sentence**, run `npm run i18n:translated` in `web`. It records which English each sentence was translated from. Until you do, a test lists the sentences that still need a fresh translation.
 
 ## Buttons and links
 
@@ -71,6 +80,9 @@ Documentation serves both people using Hortiplanner and the built-in AI assistan
   - Update external user and setup guides (`docs/index.md`, `docs/usage/*.md`, `docs/setup/*.md` and `README.md`) whenever screens, navigation hubs, settings, workflows or operational behaviour change.
   - Update internal product documentation (`docs/spec.md`) and plain-English in-app tooltips/help copy (`web/src/lib/helpCopy.ts`).
   - Update **Ask Hortiplanner** (`src/Hortiplanner.Api/Assistant/`) so its product model, embedded documentation and read-only tools understand the new screens, concepts and nursery data (keeping staff/bench privacy boundaries intact).
+  - When you add or rename a heading in a guide, say who may see it in `AssistantHelpDocs.Visibility`. A test fails until you do, and staff are never shown a heading that isn't listed.
+  - Write guides for someone who has never seen Hortiplanner: one step to a line, with the exact words on the button in bold. Use bold for nothing else. A test checks that every bold name is in the app.
+  - If a screen in one of the guides' pictures changes, take the pictures again. See [docs/images/README.md](docs/images/README.md).
 - **Before every release pull request (`dev` into `main`) and `vMAJOR.MINOR.PATCH` tag:**
   - Audit `docs/index.md`, `docs/usage/`, `docs/setup/` (including release image tags in `docs/setup/getting-started.md`), `README.md`, `docs/spec.md` and `web/src/lib/helpCopy.ts` against the live app.
   - Confirm Ask Hortiplanner's system prompt, embedded help docs and tools match the release, and that all documentation and assistant tests pass.

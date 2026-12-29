@@ -3,9 +3,15 @@
   import Pencil from "@lucide/svelte/icons/pencil";
   import X from "@lucide/svelte/icons/x";
   import { api } from "../../api/client";
+  import { i18n } from "../../lib/i18n";
+  import { plantThumbUrl } from "../../lib/photo";
   import {
     defaultVatBandForCategory,
+    getConditionalHerbVatNote,
+    isConditionalCulinaryHerb,
     plantCategories,
+    plantCategoryToStore,
+    plantCategoryWord,
     stripVarietyQuotes,
   } from "../../lib/plantCreation";
   import { attempt, optional, type Schemas } from "../../lib/types";
@@ -50,8 +56,8 @@
     fallbackName = null,
     fallbackBotanicalName = null,
     archivedName = null,
-    label = "Plant",
-    searchLabel = "Search your plants or add one from the plant lists",
+    label,
+    searchLabel,
     initialQuery = "",
     disabled = false,
     onPlantCreated,
@@ -68,6 +74,13 @@
     onPlantCreated?: (plant: Schemas["PlantResponse"]) => void;
   } = $props();
 
+  const resolvedLabel = $derived(
+    label ?? i18n.m.work.seedPlantPicker.defaultLabel,
+  );
+  const resolvedSearchLabel = $derived(
+    searchLabel ?? i18n.m.work.seedPlantPicker.defaultSearchLabel,
+  );
+
   const categoryListId = `seed-picker-categories-${crypto.randomUUID()}`;
 
   let changing = $state(false);
@@ -82,6 +95,8 @@
   let newVariety = $state("");
   let newBotanicalName = $state("");
   let newCategory = $state("");
+  let newVatBand = $state<Schemas["VatBand"]>("Standard");
+  let vatBandEdited = $state(false);
   let newPosition = $state<string | null>(null);
   let newWatering = $state<string | null>(null);
   let newHardiness = $state<string | null>(null);
@@ -111,7 +126,7 @@
         id: match.id,
         title: plantName(match.commonName, match.variety),
         botanicalName: match.botanicalName ?? null,
-        photoUrl: match.hasPhoto ? `/api/plants/${match.id}/photo` : null,
+        photoUrl: match.hasPhoto ? plantThumbUrl(match.id) : null,
       };
     }
     if (pickedDisplay && pickedDisplay.id === plantId) {
@@ -127,7 +142,7 @@
     }
     return {
       id: plantId,
-      title: "Matched plant",
+      title: i18n.m.work.seedPlantPicker.matchedPlantFallback,
       botanicalName: fallbackBotanicalName ?? null,
       photoUrl: null,
     };
@@ -152,7 +167,7 @@
       hardiness: newHardiness,
       xylellaHost: null,
       protectedVariety: false,
-      vatBand: "Standard",
+      vatBand: newVatBand,
       archived: false,
       prices: [],
       hasPhoto,
@@ -181,6 +196,8 @@
     newVariety = "";
     newBotanicalName = "";
     newCategory = "";
+    newVatBand = "Standard";
+    vatBandEdited = false;
     newPosition = null;
     newWatering = null;
     newHardiness = null;
@@ -251,6 +268,8 @@
         picked.rank,
       );
       newCategory = "";
+      newVatBand = "Standard";
+      vatBandEdited = false;
       newPosition = null;
       newWatering = null;
       newHardiness = null;
@@ -263,6 +282,8 @@
     newVariety = stripVarietyQuotes(picked.variety);
     newBotanicalName = picked.botanicalName ?? "";
     newCategory = "";
+    newVatBand = "Standard";
+    vatBandEdited = false;
     newPosition = null;
     newWatering = null;
     newHardiness = null;
@@ -274,13 +295,13 @@
     if (!pendingNew) return;
     const cleanedCommon = newCommonName.trim();
     if (!cleanedCommon) {
-      problem = "Please enter a common name for this plant.";
+      problem = i18n.m.work.seedPlantPicker.commonNameRequired;
       return;
     }
 
     const cleanedVariety = optional(stripVarietyQuotes(newVariety));
     const cleanedBotanical = optional(newBotanicalName);
-    const cleanedCategory = optional(newCategory);
+    const cleanedCategory = optional(plantCategoryToStore(newCategory));
     const source = pendingNew;
 
     problem = "";
@@ -304,7 +325,7 @@
                   xylellaHost: null,
                   protectedVariety: false,
                   prices: [],
-                  vatBand: defaultVatBandForCategory(cleanedCategory),
+                  vatBand: newVatBand,
                 },
               },
             );
@@ -312,8 +333,8 @@
             if (!response.ok || !data?.id) {
               problem =
                 response.status === 409
-                  ? "That plant is archived on your list. Ask the owner to restore it, or pick another plant."
-                  : "That plant could not be added just now. Please try again.";
+                  ? i18n.m.work.seedPlantPicker.archivedConflict
+                  : i18n.m.work.seedPlantPicker.addSpeciesFailed;
               return;
             }
 
@@ -336,7 +357,7 @@
               title: plantName(created.commonName, created.variety),
               botanicalName: created.botanicalName ?? fallback.botanicalName,
               photoUrl: created.hasPhoto
-                ? `/api/plants/${created.id}/photo`
+                ? plantThumbUrl(created.id)
                 : source.photoUrl,
             };
             plantId = created.id;
@@ -358,15 +379,15 @@
               xylellaHost: null,
               protectedVariety: false,
               prices: [],
-              vatBand: defaultVatBandForCategory(cleanedCategory),
+              vatBand: newVatBand,
             },
           });
 
           if (!response.ok || !data?.id) {
             problem =
               response.status === 409
-                ? "That plant is already on your list. Go back to search and pick it instead."
-                : "That plant could not be saved. Please check the name and try again.";
+                ? i18n.m.work.seedPlantPicker.alreadyOnList
+                : i18n.m.work.seedPlantPicker.saveManualFailed;
             return;
           }
 
@@ -387,9 +408,7 @@
             id: created.id,
             title: plantName(created.commonName, created.variety),
             botanicalName: created.botanicalName ?? null,
-            photoUrl: created.hasPhoto
-              ? `/api/plants/${created.id}/photo`
-              : null,
+            photoUrl: created.hasPhoto ? plantThumbUrl(created.id) : null,
           };
           plantId = created.id;
           changing = false;
@@ -421,7 +440,7 @@
 
 <div class="seed-plant-picker stack">
   <div class="seed-plant-head">
-    <span class="seed-plant-label">{label}</span>
+    <span class="seed-plant-label">{resolvedLabel}</span>
     {#if changing && plantId}
       <button
         type="button"
@@ -433,7 +452,7 @@
           changing = false;
         }}
       >
-        Keep current plant
+        {i18n.m.work.seedPlantPicker.keepCurrentPlant}
       </button>
     {/if}
   </div>
@@ -465,7 +484,7 @@
           }}
         >
           <Pencil size={14} aria-hidden="true" />
-          Change plant
+          {i18n.m.work.seedPlantPicker.changePlant}
         </button>
         <button
           type="button"
@@ -474,35 +493,36 @@
           onclick={clearSelection}
         >
           <X size={14} aria-hidden="true" />
-          Clear
+          {i18n.m.common.clear}
         </button>
       </div>
     </div>
   {:else}
     {#if archivedName && !plantId}
       <p class="muted seed-plant-hint">
-        Previously linked to {archivedName}, which is archived. Choose an active
-        plant below or leave this unmatched.
+        {i18n.t(i18n.m.work.seedPlantPicker.archivedHint, {
+          name: archivedName,
+        })}
       </p>
     {/if}
     <div class="seed-plant-search-box stack">
       {#if creating}
-        <Loading text="Adding plant to your catalogue…" />
+        <Loading text={i18n.m.work.seedPlantPicker.addingToCatalogue} />
       {:else if pendingNew}
         <div class="seed-plant-confirm stack tight">
           <p class="seed-plant-confirm-title">
-            Confirm details for this new plant
+            {i18n.m.work.seedPlantPicker.confirmNewTitle}
           </p>
           {#if loadingSpeciesDetails}
-            <Loading text="Looking up growing suggestions…" />
+            <Loading text={i18n.m.work.seedPlantPicker.loadingSuggestions} />
           {:else if speciesDetailsLoaded}
             <p class="muted seed-plant-hint">
-              Growing suggestions were found and will be saved with this plant.
+              {i18n.m.work.seedPlantPicker.suggestionsFound}
             </p>
           {/if}
           <div class="seed-plant-confirm-grid">
             <label>
-              Common name
+              {i18n.m.work.seedPlantPicker.commonNameLabel}
               <input
                 type="text"
                 bind:value={newCommonName}
@@ -511,42 +531,73 @@
               />
             </label>
             <label>
-              Variety (optional)
+              {i18n.m.work.seedPlantPicker.varietyLabel}
               <input
                 type="text"
                 bind:value={newVariety}
-                placeholder="e.g. Mammoth Mixed"
+                placeholder={i18n.m.work.seedPlantPicker.varietyPlaceholder}
                 onkeydown={handlePendingKeydown}
                 maxlength="200"
               />
             </label>
             <label>
-              Botanical name (optional)
+              {i18n.m.work.seedPlantPicker.botanicalLabel}
               <input
                 type="text"
                 bind:value={newBotanicalName}
-                placeholder="e.g. Lathyrus odoratus"
+                placeholder={i18n.m.work.seedPlantPicker.botanicalPlaceholder}
                 onkeydown={handlePendingKeydown}
                 maxlength="200"
               />
             </label>
             <label>
-              Category (optional)
+              {i18n.m.work.seedPlantPicker.categoryLabel}
               <input
                 type="text"
                 bind:value={newCategory}
                 list={categoryListId}
-                placeholder="e.g. Annual, Perennial, Vegetable"
+                placeholder={i18n.m.work.seedPlantPicker.categoryPlaceholder}
+                oninput={() => {
+                  if (!vatBandEdited) {
+                    newVatBand = defaultVatBandForCategory(
+                      plantCategoryToStore(newCategory),
+                    );
+                  }
+                }}
                 onkeydown={handlePendingKeydown}
                 maxlength="100"
               />
               <datalist id={categoryListId}>
                 {#each plantCategories as option (option)}
-                  <option value={option}></option>
+                  <option value={plantCategoryWord(option)}></option>
                 {/each}
               </datalist>
             </label>
+            <label>
+              {i18n.m.work.seedPlantPicker.vatRateLabel}
+              <select
+                bind:value={newVatBand}
+                onchange={() => (vatBandEdited = true)}
+              >
+                <option value="Standard">
+                  {i18n.m.work.seedPlantPicker.vatStandard}
+                </option>
+                <option value="Reduced">
+                  {i18n.m.work.seedPlantPicker.vatReduced}
+                </option>
+                <option value="Zero">
+                  {i18n.m.work.seedPlantPicker.vatZero}
+                </option>
+              </select>
+            </label>
           </div>
+          {#if newVatBand === "Zero" && (plantCategoryToStore(newCategory)
+              .trim()
+              .toLowerCase() === "herb" || isConditionalCulinaryHerb(newCommonName, newBotanicalName))}
+            <p class="card caution seed-plant-hint" role="status">
+              {getConditionalHerbVatNote()}
+            </p>
+          {/if}
           <div class="row">
             <button
               type="button"
@@ -555,7 +606,7 @@
               onclick={() => void savePendingPlant()}
             >
               <Check size={15} aria-hidden="true" />
-              Add and select plant
+              {i18n.m.work.seedPlantPicker.addAndSelect}
             </button>
             <button
               type="button"
@@ -566,7 +617,7 @@
                 resetPendingNew();
               }}
             >
-              Back to search
+              {i18n.m.work.seedPlantPicker.backToSearch}
             </button>
           </div>
         </div>
@@ -574,7 +625,7 @@
         <PlantSearch
           recent={activePlants}
           onPick={handlePick}
-          label={searchLabel}
+          label={resolvedSearchLabel}
           {initialQuery}
           embedded={true}
         />
@@ -656,6 +707,9 @@
   }
 
   .seed-plant-search-box :global(.card-grid) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
     max-height: 18rem;
     overflow-y: auto;
     padding: 0.15rem;

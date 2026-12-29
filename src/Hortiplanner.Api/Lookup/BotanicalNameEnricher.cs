@@ -2,6 +2,7 @@ using System.Collections.Frozen;
 using System.Text.RegularExpressions;
 using Hortiplanner.Api.Catalogue;
 using Hortiplanner.Api.Data;
+using Hortiplanner.Api.Operations;
 using Hortiplanner.Api.Passports;
 using Microsoft.EntityFrameworkCore;
 
@@ -431,6 +432,11 @@ internal static partial class BotanicalNameEnricher
             }
             if (update.SpeciesId is { } sid && (entity.SpeciesId is null || update.ReplaceGenusSpecies))
             {
+                if (entity.SpeciesId != sid)
+                {
+                    entity.HideSpeciesPhoto = false;
+                }
+
                 entity.SpeciesId = sid;
             }
 
@@ -591,7 +597,7 @@ internal static partial class BotanicalNameEnricher
     private static IConfiguration CreateOnlineConfig(bool online) =>
         new ConfigurationBuilder().AddInMemoryCollection([new("Species:Online", online ? "true" : "false")]).Build();
 
-    [GeneratedRegex(@"\bPP\s*A\s*[:.]\s*(?<genus>[A-Za-z-]+)\s+(?<epithet>[A-Za-z-]{2,})\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, 500)]
+    [GeneratedRegex(@"\bPP\s*A\s*[:.]\s*(?<genus>[A-Za-z-]+)\s+(?<epithet>[A-Za-z-]{2,})\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TextPattern.TimeLimit)]
     private static partial Regex ExplicitPassportBinomialRegex();
 
     private sealed record StockDescRow(Guid PlantId, string Description, Guid? PurchaseLineId);

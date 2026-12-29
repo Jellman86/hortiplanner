@@ -46,7 +46,7 @@ internal static class FamilyTreeEndpoints
                 other.CommonName,
                 other.Variety,
                 TaxonId = entry.TaxonId!.Value,
-                HasPhoto = entry.PhotoUrl != null || db.PlantPhotos.Any(photo => photo.PlantId == other.Id),
+                HasPhoto = (!other.HideSpeciesPhoto && entry.PhotoUrl != null) || db.PlantPhotos.Any(photo => photo.PlantId == other.Id),
             })
             .ToListAsync(cancellationToken);
 

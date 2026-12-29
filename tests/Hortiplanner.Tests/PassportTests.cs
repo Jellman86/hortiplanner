@@ -18,7 +18,7 @@ public sealed class PassportTests(PostgresFixture database)
 
     private static async Task RegisterAsync(HttpClient owner, string? number)
     {
-        using var response = await owner.PutAsJsonAsync(Route("/api/settings/nursery"), new { name = "Croft View", address = "Croft Lane", phone = "", email = "", website = "", registrationNumber = number, hasLogo = false, vatRegistered = false, paymentTermsDays = 30 }, Cancellation);
+        using var response = await owner.PutAsJsonAsync(Route("/api/settings/nursery"), new { name = "Croft View", address = "Croft Lane", phone = "", email = "", website = "", registrationNumber = number, passportAuthorisationStatus = number is null ? null : "Yes", setsAuthorisationStatus = true, hasLogo = false, vatRegistered = false, paymentTermsDays = 30 }, Cancellation);
         response.EnsureSuccessStatusCode();
     }
 
@@ -34,7 +34,7 @@ public sealed class PassportTests(PostgresFixture database)
         client.GetFromJsonAsync<JsonElement>(Route($"/api/batches/{batch}/passport-draft?containerId={tray}"), Cancellation);
 
     private static Task<HttpResponseMessage> IssueAsync(HttpClient client, Guid batch, Guid tray, int quantity = 10, bool examined = true, Guid? passportId = null, string? expectedPartD = null) =>
-        PostAsync(client, "/api/passports", new { passportId = passportId ?? Guid.NewGuid(), batchId = batch, containerId = tray, quantity, issuedTo = "Hilltop Garden Centre", examined, expectedPartD });
+        PostAsync(client, "/api/passports", new { passportId = passportId ?? Guid.NewGuid(), batchId = batch, containerId = tray, quantity, issuedTo = "Hilltop Garden Centre", examined, expectedPartD, missingReceivedPassportConfirmed = true });
 
     private static async Task<(Guid Batch, Guid Tray)> BuyInAtAsync(TwoPersonNursery nursery, Guid place, DateTimeOffset when, string botanical = "Lavandula angustifolia")
     {
@@ -92,6 +92,7 @@ public sealed class PassportTests(PostgresFixture database)
         Assert.Equal(HttpStatusCode.Conflict, refused.StatusCode);
         var release = new { eventId = Guid.NewGuid(), outcome = "Released", findings = "Inspector confirmed the hold could end.", holdId };
         Assert.Equal(HttpStatusCode.Forbidden, await PostStatusAsync(nursery.Staff, path, release));
+        // A second suspected check adds to the hold, and the owner has to have seen it before ending the hold.
         var again = suspected with { eventId = Guid.NewGuid() };
         Assert.Equal(HttpStatusCode.Created, await PostStatusAsync(nursery.Staff, path, again));
         Assert.Equal(HttpStatusCode.Conflict, await PostStatusAsync(nursery.Owner, path, release));
@@ -189,7 +190,7 @@ public sealed class PassportTests(PostgresFixture database)
         var details = await nursery.Staff.GetFromJsonAsync<JsonElement>(Route($"/api/batches/{batch}"), Cancellation);
         var supplier = details.GetProperty("supplierId").GetGuid();
         var code = details.GetProperty("traceabilityCode").GetString()!;
-        await AddAsync(nursery.Staff, "/api/received-passports", new { batchId = batch, supplierId = supplier, receivedOn = DateOnly.FromDateTime(DateTime.UtcNow), partA = "Lavandula angustifolia", partB = "98765", partC = "SUP-LOT-9", partD = "NL" });
+        await AddAsync(nursery.Staff, "/api/received-passports", new { batchId = batch, supplierId = supplier, receivedOn = DateOnly.FromDateTime(DateTime.UtcNow), partA = "Lavandula angustifolia", partB = "98765", partC = "SUP-LOT-9", partD = "NL", copiedFromLabelConfirmed = true });
         using (var issued = await IssueAsync(nursery.Owner, batch, tray, expectedPartD: "NL"))
         {
             Assert.Equal(HttpStatusCode.Created, issued.StatusCode);
@@ -485,7 +486,7 @@ public sealed class PassportTests(PostgresFixture database)
         var (_, tunnel) = await PlacesAsync(nursery.Owner);
         var (batch, tray) = await BuyInAtAsync(nursery, tunnel, DateTimeOffset.UtcNow.AddDays(-15));
         var id = Guid.NewGuid();
-        using var issued = await PostAsync(nursery.Staff, "/api/passports", new { passportId = id, batchId = batch, containerId = tray, quantity = 10, issuedTo = "Hilltop", examined = true, expectedPartD = "GB", activeGrowthConfirmed = true });
+        using var issued = await PostAsync(nursery.Staff, "/api/passports", new { passportId = id, batchId = batch, containerId = tray, quantity = 10, issuedTo = "Hilltop", examined = true, expectedPartD = "GB", activeGrowthConfirmed = true, missingReceivedPassportConfirmed = true });
         Assert.Equal(HttpStatusCode.Created, issued.StatusCode);
         var passport = (await nursery.Staff.GetFromJsonAsync<JsonElement>(Route($"/api/passports?batchId={batch}"), Cancellation))[0];
         Assert.Equal("GB", passport.GetProperty("partD").GetString());
@@ -533,5 +534,283 @@ public sealed class PassportTests(PostgresFixture database)
             received.GetProperty("partB").GetString(),
             received.GetProperty("partC").GetString(),
             received.GetProperty("partD").GetString()));
+    }
+
+    private static async Task AssertHeldBlockedAsync(TwoPersonNursery nursery, Guid targetTray, Guid batch, Guid tunnel, Guid customer)
+    {
+        static async Task CheckHoldAsync(HttpResponseMessage response)
+        {
+            Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+            Assert.Equal("PlantHealthHold", Json(await response.Content.ReadAsStringAsync(Cancellation)).GetProperty("problem").GetString());
+        }
+
+        using var move = await PostAsync(nursery.Staff, $"/api/containers/{targetTray}/move", new { eventId = Guid.NewGuid(), occurredAt = DateTimeOffset.UtcNow, locationId = tunnel });
+        await CheckHoldAsync(move);
+        using var transfer = await PostAsync(nursery.Staff, $"/api/containers/{targetTray}/transfer", new { eventId = Guid.NewGuid(), occurredAt = DateTimeOffset.UtcNow, type = "PottedOn", batchId = batch, quantity = 2, containerKind = "PotGroup" });
+        await CheckHoldAsync(transfer);
+        using var treat = await PostAsync(nursery.Staff, $"/api/containers/{targetTray}/treatments", new { eventId = Guid.NewGuid(), occurredAt = DateTimeOffset.UtcNow, product = "SB Invigorator", dose = "10 ml/L", area = "1 bench" });
+        await CheckHoldAsync(treat);
+        using var ready = await PostAsync(nursery.Staff, $"/api/containers/{targetTray}/ready", new { eventId = Guid.NewGuid(), occurredAt = DateTimeOffset.UtcNow });
+        await CheckHoldAsync(ready);
+        using var sold = await PostAsync(nursery.Staff, $"/api/containers/{targetTray}/sold", new { eventId = Guid.NewGuid(), occurredAt = DateTimeOffset.UtcNow, batchId = batch, quantity = 1 });
+        await CheckHoldAsync(sold);
+        using var invoice = await PostAsync(nursery.Owner, "/api/invoices", new { customerId = customer, lines = new[] { new { description = "Lavender", quantity = 1, unitPrice = 3m, vatRate = 0m, containerId = targetTray, batchId = batch } } });
+        await CheckHoldAsync(invoice);
+        using var consignment = await PostAsync(nursery.Owner, "/api/consignments", new { kind = "InPerson", sentTo = "Walk-in buyer", packages = new[] { new { lines = new[] { new { containerId = targetTray, batchId = batch, quantity = 1 } } } } });
+        await CheckHoldAsync(consignment);
+    }
+
+    [Fact]
+    public async Task A_plant_health_hold_blocks_moves_transfers_treatments_ready_sales_invoices_and_consignments_until_released()
+    {
+        await using var nursery = await TwoPersonNursery.CreateAsync(database);
+        await RegisterAsync(nursery.Owner, "GB 123456");
+        var (outside, tunnel) = await PlacesAsync(nursery.Owner);
+        var (batch, tray) = await BuyInAtAsync(nursery, outside, DateTimeOffset.UtcNow.AddDays(-2));
+        var siblingTray = Json(await PostForTextAsync(nursery.Staff, $"/api/containers/{tray}/transfer", new
+        {
+            eventId = Guid.NewGuid(),
+            occurredAt = DateTimeOffset.UtcNow,
+            type = "PottedOn",
+            batchId = batch,
+            quantity = 10,
+            containerKind = "PotGroup",
+            locationId = outside,
+        })).GetProperty("containerId").GetGuid();
+        await NameNurseryAsync(nursery.Owner);
+        var customer = await AddAsync(nursery.Owner, "/api/customers", new { name = "Hilltop Garden Centre" });
+
+        var holdEventId = Guid.NewGuid();
+        Assert.Equal(HttpStatusCode.Created, await PostStatusAsync(nursery.Staff, $"/api/containers/{tray}/plant-health",
+            new { eventId = holdEventId, outcome = "Suspected", findings = "Suspected quarantine symptoms." }));
+
+        await AssertHeldBlockedAsync(nursery, tray, batch, tunnel, customer);
+        await AssertHeldBlockedAsync(nursery, siblingTray, batch, tunnel, customer);
+
+        // Counting, recording a loss and adding a note remain allowed while isolated.
+        Assert.Equal(HttpStatusCode.Created, await PostStatusAsync(nursery.Staff, $"/api/containers/{tray}/notes", new { eventId = Guid.NewGuid(), occurredAt = DateTimeOffset.UtcNow, note = "Isolated on quarantine bench." }));
+        Assert.Equal(HttpStatusCode.Created, await PostStatusAsync(nursery.Staff, $"/api/containers/{tray}/losses", new { eventId = Guid.NewGuid(), occurredAt = DateTimeOffset.UtcNow, batchId = batch, quantity = 1, reason = "Disease" }));
+
+        var readiness = await nursery.Owner.GetFromJsonAsync<JsonElement>(Route("/api/inspection-readiness"), Cancellation);
+        var holdsCheck = readiness.GetProperty("checks").EnumerateArray().Single(c => string.Equals(c.GetProperty("key").GetString(), "plant-health-holds", StringComparison.Ordinal));
+        Assert.Equal(("Fail", 2), (holdsCheck.GetProperty("status").GetString(), holdsCheck.GetProperty("count").GetInt32()));
+
+        var alerts = await nursery.Owner.GetFromJsonAsync<JsonElement>(Route("/api/alerts"), Cancellation);
+        var holdAlert = alerts.EnumerateArray().Single(a => string.Equals(a.GetProperty("kind").GetString(), "PlantHealthHold", StringComparison.Ordinal));
+        Assert.Equal(2, holdAlert.GetProperty("count").GetInt32());
+
+        Assert.Equal(HttpStatusCode.Created, await PostStatusAsync(nursery.Owner, $"/api/containers/{tray}/plant-health",
+            new { eventId = Guid.NewGuid(), outcome = "Released", findings = "APHA cleared the stock.", holdId = holdEventId }));
+        Assert.Equal(HttpStatusCode.Created, await PostStatusAsync(nursery.Staff, $"/api/containers/{siblingTray}/move", new { eventId = Guid.NewGuid(), occurredAt = DateTimeOffset.UtcNow, locationId = tunnel }));
+        Assert.Equal(HttpStatusCode.Created, await PostStatusAsync(nursery.Owner, "/api/invoices", new { customerId = customer, lines = new[] { new { description = "Lavender", quantity = 1, unitPrice = 3m, vatRate = 0m, containerId = siblingTray, batchId = batch } } }));
+    }
+
+    [Fact]
+    public async Task Overdue_authorisation_requires_confirmation_at_passport_issue_while_current_authorisation_does_not()
+    {
+        await using var nursery = await TwoPersonNursery.CreateAsync(database);
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        await SaveRenewalAsync(nursery.Owner, today.AddDays(-3));
+
+        var (batch, tray) = await BuyInAsync(nursery);
+        var draft = await DraftAsync(nursery.Owner, batch, tray);
+        Assert.True(draft.GetProperty("authorisationNeedsConfirmation").GetBoolean());
+        Assert.Contains("passed", draft.GetProperty("authorisationWarning").GetString(), StringComparison.OrdinalIgnoreCase);
+
+        using var unconfirmed = await IssueAsync(nursery.Owner, batch, tray);
+        Assert.Equal(HttpStatusCode.Conflict, unconfirmed.StatusCode);
+        Assert.Equal("AuthorisationUnconfirmed", Json(await unconfirmed.Content.ReadAsStringAsync(Cancellation)).GetProperty("problem").GetString());
+
+        using var confirmed = await PostAsync(nursery.Owner, "/api/passports", new
+        {
+            passportId = Guid.NewGuid(),
+            batchId = batch,
+            containerId = tray,
+            quantity = 10,
+            issuedTo = "Hilltop Garden Centre",
+            examined = true,
+            authorisationConfirmed = true,
+            missingReceivedPassportConfirmed = true,
+        });
+        Assert.Equal(HttpStatusCode.Created, confirmed.StatusCode);
+
+        await SaveRenewalAsync(nursery.Owner, today.AddDays(180));
+        var freshDraft = await DraftAsync(nursery.Owner, batch, tray);
+        Assert.False(freshDraft.GetProperty("authorisationNeedsConfirmation").GetBoolean());
+        Assert.Equal(JsonValueKind.Null, freshDraft.GetProperty("authorisationWarning").ValueKind);
+        using var issuedNormally = await IssueAsync(nursery.Owner, batch, tray);
+        Assert.Equal(HttpStatusCode.Created, issuedNormally.StatusCode);
+    }
+
+    private static async Task SaveRenewalAsync(HttpClient client, DateOnly renewsOn)
+    {
+        using var response = await client.PutAsJsonAsync(Route("/api/settings/nursery"), new
+        {
+            name = "Croft View",
+            registrationNumber = "GB 123456",
+            passportAuthorisationStatus = "Yes",
+            setsAuthorisationStatus = true,
+            authorisationRenewsOn = renewsOn,
+            setsRenewal = true,
+            hasLogo = false,
+            vatRegistered = false,
+            paymentTermsDays = 30,
+        }, Cancellation);
+        response.EnsureSuccessStatusCode();
+    }
+
+    private static async Task<Guid> StartBoughtInBatchAsync(HttpClient client, Guid plant, Guid supplier, int quantity, string purpose = "ForSale", object? seedPassport = null) =>
+        Json(await PostForTextAsync(client, "/api/batches", new
+        {
+            eventId = Guid.NewGuid(),
+            occurredAt = DateTimeOffset.UtcNow,
+            plantId = plant,
+            quantity,
+            source = "BoughtIn",
+            purpose,
+            supplierId = supplier,
+            originCountry = "GB",
+            containerKind = "Tray",
+            seedPassport,
+        })).GetProperty("batchId").GetGuid();
+
+    [Fact]
+    public async Task Bought_in_batches_track_received_passports_across_start_readiness_alerts_and_resolve_queue()
+    {
+        await using var nursery = await TwoPersonNursery.CreateAsync(database);
+        var plant = await AddAsync(nursery.Owner, "/api/plants", new { commonName = "Lavender", botanicalName = "Lavandula angustifolia", xylellaHost = true, protectedVariety = false });
+        var supplier = await AddAsync(nursery.Staff, "/api/suppliers", new { name = "Plug Growers Ltd", passportRegistrationNumber = "112233" });
+        var today = DateOnly.FromDateTime(DateTime.Today);
+
+        var withPassport = await StartBoughtInBatchAsync(nursery.Staff, plant, supplier, 20, seedPassport: new { receivedOn = today, partA = "Lavandula angustifolia", partB = "112233", partC = (string?)null, partD = "GB" });
+        Assert.Single((await nursery.Owner.GetFromJsonAsync<JsonElement>(Route($"/api/received-passports?batchId={withPassport}"), Cancellation)).EnumerateArray());
+
+        _ = await StartBoughtInBatchAsync(nursery.Staff, plant, supplier, 5, purpose: "PersonalUse");
+        var missingBatch = await StartBoughtInBatchAsync(nursery.Staff, plant, supplier, 30);
+
+        var readiness = await nursery.Owner.GetFromJsonAsync<JsonElement>(Route("/api/inspection-readiness"), Cancellation);
+        var receivedCheck = readiness.GetProperty("checks").EnumerateArray().Single(c => string.Equals(c.GetProperty("key").GetString(), "received-passports", StringComparison.Ordinal));
+        Assert.Equal(("Fail", 1), (receivedCheck.GetProperty("status").GetString(), receivedCheck.GetProperty("count").GetInt32()));
+
+        var alerts = await nursery.Owner.GetFromJsonAsync<JsonElement>(Route("/api/alerts"), Cancellation);
+        Assert.Contains(alerts.EnumerateArray(), a => string.Equals(a.GetProperty("kind").GetString(), "SeedPassportMissing", StringComparison.Ordinal) && a.GetProperty("count").GetInt32() == 1);
+
+        var resolve = await nursery.Owner.GetFromJsonAsync<JsonElement>(Route("/api/resolve"), Cancellation);
+        var item = Assert.Single(resolve.GetProperty("items").EnumerateArray(), i => string.Equals(i.GetProperty("category").GetString(), "SeedPassportMissing", StringComparison.Ordinal));
+        Assert.Equal(missingBatch, item.GetProperty("batchId").GetGuid());
+
+        Assert.Equal(HttpStatusCode.Created, await PostStatusAsync(nursery.Owner, "/api/received-passports", new
+        {
+            batchId = missingBatch,
+            supplierId = supplier,
+            receivedOn = today,
+            partA = "Lavandula angustifolia",
+            partB = "112233",
+            partC = "PLUG-77",
+            partD = "GB",
+            copiedFromLabelConfirmed = true,
+        }));
+
+        var afterReadiness = await nursery.Owner.GetFromJsonAsync<JsonElement>(Route("/api/inspection-readiness"), Cancellation);
+        var afterCheck = afterReadiness.GetProperty("checks").EnumerateArray().Single(c => string.Equals(c.GetProperty("key").GetString(), "received-passports", StringComparison.Ordinal));
+        Assert.Equal("Pass", afterCheck.GetProperty("status").GetString());
+    }
+
+    [Fact]
+    public void Helianthus_seed_rules_require_passports_for_annual_sunflower_only()
+    {
+        Assert.Equal(SeedPassportRequirement.Required, SeedPassportRules.Evaluate("Helianthus annuus", "Sunflower"));
+        Assert.Equal(SeedPassportRequirement.NeedsReview, SeedPassportRules.Evaluate("Helianthus sp.", "Sunflower"));
+        Assert.Equal(SeedPassportRequirement.NotRequired, SeedPassportRules.Evaluate("Helianthus debilis", "Cucumber-leaf sunflower"));
+    }
+
+    private static async Task<(Guid BatchId, Guid ContainerId)> StartBatchWithStageAsync(
+        HttpClient client,
+        Guid plant,
+        Guid supplier,
+        Guid potSize,
+        string source,
+        string? startingStage)
+    {
+        var started = Json(await PostForTextAsync(client, "/api/batches", new
+        {
+            eventId = Guid.NewGuid(),
+            occurredAt = DateTimeOffset.UtcNow,
+            plantId = plant,
+            quantity = 12,
+            source,
+            supplierId = string.Equals(source, "BoughtIn", StringComparison.Ordinal) ? supplier : (Guid?)null,
+            originCountry = "GB",
+            containerKind = "PotGroup",
+            potSizeId = potSize,
+            startingStage,
+        }));
+        return (started.GetProperty("batchId").GetGuid(), started.GetProperty("containerId").GetGuid());
+    }
+
+    private static (string Source, string? Stage, Guid PotSize, bool Expected)[] PropagatingCases(Guid nineCm, Guid plugPot) =>
+    [
+        ("SeedLot", null, nineCm, true),
+        ("SeedLot", "Germinated", nineCm, true),
+        ("SeedLot", "PrickedOut", nineCm, true),
+        ("SeedLot", "PottedOn", nineCm, false),
+        ("SeedLot", "Ready", nineCm, false),
+        ("Cuttings", null, nineCm, true),
+        ("Cuttings", "Germinated", nineCm, true),
+        ("Cuttings", "PrickedOut", nineCm, true),
+        ("Cuttings", "PottedOn", nineCm, false),
+        ("Cuttings", "Ready", nineCm, false),
+        ("BoughtIn", null, nineCm, false),
+        ("BoughtIn", "Germinated", nineCm, false),
+        ("BoughtIn", "PrickedOut", nineCm, false),
+        ("BoughtIn", "PottedOn", nineCm, false),
+        ("BoughtIn", "Ready", nineCm, false),
+        ("SeedLot", "PottedOn", plugPot, true),
+        ("Cuttings", "Ready", plugPot, true),
+        ("BoughtIn", "Ready", plugPot, true),
+    ];
+
+    [Fact]
+    public async Task Propagating_material_follows_shared_stage_and_pot_size_rules_on_draft_and_consignment()
+    {
+        await using var nursery = await TwoPersonNursery.CreateAsync(database);
+        using (var settings = await nursery.Owner.PutAsJsonAsync(Route("/api/settings/nursery"), new { registrationNumber = "123456" }, Cancellation))
+        {
+            settings.EnsureSuccessStatusCode();
+        }
+
+        var plant = await AddAsync(nursery.Owner, "/api/plants", new { commonName = "Rosemary", botanicalName = "Salvia rosmarinus" });
+        var supplier = await AddAsync(nursery.Owner, "/api/suppliers", new { name = "Hillside Plants" });
+        var nineCm = await AddAsync(nursery.Owner, "/api/pot-sizes", new { name = "9cm" });
+        var plugPot = await AddAsync(nursery.Owner, "/api/pot-sizes", new { name = "Plug liner" });
+
+        var lines = new List<object>();
+        var expected = new Dictionary<Guid, bool>();
+        foreach (var (source, stage, potSize, isPropagating) in PropagatingCases(nineCm, plugPot))
+        {
+            var (batch, container) = await StartBatchWithStageAsync(nursery.Owner, plant, supplier, potSize, source, stage);
+            var draft = await DraftAsync(nursery.Owner, batch, container);
+            Assert.Equal(isPropagating, draft.GetProperty("propagatingMaterial").GetBoolean());
+            lines.Add(new { containerId = container, batchId = batch, quantity = 6 });
+            expected[batch] = isPropagating;
+        }
+
+        var consignmentId = await AddAsync(nursery.Owner, "/api/consignments", new
+        {
+            kind = "TradeSale",
+            sentTo = "Hilltop Garden Centre",
+            packages = new[] { new { lines } },
+        });
+        var consignment = await nursery.Owner.GetFromJsonAsync<JsonElement>(Route($"/api/consignments/{consignmentId}"), Cancellation);
+        var actual = consignment.GetProperty("packages")[0].GetProperty("lines")
+            .EnumerateArray()
+            .ToDictionary(
+                line => line.GetProperty("batchId").GetGuid(),
+                line => line.GetProperty("propagatingMaterial").GetBoolean());
+        Assert.Equal(expected.Count, actual.Count);
+        foreach (var (batchId, isPropagating) in expected)
+        {
+            Assert.Equal(isPropagating, actual[batchId]);
+        }
     }
 }

@@ -1,11 +1,14 @@
-/* Signed in on a personal device: tighter, with navigation always in reach. */
+/* Signed in on a personal device: tighter, with navigation always in reach.
+   Percentage sizing honours the browser's and phone's own text size up to 200%. */
 :root:has(.with-sidebar) {
-  font-size: 17px;
+  font-size: 106.25%;
   --target: 3rem;
   /* The bar along the top, which everything scrolled to or focused stops below. */
-  --topbar-height: 3.5rem;
+  --topbar-height: min(3.5rem, 60px);
   --sidebar-width: 0px;
-  scroll-padding-top: calc(var(--topbar-height) + 1rem);
+  scroll-padding-top: calc(
+    var(--topbar-height) + env(safe-area-inset-top) + 1rem
+  );
 }
 
 /* The bar along the top of every screen: fixed, so it stays put while the page scrolls beneath it, like the bar
@@ -35,22 +38,28 @@
   display: inline-flex;
   align-items: center;
   gap: 0.55rem;
+  flex: 1 1 0;
   min-width: 0;
+  overflow: hidden;
 }
 
-/* The chosen botanical icon sits directly on the deep spruce chrome with a gentle natural shadow — no pasted-on white square. */
+.topbar-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The H sits straight on the dark green bar, with nothing behind it. */
 .brand-icon {
   display: block;
   flex: none;
-  width: 2.15rem;
-  height: 2.15rem;
-  object-fit: contain;
-  filter: drop-shadow(0 2px 5px rgb(0 0 0 / 34%));
+  width: 1.9rem;
+  height: 1.9rem;
 }
 
 .brand-icon-sm {
-  width: 1.85rem;
-  height: 1.85rem;
+  width: min(1.6rem, 28px);
+  height: min(1.6rem, 28px);
 }
 
 .with-sidebar .content {
@@ -61,8 +70,9 @@
 @media (max-width: 639.98px) {
   .with-sidebar main,
   .with-sidebar .breadcrumbs {
+    --page-inset: 0.9rem;
     max-width: 100%;
-    padding-inline: 0.9rem;
+    padding-inline: var(--page-inset);
   }
 }
 
@@ -74,12 +84,23 @@
   margin-left: auto;
 }
 
+/* Keep phone/tablet icon-only top-bar buttons comfortable without crowding out the bell at 150-200% text size. */
+@media (max-width: 899.98px) {
+  .with-sidebar .topbar .icon-button {
+    width: min(var(--target), 48px);
+    min-width: 44px;
+    height: min(var(--target), 48px);
+    min-height: 44px;
+  }
+}
+
 /* Words beside an icon in the bar, shown on a desk only; the button's name says them on a phone. */
 .topbar-words {
   display: none;
 }
 
-@media (max-width: 339px) {
+/* Narrow phones or enlarged text (150-200%): hide the brand name so Search and alerts never crowd off-screen. */
+@media (max-width: 339px), (max-width: 19rem) {
   .topbar-name {
     display: none;
   }
@@ -104,6 +125,7 @@
   flex-direction: column;
   gap: 0.18rem;
   min-width: 0;
+  overflow: hidden;
   min-height: 3.55rem;
   /* Little to the sides, so the five labels fit on one line on a 360px phone whatever its font. */
   padding: 0.25rem 0.1rem;
@@ -119,8 +141,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 2.9rem;
-  height: 1.8rem;
+  min-width: min(2.4rem, 100%);
+  height: min(1.8rem, 30px);
   border-radius: 999px;
   transition:
     background-color 0.14s ease,
@@ -152,6 +174,35 @@
   color: var(--primary);
 }
 
+/* Keep all 5 bottom-bar icons and labels visible inside 390px even when browser text is set to 200%. */
+@media (max-width: 19rem) {
+  .bottom-nav {
+    gap: 0;
+    padding-inline: 0.1rem;
+  }
+
+  .bottom-nav > button {
+    min-height: 48px;
+    padding: 0.2rem 0.05rem;
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  .bottom-nav-icon {
+    min-width: min(2.4rem, 100%);
+    height: min(1.75rem, 28px);
+  }
+
+  .bottom-nav > button > span:last-child {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: min(0.72rem, 12px);
+    line-height: 1.2;
+  }
+}
+
 .with-sidebar main {
   padding-bottom: calc(5.75rem + env(safe-area-inset-bottom));
 }
@@ -162,12 +213,12 @@
 
 @media (min-width: 900px) {
   :root:has(.with-sidebar) {
-    font-size: 15.5px;
+    font-size: 96.875%;
     --target: 2.6rem;
   }
 
   :root:has(.with-sidebar) {
-    --topbar-height: 3.25rem;
+    --topbar-height: min(3.25rem, 56px);
     --sidebar-width: 15rem;
   }
 
@@ -206,16 +257,11 @@
   }
 
   .with-sidebar .bottom-nav,
-  .with-sidebar .mobile-only,
-  .with-sidebar .panel-toggle {
+  .with-sidebar .mobile-only {
     display: none;
   }
 
   .with-sidebar .desktop-only {
-    display: block;
-  }
-
-  .with-sidebar .panel-body.closed {
     display: block;
   }
 
@@ -302,6 +348,7 @@
     transition: opacity 0.12s ease;
   }
 
+  .sidebar .brand svg,
   .sidebar button:hover:not(:disabled) svg,
   .sidebar button[aria-current="page"] svg {
     opacity: 1;
@@ -362,6 +409,12 @@
     padding-inline: 0;
   }
 
+  /* The English names fit on one line. Some in other languages need two. */
+  :root:not(:lang(en)) .sidebar nav .nav-text {
+    line-height: 1.2;
+    white-space: normal;
+  }
+
   .collapsed .nav-text {
     display: none;
   }
@@ -396,7 +449,7 @@
   }
 
   /* Keep the tabs in the same place when their screens need different widths. */
-  .with-sidebar main:has(> .hub-nav) {
+  .with-sidebar main:has(> .hub-nav, > .hub-nav-shell) {
     margin-inline-start: max(0px, (100% - var(--page-wide)) / 2);
   }
 
@@ -409,9 +462,18 @@
     gap: 1.5rem 2.5rem;
   }
 
+  /* Beside the actions, with any spare height left at the bottom rather than between the parts. */
+  .with-sidebar .tray-layout:has(> .tray-extras) {
+    grid-template-areas:
+      "details actions"
+      "extras actions"
+      "history actions";
+    grid-template-rows: auto auto 1fr;
+  }
+
   .with-sidebar .tray-actions {
     position: sticky;
-    top: calc(var(--topbar-height) + 1.5rem);
+    top: calc(var(--topbar-height) + env(safe-area-inset-top) + 1.5rem);
   }
 
   .with-sidebar .plant-layout:not(.single) {
@@ -423,7 +485,7 @@
 
   .with-sidebar .plant-side {
     position: sticky;
-    top: calc(var(--topbar-height) + 1.5rem);
+    top: calc(var(--topbar-height) + env(safe-area-inset-top) + 1.5rem);
   }
 
   .with-sidebar .note-form button {
@@ -440,7 +502,7 @@
   }
 
   .with-sidebar .actions {
-    grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 10rem), 1fr));
   }
 }
 
@@ -458,10 +520,17 @@
   }
 }
 
-/* A touch screen keeps large targets even when wide enough for the desktop layout. */
+/* A touch screen keeps large targets and 16px fields even when wide enough for the desktop layout, so iPads and
+   landscape iPhones never zoom on tap. */
 @media (min-width: 900px) and (pointer: coarse) {
   :root:has(.with-sidebar) {
     --target: 3rem;
+  }
+}
+
+@media (pointer: coarse) {
+  :where(:root:has(.with-sidebar)) :is(input, select, textarea) {
+    font-size: max(1rem, 16px);
   }
 }
 
@@ -529,7 +598,7 @@ button.danger:hover:not(:disabled) {
   gap: 1rem;
 }
 
-.about-intro img {
+.about-intro svg {
   flex: none;
 }
 
@@ -562,23 +631,27 @@ button.danger:hover:not(:disabled) {
     display: grid;
     grid-template-columns: 14rem minmax(0, 1fr);
     align-items: start;
-    min-height: 100vh;
-    max-width: var(--page-work);
+    min-height: calc(100dvh - var(--topbar-height));
   }
 
-  /* Keep the page in its column before the settings list appears after resizing. */
+  /* Beside the list of settings, however wide the window. It keeps to its column before the list appears after
+     resizing. */
   .with-sidebar .settings-layout > main {
     grid-column: 2;
+    min-width: 0;
+    margin-inline: 0;
+    padding-inline: clamp(1.25rem, 2.4vw, 2.5rem);
   }
 
   .with-sidebar .settings-nav {
     position: sticky;
-    top: var(--topbar-height);
+    top: calc(var(--topbar-height) + env(safe-area-inset-top));
     display: flex;
     flex-direction: column;
     gap: 0.1rem;
-    max-height: calc(100vh - var(--topbar-height));
-    padding: 2rem 0.75rem 2rem 1.25rem;
+    max-height: calc(100vh - var(--topbar-height) - env(safe-area-inset-top));
+    padding: 1.6rem 0.85rem 1.5rem;
+    scrollbar-width: thin;
     overflow-y: auto;
     border-right: 1px solid var(--line);
   }
@@ -602,6 +675,7 @@ button.danger:hover:not(:disabled) {
   }
 
   .settings-nav button {
+    flex: none;
     justify-content: flex-start;
     gap: 0.65rem;
     min-height: 2.3rem;
@@ -715,7 +789,7 @@ button.danger:hover:not(:disabled) {
 
   .place-map-canvas {
     position: sticky;
-    top: calc(var(--topbar-height, 0px) + 1.5rem);
+    top: calc(var(--topbar-height, 0px) + env(safe-area-inset-top) + 1.5rem);
     height: calc(100vh - 9rem - var(--topbar-height, 0px));
   }
 
@@ -949,7 +1023,7 @@ button.new-item {
 /* Two across where each name fits on its line, and one on the narrowest phones, so no word is broken in two. */
 .home-launchers .new-item-lists,
 .new-sheet .new-item-lists {
-  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
 }
 
 .home-launchers .new-item-lists .new-group-title,
@@ -1177,7 +1251,7 @@ dialog.ask-panel:not([open]) {
   }
 
   .ask-panel .ask-composer:has(.ask-context):focus-within {
-    border-color: var(--focus);
+    border-color: var(--accent);
   }
 
   .ask-panel .ask-composer:has(.ask-context) textarea {

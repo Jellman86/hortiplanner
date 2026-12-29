@@ -85,7 +85,7 @@ internal static class BatchCostings
         var seedStock = await SeedStockCostShares.LoadAsync(batches.Select(batch => batch.SeedStockId).OfType<Guid>().Distinct().ToArray(), db, cancellationToken);
         var ledger = await BatchLedger.LoadAsync(db, batchIds, cancellationToken);
         var potting = await PotAllowances.ForBatchesAsync(ledger, db, clock, cancellationToken);
-        var rows = ledger.Rows.ToLookup(row => row.Line.BatchId);
+        var rows = ledger.RowsByBatch;
         var absorbedAt = ledger.AbsorbedAt.ToLookup(item => item.BatchId);
         var today = DateOnly.FromDateTime(clock.GetLocalNow().DateTime);
         var (standard, reduced) = await VatRates.PairAsync(db, today, cancellationToken);
@@ -125,25 +125,50 @@ internal static class BatchCostings
             .Select(cost => new
             {
                 cost.BatchId,
-                Entry = new CostEntry(
-                    cost.Id,
-                    cost.Kind,
-                    cost.Answer,
-                    cost.AmountPaid,
-                    cost.IncludesVat,
-                    cost.VatBand,
-                    cost.VatRate,
-                    cost.VatSaid,
-                    cost.NetCost == null ? null : new MoneyPair(cost.NetCost.Value + cost.Vat!.Value, cost.NetCost.Value),
-                    cost.Note,
-                    db.Users.Where(user => user.Id == cost.RecordedBy).Select(user => user.UserName).FirstOrDefault() ?? "Someone",
-                    cost.OccurredAt,
-                    cost.RecordedAt,
-                    costs.Any(other => other.ReplacesId == cost.Id),
-                    cost.ReplacesId),
+                cost.Id,
+                cost.Kind,
+                cost.Answer,
+                cost.AmountPaid,
+                cost.IncludesVat,
+                cost.VatBand,
+                cost.VatRate,
+                cost.VatSaid,
+                cost.NetCost,
+                cost.Vat,
+                cost.Note,
+                cost.RecordedBy,
+                cost.OccurredAt,
+                cost.RecordedAt,
+                cost.ReplacesId,
             })
             .ToListAsync(cancellationToken);
-        return rows.ToLookup(row => row.BatchId, row => row.Entry);
+
+        var replaced = rows.Select(row => row.ReplacesId).OfType<Guid>().ToHashSet();
+        var userIds = rows.Select(row => row.RecordedBy).Distinct().ToArray();
+        var users = userIds.Length == 0
+            ? []
+            : await db.Users.AsNoTracking()
+                .Where(user => userIds.Contains(user.Id))
+                .ToDictionaryAsync(user => user.Id, user => user.UserName, cancellationToken);
+
+        return rows.ToLookup(
+            row => row.BatchId,
+            row => new CostEntry(
+                row.Id,
+                row.Kind,
+                row.Answer,
+                row.AmountPaid,
+                row.IncludesVat,
+                row.VatBand,
+                row.VatRate,
+                row.VatSaid,
+                row.NetCost == null ? null : new MoneyPair(row.NetCost.Value + row.Vat!.Value, row.NetCost.Value),
+                row.Note,
+                users.GetValueOrDefault(row.RecordedBy) ?? "Someone",
+                row.OccurredAt,
+                row.RecordedAt,
+                replaced.Contains(row.Id),
+                row.ReplacesId));
     }
 
     /// <summary>Splits net and VAT between all standing batches on each purchase line, including batches outside the report.</summary>
@@ -197,8 +222,10 @@ internal static class BatchCostings
 
             for (var index = 0; index < started.Length; index++)
             {
+                var otherBatches = started.Length > 1;
                 shares.Add(started[index].BatchId, new PurchaseSource(line.PurchaseId, line.Supplier, line.PurchasedOn,
-                    started.Length > 1, equally, new MoneyPair(net[index] + vat[index], net[index])));
+                    otherBatches, equally, new MoneyPair(net[index] + vat[index], net[index]),
+                    OtherBatches: otherBatches, SeedRemaining: false));
             }
         }
 
@@ -296,9 +323,11 @@ internal static class BatchCostings
         bool Replaced,
         Guid? ReplacesId);
 
-    /// <param name="Shared">Whether other batches were started from the same line, so this is a share of it.</param>
+    /// <param name="Shared">Whether the purchase line's cost is split (either across other batches or with seed still in store).</param>
     /// <param name="Equally">Shared equally, because a batch from the line was sown without a count.</param>
-    internal sealed record PurchaseSource(Guid PurchaseId, string Supplier, DateOnly PurchasedOn, bool Shared, bool Equally, MoneyPair Share);
+    /// <param name="OtherBatches">Whether other batches were started from the same purchase line.</param>
+    /// <param name="SeedRemaining">Whether part of the seed purchase is still left in the Seed store.</param>
+    internal sealed record PurchaseSource(Guid PurchaseId, string Supplier, DateOnly PurchasedOn, bool Shared, bool Equally, MoneyPair Share, bool OtherBatches = false, bool SeedRemaining = false);
 
     /// <param name="Superseded">A cost typed in before the purchase gave the batch its cost, which is no longer counted.</param>
     internal sealed record MaterialCost(MaterialState State, MoneyPair? Cost, CostEntry? Entry, PurchaseSource? Purchase, CostEntry? Superseded);

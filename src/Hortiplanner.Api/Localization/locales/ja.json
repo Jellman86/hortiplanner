@@ -1,0 +1,854 @@
+{
+  "list.two": "{a}と{b}",
+  "list.three": "{a}、{b}、{c}",
+  "list.more": "{a}、{b}、{rest}",
+  "list.andSeparator": "・",
+  "age.justNow": "たった今",
+  "age.minutesAgo": {
+    "other": "{count}分前"
+  },
+  "age.hoursAgo": {
+    "other": "{count}時間前"
+  },
+  "age.daysAgo": {
+    "other": "{count}日前"
+  },
+  "units.packet": {
+    "other": "袋"
+  },
+  "units.seed": {
+    "other": "粒"
+  },
+  "units.grams": "g",
+  "units.pot": "鉢",
+  "common.staff": "スタッフ",
+  "common.tray": "トレイ",
+  "common.noPlaceRecorded": "場所未記録",
+  "work.seedOnly": "トレイは種子庫や種子ボックスに置けません。別の場所を選んでください。",
+  "work.plantHealthHold": "これらの植物は植物検疫保留中です。隔離を保ち、移動・販売・防除の前に APHA へ連絡してください。",
+  "work.notForSaleSold": "これらの植物は展示用・自家採種用・個人利用に設定されているため、販売済みとして記録できません。",
+  "work.notForSaleReady": "これらの植物は展示用・自家採種用・個人利用に設定されているため、販売可にできません。",
+  "trayLayout.halfSeedTray": "播種トレイ半分",
+  "trayLayout.halfModuleTray": "{cells}穴セルトレイ半分",
+  "trayLayout.seedTrays": {
+    "other": "播種トレイ{amount}枚"
+  },
+  "trayLayout.moduleTrays": {
+    "other": "{cells}穴セルトレイ{amount}枚"
+  },
+  "trayLayout.inLayout": "{trays}に収容",
+  "trayLayout.inLayoutCells": "{trays}セルに収容",
+  "trayLayout.cellsUsedIn": {
+    "other": "{trays}のうち{used}セル使用"
+  },
+  "alerts.backupsStopped.title": "バックアップが停止している可能性があります",
+  "alerts.backupsStopped.why": "解消されるまで苗圃の記録は保護されません。",
+  "alerts.backupsNeverHeard.title": "Hortiplanner はまだバックアップからの報告を受け取っていません",
+  "alerts.backupsNeverHeard.why": "苗圃の記録がバックアップされているか確認してください。",
+  "alerts.jobsLate.title": {
+    "other": "{count}件の作業が遅れています"
+  },
+  "alerts.jobsLate.why": {
+    "other": "{days}日以上前が期限でしたが、まだ完了チェックされていません。"
+  },
+  "alerts.jobsDue.title": {
+    "other": "{count}件の作業が期限です"
+  },
+  "alerts.jobsDue.why": {
+    "other": "「作業を記録」に表示されています。終わったら完了にチェックしてください。"
+  },
+  "alerts.plantHealthHold.title": {
+    "other": "{count}件のトレイが植物検疫保留中です"
+  },
+  "alerts.plantHealthHold.why": "保留中の植物は隔離を保ち、移動や販売の前に植物衛生台帳を確認してください。",
+  "alerts.cropHealthCheckDue.title": {
+    "other": "{count}枚のトレイに植物衛生点検が必要です"
+  },
+  "alerts.cropHealthCheckDue.why": "{places}を確認してください。過去{days}日間に植物衛生点検をしていない植物がこれらのトレイにあります。",
+  "alerts.operatorMissingBoth.title": "植物衛生の登録番号と更新日がありません",
+  "alerts.operatorMissingBoth.why": "植物パスポートを発行する前に、「設定」の「苗圃の情報」で植物衛生の登録番号と許可の更新日を追加してください。",
+  "alerts.operatorMissingReg.title": "植物衛生の登録番号がありません",
+  "alerts.operatorMissingReg.why": "UK Plant Passports のB欄を印刷できるよう、「設定」の「苗圃の情報」で植物衛生の登録番号を追加してください。",
+  "alerts.operatorMissingRenewal.title": "認可の更新日が未入力です",
+  "alerts.operatorMissingRenewal.why": "「設定」の「苗圃の情報」に、植物パスポート認可の更新時期を記録してください。",
+  "alerts.authorisation.title": "植物衛生認可の更新が必要です",
+  "alerts.authorisation.whyOverdue": "期限は{day}でした。更新が済んだら「苗圃の情報」に次回の更新日を入力してください。",
+  "alerts.authorisation.whyToday": "今日が更新期限です。更新が済んだら「苗圃の情報」に次回の日付を入力してください。",
+  "alerts.authorisation.whySoon": {
+    "other": "期限は{day}（あと{count}日）です。検査を予約し、更新が済んだら「苗圃の情報」に次回の日付を入力してください。"
+  },
+  "alerts.batchesNoCost.title": {
+    "other": "{count}件のロットに原価が未入力です"
+  },
+  "alerts.batchesNoCost.why": {
+    "other": "種子や苗の原価が入力されていないため収益を計算できません。原価を入力するか、不明として記録してください。"
+  },
+  "alerts.invoicesOverdue.title": {
+    "other": "{count}件の請求書が支払期限を過ぎています"
+  },
+  "alerts.invoicesOverdue.why": {
+    "other": "まだ入金済みにされていません。最も古い期限は{day}です。"
+  },
+  "alerts.notCountedLong.title": {
+    "other": "{count}件の苗トレイが3週間以上数えられていません"
+  },
+  "alerts.notCountedLong.why": "何を播いたかは分かっていますが、何本発芽したかが不明です。仮植え時か時間のあるときに数えると数値が正確に保てます。",
+  "alerts.readyTooLong.title": {
+    "other": "{count}件のトレイが4週間以上販売可のままです"
+  },
+  "alerts.readyTooLong.why": {
+    "other": "4週間以上前に販売可とされました。販売、鉢上げ、または価格の見直しが必要かもしれません。"
+  },
+  "alerts.seedSowBy.title": {
+    "other": "{count}袋の種子が播種期限間近または期限切れです"
+  },
+  "alerts.seedSowBy.whyExpired": "種子庫に、播種期限を過ぎた種子があります。まだまく価値があるか確認するか、廃棄にしてください。",
+  "alerts.seedSowBy.whySoon": "種子庫に、30日以内に播種期限を迎える種子があります。種子庫を開いて、次に何をまくか確認してください。",
+  "alerts.seedPassportMissing.bothTitle": {
+    "other": "{count}件の仕入れロット・種子ロットに受領植物パスポートが必要です"
+  },
+  "alerts.seedPassportMissing.bothWhy": "これらの仕入れた植物と規制対象の種子には、受領した英国の植物パスポートがまだ記録されていません。",
+  "alerts.seedPassportMissing.boughtInTitle": {
+    "other": "{count}件の仕入れロットに受領植物パスポートが必要です"
+  },
+  "alerts.seedPassportMissing.boughtInWhy": "仕入れた植栽用の植物には、受領した英国の植物パスポートの記録が必要です。",
+  "alerts.seedPassportMissing.seedTitle": {
+    "other": "{count}件の種子ロットに受領植物パスポートが必要です"
+  },
+  "alerts.seedPassportMissing.seedWhy": "これらの種子は GB 植物パスポート規制対象ですが、受領パスポートがまだ記録されていません。",
+  "alerts.batchProvenanceGap.title": {
+    "other": "{count}件の有効なロットに、仕入先の情報か請求書の紐づけがありません"
+  },
+  "alerts.batchProvenanceGap.why": "植物衛生の規則により、植物の仕入先と原産国の記録が必要です。仕入請求書や種袋を紐づけておくと、原価の管理と記録の整理に役立ちます。",
+  "alerts.batchProvenanceGap.whyPlain": "問題が起きたときにたどれるように、植物の仕入先と原産国を入力してください。仕入請求書か種袋を紐づけると、原価も入ります。",
+  "alerts.botanicalNamesMissing.title": {
+    "other": "{count}件の栽培中植物に完全な学名が必要です"
+  },
+  "alerts.botanicalNamesMissing.why": "UK Plant Passport の Part A には属名と種小名（または属名 + sp.）が必要です。「未入力項目」を開いて自動補完できます。",
+  "alerts.xylellaChecksMissing.title": {
+    "other": "{count}件の植物は、Xylellaの宿主かどうかが指定されていません"
+  },
+  "alerts.xylellaChecksMissing.whyGrowing": "UK Plant Passports を発行する前に、栽培中のものも含めて、それぞれの植物が Xylella fastidiosa を持つ可能性があるか指定してください。",
+  "alerts.xylellaChecksMissing.whyCatalogue": "カタログの植物が Xylella fastidiosa を持つ可能性があるか、前もって指定してください。",
+  "alerts.seedDetailsMissing.unmatchedTitle": {
+    "other": "{count}袋の播種済み種袋で詳細確認が必要です"
+  },
+  "alerts.seedDetailsMissing.balanceTitle": {
+    "other": "{count}袋の種袋で残量確認が必要です"
+  },
+  "alerts.seedDetailsMissing.unmatchedWhy": {
+    "other": "播種済みの種袋に、残量の確認か植物への紐づけが必要なものがあります。「未入力項目」からまとめて更新できます。"
+  },
+  "alerts.seedDetailsMissing.balanceWhy": {
+    "other": "使用量を計測せずに一部を播種しました。「未入力項目」を開いて残量を確認してください。"
+  },
+  "alerts.climate.sensorInPlace": "{place}の{sensor}",
+  "alerts.climate.otherPlace": {
+    "other": "ほか{count}か所"
+  },
+  "alerts.climate.otherSensor": {
+    "other": "ほか{count}台のセンサー"
+  },
+  "alerts.climate.frostTitleOne": "{place}で霜の危険があります",
+  "alerts.climate.frostTitleMany": {
+    "other": "{count}か所で霜の危険があります"
+  },
+  "alerts.climate.frostWhyOne": "{place}は{temp}です（{age}に記録）。暖房と不織布を確認してください。",
+  "alerts.climate.frostWhyMany": "{places}が2 °C以下になっており、最低は{coldest}の{temp}です（{age}に記録）。暖房と不織布を確認してください。",
+  "alerts.climate.hotTitleOne": "{place}が高温です",
+  "alerts.climate.hotTitleMany": {
+    "other": "{count}か所が高温です"
+  },
+  "alerts.climate.hotWhyOne": "{place}は{temp}に達しました（{age}に記録）。換気と灌水を確認してください。",
+  "alerts.climate.hotWhyMany": "{places}が38 °C以上に達し、最高は{hottest}の{temp}です（{age}に記録）。換気と灌水を確認してください。",
+  "alerts.climate.staleTitle": {
+    "other": "{count}台の環境センサーから報告がありません"
+  },
+  "alerts.climate.staleWhyOne": "{sensor}の最終受信は{age}です。電源と通信を確認してください。",
+  "alerts.climate.staleWhyMany": "{sensors}は{hours}時間以上データを送信していません（最古は{oldest}の{age}）。電源と通信を確認してください。",
+  "passportOrigin.raisedHere": "ここで種子または挿し木から育てたため、グレートブリテン産です。",
+  "passportOrigin.boughtInGb": "グレートブリテン内から仕入れた植物です。",
+  "passportOrigin.uncheckedOverYear": "この植物はXylellaの宿主かどうかが指定されていないため、宿主として扱われます。ここに来て1年を過ぎたので、グレートブリテンで育てたものとなります。",
+  "passportOrigin.uncheckedUnderYear": "この植物はXylellaの宿主かどうかが指定されていないため、宿主として扱われます。GB になるのはここで1年過ぎてからなので、それまでは{country}のままです。",
+  "passportOrigin.xylellaOverYear": "Xylellaの宿主ですが、ここに来て1年以上たつため、現在はグレートブリテン産です。",
+  "passportOrigin.xylellaUnderYear": "Xylella 宿主はここで1年経過するまで GB にはならないため、それまでは {country} を維持します。",
+  "passportOrigin.planeOverYear": "プラタナス（Ceratocystis plataniの宿主）ですが、ここに来て1年以上たつため、現在はグレートブリテン産です。",
+  "passportOrigin.planeUnderYear": "プラタナス（Ceratocystis platani 宿主）はここで1年経過するまで GB にはならないため、それまでは {country} を維持します。",
+  "passportOrigin.pottedOnHere": "ここで鉢上げまたは仮植えをしたため、グレートブリテンで継続栽培したことになります。",
+  "passportOrigin.underCoverConfirmed": "施設内で2週間以上途切れずに活発に生育したと確認されたため、グレートブリテンで継続栽培したことになります。",
+  "passportOrigin.underCoverConfirm": "施設内で2週間以上途切れずに生育したことが確認されていないため、{country}のままです。",
+  "passportOrigin.outsideConfirmed": "屋外で4週間以上途切れずに活発に生育したと確認されたため、グレートブリテンで継続栽培したことになります。",
+  "passportOrigin.outsideConfirm": "屋外で4週間以上途切れずに生育したことが確認されていないため、{country}のままです。",
+  "passportOrigin.notGrownOn": "まだここで継続栽培していないため、{country} のままです。",
+  "passportDraft.partAMissing": "Part A には属名と種小名（または属名 + sp.）の学名が必要です。「植物」画面で入力してください。",
+  "passportDraft.partDMissing": "Part D には有効な2文字のISO国コードが必要です。ロットの原産国を修正してください。",
+  "passportDraft.partBMissing": "Part B に記載する苗圃の植物衛生登録番号が未設定です。オーナーが「設定」の「苗圃の情報」で追加します。",
+  "passportDraft.partBMissingOwner": "Part B に記載する植物衛生登録番号がまだ設定されていません。「設定」の「苗圃の情報」で追加してください。",
+  "passportDraft.notCounted": "パスポートには対象数量の記載が必要なため、まずこれらの植物を数えてください。",
+  "passportDraft.noneInTray": "これらの植物はこのトレイに入っていません。",
+  "passportDraft.authorisationMissing": "植物衛生認可の更新日がまだ記録されていません。分かり次第「設定」の「苗圃の情報」に追加してください。",
+  "passportDraft.authorisationExpired": "植物衛生認可の更新日（{day}）を過ぎています。eDomero で現在も有効か確認して「設定」の「苗圃の情報」を更新するか、下で本日有効であることを確認してください。",
+  "readiness.operator.title": "事業者登録",
+  "readiness.operator.failBoth": "植物衛生の登録番号と許可の更新日がまだ記録されていません。",
+  "readiness.operator.failReg": "植物衛生の登録番号がまだ記録されていません。",
+  "readiness.operator.failExpired": "植物衛生認可の更新日（{day}）を過ぎています。",
+  "readiness.operator.warnDue": "事業者 {partB} として登録済み。認可更新日は{day}です。",
+  "readiness.operator.warnMissingDate": "事業者 {partB} として登録済みですが、認可更新日がまだ記録されていません。",
+  "readiness.operator.pass": "事業者 {partB} は{day}まで許可されていると記録されています。",
+  "readiness.operator.itemRegMissingLabel": "植物衛生の登録番号がありません",
+  "readiness.operator.itemRegMissingDetail": "「設定」の「苗圃の情報」で植物衛生の登録番号を追加してください。",
+  "readiness.operator.itemDateMissingLabel": "認可更新日が未入力",
+  "readiness.operator.itemDateMissingDetail": "「設定」の「苗圃の情報」に、植物パスポート認可の更新時期を記録してください。",
+  "readiness.operator.itemOverdueLabel": "認可更新の期限切れ",
+  "readiness.operator.itemOverdueDetail": "更新期限は{day}でした。査察を予約し、更新後に日付を更新してください。",
+  "readiness.operator.itemDueSoonLabel": "認可更新が間近",
+  "readiness.operator.itemDueTodayDetail": "今日が植物衛生認可の更新日です。完了したら次回の更新日を入力してください。",
+  "readiness.operator.itemDueDaysDetail": {
+    "other": "植物衛生認可の更新日は{day}（あと{count}日）です。"
+  },
+  "readiness.health.title": "植物衛生点検",
+  "readiness.health.passEmpty": "稼働中の苗圃トレイはありません。",
+  "readiness.health.passAll": "使用中のトレイの植物は、すべて最近の植物衛生点検を受けています。",
+  "readiness.health.dueDetail": "このトレイの植物を確認してください。過去{days}日間にここで植物衛生点検をしていないものがあります。",
+  "readiness.health.dueSummary": {
+    "other": "{count}枚のトレイに植物衛生点検が必要です。"
+  },
+  "readiness.health.heldItemLabel": "トレイ {code}",
+  "readiness.health.heldItemDetail": "植物検疫保留中です。隔離を保ち、移動・販売・防除の前に APHA へ連絡してください。",
+  "readiness.health.heldSummary": {
+    "other": "現在{count}件のトレイが植物検疫保留中です。"
+  },
+  "readiness.xylella.title": "Xylellaの宿主の指定",
+  "readiness.xylella.hostNote": {
+    "other": " 現在、確認済み Xylella 宿主が{count}種生育中です（{names}）。"
+  },
+  "readiness.xylella.andMore": "{names}ほか",
+  "readiness.xylella.itemGrowing": "使用中のトレイで栽培中ですが、Xylellaの宿主かどうかがまだ指定されていません。",
+  "readiness.xylella.itemCatalogue": "植物カタログにありますが、Xylellaの宿主かどうかがまだ指定されていません。",
+  "readiness.xylella.summaryGrowing": {
+    "other": "栽培中のものを含め、{count}件の植物はXylellaの宿主かどうかがまだ指定されていません。{hostNote}"
+  },
+  "readiness.xylella.summaryCatalogue": {
+    "other": "カタログの植物{count}件は、Xylellaの宿主かどうかがまだ指定されていません。{hostNote}"
+  },
+  "readiness.xylella.passItemDetail": "Xylellaの宿主に指定され、現在栽培中です。移動前の確認と、1年間置いた記録を用意しておいてください。",
+  "readiness.xylella.passSummary": "有効な植物はすべて、Xylellaの宿主かどうかが指定されています。{hostNote}",
+  "readiness.botanical.title": "生育中ロットの学名",
+  "readiness.botanical.itemMissing": "学名が未入力です。UK Plant Passport を発行できるよう「植物」画面で属名と種小名を入力してください。",
+  "readiness.botanical.itemOneWord": "学名「{name}」が1語のみです。「植物」画面で種小名または「sp.」を追加してください。",
+  "readiness.botanical.failSummary": {
+    "other": "{count}件の稼働中ロットで、UK Plant Passport の Part A 用に完全な学名（属名と種小名）が必要です。"
+  },
+  "readiness.botanical.passSummary": "すべての稼働中ロットに UK Plant Passport Part A 用の完全な学名が揃っています。",
+  "readiness.passports.title": "受領済み植物パスポート",
+  "readiness.passports.reviewNote": {
+    "other": " ほか{count}件の種子ロットでパスポート要否の確認が必要です。"
+  },
+  "readiness.passports.boughtInCount": {
+    "other": "仕入れロット{count}件"
+  },
+  "readiness.passports.regulatedSeedCount": {
+    "other": "規制対象種子ロット{count}件"
+  },
+  "readiness.passports.failBoth": "{boughtIn}と{seed}に受領植物パスポートがありません。{reviewNote}",
+  "readiness.passports.failBoughtIn": {
+    "other": "{count}件の仕入れ苗ロットに受領植物パスポートがありません。{reviewNote}"
+  },
+  "readiness.passports.failSeed": {
+    "other": "{count}件の規制対象種子ロットに受領植物パスポートがありません。{reviewNote}"
+  },
+  "readiness.passports.warnUnmatched": {
+    "other": "{count}袋の種袋を植物に紐づけて、受領した植物パスポートが必要か確認してください。"
+  },
+  "readiness.passports.warnReview": {
+    "other": "{count}件の種子ロットについて、受領植物パスポートが必要か確認するため植物情報の確認が必要です。"
+  },
+  "readiness.passports.passSummary": "購入した植物のロットと規制対象の種子ロットには、すべて有効な受領パスポートか植物検疫証明書があります。",
+  "readiness.passports.seedItemWithSupplier": "播種または移動の前に、{supplier}から受領したGBの植物パスポートが必要です。",
+  "readiness.passports.seedItemBare": "播種または移動の前に、受領したGBの植物パスポートが必要です。",
+  "readiness.passports.reviewRegulatedHint": "規制対象の作物のようです。種子庫で植物に紐づけて、受領パスポートが必要か確認してください。",
+  "readiness.passports.reviewUnmatched": "まだ植物に紐づいていません。種子庫で紐づけて、植物パスポートの規則を確認してください。",
+  "readiness.passports.reviewBroadBean": "このソラマメ種子が野菜播種用で受領植物パスポートを必要とするか確認してください。",
+  "readiness.passports.reviewBotanical": "購入種子に受領パスポートが必要か判定できるよう、植物記録に完全な学名（種小名まで）を入力してください。",
+  "readiness.provenance.title": "ロットの仕入先と原産国",
+  "readiness.provenance.passEmpty": "仕入先や原産国の情報が足りない栽培中のロットはありません。",
+  "readiness.provenance.failSummary": {
+    "other": "{count}件の栽培中のロットに、仕入先、原産国、請求書の情報の漏れがあります。"
+  },
+  "readiness.provenance.passAll": "すべての稼働中ロットに仕入先・原産国・請求書のリンクが揃っています。",
+  "readiness.provenance.reasonMissingSupplier": "仕入先未設定",
+  "readiness.provenance.reasonNoSeedOrInvoice": "種子や仕入請求書に紐づいていません",
+  "readiness.provenance.reasonMissingInvoice": "仕入請求書の紐づけがありません",
+  "readiness.provenance.reasonMissingOrigin": "原産国未設定",
+  "readiness.provenance.contextSupplier": "仕入先：{supplier}",
+  "readiness.provenance.contextLot": "ロット：{lot}",
+  "readiness.provenance.itemDetail": "{reasons}{context}。「生産」で紐づけてください。",
+  "readiness.receipts.title": "仕入請求書の領収書",
+  "readiness.receipts.itemWithRef": "{day}購入（請求書 {reference}）。領収書PDFまたは写真が未添付です。",
+  "readiness.receipts.itemBare": "{day}購入。領収書PDFまたは写真が未添付です。",
+  "readiness.receipts.warnSummary": {
+    "other": "{count}件の仕入請求書に、領収書のPDFや写真が付いていません。"
+  },
+  "readiness.receipts.passSummary": "有効な仕入請求書すべてに、領収書のPDFか写真が付いています。",
+  "readiness.seedBalances.title": "種子庫の残量確認",
+  "readiness.seedBalances.itemDetail": "使用量を記録せずに播種したため、残量（最大 {amount} {unit}）の確認が必要です。",
+  "readiness.seedBalances.warnSummary": {
+    "other": "{count}件の種子ロットは未計測の播種後に残量が未確定です。"
+  },
+  "readiness.seedBalances.passSummary": "在庫中のすべての種子ロットで残量が確定しています。",
+  "timeline.input.stage": "使用資材",
+  "timeline.input.amountEstimated": "約{amount} {unit}",
+  "timeline.input.amountExact": "{amount} {unit}",
+  "timeline.input.amountUnknown": "数量不明",
+  "timeline.batchCode": "ロット {code}",
+  "timeline.batchesCodes": "ロット {codes}",
+  "timeline.containerCode": "容器 {label}",
+  "timeline.gap.stage": "未入力項目",
+  "timeline.gap.delta": "関連付けなし",
+  "timeline.gap.missingPlant": "この種袋はまだ植物に紐づいていません",
+  "timeline.gap.missingOrigin": "植物パスポート用の原産国が未設定です",
+  "timeline.gap.missingInvoice": "仕入請求書がまだ紐づいていません",
+  "timeline.gap.missingOther": "仕入請求書や種袋がまだ紐づいていません",
+  "timeline.gap.detailSeedInvoice": "仕入請求書か種袋を紐づけるか、請求書のない自家採種または残りの種子だったことを確認してください。",
+  "timeline.gap.detailBoughtInInvoice": "入手元と原価が完全になるよう、この購入ロットを仕入請求書に紐づけてください。",
+  "timeline.gap.detailOther": "植物パスポートの記録が完全になるよう、入手元を追加してください。",
+  "timeline.purchase.stage": "仕入請求書",
+  "timeline.purchase.deltaLinked": "請求書に紐づけ済み",
+  "timeline.purchase.detailWithCosts": "請求書 {reference} · 税抜 {net} + VAT {vat}",
+  "timeline.purchase.referenceFallback": "記録済み",
+  "timeline.purchase.detailNoCosts": "紐づけた仕入請求書を記録しました",
+  "timeline.purchase.headlineBare": "仕入請求書で購入",
+  "timeline.purchase.headlineFrom": "{supplier} から購入",
+  "timeline.seedStock.stage": "種子庫",
+  "timeline.seedStock.ownSavedBare": "自家採種",
+  "timeline.seedStock.ownSavedFrom": "ロット {code} からの自家採種",
+  "timeline.seedStock.storedIn": "{place} に保管",
+  "timeline.seedStock.lot": "ロット {reference}",
+  "timeline.seedStock.sowBy": "播種期限 {monthYear}",
+  "timeline.seedStock.seedsPerPacket": {
+    "other": "1袋に{count}粒"
+  },
+  "timeline.seedStock.headlineOwnSaved": "自家採種を {amount} {unit} 登録",
+  "timeline.seedStock.headlineBought": "種子庫に {amount} {unit} を追加",
+  "timeline.seedStock.deltaDiscarded": "廃棄済",
+  "timeline.seedStock.deltaFinished": "使い切り",
+  "timeline.seedStock.deltaCheckPacket": "種袋を確認",
+  "timeline.seedStock.deltaCheckBalance": "残量を確認",
+  "timeline.seedStock.deltaLeft": "残り {amount} {unit}",
+  "timeline.seedAdj.stage": "種子残量調整",
+  "timeline.seedAdj.finishLot": "種子ロットを使い切りに設定",
+  "timeline.seedAdj.finishPacket": "種袋を使い切りに設定",
+  "timeline.seedAdj.discard": "残りの種子を廃棄",
+  "timeline.seedAdj.confirm": "種子残量を確定",
+  "timeline.seedAdj.adjust": "種子在庫残量を調整",
+  "timeline.seedAdj.amountWithUnit": "{amount} {unit}",
+  "timeline.event.uncountedRest": "元のトレイの残数は未計数",
+  "timeline.event.alreadyGrowingStage": "すでに栽培中",
+  "timeline.event.startDateUnknown": "開始日不明",
+  "timeline.event.alreadyGrowingSeedHeadline": {
+    "other": "種から育てた栽培中の{count}株を {target} に入れました"
+  },
+  "timeline.event.alreadyGrowingBoughtHeadline": {
+    "other": "購入した栽培中の{count}株を {target} に入れました"
+  },
+  "timeline.event.alreadyGrowingCuttingsHeadline": {
+    "other": "挿し木で育てた栽培中の{count}株を {target} に入れました"
+  },
+  "timeline.event.alreadyGrowingHeadline": {
+    "other": "栽培中の{count}株を {target} に入れました"
+  },
+  "timeline.event.arrivedStage": "受入",
+  "timeline.event.arrivedHeadline": {
+    "other": "{target} に{count}株受け入れました"
+  },
+  "timeline.event.arrivedDelta": {
+    "other": "+{count}株"
+  },
+  "timeline.event.cuttingsStage": "挿し木",
+  "timeline.event.cuttingsHeadline": {
+    "other": "{target} に{count}本挿しました"
+  },
+  "timeline.event.cuttingsDelta": {
+    "other": "+{count}本の挿し穂"
+  },
+  "timeline.event.germinatedStage": "発芽",
+  "timeline.event.germinatedHeadlineQty": {
+    "other": "発芽：苗{count}本"
+  },
+  "timeline.event.germinatedHeadlineBare": "{target} の発芽を記録",
+  "timeline.event.germinatedDelta": "{qty}本発芽",
+  "timeline.event.prickedOutStage": "仮植え",
+  "timeline.event.prickedOutHeadlineQty": {
+    "other": "苗{count}本を仮植えしました"
+  },
+  "timeline.event.prickedOutHeadlineBare": "{target} を仮植え",
+  "timeline.event.movedDelta": "{qty}株移動",
+  "timeline.event.pottedOnStage": "鉢上げ",
+  "timeline.event.pottedOnHeadlineInto": "{potSize} へ鉢上げ",
+  "timeline.event.pottedOnHeadlineBare": "鉢上げ",
+  "timeline.event.pottedOnDelta": "{qty}鉢上げ",
+  "timeline.event.movedStage": "移動",
+  "timeline.event.movedHeadlineTo": "{target} を {location} へ移動",
+  "timeline.event.movedHeadlineBare": "{target} を移動",
+  "timeline.event.containerFallback": "容器",
+  "timeline.event.lossStage": "損失",
+  "timeline.event.lossHeadlineQty": {
+    "other": "{count}株の枯死を記録しました"
+  },
+  "timeline.event.lossHeadlineBare": "{target} で損失を記録",
+  "timeline.event.lossDelta": "-{qty}株損失",
+  "timeline.event.lossReasonDetail": "理由：{reason}",
+  "timeline.event.splitStage": "分割",
+  "timeline.event.splitHeadlineQty": {
+    "other": "{target} から{count}株を分けました"
+  },
+  "timeline.event.splitHeadlineBare": "容器 {target} を分割",
+  "timeline.event.creditStage": "クレジットノート",
+  "timeline.event.creditHeadline": {
+    "other": "クレジットにより{count}株を在庫に戻しました"
+  },
+  "timeline.event.creditDelta": "+{qty}株戻し",
+  "timeline.event.soldStage": "販売",
+  "timeline.event.soldHeadline": {
+    "other": "{count}株販売しました"
+  },
+  "timeline.event.soldDelta": "-{qty}株販売",
+  "timeline.event.countedStage": "計数",
+  "timeline.event.roughCountHeadline": "概算計数を調整（{delta}）",
+  "timeline.event.roughCountDeltaZero": "概算",
+  "timeline.event.stockCountHeadline": "在庫計数を調整（{delta}）",
+  "timeline.event.stockCountDeltaZero": "確認済",
+  "timeline.event.treatedStage": "防除・施肥",
+  "timeline.event.treatedHeadlineBare": "{target} を処理",
+  "timeline.event.treatedHeadlineWith": "{target} を {product} で処理",
+  "timeline.event.treatedArea": "エリア：{area}",
+  "timeline.inspector.whoAndOn": "検査官の指示（{who}、{on}）",
+  "timeline.inspector.who": "検査官の指示（{who}）",
+  "timeline.inspector.on": "検査官の指示（{on}）",
+  "timeline.inspector.bare": "検査官の指示",
+  "timeline.inspector.whoAndOnNote": "検査官の指示（{who}、{on}）：{note}",
+  "timeline.inspector.whoNote": "検査官の指示（{who}）：{note}",
+  "timeline.inspector.onNote": "検査官の指示（{on}）：{note}",
+  "timeline.inspector.bareNote": "検査官の指示：{note}",
+  "timeline.event.healthHoldStage": "検疫保留",
+  "timeline.event.healthHoldHeadline": "{target} で病害虫の疑い",
+  "timeline.event.healthHoldDelta": "保留中",
+  "timeline.event.healthClearedStage": "保留解除",
+  "timeline.event.healthClearedHeadline": "{target} の植物検疫保留を解除",
+  "timeline.event.healthClearedDelta": "解除済",
+  "timeline.event.healthCheckStage": "衛生点検",
+  "timeline.event.healthClearHeadline": "{target} の植物衛生点検は異常なし",
+  "timeline.event.healthClearDelta": "異常なし",
+  "timeline.event.healthMinorHeadline": "{target} に軽微な植物衛生上の問題",
+  "timeline.event.healthMinorDelta": "軽微な問題",
+  "timeline.event.healthBareHeadline": "{target} の植物衛生点検",
+  "timeline.event.readyStage": "販売可",
+  "timeline.event.readyHeadline": "{target} を販売可に設定",
+  "timeline.event.noteStage": "メモ",
+  "timeline.event.noteHeadline": "{target} にメモを記録",
+  "timeline.event.workStage": "作業",
+  "timeline.event.workHeadline": "{target} を更新",
+  "timeline.lossReason.FailedToGerminate": "不発芽",
+  "timeline.lossReason.DampingOff": "立ち枯れ病",
+  "timeline.lossReason.Pest": "害虫",
+  "timeline.lossReason.Disease": "病気",
+  "timeline.lossReason.Frost": "霜害",
+  "timeline.lossReason.Other": "その他",
+  "timeline.sown.stage": "播種",
+  "timeline.sown.headline": "{target} へ播種",
+  "timeline.sown.deltaSeeds": {
+    "other": "{count}粒"
+  },
+  "timeline.sown.deltaAboutSeeds": {
+    "other": "約{count}粒"
+  },
+  "timeline.sown.deltaGrams": "{amount} g",
+  "timeline.sown.wholePackets": {
+    "other": "{count}袋まるごと"
+  },
+  "timeline.sown.wholePacket": "1袋すべて",
+  "timeline.sown.halfPacket": "半袋",
+  "timeline.sown.partPacket": "袋の一部",
+  "timeline.sown.packetSays": "袋表記：{text}",
+  "timeline.cost.stage": "原価",
+  "timeline.cost.beforeVat": "税抜",
+  "timeline.cost.withVat": "税込",
+  "timeline.cost.recorded": "{kind}の原価を記録",
+  "timeline.cost.detail": "ロット {code} · {vatLabel} {amount}",
+  "timeline.seedOrigin.stage": "種子の入手元",
+  "timeline.seedOrigin.ownSeed": "自家採種または余剰種子として確定",
+  "timeline.seedOrigin.noInvoice": "仕入請求書なしで記録",
+  "timeline.seedOrigin.costUnknown": "原価不明",
+  "timeline.seedOrigin.detailFree": "ロット {code} · 仕入請求書なしで記録",
+  "timeline.seedOrigin.detailUnknown": "ロット {code} · 原価・利益の集計から除外",
+  "timeline.passport.issuedHeadlineTo": {
+    "other": "{recipient} 宛ての{count}株にパスポートを発行しました"
+  },
+  "timeline.passport.issuedHeadlineBare": {
+    "other": "{count}株にパスポートを発行しました"
+  },
+  "timeline.passport.voidedStage": "UK Plant Passport（不使用）",
+  "timeline.passport.voidedHeadlineTo": {
+    "other": "パスポートを未使用にしました（{count}株、{recipient}）"
+  },
+  "timeline.passport.voidedHeadlineBare": {
+    "other": "パスポートを未使用にしました（{count}株）"
+  },
+  "timeline.passport.voidedDetailDated": "{day}に不使用と記録：{reason} · A欄 {partA} · 原産国 {partD}",
+  "timeline.passport.voidedDetailBare": "不使用と記録：{reason} · A欄 {partA} · 原産国 {partD}",
+  "timeline.passport.issuedDetail": "Part A {partA} · 原産国 {partD}",
+  "timeline.passport.receivedStage": "仕入先パスポート",
+  "timeline.passport.receivedHeadline": "{partA} のパスポートを受領",
+  "timeline.passport.receivedDetailLot": "ロット {partC} · {status}",
+  "inputs.alreadyLinkedPotSizes": "この品目はすでに鉢サイズに紐づいています。",
+  "inputs.alreadyAddedConsumables": "この品目はすでに資材に追加されています。",
+  "inputs.alreadyInStock": "この品目はすでに在庫にあります。仕入請求書を更新して確認してください。",
+  "inputs.stockCountChanged": "在庫数が変わっています。鉢を追加する前に確認してください。",
+  "inputs.potCountTooHigh": "鉢の数を確認するか、このサイズの数を数え直して入力してください。",
+  "inputs.nameInUse": "その名前はすでに使われています。2つのロットを区別できるよう、仕入先か日付を加えてください。",
+  "inputs.requestConflict": "この内容は、別の回答ですでに送信されています。",
+  "seedStock.linkedToPurchaseOwnSaved": "仕入請求書に紐づいた種袋は、自家採種の種子にできません。",
+  "seedStock.provenanceCycle": "この種袋や、この種袋からまいたロットに由来しない親ロットを選んでください。",
+  "seedStock.syncRequiresPackets": "仕入請求書の数量を更新できるのは、袋単位で数えた種子だけです。",
+  "seedStock.syncWholePackets": "紐づいた請求書の数量は、袋単位の整数にしてください。",
+  "seedStock.notLinkedToActivePurchase": "この種袋は、有効な仕入請求書に紐づいていません。",
+  "seedStock.linkedPurchaseVoided": "紐づいた仕入請求書は、すでに無効になったか差し替えられています。",
+  "seedStock.setAsideCost": "この種子は、仕入請求書の行が変更または無効にされたか、苗圃用ではないとされたときに在庫から外れたため、費用を設定できません。",
+  "seedStock.notForNursery": "この品目は苗圃用ではないと記録されているため、種子は種子庫に入りません。",
+  "seedStock.setAsideLink": "仕入請求書の行が変更、無効、または苗圃用ではないとされたときに在庫から外された種子なので、仕入請求書に紐づけられません。",
+  "seedStock.ownSavedLink": "自家採種の種子は仕入請求書に紐づけられません。",
+  "timeline.ledger.startedWith": "開始時 {amount} {unit}",
+  "timeline.ledger.usageUnmeasured": "使用量未計測",
+  "timeline.ledger.packetSingle": "全{total}袋中 {index}袋目",
+  "timeline.ledger.packetRange": "全{total}袋中 {from}〜{to}袋目",
+  "timeline.ledger.packetFraction": "{total}袋中 {used}袋使用",
+  "timeline.ledger.usedUp": "残り0（使い切り）",
+  "assistant.lengthCutSuffix": "\n\n（モデルの出力文字数上限により途中で切れました。続きが必要なら「続けて」と聞いてください。）",
+  "assistant.lengthLimitFallback": "回答を書き終える前にモデルの出力上限に達しました。質問を短くするか範囲を絞ってお試しください。",
+  "assistant.emptyAnswerFallback": "回答がありませんでした。もう一度お試しください。",
+  "assistant.tooManyTurnsFallback": "1回の質問で調べられる上限を超えてしまいました。もう少し対象を絞って質問してみてください。",
+  "assistant.screenNames": "Record work = 作業を記録; Production = 生産; Seed store = 種子庫; Plants = 植物; Places = 場所; Selling = 販売; Buying = 仕入れ; Plant passports = 植物パスポート; Money and figures = 会計と数値; Jobs = 作業予定; Trays & bulk work = トレイと一括作業; Trace a batch = ロットを追跡; Pot sizes = 鉢サイズ; Consumables = 資材; Mother plants = 親株; Climate = 環境・温湿度; Trade invoices = 売上請求書; Customers = 取引先; Supplier invoices = 仕入請求書; Suppliers = 仕入先; Where we stand = 現在の状況; Plant health register = 植物衛生台帳; Consignments = 出荷; Treatments list = 防除・施肥の一覧; Money = 会計; Figures = 経営数値; Costs to fill in = 未入力の原価; My account = マイアカウント; Your data and privacy = あなたのデータとプライバシー; About Hortiplanner = Hortiplanner について; Nursery details = 苗圃の情報; Email & alerts = メールと通知; Features = 機能; Map = マップ; AI assistant = AIアシスタント; Sensors = センサー; API access = APIアクセス; Data and backups = データとバックアップ; Printers = プリンター; Label rolls = ラベルロール; Labels = ラベル; Staff = スタッフ; Signing in = サインイン設定; Shared devices = 共用端末; New = 新規; More = その他; Needs a look = 要確認; Settings = 設定; Ask Hortiplanner = Hortiplanner に質問; Edit batch = ロット編集",
+  "labels.stockTooSmall": "ラベルが小さすぎて、このパスポートが入りません。大きいラベルを選んでください。",
+  "list.andMore": {
+    "other": "{names}、ほか{count}件"
+  },
+  "list.andMorePlaces": {
+    "other": "{names} ほか {count} か所"
+  },
+  "standing.declarations.pestPlan.title": "病害虫が疑われるときの書面による計画",
+  "standing.declarations.pestPlan.detail": "届出が必要な病害虫が疑われるとき、誰が APHA（0300 1000 313）に連絡し、対象の植物をどう隔離するか。",
+  "standing.declarations.contactPerson.title": "植物衛生の担当者",
+  "standing.declarations.contactPerson.detail": "植物衛生と APHA 検査官への対応を担当する人。",
+  "standing.declarations.staffTraining.title": "スタッフの植物衛生研修",
+  "standing.declarations.staffTraining.detail": "植物を扱う全員が、注意すべき病害虫と、気になるものを見つけたときの対応を知っている。",
+  "standing.declarations.criticalPoints.title": "病害虫が入り込む重要な箇所",
+  "standing.declarations.criticalPoints.detail": "購入したプラグ苗、種子の納品、出荷用ベンチなど、病害虫が苗圃に入り込む箇所を確認した。",
+  "standing.declarations.registrationUpdated.title": "APHA 登録内容の年次確認（4月30日）",
+  "standing.declarations.registrationUpdated.detail": "今年の登録内容、敷地、植物の種類を APHA に確認した。",
+  "standing.received.asked": "{day}に仕入先へ依頼しました。",
+  "standing.unplacedTrays": "場所未設定のトレイ",
+  "common.unknownTray": "不明なトレイ",
+  "standing.hold.tray": "{tray} は植物検疫保留中です。",
+  "standing.hold.trayInPlace": "{place} の {tray} は植物検疫保留中です。",
+  "standing.hold.trayAndRelated": {
+    "other": "{tray}（ほか関連{count}トレイ）は植物検疫保留中です。"
+  },
+  "standing.hold.trayInPlaceAndRelated": {
+    "other": "{place} の {tray}（ほか関連{count}トレイ）は植物検疫保留中です。"
+  },
+  "standing.hold.aphaContacted": "{day}に APHA へ連絡済みです。",
+  "standing.hold.contactApha": "植物を隔離し、APHA（0300 1000 313）に連絡してください。",
+  "standing.hold.why": "届出が必要な病害虫が疑われる場合、植物を移動または販売する前に、隔離して APHA に報告しなければなりません（規則 2016/2031 第14条）。",
+  "standing.hold.action": "保留の手順を開く",
+  "standing.registration.whyOrHomeGardeners": "英国の植物パスポートを発行する事業者は、APHA に事業者として登録する必要があります。家庭園芸の人に対面で売るだけなら、「苗圃の情報」にその旨を記録してください（規則 2016/2031 第65条第3項（a））。",
+  "standing.registration.why": "英国の植物パスポートを発行する事業者は、APHA に事業者として登録する必要があります。",
+  "standing.registration.missing": "植物衛生の登録番号がまだ記録されていません。",
+  "standing.registration.add": "「苗圃の情報」で追加",
+  "standing.registration.unconfirmed": "英国の植物パスポートの発行を APHA に許可されたことが、まだ確認されていません。",
+  "standing.registration.unconfirmedWhy": "事業者としての登録と、英国の植物パスポートを発行する APHA の許可は別のものです。",
+  "standing.registration.confirm": "「苗圃の情報」で確認",
+  "standing.registration.question": "英国の植物パスポートの発行を APHA に許可されていますか？",
+  "standing.registration.questionWhy": "以前にパスポートを発行しているので、続けて発行できます。記録を整えるため、APHA の許可の状況を確認してください。",
+  "standing.registration.answer": "「苗圃の情報」で回答",
+  "standing.registration.overdue": "APHA の植物パスポート発行許可の更新日（{day}）が過ぎました。",
+  "standing.registration.overdueWhy": "英国の植物パスポートの発行許可は、毎年 APHA で更新します。",
+  "standing.registration.update": "苗圃の情報で更新",
+  "standing.consignment.wentYesterday.unnamed": {
+    "other": "昨日、{count}株が植物パスポートなしで {recipient} へ出荷されました。"
+  },
+  "standing.consignment.wentYesterday.oneKind": {
+    "other": "昨日、{plant} {count}株が植物パスポートなしで {recipient} へ出荷されました。"
+  },
+  "standing.consignment.wentYesterday.severalKinds": {
+    "other": "昨日、{count}株（{plant}、ほか{more}種類）が植物パスポートなしで {recipient} へ出荷されました。"
+  },
+  "standing.consignment.wentOn.unnamed": {
+    "other": "{day}に、{count}株が植物パスポートなしで {recipient} へ出荷されました。"
+  },
+  "standing.consignment.wentOn.oneKind": {
+    "other": "{day}に、{plant} {count}株が植物パスポートなしで {recipient} へ出荷されました。"
+  },
+  "standing.consignment.wentOn.severalKinds": {
+    "other": "{day}に、{count}株（{plant}、ほか{more}種類）が植物パスポートなしで {recipient} へ出荷されました。"
+  },
+  "standing.consignment.goToday.unnamed": {
+    "other": "今日 {recipient} へ出荷する{count}株には、出発前に植物パスポートが必要です。"
+  },
+  "standing.consignment.goToday.oneKind": {
+    "other": "今日 {recipient} へ出荷する{plant} {count}株には、出発前に植物パスポートが必要です。"
+  },
+  "standing.consignment.goToday.severalKinds": {
+    "other": "今日 {recipient} へ出荷する{count}株（{plant}、ほか{more}種類）には、出発前に植物パスポートが必要です。"
+  },
+  "standing.consignment.why": "規制対象の植物を事業者へ、インターネット、電話、郵便で受けた注文のために、または10マイル（16 km）を超える別の敷地へ出す前に、英国の植物パスポートを付ける必要があります（規則2016/2031、第88条）。",
+  "standing.consignment.seeWhatToDo": "対応を見る",
+  "standing.consignment.open": "出荷を開く",
+  "standing.received.plantsFrom": "{supplier} の {plants} は、植物パスポートなしで届きました。",
+  "standing.received.plants": "{plants} は、植物パスポートなしで届きました。",
+  "standing.received.seedFrom": "{supplier} の {plant} の種子は、植物パスポートなしで届きました。",
+  "standing.received.seed": "{plant} の種子は、植物パスポートなしで届きました。",
+  "standing.received.plantsWhy": "購入した植栽用植物には、受領した英国の植物パスポート（直接輸入の場合は植物検疫証明書）が必要で、3年間保管します（規則 2016/2031 第69条）。",
+  "standing.received.seedWhy": "規制対象の種子（トマト、ピーマン・トウガラシ、タマネギ、リーキ、エンドウ、インゲン、一年生ヒマワリなど）には、受領した英国の植物パスポートが必要で、3年間保管します（規則 2016/2031 第69条）。",
+  "standing.received.recordOrAsk": "パスポートを記録または仕入先に依頼",
+  "standing.received.recordOrAskAgain": "パスポートを記録または再依頼",
+  "standing.received.openPacket": "種袋を開く",
+  "standing.botanical.needed": {
+    "other": "栽培中の植物{count}件に、英国の植物パスポート用の完全な学名が必要です（{names}）。"
+  },
+  "standing.xylella.unmarked": {
+    "other": "栽培中の植物{count}件は、Xylellaの宿主かどうかがまだ指定されていません（{names}）。"
+  },
+  "standing.botanical.why": "英国の植物パスポートのA欄には、植物の学名（属と種、または属名に sp. を付けたもの）が必要です。",
+  "standing.botanical.add": "学名を追加",
+  "standing.xylella.why": "リスクの高い Xylella fastidiosa の宿主は、英国の植物パスポートの原産国を GB とする前に、グレートブリテンに丸1年置く必要があります。",
+  "standing.xylella.mark": "Xylellaの宿主を指定",
+  "standing.provenance.missing.supplierAndOrigin": "{plant}（{batch}）に、植物衛生の追跡に必要な仕入先と原産国がありません。",
+  "standing.provenance.missing.supplier": "{plant}（{batch}）に、植物衛生の追跡に必要な仕入先がありません。",
+  "standing.provenance.missing.origin": "{plant}（{batch}）に、植物衛生の追跡に必要な原産国がありません。",
+  "standing.provenance.missingSeveral": {
+    "other": "栽培中の{count}ロットに、仕入先または原産国がありません（{plant}、{batch} など）。"
+  },
+  "standing.provenance.why": "植物衛生の規則により、植栽用植物の仕入先と原産国の記録を3年間保管する必要があります（規則 2016/2031 第69条）。",
+  "standing.provenance.add": "足りない情報を追加",
+  "standing.comingUp.checkRegistration": "APHA の登録内容を確認する",
+  "standing.comingUp.checkRegistrationDetail": "毎年4月30日までに、事業者の連絡先、敷地、植物の種類を APHA に確認してください。",
+  "standing.comingUp.renew": "植物パスポートの発行許可を更新",
+  "standing.comingUp.renewDetail": "APHA の年次更新検査は余裕をもって予約してください。",
+  "standing.comingUp.recordRenewal": "許可の更新日を記録",
+  "standing.comingUp.recordRenewalDetail": "前もってお知らせできるよう、「設定」の「苗圃の情報」で更新日を追加してください。",
+  "standing.comingUp.ownerJob": "オーナーへのお知らせです。",
+  "standing.exempt.sentence": "個人のお客さまに対面で販売するだけとのことなので、事業者へ、またはインターネット、電話、郵便で販売を始めるか、植物を10マイル（16 km）を超えて運ばない限り、APHAの登録番号は不要です。",
+  "standing.exempt.why": "規則2016/2031の第65条（3）（a）により、個人のお客さまに対面で販売するだけの苗圃は、事業者登録が不要です。事業者へ、またはインターネット、電話、郵便で販売を始める前、または植物を10マイル（16 km）を超えて運ぶ前に、APHAに登録し、「苗圃の情報」を更新してください。",
+  "standing.checks.due": {
+    "other": "過去{days}日間に植物衛生点検をしていないトレイが{count}枚あります（{places}）。"
+  },
+  "standing.checks.why": "14日ごとの点検は、病害虫を早く見つけるための計画の目安です。法律で必要なのは、植物パスポートを発行する前の検査です。",
+  "standing.checks.action": "植物衛生を点検",
+  "standing.receipts.missing": {
+    "other": "{count}件の仕入請求書に、領収書のPDFや写真が付いていません。"
+  },
+  "standing.receipts.why": "仕入先の領収書を付けておくと、原価と税の記録がまとまります。",
+  "standing.receipts.open": "仕入れを開く",
+  "standing.seedBalances.unconfirmed": {
+    "other": "播種に使った種袋{count}件の残量確認が必要です。"
+  },
+  "standing.seedBalances.why": "開けた種袋の残りを確認しておくと、種子庫とロットの原価が正しく保たれます。",
+  "standing.seedBalances.check": "種袋を確認",
+  "standing.catalogueXylella.unmarked": {
+    "other": "カタログの植物{count}件（現在は栽培なし）は、Xylellaの宿主かどうかがまだ指定されていません。"
+  },
+  "standing.catalogueXylella.why": "カタログの植物を先に指定しておくと、播種や購入のときに確認する手間が省けます。",
+  "standing.catalogueXylella.mark": "カタログの植物を指定",
+  "readiness.operator.failUnconfirmed": "英国の植物パスポートの発行に関するAPHAの認可が、まだ確認されていません。",
+  "readiness.operator.why": "英国の植物パスポートを発行する苗圃は、APHA への登録と許可が必要です。",
+  "readiness.operator.renewalWhy": "植物パスポートの発行許可は、毎年 APHA で更新します。",
+  "readiness.operator.itemUnconfirmedLabel": "APHA のパスポート発行許可が未確認",
+  "readiness.operator.itemUnconfirmedDetail": "事業者としての登録と、英国の植物パスポートを発行する許可は別のものです。「設定」の「苗圃の情報」で許可を確認してください。",
+  "readiness.consignments.why": "規制対象の植物を事業者へ、インターネット、電話、郵便で受けた注文のために、または10マイル（16 km）を超える別の敷地へ出す前に、英国の植物パスポートを付ける必要があります。",
+  "readiness.consignments.title": "出荷のパスポート",
+  "readiness.consignments.passSummary": "今日までの出荷でパスポートが必要なものには、すべてパスポートがあるか、その後の対応が記録されています。",
+  "readiness.consignments.itemToday": "今日出荷します。植物が出る前に植物パスポートが必要です。",
+  "readiness.consignments.itemLabel": "出荷 {number}、{recipient} 宛て",
+  "readiness.consignments.itemWent": "{day}に植物パスポートなしで出荷されました。植物衛生の検査官に連絡し、対応を記録してください。",
+  "readiness.consignments.itemReference": "出荷{number}",
+  "readiness.consignments.failSummary": {
+    "other": "{count}件の出荷に英国の植物パスポートがありません。"
+  },
+  "readiness.holds.why": "届出が必要な病害虫が疑われる場合、植物を移動または販売する前に、隔離して APHA に報告しなければなりません。",
+  "readiness.holds.title": "植物検疫保留",
+  "readiness.holds.passSummary": "植物検疫保留中のものはありません。",
+  "readiness.health.why": "14日ごとの点検は、病害虫を早く見つけるための計画の目安です。法律で必要なのは、植物パスポートを発行する前の検査です。",
+  "readiness.xylella.why": "リスクの高い Xylella fastidiosa の宿主は、パスポートの原産国を GB とする前に、グレートブリテンに丸1年置く必要があります。",
+  "readiness.botanical.why": "英国の植物パスポートのA欄には、植物の学名が必要です。",
+  "readiness.passports.why": "購入した植栽用植物と規制対象の種子には、受領した英国の植物パスポート（直接輸入の場合は植物検疫証明書）が必要で、3年間保管します。",
+  "readiness.passports.reviewWhy": "受領パスポートが必要か確認できるよう、購入した種子がそれぞれどの植物かを指定してください。",
+  "readiness.passports.passWhy": "購入した植栽用植物と規制対象の種子には、受領した英国の植物パスポートが必要で、3年間保管します。",
+  "readiness.provenance.whyAndInvoices": "植物衛生の規則により、植栽用植物の仕入先と原産国の記録を3年間保管する必要があります。仕入請求書に紐づけると、原価の管理に役立ちます。",
+  "readiness.provenance.why": "植物衛生の規則により、植栽用植物の仕入先と原産国の記録を3年間保管する必要があります。",
+  "readiness.provenance.invoiceWhy": "仕入先は記録済みです。各ロットを仕入請求書に紐づけると、原価と追跡に役立ちます。",
+  "readiness.provenance.warnSummary": {
+    "other": "栽培中の{count}ロットは仕入先が記録されていますが、仕入請求書はまだ紐づいていません。"
+  },
+  "readiness.passports.boughtInNeededFrom": "購入した植物には、{supplier} から受領した GB の植物パスポートが必要です。",
+  "readiness.passports.boughtInNeeded": "購入した植物には、受領した GB の植物パスポートが必要です。",
+  "readiness.passports.boughtInRecord": "「未入力項目」かロットで記録してください。",
+  "readiness.passports.askedSupplier": "{day}に仕入先へ依頼しました。",
+  "alerts.consignmentPassports.title": {
+    "other": "{count}件の出荷に植物パスポートがありません"
+  },
+  "alerts.consignmentPassports.whyWent": "{recipient} 宛ての出荷 {number} は、{day}に植物パスポートなしで出ました。「出荷」を開いて対応を確認してください。",
+  "alerts.consignmentPassports.whyToday": "{recipient} 宛ての出荷 {number} は今日出ます。植物が出る前に植物パスポートが必要です。",
+  "alerts.consignmentPassports.whySeveral": "{recipient} 宛ての出荷 {number}（{day}）などです。「出荷」を開いて、今日必要なパスポートを発行するか、過去の漏れへの対応を記録してください。",
+  "alerts.operatorUnconfirmed.title": "植物パスポートを発行する APHA の許可を確認",
+  "alerts.operatorUnconfirmed.why": "事業者としての登録と、英国の植物パスポートを発行する許可は別のものです。「設定」の「苗圃の情報」で許可を確認してください。",
+  "resolve.wholePacket": "1袋すべて",
+  "resolve.halfPacket": "半袋",
+  "resolve.partPacket": "袋の一部",
+  "resolve.boughtInPlants": "購入した植物（{batch}）",
+  "resolve.aboutSeeds": {
+    "other": "約{count}粒"
+  },
+  "passportDraft.receivedMissing": "この植物には、仕入先のパスポートが記録されていません。次へ送る前に、仕入先に依頼してください。",
+  "passportDraft.oakWarning": "幹周り 8 cm 以上のナラ・カシ類（Quercus）をグレートブリテンのほとんどの地域へ移す場合は、病害虫コード THAUPR の入った PFA 型の英国の植物パスポートが必要です。Hortiplanner が印刷するのは通常の英国の植物パスポートだけで、PFA パスポートは印刷できません。",
+  "passportDraft.unconfirmed": "英国の植物パスポートを発行する APHA の許可がまだ確認されていません。発行する前に、「設定」の「苗圃の情報」で確認してください。",
+  "holdDetails.passport": "植物パスポート（{batch}）",
+  "holdDetails.consignment": "出荷{number}",
+  "holdDetails.noPassport": "植物パスポートなし",
+  "holdDetails.somePassport": "一部の植物に植物パスポートなし",
+  "holdDetails.invoice": "請求書 {number}",
+  "holdDetails.invoiceCredited": "請求書 {number}（クレジット済み）",
+  "consignments.tradeSale": "ほかの事業者へ移動する植物には、英国の植物パスポートが必要です。",
+  "consignments.distanceSale": "インターネット、電話、郵便で注文を受けた植物には、自分で個人の庭まで届ける場合でも、英国の植物パスポートが必要です。",
+  "consignments.overTenMiles": "10マイル（16 km）を超える自社敷地間の移動、またはほかの登録事業者への移動には、英国の植物パスポートが必要です。",
+  "consignments.withinTenMiles": "同じ登録で10マイル（16 km）以内の自社敷地間の移動にパスポートは不要です。",
+  "consignments.inPerson": "家庭の園芸愛好家に手渡しで販売する植物にパスポートは不要です。造園業者、庭師、店舗、自治体、慈善団体は、引き取りに来る場合も事業者として扱います。",
+  "consignments.tooLate": "この植物は{day}に出ました。植物パスポートは植物と一緒に送る必要があるため、今からは作れません。どうすればよいか、植物衛生の検査官に相談してください。",
+  "consignments.otherRecipient": {
+    "other": "請求書 {invoices} の宛先は {recipient} ではなく {customers} です。第三者への配送でない場合は、届け先を確認してください。"
+  },
+  "consignments.neverSent": "この植物は発送していないと記録されているので、植物パスポートは不要です。",
+  "consignments.alreadyHasPassport": "この梱包にはすでにパスポートがあります。",
+  "consignments.heldByOne": "出荷 {number} が、有効なパスポートでこれらのトレイの植物を押さえています。発送していない場合は、そのパスポートを未使用にしてください。",
+  "consignments.heldBySeveral": "出荷 {numbers} が、有効なパスポートでこれらのトレイの植物を押さえています。",
+  "consignments.tooFewPlants": "トレイの株数が、出荷に必要な数より少なくなっています。",
+  "consignments.invoiceCancelled": "この梱包の植物の請求書が取り消されました。",
+  "consignments.batchDetailsMissing": "ロットの1つに足りない情報があります。",
+  "buying.keepAsSundries": "「資材」や「鉢サイズ」に紐づいた品目は、苗圃の資材のままにしてください。",
+  "buying.markedItemInUse": "苗圃用ではないと記録された品目から、ロットや播種済みの種子が作られています。記録できるのは、苗圃の在庫ではない品目だけです。",
+  "buying.alreadySown": {
+    "other": "「{item}」はすでに{count}袋播種しています。"
+  },
+  "buying.needsAtLeast": {
+    "other": "この仕入れには、少なくとも{count}袋必要です。"
+  },
+  "buying.suppliesInUse": "この仕入請求書には、在庫中の資材が含まれています。無効にする前に、「資材」で使用をやめてください。",
+  "buying.potsLinked": "この仕入請求書を無効にする前に、鉢との紐づけを外してください。",
+  "buying.batchStarted": "この請求書からロットを始めているため、無効にできません。請求書が間違っている場合は変更するか、苗圃用ではない品目を記録してください。",
+  "buying.seedSown": "この請求書の種子は播種済みのため、無効にできません。請求書が間違っている場合は変更するか、苗圃用ではない品目を記録してください。",
+  "buying.seedHeld": "この請求書の種子はまだ種子庫にあり、請求書の別の控えにも同じ在庫がありません。代わりに苗圃用ではない品目を記録するか、請求書が間違っている場合は変更してください。",
+  "buying.itemPotsLinked": "この品目を外す前に、鉢との紐づけを外してください。",
+  "buying.itemInConsumables": "この品目は「資材」に紐づいているため、苗圃の在庫として扱われます。",
+  "buying.itemBatchStarted": "この品目からロットを始めているため、苗圃の在庫です。苗圃用ではないと記録することはできません。",
+  "buying.itemSeedSown": "この品目の種子は播種済みのため、苗圃の在庫です。苗圃用ではないと記録することはできません。",
+  "selling.nurseryDetailsMissing": "VAT請求書を発行する前に、「設定」の「苗圃の情報」で苗圃の名前、住所、VAT番号を入力してください。",
+  "selling.nurseryNameMissing": "請求書を発行する前に、「設定」の「苗圃の情報」で苗圃の名前と住所を入力してください。",
+  "selling.notForSale": "選んだロットの中に展示、採種、個人利用のものがあるため、売上請求書に追加できません。",
+  "labels.passportNotUsed": "この植物パスポートは{day}に未使用とされたため、印刷できません。これから出荷する場合は、新しい植物パスポートを発行してください。",
+  "labels.packagePassportNotUsed": "この梱包パスポートは{day}に未使用とされたため、印刷できません。これから出荷する場合は、出荷を開いて新しい植物パスポートを発行してください。",
+  "work.batchHasSales": "このロットにはすでに販売記録があるため、展示、採種、個人利用には変更できません。",
+  "work.batchHasPassports": "このロットにはすでに UK Plant Passports が発行されているため、展示、採種、個人利用には変更できません。",
+  "work.batchIsReady": "このロットのトレイに、販売可になっているものがあります。用途を変える前に、まず販売可を取り消してください。",
+  "figures.ownSeedAndCuttings": "自家採種の種子と挿し穂",
+  "figures.notKnown": "不明",
+  "passwords.empty": "パスワードを入力してください。",
+  "passwords.ownerTooShort": "オーナーのパスワードは12文字以上にしてください。",
+  "passwords.tooShort": "パスワードは8文字以上にしてください。",
+  "passwords.tooCommon": "そのパスワードは簡単に推測されてしまいます。日常の言葉を3つ並べるなど、あまり使われないものにしてください。",
+  "passwords.yourName": "自分の名前をパスワードにしないでください。",
+  "passwords.nurseryName": "苗圃の名前をパスワードにしないでください。",
+  "passwords.notAccepted": "そのパスワードは使えませんでした。別のパスワードを選んでください。",
+  "accounts.teamNotMade": "苗圃チームのアカウントを作成できませんでした。",
+  "features.off": "オフ",
+  "features.offDetail": "Hortiplanner のこの部分はオフになっています。オーナーが「設定」の「機能」でオンにできます。",
+  "assistant.someoneWhoLeft": "退職した人",
+  "assistant.someone": "誰か",
+  "assistant.openRouterUnreachable": "OpenRouter に接続できません",
+  "email.settingsWrong": "そのメール設定は正しくないようです。",
+  "email.passwordAgain": "メールサーバーやユーザー名を変更するとき、または暗号化をオフにするときは、SMTP パスワードをもう一度入力するか、保存済みのパスワードを消去してください。",
+  "email.hostTooLong": "SMTP サーバーのホスト名が長すぎます。",
+  "email.portRange": "SMTP ポートは1から65535までにしてください。",
+  "email.security": "SMTP のセキュリティは StartTls、SslOnConnect、None から選んでください。",
+  "email.usernameTooLong": "SMTP のユーザー名が長すぎます。",
+  "email.senderNameTooLong": "差出人名は120文字以内にしてください。",
+  "email.frequency": "まとめの送信は「毎日」か「毎週」を選んでください。",
+  "email.senderAddress": "差出人の正しいメールアドレスを入力してください。",
+  "email.digestNeedsRecipient": "定期的なまとめをオンにする前に、宛先のメールアドレスを1つ以上追加してください。",
+  "email.digestListTooLong": "まとめの宛先リストが長すぎます。",
+  "email.testAddress": "テストメールを送る正しいメールアドレスを入力してください。",
+  "email.testFailed": "テストメールを送信できませんでした。",
+  "email.checkRecipients": "メールの宛先を確認してください。",
+  "email.checklistFailed": "チェックリストのメールを送信できませんでした。",
+  "email.needsRecipient": "宛先のメールアドレスを1つ以上追加してください。",
+  "email.noteTooLong": "メッセージは1,000文字未満にしてください。",
+  "email.recipientNameTooLong": "宛名は120文字未満にしてください。",
+  "email.digestRecipientFirst": "先に、まとめの宛先を1つ以上追加してください。",
+  "email.digestFailed": "お知らせのまとめを送信できませんでした。",
+  "email.notSetUp": "メール送信はまだ設定されていません。「設定」の「メールと通知」でメールサーバーの情報を追加してください。",
+  "email.digestAddressesWrong": "まとめの宛先に正しくないメールアドレスがあるようです：{addresses}。",
+  "email.addressesWrong": "正しくないメールアドレスがあるようです：{addresses}。",
+  "email.digestMost": {
+    "other": "まとめの宛先は{count}件までです。"
+  },
+  "email.sendMost": {
+    "other": "一度に送れる宛先は{count}件までです。"
+  },
+  "emailFailure.turnedOff": "このサーバーではメール送信がオフになっています。",
+  "emailFailure.notSetUp": "メール送信はまだ設定されていません。",
+  "emailFailure.noRecipient": "宛先のメールアドレスが1つ以上必要です。",
+  "emailFailure.signIn": "メールサーバーがユーザー名またはパスワードを拒否しました。",
+  "emailFailure.secureConnection": "メールサーバーと安全な接続ができませんでした。ポートとセキュリティ設定を確認してください。",
+  "emailFailure.unexpectedReply": "メールサーバーから予期しない応答がありました。サーバーのアドレス、ポート、セキュリティ設定を確認してください。",
+  "emailFailure.unreachable": "メールサーバーに接続できませんでした。サーバーのアドレスとポートを確認してください。",
+  "emailFailure.tooSlow": "メールサーバーの応答に時間がかかりすぎました。サーバーのアドレス、ポート、ファイアウォールを確認してください。",
+  "emailFailure.other": "メールサーバーからメールを送信できませんでした。メール設定を確認して、もう一度お試しください。",
+  "emailFailure.rejected": "メールサーバーがメールを拒否しました（{code}）。差出人のアドレスと宛先を確認してください。",
+  "askAbout.photoOfTray": "トレイ {tray} の写真",
+  "askAbout.photoOfPlant": "植物の写真",
+  "askAbout.photo": "{name} の写真",
+  "askAbout.tray": "トレイ {tray}",
+  "askAbout.batch": "ロット {batch}",
+  "import.tooLong": {
+    "other": "{column}が{count}文字を超えています。"
+  },
+  "import.empty": "{column}が空です。",
+  "import.yesNo": "{column}は「{value}」ではなく「yes」か「no」にしてください。",
+  "import.wholeNumber": "{column}は「{value}」ではなく{least}から{most}までの整数にしてください。",
+  "import.vatRate": "{column}は「{value}」ではなく「standard」「reduced」「zero」のいずれかにしてください。",
+  "import.earlierRow": "{name} は前の行にもあります。",
+  "labels.sheet": {
+    "other": "1枚に{count}面、{width} × {height} mm（{like} と同じ）"
+  },
+  "import.columns.commonName": "一般名",
+  "import.columns.variety": "品種",
+  "import.columns.botanicalName": "学名",
+  "import.columns.category": "分類",
+  "import.columns.position": "置き場所",
+  "import.columns.watering": "水やり",
+  "import.columns.hardiness": "耐寒性",
+  "import.columns.xylellaHost": "Xylellaの宿主",
+  "import.columns.protectedVariety": "登録品種",
+  "import.columns.vatBand": "VAT率",
+  "import.columns.name": "名前",
+  "import.columns.contactName": "連絡先",
+  "import.columns.phone": "電話",
+  "import.columns.email": "メール",
+  "import.columns.address": "住所",
+  "import.columns.accountReference": "取引先番号",
+  "import.columns.supplies": "取扱品目",
+  "import.columns.typicalLeadTimeDays": "納期（日数）",
+  "import.columns.passportRegistrationNumber": "パスポート登録",
+  "import.columns.otherRegistrations": "その他の登録",
+  "import.columns.notes": "メモ",
+  "import.columns.vatNumber": "VAT番号",
+  "receivedPassports.confirmCopied": "仕入先の植物パスポートのラベルから書き写したことを確認し、ボックスにチェックを入れてください。"
+}

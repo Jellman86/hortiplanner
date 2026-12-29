@@ -1,7 +1,9 @@
 <script lang="ts">
   import ExternalLink from "@lucide/svelte/icons/external-link";
+  import { helpCopy } from "../../lib/helpCopy";
   import type { Schemas } from "../../lib/types";
   import DayPicker from "../DayPicker.svelte";
+  import { i18n } from "../../lib/i18n";
 
   let {
     passport = $bindable(null),
@@ -11,6 +13,8 @@
     sownOn,
     hasSupplier,
     disabled,
+    kind = "SeedLot",
+    originCountry = "",
   }: {
     passport: Schemas["SeedPassportDetails"] | null;
     botanicalName: string;
@@ -19,7 +23,11 @@
     sownOn: string;
     hasSupplier: boolean;
     disabled: boolean;
+    kind?: "SeedLot" | "BoughtIn";
+    originCountry?: string;
   } = $props();
+
+  const boughtIn = $derived(kind === "BoughtIn");
 
   function add() {
     passport = {
@@ -27,91 +35,121 @@
       partA: botanicalName,
       partB: registration,
       partC: "",
-      partD: "",
+      partD: originCountry.trim().toUpperCase().slice(0, 2),
       partE: null,
     };
   }
 </script>
 
-<section class="card notice stack" aria-label="Seed plant passport">
-  <p>
-    Check the seed packet or supplier's paperwork for its UK Plant Passport.
-    Regulated seeds (such as tomato, pepper, chilli, sunflower, onion, leek, pea
-    and bean seed) need a supplier passport when moved for planting in Great
-    Britain.
-  </p>
+<section
+  class="card notice stack"
+  aria-label={boughtIn
+    ? i18n.m.compliance.passports.seedFields.boughtInAria
+    : i18n.m.compliance.passports.seedFields.seedAria}
+>
+  {#if boughtIn}
+    <p>
+      {i18n.m.compliance.passports.seedFields.boughtInIntro}
+    </p>
+  {:else}
+    <p>
+      {i18n.m.compliance.passports.seedFields.seedIntro}
+    </p>
+  {/if}
   {#if !hasSupplier}
     <p>
-      If you bought this seed, choose its supplier under “Where from?” so the
-      passport can be linked to them.
+      {boughtIn
+        ? i18n.m.compliance.passports.seedFields.boughtInNeedSupplier
+        : i18n.m.compliance.passports.seedFields.seedNeedSupplier}
     </p>
   {:else if !passport}
-    <button type="button" class="secondary" {disabled} onclick={add}
-      >Add the seed’s passport</button
-    >
+    <button type="button" class="secondary" {disabled} onclick={add}>
+      {boughtIn
+        ? i18n.m.compliance.passports.seedFields.addPlantsPassport
+        : i18n.m.compliance.passports.seedFields.addSeedPassport}
+    </button>
     <p>
-      If you don’t have the supplier’s passport to hand, you can add it later
-      from the tray’s plant passports.
+      {i18n.m.compliance.passports.seedFields.addLaterHint}
     </p>
   {:else}
     <fieldset class="stack" {disabled}>
-      <legend>What does the passport say?</legend>
+      <legend>
+        {i18n.m.compliance.passports.seedFields.legend}
+      </legend>
       <DayPicker
         bind:value={passport.receivedOn}
-        label="When did the seed arrive?"
+        label={boughtIn
+          ? i18n.m.compliance.passports.seedFields.plantsArrivedLabel
+          : i18n.m.compliance.passports.seedFields.seedArrivedLabel}
         max={sownOn}
       />
-      <label
-        >Part A, botanical name <input
-          bind:value={passport.partA}
-          maxlength="200"
-          required
-        /></label
-      >
-      <label
-        >Part B, registration number <input
+      <label>
+        {i18n.m.compliance.passports.seedFields.partA}
+        <input bind:value={passport.partA} maxlength="200" required />
+      </label>
+      <label>
+        {i18n.m.compliance.passports.seedFields.partB}
+        <input
           bind:value={passport.partB}
           maxlength="200"
           required
-        /></label
-      >
-      <label
-        >Part C, traceability code <input
-          bind:value={passport.partC}
+          aria-describedby="seed-passport-fields-part-b-note"
+        />
+      </label>
+      <p class="muted part-b-note" id="seed-passport-fields-part-b-note">
+        {helpCopy.terms.receivedPartB}
+      </p>
+      <label>
+        {boughtIn
+          ? i18n.m.compliance.passports.seedFields.partCBoughtIn
+          : i18n.m.compliance.passports.seedFields.partCSeed}
+        <input
+          value={passport.partC ?? ""}
+          oninput={(event) => {
+            if (passport) passport.partC = event.currentTarget.value;
+          }}
           maxlength="200"
-          required
-        /></label
-      >
-      <label
-        >Part D, two-letter origin code <input
-          bind:value={passport.partD}
-          maxlength="2"
-          required
-        /></label
-      >
-      <label
-        >Part E, if the passport shows one <input
+          required={!boughtIn}
+        />
+      </label>
+      <label>
+        {i18n.m.compliance.passports.seedFields.partD}
+        <input bind:value={passport.partD} maxlength="2" required />
+      </label>
+      <label>
+        {i18n.m.compliance.passports.seedFields.partE}
+        <input
           value={passport.partE ?? ""}
           oninput={(event) => {
             if (passport) passport.partE = event.currentTarget.value;
           }}
           maxlength="200"
-        /></label
-      >
+        />
+      </label>
     </fieldset>
     <button
       type="button"
       class="secondary"
       {disabled}
-      onclick={() => (passport = null)}>Add the passport later</button
+      onclick={() => (passport = null)}
     >
+      {i18n.m.compliance.passports.seedFields.addLaterButton}
+    </button>
   {/if}
   <a
     class="small-button"
     href="https://www.gov.uk/government/publications/list-of-plants-plant-products-and-objects-which-need-a-plant-passport-for-movement-within-gb/plants-plant-products-and-other-objects-which-need-a-plant-passport-for-movement-within-great-britain"
     target="_blank"
     rel="noopener"
-    ><ExternalLink size={16} aria-hidden="true" />Check which seeds need a
-    passport</a
   >
+    <ExternalLink size={16} aria-hidden="true" />{boughtIn
+      ? i18n.m.compliance.passports.seedFields.checkPlantsLink
+      : i18n.m.compliance.passports.seedFields.checkSeedsLink}
+  </a>
 </section>
+
+<style>
+  .part-b-note {
+    margin: 0;
+  }
+</style>

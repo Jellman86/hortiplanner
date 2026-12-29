@@ -1,6 +1,4 @@
 <script lang="ts">
-  import ArrowLeft from "@lucide/svelte/icons/arrow-left";
-  import ArrowRight from "@lucide/svelte/icons/arrow-right";
   import Link2 from "@lucide/svelte/icons/link-2";
   import BatchWhere from "./BatchWhere.svelte";
   import { isOn } from "../../lib/features.svelte";
@@ -10,6 +8,7 @@
   import { isoDay, momentOn } from "../../lib/days";
   import { batchChanges, type BatchForm } from "../../lib/batchEdit";
   import { batchPurposeOptions } from "../../lib/batchPurpose";
+  import { formatNumber, i18n } from "../../lib/i18n";
   import {
     formatSeedAmount,
     formatSeedRemaining,
@@ -17,9 +16,13 @@
     sowingUsedAmount,
   } from "../../lib/seedStock";
   import { packetShares, sowingChoices } from "../../lib/sowing";
+  import { onStepChange } from "../../lib/steps";
   import { attempt, optional, type Schemas } from "../../lib/types";
+  import { createWizardHistory } from "../../lib/wizardHistory";
   import { plantName } from "../../lib/work";
   import DayPicker from "../DayPicker.svelte";
+  import FormFooter from "../FormFooter.svelte";
+  import LoadError from "../LoadError.svelte";
   import WizardSteps from "../WizardSteps.svelte";
   import ActionFrame from "./ActionFrame.svelte";
   import BatchPhotos from "./BatchPhotos.svelte";
@@ -31,6 +34,8 @@
   // Correcting a batch after it started. Every correction is kept, with who made it.
   let {
     batchId,
+    containerId = null,
+    trayLabel = null,
     embedded = false,
     canLinkPurchase = false,
     initialStep = 1,
@@ -38,6 +43,8 @@
     onCancel,
   }: {
     batchId: string;
+    containerId?: string | null;
+    trayLabel?: string | null;
     embedded?: boolean;
     canLinkPurchase?: boolean;
     initialStep?: EditStep;
@@ -45,24 +52,31 @@
     onCancel: () => void;
   } = $props();
 
-  const sources: { source: Schemas["BatchSource"]; label: string }[] = [
-    { source: "SeedLot", label: "Seed" },
-    { source: "BoughtIn", label: "Bought in" },
-    { source: "Cuttings", label: "Cuttings" },
-  ];
-  const whenAsked: Record<Schemas["BatchSource"], string> = {
-    SeedLot: "When were they sown?",
-    BoughtIn: "When did they arrive?",
-    Cuttings: "When were the cuttings taken?",
-  };
+  const sources = $derived<{ source: Schemas["BatchSource"]; label: string }[]>(
+    [
+      { source: "SeedLot", label: i18n.m.work.editBatch.sources.SeedLot },
+      { source: "BoughtIn", label: i18n.m.work.editBatch.sources.BoughtIn },
+      { source: "Cuttings", label: i18n.m.work.editBatch.sources.Cuttings },
+    ],
+  );
+  const whenAsked = $derived<Record<Schemas["BatchSource"], string>>({
+    SeedLot: i18n.m.work.editBatch.whenAsked.SeedLot,
+    BoughtIn: i18n.m.work.editBatch.whenAsked.BoughtIn,
+    Cuttings: i18n.m.work.editBatch.whenAsked.Cuttings,
+  });
+  const whenAskedRoughly = $derived<Record<Schemas["BatchSource"], string>>({
+    SeedLot: i18n.m.work.editBatch.whenAskedRoughly.SeedLot,
+    BoughtIn: i18n.m.work.editBatch.whenAskedRoughly.BoughtIn,
+    Cuttings: i18n.m.work.editBatch.whenAskedRoughly.Cuttings,
+  });
 
   type EditStep = 1 | 2 | 3;
-  const editSteps: readonly string[] = [
-    "Core batch details",
-    "Starting date and count",
-    "Supplier, lot and origin",
-    "Check changes",
-  ];
+  const editSteps = $derived<readonly string[]>([
+    i18n.m.work.editBatch.steps.step1,
+    i18n.m.work.editBatch.steps.step2,
+    i18n.m.work.editBatch.steps.step3,
+    i18n.m.work.editBatch.steps.step4,
+  ]);
   let linkingSource = $state(false);
   let linkNotice = $state("");
 
@@ -73,6 +87,7 @@
   let before = $state<BatchForm | null>(null);
   let userEditedSeedUsed = $state(false);
   let trackedQuantity = $state<number | null>(null);
+  let invalidQuantity = $state<string | null>(null);
 
   $effect(() => {
     if (!form) return;
@@ -91,7 +106,9 @@
     const chosen = plants.find(
       (p) => p.id === (form?.plantId ?? details?.plantId),
     );
-    return chosen ? plantName(chosen.commonName, chosen.variety) : "this batch";
+    return chosen
+      ? plantName(chosen.commonName, chosen.variety)
+      : i18n.m.work.editBatch.thisBatchFallback;
   });
   const canLinkSource = $derived(
     details !== null &&
@@ -108,6 +125,11 @@
   let addedPhotos = $state<string[]>([]);
   const photosAdded = $derived(addedPhotos.length);
   let editStep = $state<EditStep>(1);
+  const editHistory = createWizardHistory<number>({
+    stepKey: "editBatchStep",
+    trailKey: "editBatchTrail",
+    initialStep: 1,
+  });
   let stepHeading = $state<HTMLHeadingElement>();
   let checking = $state(false);
   let problem = $state("");
@@ -122,14 +144,15 @@
 
   function step2Problem(): string {
     if (!form) return "";
+    const err = i18n.m.work.editBatch.errors;
     if (!sowingValid) {
       if (form.sownAs === "About") {
-        return "Please enter a whole number of seeds between 1 and 1,000,000 before continuing.";
+        return err.aboutRange;
       }
       if (form.sownAs === "Grams") {
-        return "Please enter the weight of seed in grams, greater than 0 and up to 10,000.";
+        return err.gramsRange;
       }
-      return "Keep what the packet says to 200 characters or fewer.";
+      return err.packetSaysMax;
     }
     if (
       form.source === "SeedLot" &&
@@ -139,15 +162,22 @@
     ) {
       const count = Number(form.sownAmount);
       if (!Number.isInteger(count) || count < 1 || count > 1_000_000) {
-        return "Please enter a whole number of packets between 1 and 1,000,000 before continuing.";
+        return err.wholePacketsRange;
       }
     }
     if (details?.seedStockId && (form.seedStockUsed ?? "").trim() !== "") {
       const used = Number(form.seedStockUsed);
       const rounded = Math.round(used * 1000) / 1000;
       if (!Number.isFinite(used) || rounded <= 0 || rounded > 1_000_000) {
-        return "Enter a positive seed amount used (at least 0.001), or choose Not sure.";
+        return err.seedUsedPositive;
       }
+    }
+    if (
+      details?.startCanChange &&
+      !measuredOtherwise &&
+      invalidQuantity != null
+    ) {
+      return err.quantityRange;
     }
     if (
       form.source === "SeedLot" &&
@@ -155,7 +185,7 @@
       uncounted &&
       form.quantity <= 0
     ) {
-      return "Please say how many seeds went in before continuing.";
+      return err.sayHowManySeedsContinue;
     }
     return "";
   }
@@ -173,6 +203,7 @@
     problem = "";
     if (editStep < 3) {
       editStep = (editStep + 1) as EditStep;
+      editHistory.push(editStep);
       void focusStepHeading();
     }
   }
@@ -180,7 +211,11 @@
   function prevEditStep() {
     problem = "";
     if (editStep > 1) {
-      editStep = (editStep - 1) as EditStep;
+      const target = (editStep - 1) as EditStep;
+      const mode = editHistory.back(target);
+      if (mode !== "history") {
+        editStep = target;
+      }
       void focusStepHeading();
     }
   }
@@ -188,19 +223,19 @@
   function step3Problem(): string {
     if (!form) return "";
     if (form.source === "BoughtIn" && !form.supplierId) {
-      return "Bought-in plants need their supplier, for the passport record.";
+      return i18n.m.work.editBatch.boughtInNeedsSupplier;
     }
     if (!/^[A-Za-z]{2}$/.test(form.originCountry.trim())) {
-      return "Please enter a two-letter country code, as on the passport.";
+      return i18n.m.work.editBatch.errors.twoLetterCountry;
     }
     if (form.source === "Cuttings" && form.motherPlant.trim().length > 200) {
-      return "Keep the mother plant name to 200 characters or fewer.";
+      return i18n.m.work.editBatch.errors.motherMax;
     }
     if (
       form.source !== "Cuttings" &&
       form.sourceReference.trim().length > 200
     ) {
-      return "Keep the lot or reference to 200 characters or fewer.";
+      return i18n.m.work.editBatch.errors.referenceMax;
     }
     return "";
   }
@@ -222,20 +257,39 @@
     }
     problem = "";
     checking = true;
+    editHistory.push(4);
+  }
+
+  function jumpEditStep(target: number) {
+    problem = "";
+    const current = checking ? 4 : editStep;
+    const mode = editHistory.jumpTo(target, current);
+    if (mode !== "history") {
+      if (target === 4) {
+        checking = true;
+      } else {
+        checking = false;
+        editStep = target as EditStep;
+      }
+    }
+    void focusStepHeading();
   }
 
   function returnFromCheck() {
-    checking = false;
+    const mode = editHistory.back(editStep);
+    if (mode !== "history") {
+      checking = false;
+    }
     void focusStepHeading();
   }
 
   async function refreshStartRestrictions() {
     if (!form || !before || !details) return;
     try {
-      const { data } = await api.GET("/api/batches/{id}", {
+      const { data, response } = await api.GET("/api/batches/{id}", {
         params: { path: { id: batchId } },
       });
-      if (data) {
+      if (response.ok && data) {
         details = data;
         const freshSownAs =
           data.sownAs ?? (data.source === "SeedLot" ? "Counted" : null);
@@ -274,9 +328,11 @@
         };
         trackedQuantity = freshQuantity;
         return;
+      } else {
+        problem = i18n.m.work.editBatch.latestCheckFailed;
       }
     } catch {
-      // Fall back to locking the start fields from the initial snapshot.
+      problem = i18n.m.work.editBatch.latestCheckFailed;
     }
 
     details = { ...details, startCanChange: false };
@@ -315,52 +371,113 @@
     };
   }
 
+  let loadError = $state("");
+  let loadRetryable = $state(false);
+  let lookupFailed = $state<("plants" | "suppliers")[]>([]);
+
+  const lookupFailedMessage = $derived(
+    lookupFailed.includes("plants") && lookupFailed.includes("suppliers")
+      ? i18n.m.work.editBatch.lookupFailedBoth
+      : lookupFailed.includes("plants")
+        ? i18n.m.work.editBatch.lookupFailedPlants
+        : i18n.m.work.editBatch.lookupFailedSuppliers,
+  );
+
+  async function loadBatch() {
+    loadError = "";
+    loadRetryable = false;
+    lookupFailed = [];
+    await attempt(
+      async () => {
+        const [loaded, plantList, supplierList] = await Promise.all([
+          api.GET("/api/batches/{id}", { params: { path: { id: batchId } } }),
+          api.GET("/api/plants"),
+          api.GET("/api/suppliers"),
+        ]);
+
+        if (!loaded.response.ok || !loaded.data) {
+          details = null;
+          form = null;
+          if (loaded.response.status === 404) {
+            loadError = i18n.m.work.editBatch.notFound;
+            loadRetryable = false;
+          } else {
+            loadError = i18n.m.work.editBatch.loadFailed;
+            loadRetryable = true;
+          }
+          return;
+        }
+
+        const missing: ("plants" | "suppliers")[] = [];
+        if (plantList.response.ok && plantList.data) {
+          // Plants no longer used stay out of the list, unless this batch is one of them.
+          plants = plantList.data.filter(
+            (plant) => !plant.archived || plant.id === loaded.data?.plantId,
+          );
+        } else {
+          plants = [];
+          missing.push("plants");
+        }
+        if (supplierList.response.ok && supplierList.data) {
+          suppliers = supplierList.data;
+        } else {
+          suppliers = [];
+          missing.push("suppliers");
+        }
+        lookupFailed = missing;
+        details = loaded.data;
+
+        before = {
+          plantId: details.plantId,
+          source: details.source,
+          sourceReference: details.sourceReference ?? "",
+          supplierId: details.supplierId ?? "",
+          motherPlant: details.motherPlant ?? "",
+          originCountry: details.originCountry,
+          startedOn: details.startedAt
+            ? isoDay(new Date(details.startedAt))
+            : "",
+          quantity: Number(details.quantity ?? 0),
+          sowBy: details.sowBy ?? "",
+          // Seed recorded before the ways of measuring it existed was counted.
+          sownAs:
+            details.sownAs ?? (details.source === "SeedLot" ? "Counted" : null),
+          sownAmount:
+            details.sownAmount == null ? "" : String(details.sownAmount),
+          packetShare: details.packetShare ?? null,
+          packetSays: details.packetSays ?? "",
+          seedStockUsed:
+            details.seedStockUsed == null ? "" : String(details.seedStockUsed),
+          purpose: details.purpose ?? "ForSale",
+        };
+        form = { ...before };
+        trackedQuantity = form.quantity;
+        userEditedSeedUsed = false;
+      },
+      (message) => {
+        loadError = message;
+        loadRetryable = true;
+      },
+    );
+  }
+
   onMount(() => {
     editStep = initialStep;
-    return attempt(async () => {
-      const [loaded, plantList, supplierList] = await Promise.all([
-        api.GET("/api/batches/{id}", { params: { path: { id: batchId } } }),
-        api.GET("/api/plants"),
-        api.GET("/api/suppliers"),
-      ]);
-
-      // Plants no longer used stay out of the list, unless this batch is one of them.
-      plants = (plantList.data ?? []).filter(
-        (plant) => !plant.archived || plant.id === loaded.data?.plantId,
-      );
-      suppliers = supplierList.data ?? [];
-      details = loaded.data ?? null;
-
-      if (!details) {
-        problem = "That batch couldn't be found.";
-        return;
+    editHistory.start(initialStep, false);
+    const stop = onStepChange(() => {
+      if (linkingSource) return;
+      const kept = editHistory.readStep(initialStep);
+      if (kept === 4) {
+        checking = true;
+      } else if (kept >= 1 && kept <= 3) {
+        checking = false;
+        editStep = kept as EditStep;
       }
-
-      before = {
-        plantId: details.plantId,
-        source: details.source,
-        sourceReference: details.sourceReference ?? "",
-        supplierId: details.supplierId ?? "",
-        motherPlant: details.motherPlant ?? "",
-        originCountry: details.originCountry,
-        startedOn: details.startedAt ? isoDay(new Date(details.startedAt)) : "",
-        quantity: Number(details.quantity ?? 0),
-        sowBy: details.sowBy ?? "",
-        // Seed recorded before the ways of measuring it existed was counted.
-        sownAs:
-          details.sownAs ?? (details.source === "SeedLot" ? "Counted" : null),
-        sownAmount:
-          details.sownAmount == null ? "" : String(details.sownAmount),
-        packetShare: details.packetShare ?? null,
-        packetSays: details.packetSays ?? "",
-        seedStockUsed:
-          details.seedStockUsed == null ? "" : String(details.seedStockUsed),
-        purpose: details.purpose ?? "ForSale",
-      };
-      form = { ...before };
-      trackedQuantity = form.quantity;
-      userEditedSeedUsed = false;
-    }, setProblem);
+      problem = "";
+      void focusStepHeading();
+    });
+    void loadBatch();
+    return stop;
   });
 
   const chosenSupplier = $derived(
@@ -368,7 +485,17 @@
   );
 
   async function reloadSuppliers() {
-    suppliers = (await api.GET("/api/suppliers")).data ?? [];
+    try {
+      const { data, response } = await api.GET("/api/suppliers");
+      if (response.ok && data) {
+        suppliers = data;
+        lookupFailed = lookupFailed.filter((item) => item !== "suppliers");
+      } else {
+        problem = i18n.m.work.editBatch.suppliersRefreshFailed;
+      }
+    } catch {
+      problem = i18n.m.work.editBatch.suppliersRefreshOffline;
+    }
   }
 
   // Seed sown without a count stays that way: only a count gives it a number.
@@ -445,13 +572,21 @@
   );
   // Received passports and split batches keep their own details, so say so when the details they share change.
   const keptElsewhere = $derived.by(() => {
-    if (!details) {
+    if (!details || !before || !form) {
       return "";
     }
 
-    const shared = ["Plant", "Source", "Supplier", "Country of origin"];
+    const beforeSupplier =
+      before.source === "Cuttings" ? "" : before.supplierId;
+    const afterSupplier = form.source === "Cuttings" ? "" : form.supplierId;
+    const sharedChanged =
+      before.plantId !== form.plantId ||
+      before.source !== form.source ||
+      beforeSupplier !== afterSupplier ||
+      before.originCountry.trim().toUpperCase() !==
+        form.originCountry.trim().toUpperCase();
 
-    if (!changes.some((change) => shared.includes(change.name))) {
+    if (!sharedChanged) {
       return "";
     }
 
@@ -460,10 +595,10 @@
 
     return [
       passports > 0
-        ? `${passports === 1 ? "Its received passport keeps" : `Its ${passports} received passports keep`} what was printed on ${passports === 1 ? "it" : "them"}; add a new one if the plants came with another.`
+        ? i18n.plural(i18n.m.work.editBatch.keptReceivedPassports, passports)
         : "",
       splits > 0
-        ? `${splits === 1 ? "The batch split from it keeps" : `The ${splits} batches split from it keep`} their own details.`
+        ? i18n.plural(i18n.m.work.editBatch.keptSplitBatches, splits)
         : "",
     ]
       .filter(Boolean)
@@ -529,12 +664,12 @@
           uncounted &&
           form.quantity <= 0
         ) {
-          problem = "Say how many seeds went in.";
+          problem = i18n.m.work.editBatch.errors.sayHowManySeedsSave;
           return;
         }
 
         const startChanged =
-          !!details.startedAt &&
+          (!!details.startedAt || details.startDateUnknown) &&
           (form.startedOn !== before.startedOn ||
             form.quantity !== before.quantity);
         const cuttings = form.source === "Cuttings";
@@ -594,8 +729,13 @@
           },
         });
 
+        const err = i18n.m.work.editBatch.errors;
         if (response.ok) {
-          onSaved(`Batch ${details.traceabilityCode} corrected`);
+          onSaved(
+            i18n.t(i18n.m.work.editBatch.savedDone, {
+              code: details.traceabilityCode,
+            }),
+          );
         } else if (
           (error as { problem?: string } | undefined)?.problem ===
           "CountInstead"
@@ -604,9 +744,7 @@
           checking = false;
           editStep = 2;
           await refreshStartRestrictions();
-          problem = isSeed
-            ? "Other work has been recorded on this tray since it was sown, so it can't change between counted and not. Use Count on the tray to give it a number."
-            : "Say how many it started with.";
+          problem = isSeed ? err.countInsteadSeed : err.countInsteadOther;
           void focusStepHeading();
         } else if (
           (error as { problem?: string } | undefined)?.problem ===
@@ -616,24 +754,21 @@
         ) {
           checking = false;
           editStep = 1;
-          problem =
-            "This batch is linked to seed stock or a supplier invoice, so its plant and source type must stay compatible with that link.";
+          problem = err.linkedSource;
           void focusStepHeading();
         } else if (
           (error as { problem?: string } | undefined)?.problem === "SeedOnly"
         ) {
           checking = false;
           editStep = 1;
-          problem =
-            "That would leave a tray in a seed store or box. Move it to a greenhouse, bench or bed first.";
+          problem = err.seedOnly;
           void focusStepHeading();
         } else if (
           (error as { problem?: string } | undefined)?.problem === "OnSite"
         ) {
           checking = false;
           editStep = 1;
-          problem =
-            "That would leave the tray on a site, and trays can't stand on a site. Move it to a greenhouse, bench or bed first.";
+          problem = err.onSite;
           void focusStepHeading();
         } else if (
           (error as { problem?: string } | undefined)?.problem ===
@@ -641,8 +776,7 @@
         ) {
           checking = false;
           editStep = 2;
-          problem =
-            "That amount is more than the seed left in Seed store. Check the packet balance or enter a smaller amount.";
+          problem = err.exceedsRemainingSeed;
           void focusStepHeading();
         } else if (
           (error as { problem?: string } | undefined)?.problem ===
@@ -650,8 +784,7 @@
         ) {
           checking = false;
           editStep = 2;
-          problem =
-            "This seed lot has been marked finished or discarded, so its seed usage cannot be changed.";
+          problem = err.seedStockClosed;
           void focusStepHeading();
         } else if (
           (error as { problem?: string } | undefined)?.problem ===
@@ -667,10 +800,10 @@
           problem =
             refused.message ??
             (refused.problem === "BatchHasSales"
-              ? "This batch already has recorded sales, so it must stay marked for sale."
+              ? err.batchHasSales
               : refused.problem === "BatchHasIssuedPassports"
-                ? "Customer plant passports have already been issued for this batch, so it must stay marked for sale."
-                : "This batch is currently marked ready for sale. Undo the ready step on the tray before changing its purpose.");
+                ? err.batchHasIssuedPassports
+                : err.batchIsReady);
           void focusStepHeading();
         } else if (
           (error as { problem?: string } | undefined)?.problem === "StartLocked"
@@ -679,8 +812,7 @@
           checking = false;
           editStep = 2;
           await refreshStartRestrictions();
-          problem =
-            "Other work has been recorded on these plants since, so how they started, the day and the number can't be changed. Use Count to correct the number.";
+          problem = err.startLocked;
           void focusStepHeading();
         } else {
           checking = false;
@@ -693,28 +825,48 @@
           }
           problem =
             response.status === 400
-              ? "That couldn't be saved. Please check the sowing amount, supplier and two-letter country code."
+              ? err.badRequest
               : response.status === 404
-                ? "That batch no longer exists."
-                : "That couldn't be saved. Please try again.";
+                ? err.batchMissing
+                : err.saveGeneric;
           void focusStepHeading();
         }
       } finally {
         busy = false;
       }
     }, setProblem);
+
+  // While the form is up its finishing bar has the way out, and says what went wrong beside the button pressed.
+  const formShown = $derived(
+    !loadError &&
+      !!form &&
+      !!details &&
+      lookupFailed.length === 0 &&
+      !linkingSource,
+  );
 </script>
 
 <ActionFrame
   title={checking
-    ? "Check the changes"
-    : `Edit batch ${details?.traceabilityCode ?? ""}`}
-  {problem}
+    ? i18n.m.work.editBatch.checkTitle
+    : i18n.t(i18n.m.work.editBatch.title, {
+        code: details?.traceabilityCode ?? "",
+      })}
+  problem={formShown && (!checking || changes.length > 0) ? "" : problem}
   {embedded}
+  hideBack={formShown}
   onCancel={checking ? returnFromCheck : onCancel}
 >
-  {#if !form || !details}
-    <p class="muted">Loading…</p>
+  {#if loadError}
+    {#if loadRetryable}
+      <LoadError message={loadError} onRetry={() => void loadBatch()} />
+    {:else}
+      <p class="problem" role="alert">{loadError}</p>
+    {/if}
+  {:else if !form || !details}
+    <p class="muted">{i18n.m.common.loading}</p>
+  {:else if lookupFailed.length > 0}
+    <LoadError message={lookupFailedMessage} onRetry={() => void loadBatch()} />
   {:else if linkingSource && details}
     <LinkBatchWizard
       {batchId}
@@ -735,48 +887,45 @@
     <WizardSteps
       steps={editSteps}
       current={4}
-      label="Edit batch steps"
+      label={i18n.m.work.editBatch.stepsAria}
       {busy}
       canVisit={(target) => target < 4}
-      onSelect={(target) => {
-        checking = false;
-        editStep = target as 1 | 2 | 3;
-        void focusStepHeading();
-      }}
+      onSelect={jumpEditStep}
     />
     <div class="stack wizard-step">
       {#if changes.length === 0}
         <p class="muted">
           {photosAdded > 0
-            ? `The ${photosAdded === 1 ? "photo is" : "photos are"} saved. Nothing else has changed.`
-            : "Nothing has changed."}
+            ? i18n.plural(i18n.m.work.editBatch.onlyPhotosChanged, photosAdded)
+            : i18n.m.work.editBatch.nothingChanged}
         </p>
-        <button type="button" class="secondary" onclick={returnFromCheck}
-          >Back to the batch</button
-        >
+        <button type="button" class="secondary" onclick={returnFromCheck}>
+          {i18n.m.work.editBatch.backToBatch}
+        </button>
       {:else}
-        <p class="muted">
-          These corrections are kept with your name, and show on the batch's
-          trace report.
-        </p>
+        <p class="muted">{i18n.m.work.editBatch.correctionsKeptNote}</p>
         <dl class="facts card batch-check">
           {#each changes as change (change.name)}
             <dt>{change.name}</dt>
             <dd>
-              <span
-                ><s>{change.before || "Not set"}</s> → {change.after ||
-                  "Not set"}</span
-              >
+              <span>
+                <s>{change.before || i18n.m.work.editBatch.changes.notSet}</s> →
+                {change.after || i18n.m.work.editBatch.changes.notSet}
+              </span>
             </dd>
           {/each}
         </dl>
         {#if keptElsewhere}<p class="caution">{keptElsewhere}</p>{/if}
-        <button type="button" disabled={busy} onclick={save}
-          >Save changes</button
-        >
-        <button type="button" class="secondary" onclick={returnFromCheck}
-          >Change something else</button
-        >
+        <FormFooter
+          primaryLabel={i18n.m.work.editBatch.saveChanges}
+          saving={busy}
+          onPrimary={save}
+          secondaryLabel={i18n.m.work.editBatch.changeSomethingElse}
+          onSecondary={returnFromCheck}
+          cancelLabel={i18n.m.common.cancel}
+          {onCancel}
+          {problem}
+        />
       {/if}
     </div>
   {:else}
@@ -784,14 +933,10 @@
     <WizardSteps
       steps={editSteps}
       current={editStep}
-      label="Edit batch steps"
+      label={i18n.m.work.editBatch.stepsAria}
       {busy}
       canVisit={(target) => target < editStep}
-      onSelect={(target) => {
-        problem = "";
-        editStep = target as 1 | 2 | 3;
-        void focusStepHeading();
-      }}
+      onSelect={jumpEditStep}
     />
 
     {#key editStep}
@@ -800,37 +945,33 @@
           {editSteps[editStep - 1]}
         </h2>
         {#if editStep === 1}
-          <p class="muted">
-            Change the plant or how this batch started, move its trays, or add
-            packet and label photos. Photos and tray moves are saved straight
-            away.
-          </p>
+          <p class="muted">{i18n.m.work.editBatch.step1Intro}</p>
 
           {#if isOn("BatchPhotos")}
             <BatchPhotos
               {batchId}
+              {containerId}
               kinds={["Packet", "Label", "Packaging"]}
+              askWith={trayLabel ? { trayLabel } : {}}
               onAdded={(id) => (addedPhotos = [...addedPhotos, id])}
               onRemoved={(id) =>
                 (addedPhotos = addedPhotos.filter((added) => added !== id))}
             />
-            <p class="muted">Photos are saved as soon as they're taken.</p>
+            <p class="muted">{i18n.m.work.editBatch.photosSavedNote}</p>
           {/if}
 
           <BatchWhere {batchId} />
 
           <label>
-            Plant
+            {i18n.m.work.editBatch.plantLabel}
             <select
               bind:value={form.plantId}
               disabled={!!details.motherPlantId}
             >
               {#each plants as plant (plant.id)}
-                <option value={plant.id}
-                  >{plant.commonName}{plant.variety
-                    ? ` '${plant.variety}'`
-                    : ""}</option
-                >
+                <option value={plant.id}>
+                  {plant.commonName}{plant.variety ? ` '${plant.variety}'` : ""}
+                </option>
               {/each}
             </select>
           </label>
@@ -845,25 +986,36 @@
                   !!details.motherPlantId) &&
                   form.source !== item.source}
                 onclick={() => (form!.source = item.source)}
-                >{item.label}</button
               >
+                {item.label}
+              </button>
             {/each}
           </div>
+          {#if !details.startCanChange && !details.motherPlantId}
+            <p class="muted">{i18n.m.work.editBatch.otherWorkRecordedSource}</p>
+          {:else if details.motherPlantId}
+            <p class="muted">{i18n.m.work.editBatch.motherPlantLockedSource}</p>
+          {:else if uncounted}
+            <p class="muted">{i18n.m.work.editBatch.uncountedLockedSource}</p>
+          {/if}
 
           <fieldset class="day-picker">
-            <legend class="field-label">What are these plants for?</legend>
+            <legend class="field-label">
+              {i18n.m.work.editBatch.purposeLegend}
+            </legend>
             <div
               class="segmented"
               role="group"
-              aria-label="What are these plants for?"
+              aria-label={i18n.m.work.editBatch.purposeLegend}
             >
               {#each batchPurposeOptions as option (option.value)}
                 <button
                   type="button"
                   aria-pressed={(form.purpose ?? "ForSale") === option.value}
                   onclick={() => (form!.purpose = option.value)}
-                  >{option.label}</button
                 >
+                  {option.label}
+                </button>
               {/each}
             </div>
             <p class="muted">
@@ -873,16 +1025,15 @@
             </p>
           </fieldset>
         {:else if editStep === 2}
-          {#if details.startCanChange && form.startedOn}
-            <p class="muted">
-              Correct when this batch started and how many seeds or plants went
-              in.
-            </p>
+          {#if details.startCanChange && (form.startedOn || details.startDateUnknown)}
+            <p class="muted">{i18n.m.work.editBatch.step2Intro}</p>
           {/if}
 
           {#if sowingCanChange}
             <fieldset class="day-picker">
-              <legend class="field-label">How much seed went in?</legend>
+              <legend class="field-label">
+                {i18n.m.work.editBatch.howMuchSeedLegend}
+              </legend>
               <div class="segmented two">
                 {#each sowingChoices.filter((choice) => details!.startCanChange || choice.measure !== "Counted") as choice (choice.measure)}
                   <button
@@ -898,22 +1049,24 @@
                             : null;
                       }
                       syncDerivedSeedUsed();
-                    }}>{choice.label}</button
+                    }}
                   >
+                    {choice.label}
+                  </button>
                 {/each}
               </div>
             </fieldset>
             {#if form.sownAs === "About" || form.sownAs === "Grams"}
-              <label
-                >{form.sownAs === "About"
-                  ? "About how many seeds"
-                  : "Grams of seed"}
+              <label>
+                {form.sownAs === "About"
+                  ? i18n.m.work.editBatch.aboutHowManySeedsLabel
+                  : i18n.m.work.editBatch.gramsOfSeedLabel}
                 <input
                   bind:value={form.sownAmount}
                   oninput={syncDerivedSeedUsed}
                   inputmode="decimal"
-                /></label
-              >
+                />
+              </label>
             {:else if form.sownAs === "Packet"}
               <div class="segmented">
                 {#each packetShares as item (item.share)}
@@ -926,13 +1079,15 @@
                         form!.sownAmount = "";
                       }
                       syncDerivedSeedUsed();
-                    }}>{item.label}</button
+                    }}
                   >
+                    {item.label}
+                  </button>
                 {/each}
               </div>
               {#if form.packetShare === "Whole"}
                 <label>
-                  How many whole packets? (optional)
+                  {i18n.m.work.editBatch.wholePacketsLabel}
                   <input
                     bind:value={form.sownAmount}
                     oninput={syncDerivedSeedUsed}
@@ -941,39 +1096,55 @@
                   />
                 </label>
               {/if}
-              <label
-                >What does the packet say? (optional) <input
-                  bind:value={form.packetSays}
-                  maxlength="200"
-                /></label
-              >
+              <label>
+                {i18n.m.work.editBatch.packetSaysLabel}
+                <input bind:value={form.packetSays} maxlength="200" />
+              </label>
             {/if}
             {#if measuredOtherwise}
               <p class="muted">
-                They were sown without counting, so the number will come from
-                counting them when they germinate or are pricked out.
+                {i18n.m.work.editBatch.sownWithoutCountingNote}
               </p>
               {#if !uncounted}
                 <p class="caution">
-                  The tray's {before?.quantity} will go, and it shows as not counted
-                  until someone counts it.
+                  {i18n.t(i18n.m.work.editBatch.quantityWillClearWarning, {
+                    quantity: formatNumber(
+                      Number(before?.quantity ?? 0),
+                      i18n.locale,
+                    ),
+                  })}
                 </p>
               {/if}
             {/if}
           {/if}
 
-          {#if details.startCanChange && form.startedOn}
+          {#if details.startDateUnknown}
+            <!-- Put in as plants already growing by someone who didn't know when they started. -->
             <DayPicker
               bind:value={form.startedOn}
-              label={whenAsked[form.source]}
+              label={whenAskedRoughly[form.source]}
+              quickChoices="none"
+              unknown={!form.startedOn}
+              unknownLabel={i18n.m.work.editBatch.iDontKnow}
             />
+          {/if}
+          {#if details.startCanChange && (form.startedOn || details.startDateUnknown)}
+            {#if !details.startDateUnknown}
+              <DayPicker
+                bind:value={form.startedOn}
+                label={whenAsked[form.source]}
+              />
+            {/if}
             {#if !measuredOtherwise}
               <p class="field-label">
                 {form.source === "SeedLot"
-                  ? "How many seeds went in"
-                  : "How many to start with"}
+                  ? i18n.m.work.editBatch.howManySeedsWentIn
+                  : i18n.m.work.editBatch.howManyToStartWith}
               </p>
-              <Stepper bind:value={form.quantity} />
+              <Stepper
+                bind:value={form.quantity}
+                bind:invalidEntry={invalidQuantity}
+              />
             {/if}
           {:else if details.startedAt && form.startedOn}
             <!-- Work recorded since stays after the start, so it can only move earlier. -->
@@ -984,44 +1155,48 @@
             />
             {#if uncounted}
               <p class="muted">
-                Other work has been recorded on these plants since sowing, so
-                the sowing day can only move earlier. You can still adjust how
-                much seed went in and how much was used from Seed store.
+                {i18n.m.work.editBatch.otherWorkUncountedHint}
               </p>
             {:else}
               <p class="muted">
-                This batch started with {details.quantity}. Other work has been
-                recorded on these plants since, so the day can only move
-                earlier, and how they started and the number stay as they are.
-                Use Count to correct the number.
+                {i18n.t(i18n.m.work.editBatch.otherWorkStartedWithHint, {
+                  quantity: formatNumber(Number(details.quantity), i18n.locale),
+                })}
               </p>
             {/if}
-          {:else}
+          {:else if details.startDateUnknown}
             <p class="muted">
-              This batch didn't start with a sowing, an arrival or cuttings, so
-              how it started, the day and the number can't be changed here.
+              {i18n.t(i18n.m.work.editBatch.otherWorkUnknownDateHint, {
+                quantity: formatNumber(Number(details.quantity), i18n.locale),
+              })}
             </p>
+          {:else}
+            <p class="muted">{i18n.m.work.editBatch.noStartEventHint}</p>
           {/if}
 
           {#if details.seedStockId && details.seedStockUnit}
             <div class="card stack tight">
               <label>
-                Used from Seed store ({seedUnitLabel(details.seedStockUnit, 2)})
+                {i18n.t(i18n.m.work.editBatch.usedFromSeedStoreLabel, {
+                  unit: seedUnitLabel(details.seedStockUnit, 2),
+                })}
                 <input
                   type="text"
                   inputmode="decimal"
                   autocomplete="off"
                   bind:value={form.seedStockUsed}
                   oninput={() => (userEditedSeedUsed = true)}
-                  placeholder="Leave blank if not sure"
+                  placeholder={i18n.m.work.editBatch.leaveBlankIfNotSure}
                 />
               </label>
               <p class="muted" style="margin: 0">
-                Current balance in Seed store: {formatSeedRemaining(
-                  details.seedStockRemainingAmount ?? 0,
-                  details.seedStockUnit,
-                  details.seedStockRemainingUncertain,
-                )}.
+                {i18n.t(i18n.m.work.editBatch.currentSeedBalance, {
+                  balance: formatSeedRemaining(
+                    details.seedStockRemainingAmount ?? 0,
+                    details.seedStockUnit,
+                    details.seedStockRemainingUncertain,
+                  ),
+                })}
               </p>
               <div class="row">
                 {#if details.seedStockUnit === "Packets"}
@@ -1033,9 +1208,9 @@
                       userEditedSeedUsed = true;
                     }}
                   >
-                    Whole packet (1 {formatSeedAmount(1, "Packets").split(
-                      " ",
-                    )[1]})
+                    {i18n.t(i18n.m.work.editBatch.wholePacketPreset, {
+                      amount: formatSeedAmount(1, "Packets"),
+                    })}
                   </button>
                   <button
                     type="button"
@@ -1045,7 +1220,7 @@
                       userEditedSeedUsed = true;
                     }}
                   >
-                    Half packet (0.5)
+                    {i18n.m.work.editBatch.halfPacketPreset}
                   </button>
                 {/if}
                 <button
@@ -1057,7 +1232,7 @@
                     userEditedSeedUsed = true;
                   }}
                 >
-                  Not sure
+                  {i18n.m.work.editBatch.notSure}
                 </button>
               </div>
             </div>
@@ -1065,25 +1240,28 @@
         {:else}
           <p class="muted">
             {form.source === "Cuttings"
-              ? "Record the mother plant and country of origin for this batch's trace record."
-              : "Record the supplier, lot reference, sow-by date and country of origin for the passport and trace record."}
+              ? i18n.m.work.editBatch.step3CuttingsIntro
+              : i18n.m.work.editBatch.step3OtherIntro}
           </p>
 
           {#if form.source === "Cuttings"}
             {#if details.motherPlantId}
               <p class="muted">
-                These cuttings came from {form.motherPlant}, and they stay with
-                that mother plant.
+                {i18n.t(i18n.m.work.editBatch.motherPlantLockedNote, {
+                  mother: form.motherPlant,
+                })}
               </p>
             {:else}
-              <label>Mother plant <input bind:value={form.motherPlant} /></label
-              >
+              <label>
+                {i18n.m.work.editBatch.motherPlantLabel}
+                <input bind:value={form.motherPlant} />
+              </label>
             {/if}
           {:else}
             <label>
-              Supplier
+              {i18n.m.work.editBatch.supplierLabel}
               <select bind:value={form.supplierId}>
-                <option value="">Not listed</option>
+                <option value="">{i18n.m.work.editBatch.notListed}</option>
                 {#each suppliers as supplier (supplier.id)}
                   <option value={supplier.id}>{supplier.name}</option>
                 {/each}
@@ -1095,19 +1273,25 @@
                 onSaved={reloadSuppliers}
               />
             {/if}
-            <label
-              >Lot or reference <input
+            <label>
+              {i18n.m.work.editBatch.lotOrReferenceLabel}
+              <input
                 bind:value={form.sourceReference}
-              /></label
-            >
+                aria-describedby="edit-batch-lot-note"
+              />
+            </label>
+            <p class="muted" id="edit-batch-lot-note">
+              {i18n.m.work.editBatch.lotOrReferenceHint}
+            </p>
             {#if form.source === "SeedLot"}
               <SowByPicker bind:value={form.sowBy} />
             {/if}
           {/if}
 
           <label>
-            Country of origin
+            {i18n.m.work.editBatch.originCountryLabel}
             <select
+              aria-describedby="edit-batch-origin-note"
               value={otherCountry ? "other" : form.originCountry}
               onchange={(event) => {
                 const chosen = event.currentTarget.value;
@@ -1117,30 +1301,31 @@
               {#each originCountries as item (item.code)}
                 <option value={item.code}>{item.name}</option>
               {/each}
-              <option value="other">Somewhere else…</option>
+              <option value="other">
+                {i18n.m.work.editBatch.somewhereElse}
+              </option>
             </select>
           </label>
+          <p class="muted" id="edit-batch-origin-note">
+            {i18n.m.work.editBatch.originCountryHint}
+          </p>
           {#if otherCountry}
-            <label
-              >Two-letter country code, as on the passport <input
+            <label>
+              {i18n.m.work.editBatch.twoLetterCodeLabel}
+              <input
                 bind:value={form.originCountry}
                 maxlength="2"
                 autocapitalize="characters"
-              /></label
-            >
+              />
+            </label>
           {/if}
           {#if form.source === "BoughtIn" && !form.supplierId}
-            <p class="muted">
-              Bought-in plants need their supplier, for the passport record.
-            </p>
+            <p class="muted">{i18n.m.work.editBatch.boughtInNeedsSupplier}</p>
           {/if}
           {#if canLinkSource}
             <div class="card stack tight">
-              <strong>Not linked to seed stock or an invoice yet</strong>
-              <p class="muted">
-                Connect this batch to its seed stock or supplier invoice to pull
-                in its cost and passport details automatically.
-              </p>
+              <strong>{i18n.m.work.editBatch.notLinkedHeading}</strong>
+              <p class="muted">{i18n.m.work.editBatch.notLinkedBody}</p>
               <div>
                 <button
                   type="button"
@@ -1149,7 +1334,7 @@
                   onclick={() => (linkingSource = true)}
                 >
                   <Link2 size={16} aria-hidden="true" />
-                  Link to seed stock or invoice
+                  {i18n.m.work.editBatch.sayWhereItCameFrom}
                 </button>
               </div>
             </div>
@@ -1158,36 +1343,23 @@
       </div>
     {/key}
 
-    <div class="row wizard-actions">
-      {#if editStep > 1}
-        <button
-          type="button"
-          class="secondary"
-          disabled={busy}
-          onclick={prevEditStep}
-        >
-          <ArrowLeft size={16} aria-hidden="true" />
-          Back
-        </button>
-      {/if}
-      {#if editStep < 3}
-        <button type="button" disabled={busy} onclick={nextEditStep}>
-          Next
-          <ArrowRight size={16} aria-hidden="true" />
-        </button>
-        <button
-          type="button"
-          class="secondary"
-          disabled={busy || !ready}
-          onclick={openCheck}
-        >
-          Skip optional details
-        </button>
-      {:else}
-        <button type="button" disabled={busy || !ready} onclick={openCheck}>
-          Check the changes
-        </button>
-      {/if}
-    </div>
+    <FormFooter
+      {problem}
+      primaryLabel={editStep < 3
+        ? i18n.m.common.next
+        : i18n.m.work.editBatch.checkTheChanges}
+      primaryDisabled={busy || (editStep === 3 && !ready)}
+      onPrimary={editStep < 3 ? nextEditStep : openCheck}
+      secondaryLabel={editStep < 3
+        ? i18n.m.work.editBatch.skipOptionalDetails
+        : ""}
+      secondaryDisabled={busy || !ready}
+      onSecondary={openCheck}
+      backLabel={editStep > 1 ? i18n.m.common.back : ""}
+      backDisabled={busy}
+      onBack={prevEditStep}
+      cancelLabel={i18n.m.common.cancel}
+      {onCancel}
+    />
   {/if}
 </ActionFrame>

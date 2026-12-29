@@ -53,7 +53,12 @@ internal static class SeedStockReads
         decimal? PurchaseLineQuantity = null,
         bool OwnSavedSeed = false,
         Guid? ParentBatchId = null,
-        string? ParentBatchCode = null)
+        string? ParentBatchCode = null,
+        bool SetAside = false,
+        DateOnly? SupplierPassportAskedOn = null,
+        string? SupplierPassportAskedNote = null,
+        string? PhytosanitaryCertificateNumber = null,
+        DateOnly? PhytosanitaryCertificateDate = null)
     {
         public string? LocationPath => LocationName;
 
@@ -89,7 +94,8 @@ internal static class SeedStockReads
         SeedStockResponse Item,
         IReadOnlyList<SeedStockBatchItem> Batches,
         IReadOnlyList<SeedStockAdjustmentItem> Adjustments,
-        IReadOnlyList<SeedStockPassportItem> Passports);
+        IReadOnlyList<SeedStockPassportItem> Passports,
+        IReadOnlyList<RecordCorrections.CertificateChange> CertificateChanges);
 
     private sealed record CostSummary(decimal? NetCost, decimal? Vat, CostAnswer Answer, DateOnly AcquiredOn);
 
@@ -118,7 +124,10 @@ internal static class SeedStockReads
 
         var lookups = await LoadLookupsAsync(items, db, showCosts, cancellationToken);
         var ids = items.Select(item => item.Id).ToArray();
-        var packets = await db.SeedStockPhotos.Where(photo => ids.Contains(photo.SeedStockId) && photo.IsMain)
+        var packets = await db.SeedStockPhotos
+            .AsNoTracking()
+            .Where(photo => ids.Contains(photo.SeedStockId) && photo.IsMain)
+            .Select(photo => new { photo.SeedStockId, photo.Id })
             .ToDictionaryAsync(photo => photo.SeedStockId, photo => photo.Id, cancellationToken);
         var plantIds = lookups.Plants.Keys.ToArray();
         var pictures = await db.Plants.Where(p => plantIds.Contains(p.Id))
@@ -126,8 +135,9 @@ internal static class SeedStockReads
             {
                 p.Id,
                 Own = db.PlantPhotos.Any(photo => photo.PlantId == p.Id),
-                Species = db.Species.Any(s => s.Id == p.SpeciesId && s.PhotoUrl != null)
-                    || db.SpeciesPhotos.Any(photo => photo.SpeciesId == p.SpeciesId),
+                Species = !p.HideSpeciesPhoto
+                    && (db.Species.Any(s => s.Id == p.SpeciesId && s.PhotoUrl != null)
+                        || db.SpeciesPhotos.Any(photo => photo.SpeciesId == p.SpeciesId)),
             }).ToDictionaryAsync(p => p.Id, cancellationToken);
         return items.ConvertAll(item => ShapeItem(item, lookups, showCosts, redactInvoiceDetails) with
         {
@@ -175,7 +185,7 @@ internal static class SeedStockReads
                 passport.PartE))
             .ToListAsync(cancellationToken);
 
-        return new SeedStockDetailResponse(shaped, batches, adjustments, passports);
+        return new SeedStockDetailResponse(shaped, batches, adjustments, passports, await RecordCorrections.CertificateChangesAsync(null, id, db, cancellationToken));
     }
 
     private static async Task<LookupData> LoadLookupsAsync(
@@ -246,7 +256,7 @@ internal static class SeedStockReads
             : (await db.Set<ReceivedPassport>().AsNoTracking()
                 .Where(passport => passport.BatchId != null
                     && standingBatchIds.Contains(passport.BatchId.Value)
-                    && passport.Status == ReceivedPassportStatus.Held)
+                    && passport.Status != ReceivedPassportStatus.NoLongerValid)
                 .Select(passport => passport.BatchId!.Value)
                 .Distinct()
                 .ToListAsync(cancellationToken)).ToHashSet();
@@ -254,7 +264,7 @@ internal static class SeedStockReads
         var heldPassports = (await db.Set<ReceivedPassport>().AsNoTracking()
             .Where(passport => passport.SeedStockId != null
                 && stockIds.Contains(passport.SeedStockId.Value)
-                && passport.Status == ReceivedPassportStatus.Held)
+                && passport.Status != ReceivedPassportStatus.NoLongerValid)
             .Select(passport => passport.SeedStockId!.Value)
             .Distinct()
             .ToListAsync(cancellationToken)).ToHashSet();
@@ -289,46 +299,22 @@ internal static class SeedStockReads
             : null;
 
         return new SeedStockResponse(
-            item.Id,
-            item.PlantId,
-            plantName,
-            botanicalName,
-            item.Description,
-            redactInvoiceDetails ? null : line?.PurchaseId,
-            redactInvoiceDetails ? null : item.PurchaseLineId,
-            item.SupplierId,
-            item.SupplierId is { } supplierId ? lookups.Suppliers.GetValueOrDefault(supplierId) : null,
-            item.LocationId,
-            item.LocationId is { } locationId ? lookups.Places.GetValueOrDefault(locationId) : null,
-            item.Unit,
-            item.InitialAmount,
-            balance.RemainingAmount,
-            balance.UsedAmount,
-            balance.RemainingUncertain,
-            balance.Status,
-            balance.BatchCount,
-            balance.UnitLocked,
-            item.SeedsPerPacket,
-            item.PacketSays,
-            sourceReference,
-            item.SowBy,
-            item.OriginCountry,
-            redactInvoiceDetails ? null : item.SupplierDocumentRef,
-            item.Notes,
-            item.FinancialVoidedAt != null,
-            requirement,
-            lookups.HeldPassports.Contains(item.Id),
-            cost?.NetCost,
-            cost?.Vat,
-            cost?.Answer,
-            redactInvoiceDetails ? null : cost?.AcquiredOn,
-            item.CreatedAt,
-            balance.IsClosed,
-            balance.BalanceConfirmed,
-            purchaseLineQuantity,
-            item.OwnSavedSeed,
-            item.ParentBatchId,
-            item.ParentBatchId is { } parentBatchId ? lookups.ParentBatchCodes.GetValueOrDefault(parentBatchId) : null);
+            item.Id, item.PlantId, plantName, botanicalName, item.Description,
+            redactInvoiceDetails ? null : line?.PurchaseId, redactInvoiceDetails ? null : item.PurchaseLineId,
+            item.SupplierId, item.SupplierId is { } supplierId ? lookups.Suppliers.GetValueOrDefault(supplierId) : null,
+            item.LocationId, item.LocationId is { } locationId ? lookups.Places.GetValueOrDefault(locationId) : null,
+            item.Unit, item.InitialAmount, balance.RemainingAmount, balance.UsedAmount, balance.RemainingUncertain,
+            balance.Status, balance.BatchCount, balance.UnitLocked, item.SeedsPerPacket, item.PacketSays,
+            sourceReference, item.SowBy, item.OriginCountry,
+            redactInvoiceDetails ? null : item.SupplierDocumentRef, item.Notes, item.FinancialVoidedAt != null,
+            requirement, lookups.HeldPassports.Contains(item.Id) || !string.IsNullOrWhiteSpace(item.PhytosanitaryCertificateNumber),
+            cost?.NetCost, cost?.Vat, cost?.Answer, redactInvoiceDetails ? null : cost?.AcquiredOn,
+            item.CreatedAt, balance.IsClosed, balance.BalanceConfirmed, purchaseLineQuantity,
+            item.OwnSavedSeed, item.ParentBatchId,
+            item.ParentBatchId is { } parentBatchId ? lookups.ParentBatchCodes.GetValueOrDefault(parentBatchId) : null,
+            item.SetAsideAt != null,
+            item.SupplierPassportAskedOn, item.SupplierPassportAskedNote,
+            item.PhytosanitaryCertificateNumber, item.PhytosanitaryCertificateDate);
     }
 
     private static CostSummary? ResolveCost(SeedStock item, LifecycleModels.PurchaseInfo? line, Dictionary<Guid, CostSummary> standaloneCosts)

@@ -18,8 +18,9 @@ internal static class ClearRecordsEndpoints
     /// <summary>Every table of nursery records. Listed together so PostgreSQL refuses if a table that refers to them is left out.</summary>
     private static readonly string[] RecordTables =
     [
+        "input_uses", "consumables",
         "invoice_lines", "invoices", "customers",
-        "till_takings", "purchase_receipts", "purchase_lines", "purchases", "received_passports", "issued_passports", "package_lines", "consignment_packages", "consignments",
+        "till_takings", "purchase_receipts", "purchase_lines", "purchases", "received_passports", "issued_passports", "record_corrections", "package_lines", "consignment_packages", "consignments",
         "seed_put_aways", "seed_stock_photos", "seed_stock_adjustments", "seed_stock_costs", "seed_stock",
         "legacy_count", "count_adjustments", "event_lines", "events", "batch_photos", "batch_costs", "containers", "batches", "mother_plants",
         "plant_notes", "plant_photos", "plant_prices", "plants", "catalogue_entry_photos", "catalogue_changes",
@@ -66,6 +67,9 @@ internal static class ClearRecordsEndpoints
 
         // The made-up people from the example data have no way in, so they go too.
         await db.Users.Where(user => ExamplePeople.Contains(user.UserName) && user.ArchivedAt != null).ExecuteDeleteAsync(cancellationToken);
+
+        // Bring the getting-started card back when starting afresh on an empty nursery.
+        await db.Users.ExecuteUpdateAsync(setters => setters.SetProperty(user => user.WelcomeCardDismissedAt, (DateTimeOffset?)null), cancellationToken);
 
         await transaction.CommitAsync(cancellationToken);
         return TypedResults.NoContent();

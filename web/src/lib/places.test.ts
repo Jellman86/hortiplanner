@@ -4,7 +4,10 @@ import {
   seedPlaces,
   mayContain,
   isPlaceCode,
+  pathWords,
+  placeTrails,
   possibleParents,
+  trailWords,
   trayPlaces,
   withEverythingInside,
   type Place,
@@ -94,5 +97,46 @@ describe("nesting", () => {
     expect(
       trayPlaces([farm, house, used, bench2]).map((item) => item.label)[0],
     ).toBe("Greenhouse 1, Bench 10");
+  });
+});
+
+describe("where a place is", () => {
+  const words = (places: Place[], id: string) =>
+    trailWords(placeTrails(places).get(id)!);
+
+  it("names the places it's inside, so same-named benches differ", () => {
+    const tunnel = place("5", "Tunnel 1", "1", "Polytunnel");
+    const benches = [
+      place("6", "Bench A", "2"),
+      place("7", "Bench A", "5"),
+      place("8", "Bay 1", "7", "Bay"),
+    ];
+    const places = [farm, house, tunnel, ...benches];
+    expect(words(places, "6")).toBe("Greenhouse 1 › Bench A");
+    expect(words(places, "7")).toBe("Tunnel 1 › Bench A");
+    expect(words(places, "8")).toBe("Tunnel 1 › Bench A › Bay 1");
+    expect(words(places, "5")).toBe("Tunnel 1");
+    expect(words(places, "1")).toBe("Farm");
+  });
+
+  it("adds the site when two sites have a place of the same name", () => {
+    const places = [
+      farm,
+      place("9", "Yard", null, "Site"),
+      place("5", "Tunnel 1", "1", "Polytunnel"),
+      place("6", "Tunnel 1", "9", "Polytunnel"),
+    ];
+    expect(words(places, "5")).toBe("Farm › Tunnel 1");
+    expect(words(places, "6")).toBe("Yard › Tunnel 1");
+  });
+
+  it("stops at a place recorded inside itself", () => {
+    const places = [place("5", "A", "6"), place("6", "B", "5")];
+    expect(words(places, "5")).toBe("B › A");
+  });
+
+  it("writes the server's full name the same way", () => {
+    expect(pathWords("Tunnel 1, Bench A")).toBe("Tunnel 1 › Bench A");
+    expect(pathWords("Tunnel 1")).toBe("Tunnel 1");
   });
 });

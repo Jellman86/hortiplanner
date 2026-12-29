@@ -1,5 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
-import { helpCopy } from "../src/lib/helpCopy";
+import { help as helpCopy } from "../src/lib/i18n/locales/en/help";
 import { expectAccessible } from "./accessibility";
 import { expect, test } from "./fixtures";
 
@@ -222,10 +222,13 @@ test("desktop tooltips and nursery pathway guide work cleanly via hover, keyboar
     .getByRole("button", { name: "Production", exact: true })
     .click();
   await expect(
-    page.getByRole("button", { name: "Provenance gaps (1)", exact: true }),
+    page.getByRole("button", {
+      name: "Missing details (1)",
+      exact: true,
+    }),
   ).toBeVisible();
   const gapHelp = page.getByRole("button", {
-    name: "Explain Provenance gaps",
+    name: "Explain Missing details",
     exact: true,
   });
   await gapHelp.click();
@@ -239,6 +242,10 @@ test("desktop tooltips and nursery pathway guide work cleanly via hover, keyboar
   await sidebar(page)
     .getByRole("button", { name: "Plant passports", exact: true })
     .click();
+  await page
+    .getByRole("navigation", { name: "Plant passports" })
+    .getByRole("button", { name: "Plant health register", exact: true })
+    .click();
   const operatorHelp = page.getByRole("button", {
     name: "Explain APHA operator registration",
     exact: true,
@@ -248,6 +255,104 @@ test("desktop tooltips and nursery pathway guide work cleanly via hover, keyboar
   await expectInsideViewport(tooltip, 1280, 900);
   await operatorHelp.click();
   await expectAccessible(page, "Plant health register tooltips (desktop)");
+});
+
+test("a closed sidebar's tips give the name first and leave the other buttons in view", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await standIn(page);
+  await page.goto("/");
+  await page
+    .locator(".sidebar")
+    .getByRole("button", { name: "Collapse sidebar" })
+    .click();
+
+  const button = sidebar(page).getByRole("button", {
+    name: "Plants",
+    exact: true,
+  });
+  await button.hover();
+  const tooltip = page.getByRole("tooltip");
+  await expect(tooltip).toHaveText(`Plants ${helpCopy.sidebar.plants}`);
+  const [tip, bar] = [
+    (await tooltip.boundingBox())!,
+    (await button.boundingBox())!,
+  ];
+  expect(tip.x).toBeGreaterThanOrEqual(bar.x + bar.width);
+  await expectInsideViewport(tooltip, 1280, 900);
+  await expectAccessible(page, "Closed sidebar tooltip");
+});
+
+test("a press never leaves a tip over what it opened, and a key press still shows one", async ({
+  browser,
+}) => {
+  const context = await browser.newContext({
+    viewport: { width: 1280, height: 900 },
+    hasTouch: true,
+  });
+  const page = await context.newPage();
+  await standIn(page);
+  await page.goto("/");
+  const tooltip = page.getByRole("tooltip");
+  const plants = sidebar(page).getByRole("button", {
+    name: "Plants",
+    exact: true,
+  });
+  // A phone can move focus to the button well after the tap.
+  const focusAgain = () =>
+    plants.evaluate((button: HTMLElement) => {
+      button.blur();
+      button.focus();
+    });
+  await plants.tap();
+  await expect(
+    page.getByRole("heading", { name: "Plants", exact: true }),
+  ).toBeVisible();
+  await focusAgain();
+  await expect(tooltip).toHaveCount(0);
+
+  await page.keyboard.press("Shift");
+  await focusAgain();
+  await expect(tooltip).toHaveText(helpCopy.sidebar.plants);
+  await context.close();
+});
+
+test("a long tip can be read to its end on a phone held sideways, and is read out when it opens", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 740, height: 220 });
+  await standIn(page);
+  await page.goto("/");
+  await page
+    .getByRole("navigation", { name: "Phone" })
+    .getByRole("button", { name: "More", exact: true })
+    .click();
+  await page
+    .getByRole("button", { name: "Plant health register", exact: true })
+    .click();
+  const help = page.getByRole("button", {
+    name: "Explain the plant health register",
+    exact: true,
+  });
+  await help.click();
+  const tooltip = page.getByRole("tooltip");
+  await expectInsideViewport(tooltip, 740, 220);
+  await expect(page.locator('[aria-live="polite"] > #hp-tooltip')).toHaveCount(
+    1,
+  );
+
+  // Moving down inside the tip reads on and doesn't close it.
+  const end = await tooltip.evaluate((tip) => {
+    tip.textContent += " More to read.".repeat(60);
+    window.visualViewport?.dispatchEvent(new Event("resize"));
+    tip.scrollTop = tip.scrollHeight;
+    return tip.scrollHeight > tip.clientHeight && tip.scrollTop > 0;
+  });
+  expect(end).toBe(true);
+  await page.waitForTimeout(300);
+  await expect(tooltip).toBeVisible();
+  await expectInsideViewport(tooltip, 740, 220);
 });
 
 test("iPhone HelpTip tap toggles stay inside the viewport", async ({
@@ -264,8 +369,11 @@ test("iPhone HelpTip tap toggles stay inside the viewport", async ({
     .getByRole("navigation", { name: "Phone" })
     .getByRole("button", { name: "Production", exact: true })
     .click();
+  const prodFilters = page.getByRole("button", { name: /^Filters/ });
+  await expect(prodFilters).toBeVisible();
+  await prodFilters.click();
   const gapHelp = page.getByRole("button", {
-    name: "Explain Provenance gaps",
+    name: "Explain Missing details",
     exact: true,
   });
   await gapHelp.click();
@@ -273,7 +381,9 @@ test("iPhone HelpTip tap toggles stay inside the viewport", async ({
   await expectInsideViewport(tooltip, 390, 844);
   expect(
     await page.evaluate(
-      () => document.documentElement.scrollWidth <= window.innerWidth,
+      () =>
+        document.documentElement.scrollWidth <=
+        document.documentElement.clientWidth,
     ),
   ).toBe(true);
   await gapHelp.click();

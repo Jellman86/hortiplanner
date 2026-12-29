@@ -9,6 +9,7 @@ import {
   overallHeadline,
   parseEmailList,
   todoActionCount,
+  urgentChecks,
   whereButtonLabel,
   type InspectionReadinessReport,
 } from "./inspection";
@@ -22,6 +23,7 @@ const sampleReport: InspectionReadinessReport = {
   nurseryName: "Croft View Nursery",
   registrationNumber: "123456",
   authorisationRenewsOn: "2027-04-01",
+  passportsOn: true,
   checks: [
     {
       key: "operator-registration",
@@ -32,6 +34,7 @@ const sampleReport: InspectionReadinessReport = {
       count: 0,
       where: "nursery",
       items: [],
+      basis: "Law",
     },
     {
       key: "botanical-names",
@@ -41,6 +44,7 @@ const sampleReport: InspectionReadinessReport = {
       summary: "2 active batches need a full botanical name.",
       count: 2,
       where: "plants",
+      basis: "Law",
       items: [
         {
           label: "Lavender 'Hidcote'",
@@ -62,6 +66,7 @@ const sampleReport: InspectionReadinessReport = {
       summary: "1 supplier purchase has no receipt attached.",
       count: 1,
       where: "purchases",
+      basis: "GoodPractice",
       items: [
         {
           label: "Premier Seeds Direct Ltd",
@@ -97,9 +102,7 @@ describe("inspection readiness helpers", () => {
 
   it("formats readiness headlines, status labels, destinations and delivery kinds", () => {
     expect(todoActionCount(sampleReport)).toBe(3);
-    expect(overallHeadline(sampleReport)).toBe(
-      "3 things to do before inspection",
-    );
+    expect(overallHeadline(sampleReport)).toBe("3 things to look at");
     expect(
       overallHeadline({
         ...sampleReport,
@@ -107,14 +110,15 @@ describe("inspection readiness helpers", () => {
         actionNeededCount: 0,
         attentionCount: 0,
       }),
-    ).toBe("Ready for inspection");
+    ).toBe("Hortiplanner's checks are clear");
 
-    expect(checkStatusLabel("Pass")).toBe("Ready");
+    expect(checkStatusLabel("Pass")).toBe("Clear");
     expect(checkStatusLabel("Warn")).toBe("Worth checking");
     expect(checkStatusLabel("Fail")).toBe("Action needed");
     expect(whereButtonLabel("nursery")).toBe("Nursery details");
     expect(whereButtonLabel("seed-stock")).toBe("Seed store");
     expect(whereButtonLabel("lifecycles")).toBe("Production");
+    expect(whereButtonLabel("purchases")).toBe("Supplier invoices");
     expect(whereButtonLabel("register")).toBe("Examinations");
     expect(deliveryKindLabel("InspectionReadiness")).toBe(
       "Inspection checklist",
@@ -144,5 +148,34 @@ describe("inspection readiness helpers", () => {
         recentDeliveries: [],
       }),
     ).toBe(true);
+  });
+});
+
+describe("checks that stay in view", () => {
+  const withHealth = (status: string) => ({
+    ...sampleReport,
+    checks: [
+      ...sampleReport.checks,
+      {
+        key: "health-examinations",
+        title: "Crop health checks",
+        status,
+        priority: "Required",
+        summary: "2 trays are currently on a plant health hold.",
+        count: 2,
+        where: "register",
+        items: [],
+        basis: "GoodPractice",
+      },
+    ],
+  });
+
+  it("keeps holds and overdue checks, and leaves the rest to the checklist", () => {
+    const keys = (status: string) =>
+      urgentChecks(withHealth(status)).map((check) => check.key);
+    expect(keys("Fail")).toEqual(["health-examinations"]);
+    expect(keys("Warn")).toEqual(["health-examinations"]);
+    expect(keys("Pass")).toEqual([]);
+    expect(urgentChecks(sampleReport)).toEqual([]);
   });
 });

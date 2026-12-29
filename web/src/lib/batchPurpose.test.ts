@@ -52,6 +52,7 @@ const sampleContainer = (
       notCounted: false,
       rough: false,
       costMissing: false,
+      missingReceivedPassport: false,
       purpose,
     },
   ],
@@ -106,7 +107,7 @@ describe("batch purpose, garden bed and own-saved seed helpers", () => {
     expect(containerKindLabel("GardenBed")).toBe("Garden bed");
     expect(containerKindPlural("GardenBed")).toBe("garden beds");
     expect(containerKindLabel("PotGroup")).toBe("Group of pots");
-    expect(containerKindPlural("BenchLot")).toBe("bench lots");
+    expect(containerKindPlural("BenchLot")).toBe("loose groups on a bench");
   });
 
   it("hides ready and sold actions on non-sale containers", () => {
@@ -270,6 +271,7 @@ describe("batch purpose, garden bed and own-saved seed helpers", () => {
       isClosed: false,
       balanceConfirmed: false,
       ownSavedSeed: true,
+      setAside: false,
     };
 
     expect(needsCheckingReasons(ownSeed, "2026-06-10")).toEqual([]);
@@ -278,7 +280,7 @@ describe("batch purpose, garden bed and own-saved seed helpers", () => {
     ).toContain("own-saved seed");
     expect(
       seedStockUpdateProblem(409, { problem: "OwnSavedSeed" }, ownSeed),
-    ).toContain("supplier purchase invoice");
+    ).toContain("supplier invoice");
   });
 
   it("excludes non-sale ready rows from ready counts and labels empty garden beds in search", () => {

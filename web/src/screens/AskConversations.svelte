@@ -1,5 +1,6 @@
 <script lang="ts">
   import Trash2 from "@lucide/svelte/icons/trash-2";
+  import { i18n, UK_TIME_ZONE } from "../lib/i18n";
   import type { Schemas } from "../lib/types";
 
   // This person's own kept conversations, newest first, to open again. Nobody else's are ever listed.
@@ -22,23 +23,22 @@
   } = $props();
 
   function lastAdded(at: string) {
-    return new Date(at).toLocaleDateString("en-GB", {
+    const when = new Date(at);
+    return when.toLocaleDateString(i18n.bcp47, {
+      timeZone: UK_TIME_ZONE,
       day: "numeric",
       month: "long",
       year:
-        new Date(at).getFullYear() === new Date().getFullYear()
-          ? undefined
-          : "numeric",
+        when.getFullYear() === new Date().getFullYear() ? undefined : "numeric",
     });
   }
 </script>
 
 {#if !loaded}
-  <p class="muted">Your conversations are loading.</p>
+  <p class="muted">{i18n.m.ask.conversationsLoading}</p>
 {:else if conversations.length === 0}
   <p class="note-empty muted">
-    You haven't any conversations yet. When you ask something, it is kept here
-    so you can come back to it.
+    {i18n.m.ask.conversationsEmpty}
   </p>
 {:else}
   <ul class="ask-conversation-list">
@@ -52,11 +52,15 @@
         >
           <strong>{conversation.title}</strong>
           {#if conversation.aboutLabel}
-            <span class="pill">About {conversation.aboutLabel}</span>
+            <span class="pill">
+              {i18n.t(i18n.m.ask.aboutPill, { label: conversation.aboutLabel })}
+            </span>
           {/if}
-          <span class="muted"
-            >You last added to it on {lastAdded(conversation.updatedAt)}.</span
-          >
+          <span class="muted">
+            {i18n.t(i18n.m.ask.lastAddedOn, {
+              date: lastAdded(conversation.updatedAt),
+            })}
+          </span>
         </button>
       </li>
     {/each}
@@ -66,7 +70,9 @@
       class="link-button danger-link"
       onclick={onDeleteAll}
       disabled={busy}
-      ><Trash2 size={16} aria-hidden="true" /> Delete all your conversations</button
     >
+      <Trash2 size={16} aria-hidden="true" />
+      {i18n.m.ask.deleteAllConversations}
+    </button>
   {/if}
 {/if}

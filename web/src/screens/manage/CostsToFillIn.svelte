@@ -1,5 +1,6 @@
 <script lang="ts">
   import { plantThumbUrl } from "../../lib/photo";
+  import PageHeader from "../PageHeader.svelte";
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
   import Check from "@lucide/svelte/icons/check";
   import CircleHelp from "@lucide/svelte/icons/circle-help";
@@ -8,7 +9,7 @@
   import { onMount, tick } from "svelte";
   import { api } from "../../api/client";
   import {
-    materialWord,
+    costSubject,
     missingCostWords,
     moneyProblem,
     readMoney,
@@ -18,6 +19,7 @@
   import { plantName } from "../../lib/work";
   import LinkBatchWizard from "../work/LinkBatchWizard.svelte";
   import PlantThumb from "../work/PlantThumb.svelte";
+  import { i18n } from "../../lib/i18n";
 
   // The batches nobody has said the cost of, for the owner to answer one by one or all at once as not known.
   let { onBack }: { onBack: () => void } = $props();
@@ -32,25 +34,23 @@
   let said = $state("");
   let busy = $state(false);
   let linkingBatch = $state<Missing | null>(null);
-  let heading = $state<HTMLHeadingElement>();
+  let heading = $state<HTMLHeadingElement | null>(null);
 
-  const unreachable =
-    "This device can't reach Hortiplanner. Please check the connection and try again.";
+  const unreachable = $derived(i18n.m.common.offline);
 
   /** The list again. Without it, what's shown stays as it is rather than looking as though nothing is left. */
   async function load() {
     try {
-      const { data } = await api.GET("/api/costs/missing");
+      const { data, response } = await api.GET("/api/costs/missing");
 
-      if (data) {
+      if (response.ok && data) {
         batches = data;
         problem = "";
       } else {
-        problem =
-          "The list of batches couldn't be fetched just now. Please try again in a minute.";
+        problem = i18n.m.money.costsToFillIn.theListOfBatchesCouldntBe;
       }
     } catch {
-      problem = "The batches will show when there's a signal.";
+      problem = i18n.m.money.costsToFillIn.theBatchesWillShowWhenTheres;
     }
   }
 
@@ -95,14 +95,18 @@
       if (response.status === 409) {
         await answered(
           batch,
-          `Someone else has already answered for batch ${batch.traceabilityCode}, so what you put in wasn't saved and it's no longer on this list.`,
+          i18n.t(i18n.m.money.costsToFillIn.someoneElseHasAlreadyAnsweredFor, {
+            traceabilityCode: batch.traceabilityCode,
+          }),
         );
         return;
       }
 
       if (!response.ok) {
-        problems[batch.batchId] =
-          `The answer for batch ${batch.traceabilityCode} couldn't be saved. Please try again in a minute.`;
+        problems[batch.batchId] = i18n.t(
+          i18n.m.money.costsToFillIn.theAnswerForBatchCouldntBe,
+          { traceabilityCode: batch.traceabilityCode },
+        );
         return;
       }
 
@@ -119,7 +123,7 @@
     const paid = readMoney(amounts[batch.batchId] ?? "");
 
     if (paid === null) {
-      problems[batch.batchId] = moneyProblem;
+      problems[batch.batchId] = moneyProblem();
       // The box says what's wrong with it, through its description.
       await tick();
       document.getElementById(`cost-amount-${batch.batchId}`)?.focus();
@@ -130,8 +134,12 @@
       batch,
       paid === 0 ? { answer: "Free" } : { answer: "Amount", amount: paid },
       paid === 0
-        ? `Batch ${batch.traceabilityCode} is saved as costing nothing.`
-        : `The cost of batch ${batch.traceabilityCode} is saved.`,
+        ? i18n.t(i18n.m.money.costsToFillIn.batchIsSavedAsCostingNothing, {
+            traceabilityCode: batch.traceabilityCode,
+          })
+        : i18n.t(i18n.m.money.costsToFillIn.theCostOfBatchIsSaved, {
+            traceabilityCode: batch.traceabilityCode,
+          }),
     );
   }
 
@@ -139,9 +147,7 @@
     // A batch in no tray can't be opened later to add a cost, so this is asked first.
     if (
       batch.trays.length === 0 &&
-      !confirm(
-        "Say that nobody knows what this batch cost? It'll be left out of the cost and profit figures, and as it isn't in a tray now, this can't be changed afterwards.",
-      )
+      !confirm(i18n.m.money.costsToFillIn.sayThatNobodyKnowsWhatThis)
     ) {
       return;
     }
@@ -149,7 +155,9 @@
     void answer(
       batch,
       { answer: "NotKnown" },
-      `You've said nobody knows what batch ${batch.traceabilityCode} cost.`,
+      i18n.t(i18n.m.money.costsToFillIn.youveSaidNobodyKnowsWhatBatch, {
+        traceabilityCode: batch.traceabilityCode,
+      }),
     );
   }
 
@@ -162,9 +170,10 @@
 
     if (
       !confirm(
-        count === 1
-          ? "Say that nobody knows what this batch cost? It'll be left out of the cost and profit figures. If it's still in a tray, you can add its cost later from that tray."
-          : `Say that nobody knows what any of these ${count} batches cost? They'll be left out of the cost and profit figures. You can add a cost later to any that's still in a tray, from that tray.`,
+        i18n.plural(
+          i18n.m.money.costsToFillIn.sayThatNobodyKnowsWhatAny,
+          count,
+        ),
       )
     ) {
       return;
@@ -180,17 +189,17 @@
       });
 
       if (!response.ok || !data) {
-        problem =
-          "Those answers couldn't be saved. Please try again in a minute.";
+        problem = i18n.m.money.costsToFillIn.thoseAnswersCouldntBeSavedPlease;
         return;
       }
 
       said =
         data.marked === 0
-          ? "Nothing was changed, because someone had already answered for every one of them."
-          : data.marked === 1
-            ? "You've said nobody knows what that batch cost."
-            : `You've said nobody knows what those ${data.marked} batches cost.`;
+          ? i18n.m.money.costsToFillIn.nothingWasChangedBecauseSomeoneHad
+          : i18n.plural(
+              i18n.m.money.costsToFillIn.youveSaidNobodyKnowsWhatThose,
+              data.marked,
+            );
       void loadNeeds();
       await load();
       await tick();
@@ -207,10 +216,13 @@
   <div class="detail-top">
     <button type="button" class="secondary detail-back" onclick={onBack}>
       <ArrowLeft size={16} aria-hidden="true" />
-      Back to figures
+      {i18n.m.money.costsToFillIn.backToFigures}
     </button>
   </div>
-  <h1 tabindex="-1" bind:this={heading}>Costs to fill in</h1>
+  <PageHeader
+    title={i18n.m.money.costsToFillIn.costsToFillIn}
+    bind:headingEl={heading}
+  />
 
   {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
   {#if said}<p class="card done" role="status">{said}</p>{/if}
@@ -232,23 +244,19 @@
     />
   {:else if batches && batches.length === 0}
     <p class="note-empty muted">
-      Every batch has a cost, or you've said it isn't known.
+      {i18n.m.money.costsToFillIn.everyBatchHasACostOr}
     </p>
   {:else if batches}
     <p class="muted page-intro">
-      These batches have no cost yet. For each one, put in what the seed or
-      plants cost with any VAT included, or say it cost nothing, or say you
-      don't know. On a seed batch, saying it cost nothing or that you don't know
-      also confirms it was own or leftover seed with no supplier invoice. A
-      batch you don't know the cost of is left out of the cost and profit
-      figures.
+      {i18n.m.money.costsToFillIn.theseBatchesHaveNoCostYet}
     </p>
     <p>
-      <strong
-        >{batches.length === 1
-          ? "1 batch has no cost yet."
-          : `${batches.length} batches have no cost yet.`}</strong
-      >
+      <strong>
+        {i18n.plural(
+          i18n.m.money.costsToFillIn.batchesHaveNoCostYet,
+          batches.length,
+        )}
+      </strong>
     </p>
     <!-- One row for each batch on a desk, lined up, and a card for each on a phone. -->
     <ul class="plain-list cost-rows">
@@ -269,25 +277,26 @@
             aria-labelledby="cost-{batch.batchId}"
             onsubmit={(event) => saveAmount(event, batch)}
           >
-            <label for="cost-amount-{batch.batchId}"
-              >What the {materialWord(batch.source)} cost, with VAT (£)</label
-            >
+            <label for="cost-amount-{batch.batchId}">
+              {i18n.m.money.costs.whatCostWithVat[costSubject(batch.source)]}
+            </label>
             <div class="cost-entry">
               <input
                 id="cost-amount-{batch.batchId}"
                 bind:value={amounts[batch.batchId]}
                 inputmode="decimal"
                 autocomplete="off"
-                aria-invalid={problems[batch.batchId] === moneyProblem
+                aria-invalid={problems[batch.batchId] === moneyProblem()
                   ? "true"
                   : undefined}
                 aria-describedby={problems[batch.batchId]
                   ? `cost-problem-${batch.batchId}`
                   : undefined}
               />
-              <button type="submit" disabled={busy}
-                ><Check size={16} aria-hidden="true" /> Save the cost</button
-              >
+              <button type="submit" disabled={busy}>
+                <Check size={16} aria-hidden="true" />
+                {i18n.m.money.costsToFillIn.saveTheCost}
+              </button>
             </div>
             {#if problems[batch.batchId]}<p
                 class="problem"
@@ -301,12 +310,12 @@
             {#if batch.canLinkSource}
               <button
                 type="button"
-                class="secondary"
+                class="secondary cost-link-source"
                 disabled={busy}
                 onclick={() => (linkingBatch = batch)}
               >
                 <Link2 size={16} aria-hidden="true" />
-                Link to seed stock or invoice
+                {i18n.m.money.costsToFillIn.sayWhereItCameFrom}
               </button>
             {/if}
             <button
@@ -317,24 +326,32 @@
                 answer(
                   batch,
                   { answer: "Free" },
-                  `Batch ${batch.traceabilityCode} is saved as costing nothing.`,
-                )}><Gift size={16} aria-hidden="true" /> It cost nothing</button
+                  i18n.t(
+                    i18n.m.money.costsToFillIn.batchIsSavedAsCostingNothing,
+                    { traceabilityCode: batch.traceabilityCode },
+                  ),
+                )}
             >
+              <Gift size={16} aria-hidden="true" />
+              {i18n.m.money.costsToFillIn.itCostNothing}
+            </button>
             <button
               type="button"
               class="link-button"
               disabled={busy}
               onclick={() => notKnown(batch)}
-              ><CircleHelp size={16} aria-hidden="true" /> I don't know</button
             >
+              <CircleHelp size={16} aria-hidden="true" />
+              {i18n.m.money.costsToFillIn.iDontKnow}
+            </button>
           </div>
         </li>
       {/each}
     </ul>
-    <button type="button" class="secondary" disabled={busy} onclick={noneKnown}
-      ><CircleHelp size={16} aria-hidden="true" /> I don't know what any of these
-      cost</button
-    >
+    <button type="button" class="secondary" disabled={busy} onclick={noneKnown}>
+      <CircleHelp size={16} aria-hidden="true" />
+      {i18n.m.money.costsToFillIn.iDontKnowWhatAnyOf}
+    </button>
   {/if}
 </main>
 
@@ -399,10 +416,33 @@
     font-size: 0.95rem;
   }
 
+  .cost-other .cost-link-source {
+    grid-column: 1 / -1;
+  }
+
+  /* With large text on a phone, each answer has a line to itself. */
+  @container page (max-width: 17em) {
+    .cost-who {
+      grid-column: 1 / -1;
+    }
+
+    .cost-entry {
+      flex-wrap: wrap;
+    }
+
+    .cost-entry button {
+      flex: 1 1 100%;
+    }
+
+    .cost-other {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
   /* With room, every batch is one row and the rows line up: picture, name, the box and Save, the other answers. */
   @container page (min-width: 60rem) {
     .cost-rows {
-      grid-template-columns: auto minmax(14rem, 1fr) minmax(18rem, 24rem) auto;
+      grid-template-columns: auto minmax(12rem, 1fr) minmax(18rem, 24rem) auto;
       gap: 0.6rem 0;
     }
 
@@ -418,8 +458,9 @@
       grid-column: auto;
     }
 
+    /* Linking has a line to itself and the two short answers share the next, so no button's words wrap. */
     .cost-other {
-      display: flex;
+      grid-template-columns: repeat(2, auto);
     }
 
     .cost-other button {

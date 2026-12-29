@@ -57,6 +57,7 @@ public sealed class InvoiceTests(PostgresFixture database)
     public async Task Invoices_are_numbered_without_gaps_and_print_as_pdfs()
     {
         await using var nursery = await TwoPersonNursery.CreateAsync(database);
+        await NameNurseryAsync(nursery.Owner);
         var customer = await AddCustomerAsync(nursery.Owner);
 
         var first = await IssuedAsync(nursery.Owner, customer, Line("Lavender 9cm", 24, 3.5m));
@@ -125,6 +126,7 @@ public sealed class InvoiceTests(PostgresFixture database)
     public async Task Plants_taken_from_a_tray_leave_its_stock_and_a_credit_note_puts_them_back()
     {
         await using var nursery = await TwoPersonNursery.CreateAsync(database);
+        await NameNurseryAsync(nursery.Owner);
         var customer = await AddCustomerAsync(nursery.Owner);
         var (container, batch, label) = await TrayAsync(nursery, 40);
 
@@ -149,6 +151,7 @@ public sealed class InvoiceTests(PostgresFixture database)
     public async Task A_credit_note_puts_the_plants_back_even_after_the_tray_was_counted()
     {
         await using var nursery = await TwoPersonNursery.CreateAsync(database);
+        await NameNurseryAsync(nursery.Owner);
         var customer = await AddCustomerAsync(nursery.Owner);
         var (container, batch, label) = await TrayAsync(nursery, 40);
         var invoice = await IssuedAsync(nursery.Owner, customer, Line("Lavender", 30, 3m, containerId: container, batchId: batch));
@@ -166,6 +169,7 @@ public sealed class InvoiceTests(PostgresFixture database)
     public async Task Unpaid_invoices_are_owed_to_the_nursery_until_paid_or_credited()
     {
         await using var nursery = await TwoPersonNursery.CreateAsync(database);
+        await NameNurseryAsync(nursery.Owner);
         var customer = await AddCustomerAsync(nursery.Owner);
         var paid = (await IssuedAsync(nursery.Owner, customer, Line("Lavender", 10, 5m))).GetProperty("id").GetGuid();
         var credited = (await IssuedAsync(nursery.Owner, customer, Line("Salvia", 4, 5m))).GetProperty("id").GetGuid();
@@ -186,6 +190,7 @@ public sealed class InvoiceTests(PostgresFixture database)
         using var owner = Client(app);
         using var key = new TestAuthenticator();
         await SetUpOwnerAsync(owner, key);
+        await NameNurseryAsync(owner);
         var customer = await AddCustomerAsync(owner);
         var id = (await IssuedAsync(owner, customer, Line("Lavender", 10, 5m))).GetProperty("id").GetGuid();
 
@@ -200,6 +205,7 @@ public sealed class InvoiceTests(PostgresFixture database)
     public async Task Only_the_owner_keeps_customers_and_their_contact_details_can_be_forgotten()
     {
         await using var nursery = await TwoPersonNursery.CreateAsync(database);
+        await NameNurseryAsync(nursery.Owner);
         var customer = await AddCustomerAsync(nursery.Owner);
 
         Assert.Equal(HttpStatusCode.Forbidden, await GetStatusAsync(nursery.Staff, "/api/customers"));
@@ -219,6 +225,7 @@ public sealed class InvoiceTests(PostgresFixture database)
     public async Task A_pdf_invoice_is_read_into_suggested_purchase_lines()
     {
         await using var nursery = await TwoPersonNursery.CreateAsync(database);
+        await NameNurseryAsync(nursery.Owner);
         var customer = await AddCustomerAsync(nursery.Owner);
         var invoice = (await IssuedAsync(nursery.Owner, customer, Line("Lavender 9cm", 24, 2.1m), Line("Compost 50L", 10, 6.5m))).GetProperty("id").GetGuid();
         using var pdf = await nursery.Owner.GetAsync(Route($"/api/invoices/{invoice}/pdf"), Cancellation);
@@ -247,6 +254,7 @@ public sealed class InvoiceTests(PostgresFixture database)
     public async Task Invoice_retries_are_once_only_and_changed_content_is_refused()
     {
         await using var nursery = await TwoPersonNursery.CreateAsync(database);
+        await NameNurseryAsync(nursery.Owner);
         var customer = await AddCustomerAsync(nursery.Owner);
         var (tray, batch, label) = await TrayAsync(nursery, 20);
         var id = Guid.NewGuid();

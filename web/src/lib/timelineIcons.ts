@@ -115,6 +115,8 @@ function resolveIcon(
       if (item.adjustmentKind === "Finish") return "finish";
       if (item.adjustmentKind === "Discard") return "discard";
       return "adjust";
+    case "Input":
+      return "adjust";
     case "BatchCost":
       return "cost";
     case "Sale":

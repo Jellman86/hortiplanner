@@ -1,24 +1,23 @@
 <script lang="ts">
   import { api } from "../../api/client";
+  import { clearAllPurchaseDrafts } from "../../lib/purchaseDraft";
+  import { clearAllStartBatchDrafts } from "../../lib/startBatchDraft";
   import { attempt } from "../../lib/types";
+  import { i18n } from "../../lib/i18n";
 
   // Empties the nursery's records so the owner can start afresh, keeping people and settings.
-  const words = "clear everything";
+  const words = i18n.m.settings.clearRecords.typedWords;
 
   let typed = $state("");
   let busy = $state(false);
   let problem = $state("");
 
-  const ready = $derived(typed.trim().toLowerCase() === words);
+  const ready = $derived(typed.trim().toLowerCase() === words.toLowerCase());
 
   const clear = (event: SubmitEvent) => {
     event.preventDefault();
 
-    if (
-      !confirm(
-        "Clear every record? This can't be undone, apart from restoring a backup.",
-      )
-    ) {
+    if (!confirm(i18n.m.settings.clearRecords.clearEveryRecordThisCantBe)) {
       return;
     }
 
@@ -28,13 +27,16 @@
 
         try {
           const { response } = await api.POST("/api/settings/clear-records", {
-            body: { confirmation: typed },
+            // The server takes the same words whichever language they were typed in.
+            body: { confirmation: "clear everything" },
           });
 
           if (response.ok) {
+            clearAllPurchaseDrafts();
+            clearAllStartBatchDrafts();
             window.location.assign("/");
           } else {
-            problem = "The records couldn't be cleared.";
+            problem = i18n.m.settings.clearRecords.theRecordsCouldntBeCleared;
           }
         } finally {
           busy = false;
@@ -46,24 +48,25 @@
 </script>
 
 <details class="form-card start-afresh">
-  <summary><h2 class="form-heading">Start afresh</h2></summary>
+  <summary>
+    <h2 class="form-heading">{i18n.m.settings.clearRecords.startAfresh}</h2>
+  </summary>
   <form class="stack" onsubmit={clear}>
     <p>
-      This clears every plant, batch, tray, place, pot size, supplier, purchase,
-      till taking, plant passport, customer and invoice, including example data.
+      {i18n.m.settings.clearRecords.thisClearsEveryPlantBatchTray}
     </p>
     <p class="muted">
-      It keeps everyone's sign-in, staff, bench devices, the nursery's details,
-      logo and label designs. Plant passport records normally have to be kept
-      for three years, so only do this before real records go in.
+      {i18n.m.settings.clearRecords.itKeepsEveryonesSignInStaff}
     </p>
     {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
     <label>
-      Type <strong>{words}</strong> to confirm
+      {#each i18n.parts( i18n.m.settings.clearRecords.typeToConfirm, { words } ) as part, index (index)}{#if part.key === "words"}<strong>
+            {part.text}
+          </strong>{:else}{part.text}{/if}{/each}
       <input bind:value={typed} autocomplete="off" />
     </label>
-    <button type="submit" class="danger" disabled={busy || !ready}
-      >Clear all records</button
-    >
+    <button type="submit" class="danger" disabled={busy || !ready}>
+      {i18n.m.settings.clearRecords.clearAllRecords}
+    </button>
   </form>
 </details>

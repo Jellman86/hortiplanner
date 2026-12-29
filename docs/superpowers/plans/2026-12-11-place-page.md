@@ -1,5 +1,7 @@
 # A richer place page, and Production filtered to a place: Implementation Plan
 
+> **Status: Historical (implemented in `v0.2.0`).** See [docs/spec.md](../../spec.md) for current behaviour.
+
 **Goal:** The place page answers what is growing, how much, at what stage and where inside. **Trays & bulk work** can be opened showing one place and everything inside it. The Places list says how much is in each place.
 
 **Architecture:** One pure helper, `web/src/lib/placeTotals.ts`, decides which rows belong to a place, adds them up and puts them into words. The place page, the Places list and **Trays & bulk work** all use it, so their figures can't disagree. Small components draw the repeated parts (`StageTotals.svelte`, `CropCard.svelte`, `InsidePlaceCard.svelte`). `Home.svelte` carries the chosen place, and where Back goes, in the view it already keeps in history.

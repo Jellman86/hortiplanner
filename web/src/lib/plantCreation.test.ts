@@ -1,8 +1,12 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
+import { ALL_LOCALE_CODES, i18n } from "./i18n";
 import {
   buildSeedLinePlantDraft,
   defaultVatBandForCategory,
+  isConditionalCulinaryHerb,
   plantCategories,
+  plantCategoryToStore,
+  plantCategoryWord,
   speciesLookupQuery,
   stripVarietyQuotes,
 } from "./plantCreation";
@@ -76,5 +80,55 @@ describe("plantCreation helpers", () => {
     expect(defaultVatBandForCategory("Herb")).toBe("Zero");
     expect(defaultVatBandForCategory("Annual")).toBe("Standard");
     expect(defaultVatBandForCategory(null)).toBe("Standard");
+  });
+
+  it("identifies culinary herbs with conditional zero-rating", () => {
+    expect(
+      isConditionalCulinaryHerb("English Lavender", "Lavandula angustifolia"),
+    ).toBe(true);
+    expect(isConditionalCulinaryHerb("Sweet Bay", "Laurus nobilis")).toBe(true);
+    expect(isConditionalCulinaryHerb("Roman Chamomile")).toBe(true);
+    expect(isConditionalCulinaryHerb("Hyssop", "Hyssopus officinalis")).toBe(
+      true,
+    );
+    expect(isConditionalCulinaryHerb("Lemon balm", "Melissa officinalis")).toBe(
+      true,
+    );
+    expect(isConditionalCulinaryHerb("Basil", "Ocimum basilicum")).toBe(false);
+    expect(isConditionalCulinaryHerb("Tomato", "Solanum lycopersicum")).toBe(
+      false,
+    );
+  });
+});
+
+describe("plant categories in the person's own language", () => {
+  afterEach(() => i18n._useForTest("en"));
+
+  it("leaves English exactly as it was stored or typed", async () => {
+    await i18n._useForTest("en");
+    expect(plantCategoryWord("perennial")).toBe("perennial");
+    expect(plantCategoryToStore(" Vegetable ")).toBe(" Vegetable ");
+  });
+
+  it("shows our own categories translated and keeps the nursery's own words", async () => {
+    await i18n._useForTest("de");
+    expect(plantCategoryWord("Perennial")).toBe("Staude");
+    expect(plantCategoryWord("Patio favourites")).toBe("Patio favourites");
+  });
+
+  it("stores one word for each category in every language, so the VAT rate still follows it", async () => {
+    for (const code of ALL_LOCALE_CODES) {
+      await i18n._useForTest(code);
+      for (const category of plantCategories) {
+        expect(plantCategoryToStore(plantCategoryWord(category)), code).toBe(
+          category,
+        );
+      }
+    }
+    await i18n._useForTest("de");
+    expect(defaultVatBandForCategory(plantCategoryToStore("gemüse"))).toBe(
+      "Zero",
+    );
+    expect(plantCategoryToStore("Kübelpflanze")).toBe("Kübelpflanze");
   });
 });

@@ -37,6 +37,15 @@ test("the New menu opens by click and by N, and closes by keyboard and outside c
   await expect(
     page.getByRole("button", { name: "Search", exact: true }),
   ).toBeFocused();
+  // With the mouse resting on another button, one Escape closes its tip and the menu.
+  await page.getByRole("button", { name: /Needs a look/ }).hover();
+  await expect(page.getByRole("tooltip")).toBeVisible();
+  await page.keyboard.press("n");
+  await expect(batch).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
+  await expect(page.getByRole("tooltip")).not.toContainText("needs a look");
+  await expect(trigger).toBeFocused();
   await trigger.click();
   await page.mouse.click(8, 400);
   await expect(menu).toBeHidden();
@@ -65,7 +74,7 @@ test("Batch and Supplier invoice open their first new step", async ({
   await trigger.click();
   await page.getByRole("menuitem", { name: "Supplier invoice" }).click();
   await expect(
-    page.getByRole("heading", { name: "Add a purchase" }),
+    page.getByRole("heading", { name: "Add a supplier invoice" }),
   ).toBeVisible();
   await expect(
     page.getByRole("button", { name: "Fill in from an invoice" }),
@@ -110,6 +119,15 @@ test("the health check wizard, from + New to saved", async ({ page }) => {
       "2 trays checked: 1 with no concerns and 1 minor problem (aphids on C000102).",
     ),
   ).toBeVisible();
+  await expect(
+    page.getByText(
+      "Tick the box above to confirm you've looked at the plants before saving.",
+    ),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Save the check for 2 trays" }),
+  ).toBeDisabled();
+  await page.getByLabel("I've looked at the plants in these places.").check();
   await page
     .getByRole("button", { name: "Save the check for 2 trays" })
     .click();

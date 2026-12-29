@@ -1,5 +1,6 @@
 import { getContext, setContext, untrack } from "svelte";
 import type { AskAbout } from "./assistant.svelte";
+import { i18n } from "./i18n";
 
 // What the screen in front of the person is showing, for Ask Hortiplanner: the screen's name, what it's about if it's
 // about one thing, and for a list how it's filtered. Never the rows themselves: the assistant looks those up.
@@ -104,16 +105,20 @@ export function filtersShowing(
   const said = filters.filter((filter): filter is string => !!filter);
   const sought = search?.trim();
 
-  if (sought) {
-    said.push(`searching '${sought}'`);
-  }
-
-  if (said.length === 0) {
+  if (said.length === 0 && !sought) {
     return null;
   }
 
-  const sentence = said[0].startsWith("searching")
-    ? `S${said.join(", ").slice(1)}`
-    : `Filtered to ${said.join(", ")}`;
+  const words = i18n.m.ask.page;
+  const filtersSaid = said.join(", ");
+  const sentence =
+    said.length === 0
+      ? i18n.t(words.searching, { search: sought })
+      : sought
+        ? i18n.t(words.filteredToSearching, {
+            filters: filtersSaid,
+            search: sought,
+          })
+        : i18n.t(words.filteredTo, { filters: filtersSaid });
   return sentence.slice(0, longestShowing);
 }

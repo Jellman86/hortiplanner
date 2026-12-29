@@ -1,5 +1,6 @@
 import { api } from "../api/client";
 import { isOn } from "./features.svelte";
+import { i18n } from "./i18n";
 import type { Schemas } from "./types";
 
 // Whether this person can use Ask Hortiplanner, and whether its model reads photos, for screens to offer it.
@@ -44,7 +45,7 @@ export type AskKind =
 /** Asking about a tray, by its label code. */
 export const aboutTray = (label: string): AskAbout => ({
   kind: "tray",
-  title: `tray ${label}`,
+  title: i18n.t(i18n.m.ask.aboutTitles.tray, { label }),
   trayLabel: label,
 });
 
@@ -87,21 +88,21 @@ export const aboutLifecycle = (
 /** Asking about a traced batch by its code. */
 export const aboutBatch = (batchId: string, code: string): AskAbout => ({
   kind: "batch",
-  title: `batch ${code}`,
+  title: i18n.t(i18n.m.ask.aboutTitles.batch, { code }),
   batchId,
 });
 
 /** Asking about the Money ledger. */
 export const aboutMoney = (): AskAbout => ({
   kind: "money",
-  title: "the Money ledger",
+  title: i18n.m.ask.aboutTitles.money,
   topic: "money",
 });
 
 /** Asking about growing and costing Figures. */
 export const aboutFigures = (): AskAbout => ({
   kind: "figures",
-  title: "Figures",
+  title: i18n.m.ask.aboutTitles.figures,
   topic: "figures",
 });
 
@@ -125,7 +126,7 @@ export const aboutPhoto = (
   photo: Omit<AskAbout, "title" | "kind">,
 ): AskAbout => ({
   kind: "photo",
-  title: `a photo of ${of}`,
+  title: i18n.t(i18n.m.ask.aboutTitles.photoOf, { subject: of }),
   subject: of,
   ...photo,
 });
@@ -146,19 +147,27 @@ export const assistant = $state({
 
 /** Why Ask Hortiplanner couldn't answer, in words, by the reason the server gives. */
 export const askRefusals: Record<string, string> = {
-  NotSetUp:
-    "Ask Hortiplanner isn't set up yet. The owner adds an OpenRouter key and chooses a model under Settings, AI assistant.",
-  TooMany:
-    "That's a lot of questions this hour. Please wait a while before asking more.",
-  KeyRefused:
-    "OpenRouter turned the key away: it may be out of credit or past its limit. The owner can check it at openrouter.ai.",
-  ModelUnavailable:
-    "The chosen AI model can't answer questions here. The owner can choose another under Settings, AI assistant.",
-  Unavailable: "The AI service didn't answer. Please try again in a minute.",
-  ConversationFull:
-    "This conversation is as long as it can be. Please start a new one to carry on.",
-  CantReadPhotos:
-    "The chosen AI model can't read photos. The owner can choose one that can under Settings, AI assistant.",
+  get NotSetUp() {
+    return i18n.m.ask.refusals.NotSetUp;
+  },
+  get TooMany() {
+    return i18n.m.ask.refusals.TooMany;
+  },
+  get KeyRefused() {
+    return i18n.m.ask.refusals.KeyRefused;
+  },
+  get ModelUnavailable() {
+    return i18n.m.ask.refusals.ModelUnavailable;
+  },
+  get Unavailable() {
+    return i18n.m.ask.refusals.Unavailable;
+  },
+  get ConversationFull() {
+    return i18n.m.ask.refusals.ConversationFull;
+  },
+  get CantReadPhotos() {
+    return i18n.m.ask.refusals.CantReadPhotos;
+  },
 };
 
 /** A cost in US dollars, as OpenRouter charges, in words a person can take in at a glance. */
@@ -167,7 +176,7 @@ export function dollars(amount: number): string {
     return "$0.00";
   }
 
-  return amount < 0.01 ? "under 1 cent" : `$${amount.toFixed(2)}`;
+  return amount < 0.01 ? i18n.m.ask.underOneCent : `$${amount.toFixed(2)}`;
 }
 
 /** Clears temporary Ask Hortiplanner state kept in sessionStorage, such as on sign-out. */

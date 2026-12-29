@@ -1,0 +1,962 @@
+{
+  "list.two": "{a} and {b}",
+  "list.three": "{a}, {b} and {c}",
+  "list.more": "{a}, {b} and {rest}",
+  "list.andSeparator": " and ",
+  "age.justNow": "just now",
+  "age.minutesAgo": {
+    "one": "1 minute ago",
+    "other": "{count} minutes ago"
+  },
+  "age.hoursAgo": {
+    "one": "1 hour ago",
+    "other": "{count} hours ago"
+  },
+  "age.daysAgo": {
+    "one": "1 day ago",
+    "other": "{count} days ago"
+  },
+  "units.packet": {
+    "one": "packet",
+    "other": "packets"
+  },
+  "units.seed": {
+    "one": "seed",
+    "other": "seeds"
+  },
+  "units.grams": "g",
+  "units.pot": "pot",
+  "common.staff": "Staff",
+  "common.tray": "Tray",
+  "common.noPlaceRecorded": "No place recorded",
+  "work.seedOnly": "Trays cannot stand in a seed store or seed box. Choose another place.",
+  "work.plantHealthHold": "These plants are on a plant health hold. Keep them isolated and contact APHA before moving, selling or treating them.",
+  "work.notForSaleSold": "These plants are marked for display, seed saving or personal use, so they cannot be recorded as sold.",
+  "work.notForSaleReady": "These plants are marked for display, seed saving or personal use, so they cannot be marked ready for sale.",
+  "trayLayout.halfSeedTray": "half a seed tray",
+  "trayLayout.halfModuleTray": "half a module tray of {cells}",
+  "trayLayout.seedTrays": {
+    "one": "{amount} seed tray",
+    "other": "{amount} seed trays"
+  },
+  "trayLayout.moduleTrays": {
+    "one": "{amount} module tray of {cells}",
+    "other": "{amount} module trays of {cells}"
+  },
+  "trayLayout.inLayout": "In {trays}",
+  "trayLayout.inLayoutCells": "In {trays} cells",
+  "trayLayout.cellsUsedIn": {
+    "one": "{used} cell used in {trays}",
+    "other": "{used} cells used in {trays}"
+  },
+  "alerts.backupsStopped.title": "The backups may have stopped",
+  "alerts.backupsStopped.why": "The nursery's records aren't being protected until this is put right.",
+  "alerts.backupsNeverHeard.title": "Hortiplanner has never heard from the backups",
+  "alerts.backupsNeverHeard.why": "Please check that the nursery's records are being backed up.",
+  "alerts.jobsLate.title": {
+    "one": "1 job is running late",
+    "other": "{count} jobs are running late"
+  },
+  "alerts.jobsLate.why": {
+    "one": "It was due more than {days} days ago and nobody has ticked it off yet.",
+    "other": "Each one was due more than {days} days ago and hasn't been ticked off yet."
+  },
+  "alerts.jobsDue.title": {
+    "one": "1 job is due",
+    "other": "{count} jobs are due"
+  },
+  "alerts.jobsDue.why": {
+    "one": "It's on Record work, ready to tick off once it's done.",
+    "other": "They're on Record work, ready to tick off as each one is done."
+  },
+  "alerts.plantHealthHold.title": {
+    "one": "1 tray is on a plant health hold",
+    "other": "{count} trays are on a plant health hold"
+  },
+  "alerts.plantHealthHold.why": "Keep held plants isolated and check the register before moving or selling them.",
+  "alerts.cropHealthCheckDue.title": {
+    "one": "1 tray needs a plant health check",
+    "other": "{count} trays need a plant health check"
+  },
+  "alerts.cropHealthCheckDue.why": "Check {places}. These trays have plants without a plant health check in the last {days} days.",
+  "alerts.operatorMissingBoth.title": "Your plant health registration number and renewal date are missing",
+  "alerts.operatorMissingBoth.why": "Add your plant health registration number and authorisation renewal date under Settings, Nursery details before issuing plant passports.",
+  "alerts.operatorMissingReg.title": "Your plant health registration number is missing",
+  "alerts.operatorMissingReg.why": "Add your plant health registration number under Settings, Nursery details so Part B can print on UK Plant Passports.",
+  "alerts.operatorMissingRenewal.title": "Your authorisation renewal date is missing",
+  "alerts.operatorMissingRenewal.why": "Record when your plant health passport authorisation renews under Settings, Nursery details.",
+  "alerts.authorisation.title": "Your plant health authorisation needs renewing",
+  "alerts.authorisation.whyOverdue": "It was due on {day}. Once you've renewed it, add the next renewal date in Nursery details.",
+  "alerts.authorisation.whyToday": "It's due today. Once it's renewed, add the next date in Nursery details.",
+  "alerts.authorisation.whySoon": {
+    "one": "It's due on {day}, which is in 1 day. Book the inspection, and once it's renewed, add the next date in Nursery details.",
+    "other": "It's due on {day}, which is in {count} days. Book the inspection, and once it's renewed, add the next date in Nursery details."
+  },
+  "alerts.batchesNoCost.title": {
+    "one": "1 batch has no cost yet",
+    "other": "{count} batches have no cost yet"
+  },
+  "alerts.batchesNoCost.why": {
+    "one": "Nobody has said what its seed or plants cost, so we can't work out what it has made. You can add the cost, or say that it isn't known.",
+    "other": "Nobody has said what their seed or plants cost, so we can't work out what they have made. You can add each cost, or say that it isn't known."
+  },
+  "alerts.invoicesOverdue.title": {
+    "one": "1 invoice is overdue",
+    "other": "{count} invoices are overdue"
+  },
+  "alerts.invoicesOverdue.why": {
+    "one": "It hasn't been marked as paid, and it was due on {day}.",
+    "other": "They haven't been marked as paid. The oldest was due on {day}."
+  },
+  "alerts.notCountedLong.title": {
+    "one": "1 tray of seedlings has gone three weeks without a count",
+    "other": "{count} trays of seedlings have gone three weeks without a count"
+  },
+  "alerts.notCountedLong.why": "We know what was sown, but not how many plants came up. Counting them when you prick them out, or now if you have a minute, keeps the figures accurate.",
+  "alerts.readyTooLong.title": {
+    "one": "1 tray has been ready for over four weeks",
+    "other": "{count} trays have been ready for over four weeks"
+  },
+  "alerts.readyTooLong.why": {
+    "one": "It was marked ready for sale more than four weeks ago. It might need selling, potting on, or a look at its price.",
+    "other": "They were marked ready for sale more than four weeks ago. They might need selling, potting on, or a look at their prices."
+  },
+  "alerts.seedSowBy.title": {
+    "one": "1 seed packet is near or past its sow-by date",
+    "other": "{count} seed packets are near or past its sow-by date"
+  },
+  "alerts.seedSowBy.whyExpired": "Some seed in Seed store is past its sow-by date. Check whether it is still worth sowing or mark it as discarded.",
+  "alerts.seedSowBy.whySoon": "Some seed in Seed store reaches its sow-by date within 30 days. Open Seed store to check what to sow next.",
+  "alerts.seedPassportMissing.bothTitle": {
+    "one": "1 bought-in batch or seed lot needs a received plant passport",
+    "other": "{count} bought-in batches and seed lots need a received plant passport"
+  },
+  "alerts.seedPassportMissing.bothWhy": "These bought-in plants and regulated seeds don't have a received UK plant passport recorded yet.",
+  "alerts.seedPassportMissing.boughtInTitle": {
+    "one": "1 bought-in batch needs a received plant passport",
+    "other": "{count} bought-in batches need a received plant passport"
+  },
+  "alerts.seedPassportMissing.boughtInWhy": "Bought-in plants for planting need a received UK plant passport recorded.",
+  "alerts.seedPassportMissing.seedTitle": {
+    "one": "1 seed lot needs a received plant passport",
+    "other": "{count} seed lots need a received plant passport"
+  },
+  "alerts.seedPassportMissing.seedWhy": "These seeds are on the GB plant passport list and don't have a received passport recorded yet.",
+  "alerts.batchProvenanceGap.title": {
+    "one": "1 active batch is missing supplier details or an invoice link",
+    "other": "{count} active batches are missing supplier details or an invoice link"
+  },
+  "alerts.batchProvenanceGap.why": "Plant health rules require recording who supplied your plants and their country of origin; linking a supplier invoice or seed packet is good practice for costs and tidy records.",
+  "alerts.batchProvenanceGap.whyPlain": "Put in who supplied your plants and the country they came from, so you can trace them if there's a problem. Linking a supplier invoice or seed packet fills in the cost too.",
+  "alerts.botanicalNamesMissing.title": {
+    "one": "1 growing plant needs a full botanical name",
+    "other": "{count} growing plants need a full botanical name"
+  },
+  "alerts.botanicalNamesMissing.why": "UK Plant Passport Part A needs genus and species, or genus followed by sp. Open Missing details to fill these in automatically.",
+  "alerts.xylellaChecksMissing.title": {
+    "one": "1 plant isn't marked as a Xylella host or not yet",
+    "other": "{count} plants aren't marked as a Xylella host or not yet"
+  },
+  "alerts.xylellaChecksMissing.whyGrowing": "Mark whether each plant can carry Xylella fastidiosa before issuing UK Plant Passports, including plants growing now.",
+  "alerts.xylellaChecksMissing.whyCatalogue": "Mark whether each catalogue plant can carry Xylella fastidiosa ahead of time.",
+  "alerts.seedDetailsMissing.unmatchedTitle": {
+    "one": "1 sown seed packet needs details checked",
+    "other": "{count} sown seed packets need details checked"
+  },
+  "alerts.seedDetailsMissing.balanceTitle": {
+    "one": "1 seed packet needs its remaining amount checked",
+    "other": "{count} seed packets need their remaining amounts checked"
+  },
+  "alerts.seedDetailsMissing.unmatchedWhy": {
+    "one": "A sown seed packet needs its remaining amount checked or a plant matched. Open Missing details to update it in one go.",
+    "other": "Some sown seed packets need their remaining amounts checked or a plant matched. Open Missing details to update them in one go."
+  },
+  "alerts.seedDetailsMissing.balanceWhy": {
+    "one": "Part of this packet was sown without measuring how much was used. Open Missing details to confirm what is left.",
+    "other": "Part of these packets was sown without measuring how much was used. Open Missing details to confirm what is left."
+  },
+  "alerts.climate.sensorInPlace": "{sensor} in {place}",
+  "alerts.climate.otherPlace": {
+    "one": "1 other place",
+    "other": "{count} other places"
+  },
+  "alerts.climate.otherSensor": {
+    "one": "1 other sensor",
+    "other": "{count} other sensors"
+  },
+  "alerts.climate.frostTitleOne": "Frost risk in {place}",
+  "alerts.climate.frostTitleMany": {
+    "one": "Frost risk in 1 place",
+    "other": "Frost risk in {count} places"
+  },
+  "alerts.climate.frostWhyOne": "{place} is at {temp}, recorded {age}. Check heaters and fleece.",
+  "alerts.climate.frostWhyMany": "{places} are at or below 2 °C, with {coldest} coldest at {temp}, recorded {age}. Check heaters and fleece.",
+  "alerts.climate.hotTitleOne": "High temperature in {place}",
+  "alerts.climate.hotTitleMany": {
+    "one": "High temperature in 1 place",
+    "other": "High temperature in {count} places"
+  },
+  "alerts.climate.hotWhyOne": "{place} reached {temp}, recorded {age}. Check vents and watering.",
+  "alerts.climate.hotWhyMany": "{places} reached 38 °C or above, with {hottest} hottest at {temp}, recorded {age}. Check vents and watering.",
+  "alerts.climate.staleTitle": {
+    "one": "1 climate sensor hasn't reported",
+    "other": "{count} climate sensors haven't reported"
+  },
+  "alerts.climate.staleWhyOne": "{sensor} last sent a reading {age}. Check its power and connection.",
+  "alerts.climate.staleWhyMany": "{sensors} haven't sent a reading in over {hours} hours, with {oldest} last heard from {age}. Check their power and connections.",
+  "passportOrigin.raisedHere": "They were raised here from seed or cuttings, so they were grown in Great Britain.",
+  "passportOrigin.boughtInGb": "They were bought in from Great Britain.",
+  "passportOrigin.uncheckedOverYear": "This plant isn't marked as a Xylella host or not yet, so it is treated as one. It has been here over a year, so it is now grown in Great Britain.",
+  "passportOrigin.uncheckedUnderYear": "This plant isn't marked as a Xylella host or not yet, so it is treated as one. It takes GB only after a year here, so it keeps {country} until then.",
+  "passportOrigin.xylellaOverYear": "A Xylella host has been here over a year, so it is now grown in Great Britain.",
+  "passportOrigin.xylellaUnderYear": "A Xylella host takes GB only after a year here, so it keeps {country} until then.",
+  "passportOrigin.planeOverYear": "A plane tree, a Ceratocystis platani host, has been here over a year, so it is now grown in Great Britain.",
+  "passportOrigin.planeUnderYear": "A plane tree, a Ceratocystis platani host, takes GB only after a year here, so it keeps {country} until then.",
+  "passportOrigin.pottedOnHere": "They were potted on or pricked out here, so they were grown on in Great Britain.",
+  "passportOrigin.underCoverConfirmed": "They were confirmed in active growth for at least two weeks under cover without a break, so they were grown on in Great Britain.",
+  "passportOrigin.underCoverConfirm": "Active growth wasn't confirmed for at least two weeks under cover without a break, so they keep {country}.",
+  "passportOrigin.outsideConfirmed": "They were confirmed in active growth for at least four weeks outside without a break, so they were grown on in Great Britain.",
+  "passportOrigin.outsideConfirm": "Active growth wasn't confirmed for at least four weeks outside without a break, so they keep {country}.",
+  "passportOrigin.notGrownOn": "They haven't been grown on here yet, so they keep {country}.",
+  "passportDraft.partAMissing": "Part A needs a botanical name with genus and species, or genus followed by sp. Add it under Plants.",
+  "passportDraft.partDMissing": "Part D needs a recognised two-letter ISO country code. Correct the batch's country of origin.",
+  "passportDraft.partBMissing": "The nursery's plant health registration number, for part B, isn't set. The owner adds it under Settings, Nursery details.",
+  "passportDraft.partBMissingOwner": "Your plant health registration number, for part B, isn't set yet. Add it under Settings, Nursery details.",
+  "passportDraft.notCounted": "Count these plants first, because a passport says how many it covers.",
+  "passportDraft.noneInTray": "None of these plants are in this tray.",
+  "passportDraft.authorisationMissing": "Your plant health authorisation renewal date isn't recorded yet. Add it under Settings, Nursery details once you know it.",
+  "passportDraft.authorisationExpired": "Your plant health authorisation renewal date passed on {day}. Check it is still current on eDomero and update Settings, Nursery details, or confirm below that it is valid today.",
+  "readiness.operator.title": "Operator registration",
+  "readiness.operator.failBoth": "Your plant health registration number and authorisation renewal date are not recorded yet.",
+  "readiness.operator.failReg": "Your plant health registration number is not recorded yet.",
+  "readiness.operator.failExpired": "Your plant health authorisation renewal date passed on {day}.",
+  "readiness.operator.warnDue": "Registered as operator {partB}, with authorisation renewal due on {day}.",
+  "readiness.operator.warnMissingDate": "Registered as operator {partB}, but the authorisation renewal date is not recorded yet.",
+  "readiness.operator.pass": "You told us operator {partB} is authorised until {day}.",
+  "readiness.operator.itemRegMissingLabel": "Plant health registration number missing",
+  "readiness.operator.itemRegMissingDetail": "Add your plant health registration number under Settings, Nursery details.",
+  "readiness.operator.itemDateMissingLabel": "Authorisation renewal date missing",
+  "readiness.operator.itemDateMissingDetail": "Record when your plant health passport authorisation renews under Settings, Nursery details.",
+  "readiness.operator.itemOverdueLabel": "Authorisation renewal overdue",
+  "readiness.operator.itemOverdueDetail": "Your authorisation renewal date was {day}. Book your inspection and update the date once renewed.",
+  "readiness.operator.itemDueSoonLabel": "Authorisation renewal due soon",
+  "readiness.operator.itemDueTodayDetail": "Your plant health authorisation renews today. Update the next renewal date once complete.",
+  "readiness.operator.itemDueDaysDetail": {
+    "one": "Your plant health authorisation renews on {day}, which is in 1 day.",
+    "other": "Your plant health authorisation renews on {day}, which is in {count} days."
+  },
+  "readiness.health.title": "Plant health checks",
+  "readiness.health.passEmpty": "There are no active nursery trays.",
+  "readiness.health.passAll": "All active nursery trays have a recent plant health check for the plants in them.",
+  "readiness.health.dueDetail": "Check the plants in this tray. Some have no plant health check here in the last {days} days.",
+  "readiness.health.dueSummary": {
+    "one": "1 tray needs a plant health check.",
+    "other": "{count} trays need a plant health check."
+  },
+  "readiness.health.heldItemLabel": "Tray {code}",
+  "readiness.health.heldItemDetail": "On a plant health hold. Keep these plants isolated and contact APHA before moving, selling or treating them.",
+  "readiness.health.heldSummary": {
+    "one": "1 tray is currently on a plant health hold.",
+    "other": "{count} trays are currently on a plant health hold."
+  },
+  "readiness.xylella.title": "Xylella host markings",
+  "readiness.xylella.hostNote": {
+    "one": " 1 confirmed Xylella host is currently growing ({names}).",
+    "other": " {count} confirmed Xylella hosts are currently growing ({names})."
+  },
+  "readiness.xylella.andMore": "{names}, and more",
+  "readiness.xylella.itemGrowing": "Growing now in active trays and not yet marked as a Xylella host or not.",
+  "readiness.xylella.itemCatalogue": "In the plant catalogue and not yet marked as a Xylella host or not.",
+  "readiness.xylella.summaryGrowing": {
+    "one": "1 plant is not yet marked as a Xylella host or not, including plants growing now.{hostNote}",
+    "other": "{count} plants are not yet marked as a Xylella host or not, including plants growing now.{hostNote}"
+  },
+  "readiness.xylella.summaryCatalogue": {
+    "one": "1 catalogue plant is not yet marked as a Xylella host or not.{hostNote}",
+    "other": "{count} catalogue plants are not yet marked as a Xylella host or not.{hostNote}"
+  },
+  "readiness.xylella.passItemDetail": "Marked as a Xylella host currently growing. Ensure movement checks and one-year residency records are ready.",
+  "readiness.xylella.passSummary": "Every active plant is marked as a Xylella host or not a host.{hostNote}",
+  "readiness.botanical.title": "Botanical names on growing batches",
+  "readiness.botanical.itemMissing": "Botanical name is missing. Add genus and species under Plants so UK Plant Passports can be issued.",
+  "readiness.botanical.itemOneWord": "Botanical name \"{name}\" only gives one word. Add species or \"sp.\" under Plants.",
+  "readiness.botanical.failSummary": {
+    "one": "1 active batch needs a full botanical name (genus and species) for Part A of a UK Plant Passport.",
+    "other": "{count} active batches need a full botanical name (genus and species) for Part A of a UK Plant Passport."
+  },
+  "readiness.botanical.passSummary": "Every active growing batch has a full botanical name ready for Part A of a UK Plant Passport.",
+  "readiness.passports.title": "Received plant passports",
+  "readiness.passports.reviewNote": {
+    "one": " Another 1 seed lot needs checking to confirm passport rules.",
+    "other": " Another {count} seed lots need checking to confirm passport rules."
+  },
+  "readiness.passports.boughtInCount": {
+    "one": "1 bought-in batch",
+    "other": "{count} bought-in batches"
+  },
+  "readiness.passports.regulatedSeedCount": {
+    "one": "1 regulated seed lot",
+    "other": "{count} regulated seed lots"
+  },
+  "readiness.passports.failBoth": "{boughtIn} and {seed} are missing a received plant passport.{reviewNote}",
+  "readiness.passports.failBoughtIn": {
+    "one": "1 bought-in plant batch is missing a received plant passport.{reviewNote}",
+    "other": "{count} bought-in plant batches are missing a received plant passport.{reviewNote}"
+  },
+  "readiness.passports.failSeed": {
+    "one": "1 regulated seed lot is missing a received plant passport.{reviewNote}",
+    "other": "{count} regulated seed lots are missing a received plant passport.{reviewNote}"
+  },
+  "readiness.passports.warnUnmatched": {
+    "one": "1 seed packet needs matching to a plant to confirm whether a received plant passport is required.",
+    "other": "{count} seed packets need matching to a plant to confirm whether a received plant passport is required."
+  },
+  "readiness.passports.warnReview": {
+    "one": "1 seed lot needs plant details checked to confirm whether a received plant passport is required.",
+    "other": "{count} seed lots need plant details checked to confirm whether a received plant passport is required."
+  },
+  "readiness.passports.passSummary": "All bought-in plant batches and regulated seed lots have a valid received plant passport or phytosanitary certificate on file.",
+  "readiness.passports.seedItemWithSupplier": "Requires a received GB plant passport from {supplier} before sowing or moving.",
+  "readiness.passports.seedItemBare": "Requires a received GB plant passport before sowing or moving.",
+  "readiness.passports.reviewRegulatedHint": "Looks like a regulated crop type. Match it to a plant in Seed store to confirm whether a received passport is needed.",
+  "readiness.passports.reviewUnmatched": "Not matched to a plant yet. Match it in Seed store to confirm plant passport rules.",
+  "readiness.passports.reviewBroadBean": "Check whether this broad bean seed is for vegetable sowing and needs a received plant passport.",
+  "readiness.passports.reviewBotanical": "Add the full botanical species name on the plant record to confirm whether bought seed needs a received passport.",
+  "readiness.provenance.title": "Batch supplier and origin details",
+  "readiness.provenance.passEmpty": "There are no active growing batches missing supplier or origin details.",
+  "readiness.provenance.failSummary": {
+    "one": "1 active growing batch has missing supplier, origin or invoice details.",
+    "other": "{count} active growing batches have missing supplier, origin or invoice details."
+  },
+  "readiness.provenance.passAll": "Every active growing batch has complete supplier, origin and invoice links.",
+  "readiness.provenance.reasonMissingSupplier": "missing supplier",
+  "readiness.provenance.reasonNoSeedOrInvoice": "not linked to a seed lot or supplier invoice",
+  "readiness.provenance.reasonMissingInvoice": "missing supplier invoice link",
+  "readiness.provenance.reasonMissingOrigin": "missing country of origin",
+  "readiness.provenance.contextSupplier": "supplier: {supplier}",
+  "readiness.provenance.contextLot": "lot: {lot}",
+  "readiness.provenance.itemDetail": "{reasons}{context}. Link it in Production.",
+  "readiness.receipts.title": "Supplier invoice receipts",
+  "readiness.receipts.itemWithRef": "Purchased on {day} (invoice {reference}), with no receipt PDF or photo attached.",
+  "readiness.receipts.itemBare": "Purchased on {day}, with no receipt PDF or photo attached.",
+  "readiness.receipts.warnSummary": {
+    "one": "1 supplier invoice has no receipt PDF or photo attached.",
+    "other": "{count} supplier invoices have no receipt PDF or photo attached."
+  },
+  "readiness.receipts.passSummary": "Every active supplier invoice has a receipt PDF or photo attached.",
+  "readiness.seedBalances.title": "Seed store balance checks",
+  "readiness.seedBalances.itemDetail": "Sown without recording how much seed was used, so the remaining balance (up to {amount} {unit}) needs confirming.",
+  "readiness.seedBalances.warnSummary": {
+    "one": "1 seed lot has an uncertain remaining balance after an unmeasured sowing.",
+    "other": "{count} seed lots have an uncertain remaining balance after an unmeasured sowing."
+  },
+  "readiness.seedBalances.passSummary": "All active seed lots in store have clear remaining balances.",
+  "timeline.input.stage": "Supplies used",
+  "timeline.input.amountEstimated": "About {amount} {unit}",
+  "timeline.input.amountExact": "{amount} {unit}",
+  "timeline.input.amountUnknown": "Amount unknown",
+  "timeline.batchCode": "Batch {code}",
+  "timeline.batchesCodes": "Batches {codes}",
+  "timeline.containerCode": "Container {label}",
+  "timeline.gap.stage": "Missing details",
+  "timeline.gap.delta": "Missing link",
+  "timeline.gap.missingPlant": "This seed packet isn't matched to a plant yet",
+  "timeline.gap.missingOrigin": "Country of origin is missing for plant passports",
+  "timeline.gap.missingInvoice": "No supplier invoice linked yet",
+  "timeline.gap.missingOther": "No supplier invoice or seed packet linked yet",
+  "timeline.gap.detailSeedInvoice": "Link a supplier invoice or seed packet, or confirm this was own or leftover seed with no invoice.",
+  "timeline.gap.detailBoughtInInvoice": "Link this bought-in batch to its supplier invoice so where it came from and its costs stay complete.",
+  "timeline.gap.detailOther": "Add where this came from so your plant passport records stay complete.",
+  "timeline.purchase.stage": "Supplier invoice",
+  "timeline.purchase.deltaLinked": "Linked invoice",
+  "timeline.purchase.detailWithCosts": "Invoice {reference} · Net {net} + VAT {vat}",
+  "timeline.purchase.referenceFallback": "recorded",
+  "timeline.purchase.detailNoCosts": "Linked supplier invoice recorded",
+  "timeline.purchase.headlineBare": "Bought on supplier invoice",
+  "timeline.purchase.headlineFrom": "Bought from {supplier}",
+  "timeline.seedStock.stage": "Seed store",
+  "timeline.seedStock.ownSavedBare": "Own-saved seed",
+  "timeline.seedStock.ownSavedFrom": "Own-saved seed from batch {code}",
+  "timeline.seedStock.storedIn": "Stored in {place}",
+  "timeline.seedStock.lot": "Lot {reference}",
+  "timeline.seedStock.sowBy": "Sow by {monthYear}",
+  "timeline.seedStock.seedsPerPacket": {
+    "one": "{count} seed/packet",
+    "other": "{count} seeds/packet"
+  },
+  "timeline.seedStock.headlineOwnSaved": "Logged {amount} {unit} of own-saved seed",
+  "timeline.seedStock.headlineBought": "Added {amount} {unit} to Seed store",
+  "timeline.seedStock.deltaDiscarded": "Discarded",
+  "timeline.seedStock.deltaFinished": "Finished",
+  "timeline.seedStock.deltaCheckPacket": "Check packet",
+  "timeline.seedStock.deltaCheckBalance": "Check balance",
+  "timeline.seedStock.deltaLeft": "{amount} {unit} left",
+  "timeline.seedAdj.stage": "Seed adjustment",
+  "timeline.seedAdj.finishLot": "Seed lot marked finished",
+  "timeline.seedAdj.finishPacket": "Seed packet marked finished",
+  "timeline.seedAdj.discard": "Remaining seed discarded",
+  "timeline.seedAdj.confirm": "Confirmed remaining seed balance",
+  "timeline.seedAdj.adjust": "Seed stock balance adjusted",
+  "timeline.seedAdj.amountWithUnit": "{amount} {unit}",
+  "timeline.event.uncountedRest": "Rest of source tray left uncounted",
+  "timeline.event.alreadyGrowingStage": "Already growing",
+  "timeline.event.startDateUnknown": "Start date not known",
+  "timeline.event.alreadyGrowingSeedHeadline": {
+    "one": "Put in {count} plant already growing from seed into {target}",
+    "other": "Put in {count} plants already growing from seed into {target}"
+  },
+  "timeline.event.alreadyGrowingBoughtHeadline": {
+    "one": "Put in {count} bought-in plant already growing into {target}",
+    "other": "Put in {count} bought-in plants already growing into {target}"
+  },
+  "timeline.event.alreadyGrowingCuttingsHeadline": {
+    "one": "Put in {count} plant already growing from cutting into {target}",
+    "other": "Put in {count} plants already growing from cuttings into {target}"
+  },
+  "timeline.event.alreadyGrowingHeadline": {
+    "one": "Put in {count} plant already growing into {target}",
+    "other": "Put in {count} plants already growing into {target}"
+  },
+  "timeline.event.arrivedStage": "Arrived",
+  "timeline.event.arrivedHeadline": {
+    "one": "Received {count} plant into {target}",
+    "other": "Received {count} plants into {target}"
+  },
+  "timeline.event.arrivedDelta": {
+    "one": "+{count} plant",
+    "other": "+{count} plants"
+  },
+  "timeline.event.cuttingsStage": "Cuttings",
+  "timeline.event.cuttingsHeadline": {
+    "one": "Took {count} cutting into {target}",
+    "other": "Took {count} cuttings into {target}"
+  },
+  "timeline.event.cuttingsDelta": {
+    "one": "+{count} cutting",
+    "other": "+{count} cuttings"
+  },
+  "timeline.event.germinatedStage": "Germinated",
+  "timeline.event.germinatedHeadlineQty": {
+    "one": "Germinated: {count} seedling",
+    "other": "Germinated: {count} seedlings"
+  },
+  "timeline.event.germinatedHeadlineBare": "Germination recorded on {target}",
+  "timeline.event.germinatedDelta": "{qty} germinated",
+  "timeline.event.prickedOutStage": "Pricked out",
+  "timeline.event.prickedOutHeadlineQty": {
+    "one": "Pricked out {count} seedling",
+    "other": "Pricked out {count} seedlings"
+  },
+  "timeline.event.prickedOutHeadlineBare": "Pricked out {target}",
+  "timeline.event.movedDelta": "{qty} moved",
+  "timeline.event.pottedOnStage": "Potted on",
+  "timeline.event.pottedOnHeadlineInto": "Potted on into {potSize}",
+  "timeline.event.pottedOnHeadlineBare": "Potted on",
+  "timeline.event.pottedOnDelta": "{qty} potted",
+  "timeline.event.movedStage": "Moved",
+  "timeline.event.movedHeadlineTo": "Moved {target} to {location}",
+  "timeline.event.movedHeadlineBare": "Moved {target}",
+  "timeline.event.containerFallback": "container",
+  "timeline.event.lossStage": "Loss",
+  "timeline.event.lossHeadlineQty": {
+    "one": "Recorded loss of {count} plant",
+    "other": "Recorded loss of {count} plants"
+  },
+  "timeline.event.lossHeadlineBare": "Recorded loss on {target}",
+  "timeline.event.lossDelta": "-{qty} lost",
+  "timeline.event.lossReasonDetail": "Reason: {reason}",
+  "timeline.event.splitStage": "Split",
+  "timeline.event.splitHeadlineQty": {
+    "one": "Split {count} plant from {target}",
+    "other": "Split {count} plants from {target}"
+  },
+  "timeline.event.splitHeadlineBare": "Split container {target}",
+  "timeline.event.creditStage": "Credit note",
+  "timeline.event.creditHeadline": {
+    "one": "Credited {count} plant back to stock",
+    "other": "Credited {count} plants back to stock"
+  },
+  "timeline.event.creditDelta": "+{qty} returned",
+  "timeline.event.soldStage": "Sold",
+  "timeline.event.soldHeadline": {
+    "one": "Sold {count} plant",
+    "other": "Sold {count} plants"
+  },
+  "timeline.event.soldDelta": "-{qty} sold",
+  "timeline.event.countedStage": "Counted",
+  "timeline.event.roughCountHeadline": "Rough count adjusted ({delta})",
+  "timeline.event.roughCountDeltaZero": "Rough count",
+  "timeline.event.stockCountHeadline": "Stock count adjusted ({delta})",
+  "timeline.event.stockCountDeltaZero": "Checked",
+  "timeline.event.treatedStage": "Treated",
+  "timeline.event.treatedHeadlineBare": "Treatment applied to {target}",
+  "timeline.event.treatedHeadlineWith": "Treated {target} with {product}",
+  "timeline.event.treatedArea": "Area: {area}",
+  "timeline.inspector.whoAndOn": "Inspector instruction ({who}, {on})",
+  "timeline.inspector.who": "Inspector instruction ({who})",
+  "timeline.inspector.on": "Inspector instruction ({on})",
+  "timeline.inspector.bare": "Inspector instruction",
+  "timeline.inspector.whoAndOnNote": "Inspector instruction ({who}, {on}): {note}",
+  "timeline.inspector.whoNote": "Inspector instruction ({who}): {note}",
+  "timeline.inspector.onNote": "Inspector instruction ({on}): {note}",
+  "timeline.inspector.bareNote": "Inspector instruction: {note}",
+  "timeline.event.healthHoldStage": "Health hold",
+  "timeline.event.healthHoldHeadline": "Suspected pest or disease on {target}",
+  "timeline.event.healthHoldDelta": "On hold",
+  "timeline.event.healthClearedStage": "Hold cleared",
+  "timeline.event.healthClearedHeadline": "Plant health hold cleared on {target}",
+  "timeline.event.healthClearedDelta": "Cleared",
+  "timeline.event.healthCheckStage": "Health check",
+  "timeline.event.healthClearHeadline": "Plant health check clear on {target}",
+  "timeline.event.healthClearDelta": "Clear",
+  "timeline.event.healthMinorHeadline": "Minor plant health problem on {target}",
+  "timeline.event.healthMinorDelta": "Minor problem",
+  "timeline.event.healthBareHeadline": "Plant health check on {target}",
+  "timeline.event.readyStage": "Ready to sell",
+  "timeline.event.readyHeadline": "Marked {target} ready for sale",
+  "timeline.event.noteStage": "Note",
+  "timeline.event.noteHeadline": "Note recorded on {target}",
+  "timeline.event.workStage": "Work",
+  "timeline.event.workHeadline": "Updated {target}",
+  "timeline.lossReason.FailedToGerminate": "Failed to germinate",
+  "timeline.lossReason.DampingOff": "Damping off",
+  "timeline.lossReason.Pest": "Pest",
+  "timeline.lossReason.Disease": "Disease",
+  "timeline.lossReason.Frost": "Frost",
+  "timeline.lossReason.Other": "Other",
+  "timeline.sown.stage": "Sown",
+  "timeline.sown.headline": "Sown into {target}",
+  "timeline.sown.deltaSeeds": {
+    "one": "{count} seed",
+    "other": "{count} seeds"
+  },
+  "timeline.sown.deltaAboutSeeds": {
+    "one": "About {count} seed",
+    "other": "About {count} seeds"
+  },
+  "timeline.sown.deltaGrams": "{amount} g",
+  "timeline.sown.wholePackets": {
+    "one": "{count} whole packet",
+    "other": "{count} whole packets"
+  },
+  "timeline.sown.wholePacket": "Whole packet",
+  "timeline.sown.halfPacket": "Half packet",
+  "timeline.sown.partPacket": "Part packet",
+  "timeline.sown.packetSays": "Packet says {text}",
+  "timeline.cost.stage": "Cost",
+  "timeline.cost.beforeVat": "Before VAT",
+  "timeline.cost.withVat": "With VAT",
+  "timeline.cost.recorded": "{kind} cost recorded",
+  "timeline.cost.detail": "Batch {code} · {vatLabel} {amount}",
+  "timeline.seedOrigin.stage": "Seed origin",
+  "timeline.seedOrigin.ownSeed": "Confirmed own or leftover seed",
+  "timeline.seedOrigin.noInvoice": "Recorded with no supplier invoice",
+  "timeline.seedOrigin.costUnknown": "Cost unknown",
+  "timeline.seedOrigin.detailFree": "Batch {code} · Recorded with no supplier invoice",
+  "timeline.seedOrigin.detailUnknown": "Batch {code} · Excluded from cost and profit figures",
+  "timeline.passport.issuedHeadlineTo": {
+    "one": "Issued passport for {count} plant to {recipient}",
+    "other": "Issued passport for {count} plants to {recipient}"
+  },
+  "timeline.passport.issuedHeadlineBare": {
+    "one": "Issued passport for {count} plant",
+    "other": "Issued passport for {count} plants"
+  },
+  "timeline.passport.voidedStage": "UK Plant Passport (not used)",
+  "timeline.passport.voidedHeadlineTo": {
+    "one": "Passport marked not used ({count} plant, {recipient})",
+    "other": "Passport marked not used ({count} plants, {recipient})"
+  },
+  "timeline.passport.voidedHeadlineBare": {
+    "one": "Passport marked not used ({count} plant)",
+    "other": "Passport marked not used ({count} plants)"
+  },
+  "timeline.passport.voidedDetailDated": "Marked not used on {day}: {reason} · Part A {partA} · Origin {partD}",
+  "timeline.passport.voidedDetailBare": "Marked not used: {reason} · Part A {partA} · Origin {partD}",
+  "timeline.passport.issuedDetail": "Part A {partA} · Origin {partD}",
+  "timeline.passport.receivedStage": "Supplier passport",
+  "timeline.passport.receivedHeadline": "Received passport for {partA}",
+  "timeline.passport.receivedDetailLot": "Lot {partC} · {status}",
+  "inputs.alreadyLinkedPotSizes": "This item is already linked to Pot sizes.",
+  "inputs.alreadyAddedConsumables": "This item has already been added to Consumables.",
+  "inputs.alreadyInStock": "This item is already in stock. Refresh the supplier invoice to check it.",
+  "inputs.stockCountChanged": "The stock count has changed. Check it before adding these pots.",
+  "inputs.potCountTooHigh": "Check the number of pots or enter a fresh count for this size.",
+  "inputs.nameInUse": "That name is already in use. Add a supplier or date to tell the two lots apart.",
+  "inputs.requestConflict": "These details have already been sent with a different answer.",
+  "seedStock.linkedToPurchaseOwnSaved": "A seed packet linked to a supplier invoice cannot be marked as own-saved seed.",
+  "seedStock.provenanceCycle": "Choose a parent batch that did not grow from this seed packet or from a batch sown from it.",
+  "seedStock.syncRequiresPackets": "Only seed counted in packets can update the quantity on its supplier invoice.",
+  "seedStock.syncWholePackets": "Linked invoice quantities must be a whole number of packets.",
+  "seedStock.notLinkedToActivePurchase": "This seed packet is not linked to an active supplier invoice.",
+  "seedStock.linkedPurchaseVoided": "The linked supplier invoice has already been voided or replaced.",
+  "seedStock.setAsideCost": "This seed was taken out of stock when its supplier invoice line was changed, voided or marked as not for the nursery, so it cannot be given a cost.",
+  "seedStock.notForNursery": "This item is marked as not for the nursery, so its seed doesn't go into Seed store.",
+  "seedStock.setAsideLink": "This seed was taken out of stock when its supplier invoice line was changed, voided or marked as not for the nursery, so it cannot be linked to a supplier invoice.",
+  "seedStock.ownSavedLink": "Own-saved seed cannot be linked to a supplier invoice.",
+  "timeline.ledger.startedWith": "Started with {amount} {unit}",
+  "timeline.ledger.usageUnmeasured": "Usage unmeasured",
+  "timeline.ledger.packetSingle": "Packet {index} of {total}",
+  "timeline.ledger.packetRange": "Packets {from} to {to} of {total}",
+  "timeline.ledger.packetFraction": "{used} of {total} packets",
+  "timeline.ledger.usedUp": "0 left (used up)",
+  "assistant.lengthCutSuffix": "\n\n(This answer was cut short by the model's reply length limit. Ask me to continue if you'd like the rest.)",
+  "assistant.lengthLimitFallback": "The model used its reply limit before finishing an answer. Please try asking a shorter or narrower question.",
+  "assistant.emptyAnswerFallback": "There was no answer. Please try again.",
+  "assistant.tooManyTurnsFallback": "That needed more looking up than one question allows. Try asking something narrower.",
+  "assistant.screenNames": "Record work; Production; Seed store; Plants; Places; Selling; Buying; Plant passports; Money and figures; Jobs; Trays & bulk work; Trace a batch; Pot sizes; Consumables; Mother plants; Climate; Trade invoices; Customers; Supplier invoices; Suppliers; Where we stand; Plant health register; Consignments; Treatments list; Money; Figures; Costs to fill in; My account; Your data and privacy; About Hortiplanner; Nursery details; Email & alerts; Features; Map; AI assistant; Sensors; API access; Data and backups; Printers; Label rolls; Labels; Staff; Signing in; Shared devices; New; More; Needs a look; Settings; Ask Hortiplanner; Edit batch",
+  "labels.stockTooSmall": "The label stock is too small for this passport. Choose a larger label.",
+  "list.andMore": {
+    "one": "{names} and 1 more",
+    "other": "{names} and {count} more"
+  },
+  "list.andMorePlaces": {
+    "one": "{names} and 1 more place",
+    "other": "{names} and {count} more places"
+  },
+  "standing.declarations.pestPlan.title": "Written plan for suspected pests and diseases",
+  "standing.declarations.pestPlan.detail": "Who contacts APHA (0300 1000 313) and how affected stock is isolated if a notifiable pest or disease is suspected.",
+  "standing.declarations.contactPerson.title": "Named plant health contact person",
+  "standing.declarations.contactPerson.detail": "Who is responsible for plant health and dealing with APHA inspectors.",
+  "standing.declarations.staffTraining.title": "Staff plant health training",
+  "standing.declarations.staffTraining.detail": "Everyone handling plants knows what pests and diseases to watch for and what to do if they spot something worrying.",
+  "standing.declarations.criticalPoints.title": "Critical points where pests could enter",
+  "standing.declarations.criticalPoints.detail": "Reviewed where pests or diseases could arrive on the nursery, such as bought-in plugs, seed deliveries and dispatch benches.",
+  "standing.declarations.registrationUpdated.title": "Yearly APHA registration details check (30 April)",
+  "standing.declarations.registrationUpdated.detail": "Confirmed your operator registration details, sites and plant types with APHA for this year.",
+  "standing.received.asked": "You asked the supplier on {day}.",
+  "standing.unplacedTrays": "Unplaced trays",
+  "common.unknownTray": "Unknown tray",
+  "standing.hold.tray": "{tray} is on a plant health hold.",
+  "standing.hold.trayInPlace": "{tray} in {place} is on a plant health hold.",
+  "standing.hold.trayAndRelated": {
+    "one": "{tray} (and 1 related tray) is on a plant health hold.",
+    "other": "{tray} (and {count} related trays) is on a plant health hold."
+  },
+  "standing.hold.trayInPlaceAndRelated": {
+    "one": "{tray} in {place} (and 1 related tray) is on a plant health hold.",
+    "other": "{tray} in {place} (and {count} related trays) is on a plant health hold."
+  },
+  "standing.hold.aphaContacted": "APHA was contacted on {day}.",
+  "standing.hold.contactApha": "Keep the plants isolated and contact APHA on 0300 1000 313.",
+  "standing.hold.why": "Suspected notifiable pests or diseases must be isolated and reported to APHA before plants move or are sold (Regulation 2016/2031, Article 14).",
+  "standing.hold.action": "Open hold steps",
+  "standing.registration.whyOrHomeGardeners": "Every business issuing UK plant passports must be registered with APHA as a professional operator. If you only sell in person to home gardeners, record that in Nursery details (Regulation 2016/2031, Article 65(3)(a)).",
+  "standing.registration.why": "Every business issuing UK plant passports must be registered with APHA as a professional operator.",
+  "standing.registration.missing": "Your plant health registration number isn't recorded yet.",
+  "standing.registration.add": "Add in Nursery details",
+  "standing.registration.unconfirmed": "You haven't confirmed that APHA has authorised you to issue UK plant passports.",
+  "standing.registration.unconfirmedWhy": "Being registered as an operator is separate from being authorised by APHA to issue UK plant passports.",
+  "standing.registration.confirm": "Confirm in Nursery details",
+  "standing.registration.question": "Has APHA authorised you to issue UK plant passports?",
+  "standing.registration.questionWhy": "You have issued passports before, so you can keep issuing them. Confirm your APHA authorisation status so your record is settled.",
+  "standing.registration.answer": "Answer in Nursery details",
+  "standing.registration.overdue": "Your APHA plant passport authorisation renewal date passed on {day}.",
+  "standing.registration.overdueWhy": "Authorisation to issue UK plant passports is renewed each year with APHA.",
+  "standing.registration.update": "Update in Nursery details",
+  "standing.consignment.wentYesterday.unnamed": {
+    "one": "1 plant went to {recipient} yesterday without a plant passport.",
+    "other": "{count} plants went to {recipient} yesterday without a plant passport."
+  },
+  "standing.consignment.wentYesterday.oneKind": {
+    "one": "{count} {plant} went to {recipient} yesterday without a plant passport.",
+    "other": "{count} {plant} went to {recipient} yesterday without a plant passport."
+  },
+  "standing.consignment.wentYesterday.severalKinds": {
+    "one": "{count} plant ({plant} and {more} more) went to {recipient} yesterday without a plant passport.",
+    "other": "{count} plants ({plant} and {more} more) went to {recipient} yesterday without a plant passport."
+  },
+  "standing.consignment.wentOn.unnamed": {
+    "one": "1 plant went to {recipient} on {day} without a plant passport.",
+    "other": "{count} plants went to {recipient} on {day} without a plant passport."
+  },
+  "standing.consignment.wentOn.oneKind": {
+    "one": "{count} {plant} went to {recipient} on {day} without a plant passport.",
+    "other": "{count} {plant} went to {recipient} on {day} without a plant passport."
+  },
+  "standing.consignment.wentOn.severalKinds": {
+    "one": "{count} plant ({plant} and {more} more) went to {recipient} on {day} without a plant passport.",
+    "other": "{count} plants ({plant} and {more} more) went to {recipient} on {day} without a plant passport."
+  },
+  "standing.consignment.goToday.unnamed": {
+    "one": "1 plant goes to {recipient} today and still needs a plant passport before leaving.",
+    "other": "{count} plants go to {recipient} today and still need a plant passport before leaving."
+  },
+  "standing.consignment.goToday.oneKind": {
+    "one": "{count} {plant} goes to {recipient} today and still needs a plant passport before leaving.",
+    "other": "{count} {plant} go to {recipient} today and still need a plant passport before leaving."
+  },
+  "standing.consignment.goToday.severalKinds": {
+    "one": "{count} plant ({plant} and {more} more) goes to {recipient} today and still needs a plant passport before leaving.",
+    "other": "{count} plants ({plant} and {more} more) go to {recipient} today and still need a plant passport before leaving."
+  },
+  "standing.consignment.why": "A UK plant passport must be attached before regulated plants leave for a business, for an order taken online, by phone or by post, or for another site over 10 miles away (Regulation 2016/2031, Article 88).",
+  "standing.consignment.seeWhatToDo": "See what to do",
+  "standing.consignment.open": "Open consignment",
+  "standing.received.plantsFrom": "{plants} came from {supplier} without a received plant passport.",
+  "standing.received.plants": "{plants} came without a received plant passport.",
+  "standing.received.seedFrom": "{plant} seed came from {supplier} without a received plant passport.",
+  "standing.received.seed": "{plant} seed came without a received plant passport.",
+  "standing.received.plantsWhy": "Bought-in plants for planting need a received UK plant passport (or phytosanitary certificate for direct imports) kept for three years (Regulation 2016/2031, Article 69).",
+  "standing.received.seedWhy": "Regulated seeds (such as tomato, pepper, onion, leek, pea, bean and annual sunflower) need a received UK plant passport kept for three years (Regulation 2016/2031, Article 69).",
+  "standing.received.recordOrAsk": "Record passport or ask supplier",
+  "standing.received.recordOrAskAgain": "Record passport or ask again",
+  "standing.received.openPacket": "Open seed packet",
+  "standing.botanical.needed": {
+    "one": "1 growing plant needs a full botanical name for UK plant passports ({names}).",
+    "other": "{count} growing plants need a full botanical name for UK plant passports ({names})."
+  },
+  "standing.xylella.unmarked": {
+    "one": "1 growing plant isn't marked as a Xylella host or not yet ({names}).",
+    "other": "{count} growing plants aren't marked as a Xylella host or not yet ({names})."
+  },
+  "standing.botanical.why": "Part A of a UK plant passport must show the plant's botanical name (genus and species, or genus followed by sp.).",
+  "standing.botanical.add": "Add botanical names",
+  "standing.xylella.why": "High-risk Xylella fastidiosa hosts must stay in Great Britain for a full year before taking GB as their country of origin on a UK plant passport.",
+  "standing.xylella.mark": "Mark Xylella hosts",
+  "standing.provenance.missing.supplierAndOrigin": "{plant} ({batch}) is missing its supplier and country of origin needed for plant health traceability.",
+  "standing.provenance.missing.supplier": "{plant} ({batch}) is missing its supplier needed for plant health traceability.",
+  "standing.provenance.missing.origin": "{plant} ({batch}) is missing its country of origin needed for plant health traceability.",
+  "standing.provenance.missingSeveral": {
+    "one": "1 growing batch is missing supplier or country of origin details ({plant}, {batch}).",
+    "other": "{count} growing batches are missing supplier or country of origin details (including {plant}, {batch})."
+  },
+  "standing.provenance.why": "Plant health rules require records of who supplied plants for planting and their country of origin for three years (Regulation 2016/2031, Article 69).",
+  "standing.provenance.add": "Add missing details",
+  "standing.comingUp.checkRegistration": "Check your registration details with APHA",
+  "standing.comingUp.checkRegistrationDetail": "Confirm your operator contact details, sites and plant types with APHA each year by 30 April.",
+  "standing.comingUp.renew": "Renew your plant passport authorisation",
+  "standing.comingUp.renewDetail": "Book your yearly APHA authorisation renewal inspection in good time.",
+  "standing.comingUp.recordRenewal": "Record your authorisation renewal date",
+  "standing.comingUp.recordRenewalDetail": "Add your renewal date under Settings, Nursery details so Hortiplanner can remind you ahead of time.",
+  "standing.comingUp.ownerJob": "Owner reminder job.",
+  "standing.exempt.sentence": "You told us you only sell in person to home gardeners, so you don't need an APHA registration number unless you start selling to businesses, or online, by phone or by post, or moving plants over 10 miles.",
+  "standing.exempt.why": "Under Regulation 2016/2031, Article 65(3)(a), nurseries selling only in person to home gardeners do not need professional operator registration. Register with APHA and update Nursery details before you start selling to businesses, or online, by phone or by post, or moving plants over 10 miles.",
+  "standing.checks.due": {
+    "one": "1 tray hasn't had a routine plant health check in the last {days} days ({places}).",
+    "other": "{count} trays haven't had a routine plant health check in the last {days} days ({places})."
+  },
+  "standing.checks.why": "Checking trays every 14 days is a nursery planning aid to spot pests early; the law requires an examination before issuing a plant passport.",
+  "standing.checks.action": "Check plant health",
+  "standing.receipts.missing": {
+    "one": "1 supplier invoice has no receipt PDF or photo attached.",
+    "other": "{count} supplier invoices have no receipt PDF or photo attached."
+  },
+  "standing.receipts.why": "Attaching supplier receipts keeps your cost and tax records together.",
+  "standing.receipts.open": "Open Buying",
+  "standing.seedBalances.unconfirmed": {
+    "one": "1 sown seed packet needs its remaining amount confirmed.",
+    "other": "{count} sown seed packets need their remaining amounts confirmed."
+  },
+  "standing.seedBalances.why": "Confirming what is left in opened packets keeps Seed store and batch costs right.",
+  "standing.seedBalances.check": "Check packets",
+  "standing.catalogueXylella.unmarked": {
+    "one": "1 plant in your catalogue (not growing now) isn't marked as a Xylella host or not yet.",
+    "other": "{count} plants in your catalogue (not growing now) aren't marked as a Xylella host or not yet."
+  },
+  "standing.catalogueXylella.why": "Marking catalogue plants ahead of time saves checks when you sow or buy them in.",
+  "standing.catalogueXylella.mark": "Mark catalogue plants",
+  "readiness.operator.failUnconfirmed": "You haven't confirmed APHA authorisation to issue UK plant passports yet.",
+  "readiness.operator.why": "Every nursery issuing UK plant passports must be registered and authorised by APHA.",
+  "readiness.operator.renewalWhy": "Plant health passport authorisation is renewed each year with APHA.",
+  "readiness.operator.itemUnconfirmedLabel": "APHA passport authorisation not confirmed",
+  "readiness.operator.itemUnconfirmedDetail": "Being registered as an operator is separate from being authorised to issue UK plant passports. Confirm your authorisation under Settings, Nursery details.",
+  "readiness.consignments.why": "A UK plant passport must be attached before regulated plants leave for a business, for an order taken online, by phone or by post, or for another site over 10 miles away.",
+  "readiness.consignments.title": "Outgoing consignment passports",
+  "readiness.consignments.passSummary": "Every consignment due today or earlier that needs a passport has one, or has follow-up action recorded.",
+  "readiness.consignments.itemToday": "Goes today and still needs a plant passport before the plants leave.",
+  "readiness.consignments.itemLabel": "Consignment {number} to {recipient}",
+  "readiness.consignments.itemWent": "Went on {day} without a plant passport. Contact your plant health inspector and record what was done.",
+  "readiness.consignments.itemReference": "Consignment {number}",
+  "readiness.consignments.failSummary": {
+    "one": "1 consignment is missing a UK plant passport.",
+    "other": "{count} consignments are missing a UK plant passport."
+  },
+  "readiness.holds.why": "Suspected notifiable pests or diseases must be isolated and reported to APHA before plants move or are sold.",
+  "readiness.holds.title": "Plant health holds",
+  "readiness.holds.passSummary": "There are no active plant health holds.",
+  "readiness.health.why": "Checking trays every 14 days is a nursery planning aid to spot pests and diseases early; the law requires an examination before issuing a plant passport.",
+  "readiness.xylella.why": "High-risk Xylella fastidiosa hosts must stay in Great Britain for a full year before taking GB as their country of origin on a passport.",
+  "readiness.botanical.why": "Part A of a UK plant passport must show the plant's botanical name.",
+  "readiness.passports.why": "Bought-in plants for planting and regulated seeds need a received UK plant passport (or phytosanitary certificate for direct imports) kept for three years.",
+  "readiness.passports.reviewWhy": "Confirm which plant each bought seed lot is so Hortiplanner can check whether a received passport is required.",
+  "readiness.passports.passWhy": "Bought-in plants for planting and regulated seeds need a received UK plant passport kept for three years.",
+  "readiness.provenance.whyAndInvoices": "Plant health rules require records of who supplied plants for planting and their country of origin for three years. Linking to a supplier invoice is good practice for costing.",
+  "readiness.provenance.why": "Plant health rules require records of who supplied plants for planting and their country of origin for three years.",
+  "readiness.provenance.invoiceWhy": "Supplier identity is recorded; linking each batch to a supplier invoice is good practice for costing and traceability.",
+  "readiness.provenance.warnSummary": {
+    "one": "1 active growing batch has a supplier recorded, but no supplier invoice link yet.",
+    "other": "{count} active growing batches have a supplier recorded, but no supplier invoice link yet."
+  },
+  "readiness.passports.boughtInNeededFrom": "Bought-in plants require a received GB plant passport from {supplier}.",
+  "readiness.passports.boughtInNeeded": "Bought-in plants require a received GB plant passport.",
+  "readiness.passports.boughtInRecord": "Record it under Missing details or on the batch.",
+  "readiness.passports.askedSupplier": "Asked supplier on {day}.",
+  "alerts.consignmentPassports.title": {
+    "one": "1 consignment is missing a plant passport",
+    "other": "{count} consignments are missing a plant passport"
+  },
+  "alerts.consignmentPassports.whyWent": "Consignment {number} to {recipient} went on {day} without a plant passport. Open Consignments to see what to do.",
+  "alerts.consignmentPassports.whyToday": "Consignment {number} to {recipient} goes today and still needs a plant passport before the plants leave.",
+  "alerts.consignmentPassports.whySeveral": "Including consignment {number} to {recipient} ({day}). Open Consignments to issue any passports due today or record action on past gaps.",
+  "alerts.operatorUnconfirmed.title": "Confirm APHA authorisation to issue plant passports",
+  "alerts.operatorUnconfirmed.why": "Registering as an operator is separate from being authorised to issue UK plant passports. Confirm your authorisation under Settings, Nursery details.",
+  "resolve.wholePacket": "A whole packet",
+  "resolve.halfPacket": "Half a packet",
+  "resolve.partPacket": "Part of a packet",
+  "resolve.boughtInPlants": "Bought-in plants ({batch})",
+  "resolve.aboutSeeds": {
+    "one": "About 1 seed",
+    "other": "About {count} seeds"
+  },
+  "passportDraft.receivedMissing": "No supplier's passport is recorded for these plants. Ask the supplier for it before you send them on.",
+  "passportDraft.oakWarning": "Oak trees (Quercus) with a girth of 8 cm or more moving to most of Great Britain need a UK plant passport - PFA with the pest code THAUPR. Hortiplanner prints standard UK plant passports only, not PFA passports.",
+  "passportDraft.unconfirmed": "You haven't confirmed APHA authorisation to issue UK plant passports yet. Confirm it under Settings, Nursery details before issuing.",
+  "holdDetails.passport": "Plant passport ({batch})",
+  "holdDetails.consignment": "Consignment {number}",
+  "holdDetails.noPassport": "No plant passport",
+  "holdDetails.somePassport": "Some plants had no plant passport",
+  "holdDetails.invoice": "Invoice {number}",
+  "holdDetails.invoiceCredited": "Invoice {number} (credited)",
+  "consignments.tradeSale": "Plants moved to another business need a UK plant passport.",
+  "consignments.distanceSale": "Plants sold online, by phone or by post need a UK plant passport, even when you deliver them to a home gardener yourself.",
+  "consignments.overTenMiles": "Plants moved more than 10 miles between your own sites, or to another registered operator, need a UK plant passport.",
+  "consignments.withinTenMiles": "Moving plants between your own sites within 10 miles under the same registration needs no passport.",
+  "consignments.inPerson": "Plants sold in person to a home gardener need no passport. A landscaper, gardener, shop, council or charity counts as a business, even if they collect.",
+  "consignments.tooLate": "These plants went on {day}. A plant passport has to go with them, so it can't be made now. Contact your plant health inspector about what to do.",
+  "consignments.otherRecipient": {
+    "one": "Invoice {invoices} is billed to {customers} rather than {recipient}. Check the recipient if this isn't a third-party delivery.",
+    "other": "Invoices {invoices} are billed to {customers} rather than {recipient}. Check the recipient if this isn't a third-party delivery."
+  },
+  "consignments.neverSent": "These plants were marked as never sent, so no plant passport is needed.",
+  "consignments.alreadyHasPassport": "This package already has a passport.",
+  "consignments.heldByOne": "Consignment {number} is holding plants from these trays with an active passport. Mark that passport Not used if it was never sent.",
+  "consignments.heldBySeveral": "Consignments {numbers} are holding plants from these trays with active passports.",
+  "consignments.tooFewPlants": "There are fewer plants in the trays than the consignment needs.",
+  "consignments.invoiceCancelled": "An invoice for plants in this package has been cancelled.",
+  "consignments.batchDetailsMissing": "Details for one of the batches are missing.",
+  "buying.keepAsSundries": "Keep items linked to Consumables or Pot sizes as nursery sundries.",
+  "buying.markedItemInUse": "A batch or sown seed came from an item marked as not for the nursery. Only items that aren't nursery stock can be marked.",
+  "buying.alreadySown": {
+    "one": "You have already sown {count} packet from \"{item}\".",
+    "other": "You have already sown {count} packets from \"{item}\"."
+  },
+  "buying.needsAtLeast": {
+    "one": "This purchase needs at least 1 packet.",
+    "other": "This purchase needs at least {count} packets."
+  },
+  "buying.suppliesInUse": "This supplier invoice includes supplies in stock. Stop using them in Consumables before voiding it.",
+  "buying.potsLinked": "Remove the pot links on this supplier invoice before voiding it.",
+  "buying.batchStarted": "A batch was started from this invoice, so it can't be voided. Change the invoice if it's wrong, or mark the items that aren't for the nursery.",
+  "buying.seedSown": "Seed from this invoice has been sown, so it can't be voided. Change the invoice if it's wrong, or mark the items that aren't for the nursery.",
+  "buying.seedHeld": "Seed from this invoice is still in the seed store, and there is no matching stock on another copy of the invoice. Mark the items that aren't for the nursery instead, or change the invoice if it's wrong.",
+  "buying.itemPotsLinked": "Remove the pot link before setting this item aside.",
+  "buying.itemInConsumables": "This item is linked to Consumables, so it counts as nursery stock.",
+  "buying.itemBatchStarted": "A batch was started from this item, so it is nursery stock and can't be marked as not for the nursery.",
+  "buying.itemSeedSown": "Seed from this item has been sown, so it is nursery stock and can't be marked as not for the nursery.",
+  "selling.nurseryDetailsMissing": "Add the nursery's name, address and VAT number under Settings, Nursery details before issuing a VAT invoice.",
+  "selling.nurseryNameMissing": "Add the nursery's name and address under Settings, Nursery details before issuing an invoice.",
+  "selling.notForSale": "One or more selected batches are marked for display, seed saving or personal use, so they cannot be added to a trade invoice.",
+  "labels.passportNotUsed": "This plant passport was marked not used on {day} and cannot be printed. Issue a new plant passport if these plants are still going out.",
+  "labels.packagePassportNotUsed": "This package plant passport was marked not used on {day} and cannot be printed. Open the consignment to issue a new plant passport if the package is still going out.",
+  "work.batchHasSales": "This batch already has recorded sales, so it cannot be changed to display, seed saving or personal use.",
+  "work.batchHasPassports": "This batch already has issued UK Plant Passports, so it cannot be changed to display, seed saving or personal use.",
+  "work.batchIsReady": "A tray of this batch is currently marked ready for sale. Undo the ready step first before changing its purpose.",
+  "figures.ownSeedAndCuttings": "Own seed and cuttings",
+  "figures.notKnown": "Not known",
+  "passwords.empty": "Please enter a password.",
+  "passwords.ownerTooShort": "An owner's password must be at least 12 characters.",
+  "passwords.tooShort": "A password must be at least 8 characters.",
+  "passwords.tooCommon": "That password is too easy to guess. Choose something less common, such as three everyday words.",
+  "passwords.yourName": "Don't use your name as your password.",
+  "passwords.nurseryName": "Don't use the nursery's name as your password.",
+  "passwords.notAccepted": "That password wasn't accepted. Please choose a different password.",
+  "accounts.teamNotMade": "The nursery team account couldn't be made.",
+  "features.off": "Turned off",
+  "features.offDetail": "This part of Hortiplanner is turned off. The owner can turn it on under Settings, Features.",
+  "assistant.someoneWhoLeft": "Someone who has left",
+  "assistant.someone": "Someone",
+  "assistant.openRouterUnreachable": "OpenRouter can't be reached",
+  "email.settingsWrong": "Those email settings do not look right.",
+  "email.passwordAgain": "Enter the SMTP password again when changing the mail server, username or turning off encryption, or clear the saved password.",
+  "email.hostTooLong": "The SMTP server host name is too long.",
+  "email.portRange": "The SMTP port must be between 1 and 65535.",
+  "email.security": "Choose StartTls, SslOnConnect or None for SMTP security.",
+  "email.usernameTooLong": "The SMTP username is too long.",
+  "email.senderNameTooLong": "The sender name must be 120 characters or fewer.",
+  "email.frequency": "Choose Daily or Weekly for the digest schedule.",
+  "email.senderAddress": "Enter a valid sender email address.",
+  "email.digestNeedsRecipient": "Add at least one recipient email address before turning on scheduled digests.",
+  "email.digestListTooLong": "The digest recipient list is too long.",
+  "email.testAddress": "Enter a valid email address for the test message.",
+  "email.testFailed": "Could not send the test email.",
+  "email.checkRecipients": "Check the email recipient details.",
+  "email.checklistFailed": "Could not send the checklist email.",
+  "email.needsRecipient": "Add at least one recipient email address.",
+  "email.noteTooLong": "Keep the personal note under 1,000 characters.",
+  "email.recipientNameTooLong": "Keep the recipient name under 120 characters.",
+  "email.digestRecipientFirst": "Add at least one digest recipient email address first.",
+  "email.digestFailed": "Could not send the alert digest.",
+  "email.notSetUp": "Outgoing email is not set up yet. Add your mail server details under Settings, Email & alerts.",
+  "email.digestAddressesWrong": "These digest email addresses do not look right: {addresses}.",
+  "email.addressesWrong": "These email addresses do not look right: {addresses}.",
+  "email.digestMost": {
+    "one": "List at most 1 digest recipient email address.",
+    "other": "List at most {count} digest recipient email addresses."
+  },
+  "email.sendMost": {
+    "one": "Send to at most 1 email address at once.",
+    "other": "Send to at most {count} email addresses at once."
+  },
+  "emailFailure.turnedOff": "Sending email is turned off on this server.",
+  "emailFailure.notSetUp": "Outgoing email is not set up yet.",
+  "emailFailure.noRecipient": "At least one recipient email address is needed.",
+  "emailFailure.signIn": "The mail server rejected the username or password.",
+  "emailFailure.secureConnection": "Could not agree on a secure connection with the mail server. Check the port and security setting.",
+  "emailFailure.unexpectedReply": "The mail server sent an unexpected reply. Check the server address, port and security setting.",
+  "emailFailure.unreachable": "Could not reach the mail server. Check the server address and port.",
+  "emailFailure.tooSlow": "The mail server took too long to answer. Check the server address, port and firewall.",
+  "emailFailure.other": "Could not send the email through the mail server. Check the mail settings and try again.",
+  "emailFailure.rejected": "The mail server rejected the message ({code}). Check the sender address and recipient details.",
+  "askAbout.photoOfTray": "a photo of tray {tray}",
+  "askAbout.photoOfPlant": "a photo of a plant",
+  "askAbout.photo": "a photo of {name}",
+  "askAbout.tray": "tray {tray}",
+  "askAbout.batch": "batch {batch}",
+  "import.tooLong": {
+    "one": "{column} is longer than 1 letter.",
+    "other": "{column} is longer than {count} letters."
+  },
+  "import.empty": "{column} is empty.",
+  "import.yesNo": "{column} should be yes or no, not \"{value}\".",
+  "import.wholeNumber": "{column} should be a whole number from {least} to {most}, not \"{value}\".",
+  "import.vatRate": "{column} should be standard, reduced or zero, not \"{value}\".",
+  "import.earlierRow": "{name} is on an earlier row too.",
+  "labels.sheet": {
+    "one": "1 a sheet, {width} × {height} mm (like {like})",
+    "other": "{count} a sheet, {width} × {height} mm (like {like})"
+  },
+  "import.columns.commonName": "Common name",
+  "import.columns.variety": "Variety",
+  "import.columns.botanicalName": "Botanical name",
+  "import.columns.category": "Category",
+  "import.columns.position": "Position",
+  "import.columns.watering": "Watering",
+  "import.columns.hardiness": "Hardiness",
+  "import.columns.xylellaHost": "Xylella host",
+  "import.columns.protectedVariety": "Protected variety",
+  "import.columns.vatBand": "VAT rate",
+  "import.columns.name": "Name",
+  "import.columns.contactName": "Contact",
+  "import.columns.phone": "Phone",
+  "import.columns.email": "Email",
+  "import.columns.address": "Address",
+  "import.columns.accountReference": "Account reference",
+  "import.columns.supplies": "Supplies",
+  "import.columns.typicalLeadTimeDays": "Lead time (days)",
+  "import.columns.passportRegistrationNumber": "Passport registration",
+  "import.columns.otherRegistrations": "Other registrations",
+  "import.columns.notes": "Notes",
+  "import.columns.vatNumber": "VAT number",
+  "receivedPassports.confirmCopied": "Tick the box to confirm you copied these details from the supplier's plant passport label."
+}

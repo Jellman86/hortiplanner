@@ -23,7 +23,7 @@ async function standIn(page: Page) {
     const path = new URL(route.request().url()).pathname;
 
     if (path.startsWith("/api/catalogue-photos/")) {
-      await route.fulfill({ path: "public/logo-96.png" });
+      await route.fulfill({ path: "public/icon-192.png" });
       return;
     }
 

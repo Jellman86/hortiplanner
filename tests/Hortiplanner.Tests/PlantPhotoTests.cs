@@ -272,4 +272,190 @@ public sealed class PlantPhotoTests(PostgresFixture database)
         using var described = await nursery.Staff.PutAsJsonAsync(Route($"/api/plant-photos/{unknown}"), new { kind = "Flower", caption = "Hello" }, Cancellation);
         Assert.Equal(HttpStatusCode.NotFound, described.StatusCode);
     }
+
+    [Fact]
+    public async Task Adding_a_photo_with_makeMain_replaces_the_existing_main_picture_in_one_step()
+    {
+        await using var nursery = await TwoPersonNursery.CreateAsync(database);
+        var plant = await AddPlantAsync(nursery.Owner);
+
+        var first = await AddIdAsync(nursery.Staff, plant, 1, "Flower");
+        Assert.Equal(Jpeg(1), await MainAsync(nursery.Staff, plant));
+
+        using var body = new ByteArrayContent(Jpeg(2));
+        using var response = await nursery.Staff.PostAsync(Route($"/api/plants/{plant}/photos?kind=Habit&makeMain=true"), body, Cancellation);
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var created = Json(await response.Content.ReadAsStringAsync(Cancellation));
+        var second = created.GetProperty("id").GetGuid();
+        Assert.True(created.GetProperty("isMain").GetBoolean());
+
+        var photos = await ListAsync(nursery.Staff, plant);
+        Assert.Equal([second, first], photos.Select(photo => photo.GetProperty("id").GetGuid()));
+        Assert.Single(photos, photo => photo.GetProperty("isMain").GetBoolean());
+        Assert.Equal(Jpeg(2), await MainAsync(nursery.Staff, plant));
+    }
+
+    private static async Task<(Guid First, Guid Second)> SeedTwoSpeciesAsync(TwoPersonNursery nursery, Guid plant)
+    {
+        await using var scope = nursery.App.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<HortiplannerDbContext>();
+        var first = new Species
+        {
+            ScientificName = "Capsicum chinense",
+            ScientificNameSource = "GBIF",
+            Rank = "species",
+            SearchText = "capsicum chinense chilli pepper",
+            PhotoUrl = "https://example.test/species-a.jpg",
+            PhotoSource = "iNaturalist",
+            PhotoLicence = "CC0",
+            PhotoCredit = "no rights reserved",
+            FetchedAt = DateTimeOffset.UtcNow,
+        };
+        var second = new Species
+        {
+            ScientificName = "Capsicum annuum",
+            ScientificNameSource = "GBIF",
+            Rank = "species",
+            SearchText = "capsicum annuum sweet pepper",
+            PhotoUrl = "https://example.test/species-b.jpg",
+            PhotoSource = "iNaturalist",
+            PhotoLicence = "CC BY 4.0",
+            PhotoCredit = "Botanical Photographer",
+            FetchedAt = DateTimeOffset.UtcNow,
+        };
+        db.Species.AddRange(first, second);
+        db.SpeciesPhotos.AddRange(
+            new SpeciesPhoto { SpeciesId = first.Id, ContentType = "image/jpeg", Content = Jpeg(7) },
+            new SpeciesPhoto { SpeciesId = second.Id, ContentType = "image/jpeg", Content = Jpeg(8) });
+        await db.SaveChangesAsync(Cancellation);
+
+        using var linked = await nursery.Owner.PutAsJsonAsync(Route($"/api/plants/{plant}/species"), new { speciesId = first.Id }, Cancellation);
+        Assert.Equal(HttpStatusCode.NoContent, linked.StatusCode);
+        return (first.Id, second.Id);
+    }
+
+    [Fact]
+    public async Task Hiding_a_wrong_species_photo_removes_the_fallback_while_own_photos_still_show()
+    {
+        await using var nursery = await TwoPersonNursery.CreateAsync(database);
+        var plant = await AddPlantAsync(nursery.Owner);
+        await SeedTwoSpeciesAsync(nursery, plant);
+
+        var card = await nursery.Staff.GetFromJsonAsync<JsonElement>(Route($"/api/plants/{plant}/card"), Cancellation);
+        Assert.True(card.GetProperty("hasPhoto").GetBoolean());
+        Assert.True(card.GetProperty("usingSpeciesPhoto").GetBoolean());
+        Assert.False(card.GetProperty("speciesPhotoHidden").GetBoolean());
+        Assert.Equal("no rights reserved", card.GetProperty("photoCredit").GetString());
+        Assert.Equal(Jpeg(7), await MainAsync(nursery.Staff, plant));
+
+        using (var hide = await nursery.Staff.PutAsJsonAsync(Route($"/api/plants/{plant}/species-photo"), new { hidden = true }, Cancellation))
+        {
+            Assert.Equal(HttpStatusCode.NoContent, hide.StatusCode);
+        }
+
+        Assert.Equal(HttpStatusCode.NotFound, await GetStatusAsync(nursery.Staff, $"/api/plants/{plant}/photo"));
+        card = await nursery.Staff.GetFromJsonAsync<JsonElement>(Route($"/api/plants/{plant}/card"), Cancellation);
+        Assert.False(card.GetProperty("hasPhoto").GetBoolean());
+        Assert.False(card.GetProperty("usingSpeciesPhoto").GetBoolean());
+        Assert.True(card.GetProperty("speciesPhotoHidden").GetBoolean());
+        Assert.Equal(JsonValueKind.Null, card.GetProperty("photoCredit").ValueKind);
+
+        var listedHidden = (await nursery.Staff.GetFromJsonAsync<JsonElement>(Route("/api/plants"), Cancellation))
+            .EnumerateArray().Single(row => row.GetProperty("id").GetGuid() == plant);
+        Assert.False(listedHidden.GetProperty("hasPhoto").GetBoolean());
+
+        var own = await AddIdAsync(nursery.Staff, plant, 9, "Habit");
+        Assert.Equal(Jpeg(9), await MainAsync(nursery.Staff, plant));
+        card = await nursery.Staff.GetFromJsonAsync<JsonElement>(Route($"/api/plants/{plant}/card"), Cancellation);
+        Assert.True(card.GetProperty("hasPhoto").GetBoolean());
+        Assert.False(card.GetProperty("usingSpeciesPhoto").GetBoolean());
+        Assert.False(card.GetProperty("speciesPhotoHidden").GetBoolean());
+
+        Assert.Equal(HttpStatusCode.NoContent, await DeleteAsync(nursery.Staff, own));
+        Assert.Equal(HttpStatusCode.NotFound, await GetStatusAsync(nursery.Staff, $"/api/plants/{plant}/photo"));
+        card = await nursery.Staff.GetFromJsonAsync<JsonElement>(Route($"/api/plants/{plant}/card"), Cancellation);
+        Assert.False(card.GetProperty("hasPhoto").GetBoolean());
+        Assert.True(card.GetProperty("speciesPhotoHidden").GetBoolean());
+    }
+
+    [Fact]
+    public async Task Restoring_or_rematching_to_a_different_species_brings_back_an_online_photo()
+    {
+        await using var nursery = await TwoPersonNursery.CreateAsync(database);
+        var plant = await AddPlantAsync(nursery.Owner);
+        var (speciesA, speciesB) = await SeedTwoSpeciesAsync(nursery, plant);
+
+        using (var hide = await nursery.Staff.PutAsJsonAsync(Route($"/api/plants/{plant}/species-photo"), new { hidden = true }, Cancellation))
+        {
+            Assert.Equal(HttpStatusCode.NoContent, hide.StatusCode);
+        }
+
+        using (var show = await nursery.Staff.PutAsJsonAsync(Route($"/api/plants/{plant}/species-photo"), new { hidden = false }, Cancellation))
+        {
+            Assert.Equal(HttpStatusCode.NoContent, show.StatusCode);
+        }
+
+        Assert.Equal(Jpeg(7), await MainAsync(nursery.Staff, plant));
+
+        using (var hideAgain = await nursery.Staff.PutAsJsonAsync(Route($"/api/plants/{plant}/species-photo"), new { hidden = true }, Cancellation))
+        {
+            Assert.Equal(HttpStatusCode.NoContent, hideAgain.StatusCode);
+        }
+
+        // Linking the same species keeps the hidden choice; linking a different species resets it.
+        using (var same = await nursery.Owner.PutAsJsonAsync(Route($"/api/plants/{plant}/species"), new { speciesId = speciesA }, Cancellation))
+        {
+            Assert.Equal(HttpStatusCode.NoContent, same.StatusCode);
+        }
+        Assert.Equal(HttpStatusCode.NotFound, await GetStatusAsync(nursery.Staff, $"/api/plants/{plant}/photo"));
+
+        using (var rematch = await nursery.Owner.PutAsJsonAsync(Route($"/api/plants/{plant}/species"), new { speciesId = speciesB }, Cancellation))
+        {
+            Assert.Equal(HttpStatusCode.NoContent, rematch.StatusCode);
+        }
+
+        Assert.Equal(Jpeg(8), await MainAsync(nursery.Staff, plant));
+        var card = await nursery.Staff.GetFromJsonAsync<JsonElement>(Route($"/api/plants/{plant}/card"), Cancellation);
+        Assert.True(card.GetProperty("hasPhoto").GetBoolean());
+        Assert.True(card.GetProperty("usingSpeciesPhoto").GetBoolean());
+        Assert.False(card.GetProperty("speciesPhotoHidden").GetBoolean());
+        Assert.Equal("Botanical Photographer", card.GetProperty("photoCredit").GetString());
+
+        using var missingPlant = await nursery.Staff.PutAsJsonAsync(Route($"/api/plants/{Guid.CreateVersion7()}/species-photo"), new { hidden = true }, Cancellation);
+        Assert.Equal(HttpStatusCode.NotFound, missingPlant.StatusCode);
+    }
+
+    [Fact]
+    public async Task Hiding_a_species_photo_also_clears_hasPhoto_across_production_lifecycles_and_seed_stock()
+    {
+        await using var nursery = await TwoPersonNursery.CreateAsync(database);
+        var plant = await AddPlantAsync(nursery.Owner);
+        await SeedTwoSpeciesAsync(nursery, plant);
+
+        await PostForTextAsync(nursery.Staff, "/api/batches", new { eventId = Guid.CreateVersion7(), occurredAt = DateTimeOffset.UtcNow, plantId = plant, quantity = 10, source = "SeedLot", originCountry = "GB", containerKind = "Tray" });
+        await PostForTextAsync(nursery.Owner, "/api/seed-stock", new { description = "Chilli packet", plantId = plant, unit = "Packets", initialAmount = 2m, originCountry = "GB" });
+
+        using (var hide = await nursery.Staff.PutAsJsonAsync(Route($"/api/plants/{plant}/species-photo"), new { hidden = true }, Cancellation))
+        {
+            Assert.Equal(HttpStatusCode.NoContent, hide.StatusCode);
+        }
+
+        var production = await nursery.Staff.GetFromJsonAsync<JsonElement>(Route("/api/production"), Cancellation);
+        Assert.False(production.EnumerateArray().Single(item => item.GetProperty("plantId").GetGuid() == plant).GetProperty("hasPhoto").GetBoolean());
+
+        var lifecycles = (await nursery.Staff.GetFromJsonAsync<JsonElement>(Route("/api/lifecycles"), Cancellation))
+            .EnumerateArray().Where(item => item.GetProperty("plantId").GetGuid() == plant).ToList();
+        Assert.NotEmpty(lifecycles);
+        Assert.All(lifecycles, item => Assert.False(item.GetProperty("hasPhoto").GetBoolean()));
+
+        var stock = await nursery.Staff.GetFromJsonAsync<JsonElement>(Route($"/api/seed-stock?plantId={plant}"), Cancellation);
+        Assert.Equal(JsonValueKind.Null, stock.EnumerateArray().Single().GetProperty("picture").ValueKind);
+
+        // Hiding on an unlinked plant is a harmless no-op so it never leaves HideSpeciesPhoto set without a species.
+        var unlinked = await AddPlantAsync(nursery.Owner);
+        using var hideUnlinked = await nursery.Staff.PutAsJsonAsync(Route($"/api/plants/{unlinked}/species-photo"), new { hidden = true }, Cancellation);
+        Assert.Equal(HttpStatusCode.NoContent, hideUnlinked.StatusCode);
+        var unlinkedCard = await nursery.Staff.GetFromJsonAsync<JsonElement>(Route($"/api/plants/{unlinked}/card"), Cancellation);
+        Assert.False(unlinkedCard.GetProperty("speciesPhotoHidden").GetBoolean());
+    }
 }

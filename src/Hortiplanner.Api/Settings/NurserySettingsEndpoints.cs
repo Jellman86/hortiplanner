@@ -10,6 +10,7 @@ internal static class NurserySettingsEndpoints
 {
     private const int LargestLogo = 2 * 1024 * 1024;
     private const int LongestField = 500;
+    private const int LongestPaymentDetails = 1000;
     private const int MostPaymentDays = 365;
 
     public static void MapNurserySettingsEndpoints(this IEndpointRouteBuilder app)
@@ -24,8 +25,8 @@ internal static class NurserySettingsEndpoints
         settings.MapPut("/labels/{kind}", SaveLabelStyleAsync).RequireAuthorization(AccountServices.OwnerPolicy);
     }
 
-    private static string? Clean(string? value) =>
-        string.IsNullOrWhiteSpace(value) ? null : value.Trim()[..Math.Min(value.Trim().Length, LongestField)];
+    private static string? Clean(string? value, int max = LongestField) =>
+        string.IsNullOrWhiteSpace(value) ? null : value.Trim()[..Math.Min(value.Trim().Length, max)];
 
     /// <summary>The single settings row, made when first needed.</summary>
     private static async Task<NurserySettings> RowAsync(HortiplannerDbContext db, CancellationToken cancellationToken)
@@ -56,21 +57,62 @@ internal static class NurserySettingsEndpoints
             settings.PaymentTermsDays,
             settings.AuthorisationRenewsOn,
             SetsRenewal: true,
-            CountNotForNurserySpending: settings.CountNotForNurserySpending);
+            CountNotForNurserySpending: settings.CountNotForNurserySpending,
+            PaymentDetails: settings.PaymentDetails,
+            PassportAuthorisationStatus: settings.PassportAuthorisationStatus,
+            SetsAuthorisationStatus: true,
+            SellsTradeOrDistance: settings.SellsTradeOrDistance,
+            SetsTradeOrDistance: true);
     }
+
+    private static string? CleanAuthorisationStatus(string? value) => Clean(value, 30) switch
+    {
+        null => null,
+        "Yes" => "Yes",
+        "NotYet" => "NotYet",
+        "NotSure" => "NotSure",
+        _ => "Invalid",
+    };
 
     private static async Task<IResult> SaveDetailsAsync(NurseryDetails request, HortiplannerDbContext db, CancellationToken cancellationToken)
     {
+        var authStatus = CleanAuthorisationStatus(request.PassportAuthorisationStatus);
+        if (string.Equals(authStatus, "Invalid", StringComparison.Ordinal))
+        {
+            return TypedResults.BadRequest();
+        }
+
         var settings = await RowAsync(db, cancellationToken);
+        var nextRegistrationNumber = Clean(request.RegistrationNumber);
+
+        // Guard against an accidental blank save wiping an existing plant health registration number.
+        if (!string.IsNullOrWhiteSpace(settings.RegistrationNumber)
+            && nextRegistrationNumber is null
+            && !request.ClearRegistrationNumber)
+        {
+            return TypedResults.Conflict(new NurseryDetailsRefused("RegistrationNumberProtected"));
+        }
+
+        ApplyDetails(settings, request, nextRegistrationNumber, authStatus);
+        await db.SaveChangesAsync(cancellationToken);
+        return TypedResults.NoContent();
+    }
+
+    private static void ApplyDetails(NurserySettings settings, NurseryDetails request, string? nextRegistrationNumber, string? authStatus)
+    {
         settings.NurseryName = Clean(request.Name);
         settings.Address = Clean(request.Address);
         settings.Phone = Clean(request.Phone);
         settings.Email = Clean(request.Email);
         settings.Website = Clean(request.Website);
-        settings.RegistrationNumber = Clean(request.RegistrationNumber);
+        settings.RegistrationNumber = nextRegistrationNumber;
         settings.VatNumber = Clean(request.VatNumber);
         settings.VatRegistered = request.VatRegistered;
         settings.PaymentTermsDays = Math.Clamp(request.PaymentTermsDays, 0, MostPaymentDays);
+        if (request.PaymentDetails is not null)
+        {
+            settings.PaymentDetails = Clean(request.PaymentDetails, LongestPaymentDetails);
+        }
 
         // An app from before this setting existed sends nothing for it: leave it as it is.
         if (request.CountNotForNurserySpending is { } countNotForNursery)
@@ -78,14 +120,20 @@ internal static class NurserySettingsEndpoints
             settings.CountNotForNurserySpending = countNotForNursery;
         }
 
-        // An app from before the renewal date existed sends nothing for it: leave it as it is.
         if (request.SetsRenewal)
         {
             settings.AuthorisationRenewsOn = request.AuthorisationRenewsOn;
         }
 
-        await db.SaveChangesAsync(cancellationToken);
-        return TypedResults.NoContent();
+        if (request.SetsAuthorisationStatus || request.PassportAuthorisationStatus is not null)
+        {
+            settings.PassportAuthorisationStatus = authStatus;
+        }
+
+        if (request.SetsTradeOrDistance || request.SellsTradeOrDistance.HasValue)
+        {
+            settings.SellsTradeOrDistance = request.SellsTradeOrDistance;
+        }
     }
 
     private static async Task<IResult> GetLogoAsync(HortiplannerDbContext db, CancellationToken cancellationToken)
@@ -138,14 +186,21 @@ internal static class NurserySettingsEndpoints
 
     private static async Task<IResult> SaveLabelStyleAsync(LabelKind kind, LabelStyle style, HortiplannerDbContext db, CancellationToken cancellationToken)
     {
-        if (!style.IsSensible)
+        var hasSafeMargin = style.UnprintableLeftMm > 0
+            || style.UnprintableRightMm > 0
+            || style.UnprintableTopMm > 0
+            || style.UnprintableBottomMm > 0;
+        if (!style.IsSensible || (kind == LabelKind.PackagePassport && hasSafeMargin))
         {
             return TypedResults.BadRequest();
         }
 
+        var cleaned = kind is LabelKind.PlantPassport or LabelKind.PackagePassport
+            ? style with { FieldOrder = null }
+            : style;
         var settings = await RowAsync(db, cancellationToken);
         var styles = LabelSettings.Read(settings.LabelStyles);
-        styles[kind] = style;
+        styles[kind] = cleaned;
         settings.LabelStyles = LabelSettings.Write(styles);
         await db.SaveChangesAsync(cancellationToken);
         return TypedResults.NoContent();
@@ -164,5 +219,13 @@ internal static class NurserySettingsEndpoints
         int PaymentTermsDays,
         DateOnly? AuthorisationRenewsOn = null,
         bool SetsRenewal = false,
-        bool? CountNotForNurserySpending = null);
+        bool? CountNotForNurserySpending = null,
+        bool ClearRegistrationNumber = false,
+        string? PaymentDetails = null,
+        string? PassportAuthorisationStatus = null,
+        bool SetsAuthorisationStatus = false,
+        bool? SellsTradeOrDistance = null,
+        bool SetsTradeOrDistance = false);
+
+    private sealed record NurseryDetailsRefused(string Problem);
 }

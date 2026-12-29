@@ -5,6 +5,16 @@ export const TOOLTIP_ID = "hp-tooltip";
 
 export type TooltipSource = "hover" | "focus" | "tap";
 
+/** What a tip says, with the button's own name first when only its picture is showing. */
+export interface TooltipContent {
+  text: string;
+  name?: string;
+  /** Beside the button rather than above or below it, where its neighbours are. */
+  side?: "right";
+}
+
+type TooltipInput = string | TooltipContent | null | undefined;
+
 export interface TooltipRect {
   top: number;
   left: number;
@@ -17,6 +27,8 @@ export interface TooltipRect {
 export interface TooltipState {
   id: string;
   text: string;
+  name: string;
+  side: "right" | null;
   rect: TooltipRect | null;
   open: boolean;
   source: TooltipSource | null;
@@ -29,19 +41,26 @@ export interface TooltipPositionInput {
   tooltipHeight: number;
   viewportWidth: number;
   viewportHeight: number;
+  viewportOffsetTop?: number;
+  viewportOffsetLeft?: number;
   gap?: number;
   padding?: number;
+  safeTop?: number;
+  safeBottom?: number;
+  side?: "right" | null;
 }
 
 export interface TooltipPosition {
   top: number;
   left: number;
-  placement: "top" | "bottom";
+  placement: "top" | "bottom" | "right";
 }
 
 export const tooltipState = $state<TooltipState>({
   id: TOOLTIP_ID,
   text: "",
+  name: "",
+  side: null,
   rect: null,
   open: false,
   source: null,
@@ -53,6 +72,23 @@ let hoverTarget: HTMLElement | null = null;
 let openedAt = 0;
 let openScrollX = 0;
 let openScrollY = 0;
+
+// A tap or click moves focus too, sometimes well after it, and can move it on to another button. Only focus that
+// follows a key press asks for a tip, or it would cover what the person has just opened.
+let lastPressWasPointer = false;
+
+export function notePress(kind: "pointer" | "key"): void {
+  lastPressWasPointer = kind === "pointer";
+}
+
+export function focusCameFromPointer(): boolean {
+  return lastPressWasPointer;
+}
+
+function readContent(input: TooltipInput): TooltipContent {
+  const content = typeof input === "string" ? { text: input } : input;
+  return { ...content, text: (content?.text ?? "").trim() };
+}
 
 function nowMs(): number {
   return typeof performance !== "undefined" ? performance.now() : Date.now();
@@ -72,15 +108,39 @@ export function computeTooltipPosition({
   tooltipHeight,
   viewportWidth,
   viewportHeight,
+  viewportOffsetTop = 0,
+  viewportOffsetLeft = 0,
   gap = 8,
   padding = 12,
+  safeTop = 0,
+  safeBottom = 0,
+  side = null,
 }: TooltipPositionInput): TooltipPosition {
-  const maxLeft = Math.max(padding, viewportWidth - tooltipWidth - padding);
+  const minLeft = viewportOffsetLeft + padding;
+  const maxLeft = Math.max(
+    minLeft,
+    viewportOffsetLeft + viewportWidth - tooltipWidth - padding,
+  );
   const centeredLeft = anchor.left + anchor.width / 2 - tooltipWidth / 2;
-  const left = Math.min(Math.max(centeredLeft, padding), maxLeft);
+  const left = Math.min(Math.max(centeredLeft, minLeft), maxLeft);
 
-  const spaceAbove = anchor.top - padding;
-  const spaceBelow = viewportHeight - anchor.bottom - padding;
+  const topEdge = viewportOffsetTop + Math.max(padding, safeTop);
+  const bottomEdge =
+    viewportOffsetTop + viewportHeight - Math.max(padding, safeBottom);
+
+  const besideLeft = anchor.right + gap;
+  if (side === "right" && besideLeft <= maxLeft) {
+    const middle = anchor.top + anchor.height / 2 - tooltipHeight / 2;
+    const lowest = Math.max(topEdge, bottomEdge - tooltipHeight);
+    return {
+      top: Math.round(Math.min(Math.max(middle, topEdge), lowest)),
+      left: Math.round(besideLeft),
+      placement: "right",
+    };
+  }
+
+  const spaceAbove = anchor.top - topEdge;
+  const spaceBelow = bottomEdge - anchor.bottom;
   const fitsAbove = spaceAbove >= tooltipHeight + gap;
   const fitsBelow = spaceBelow >= tooltipHeight + gap;
 
@@ -101,8 +161,16 @@ export function computeTooltipPosition({
     rawTop = anchor.top - gap - tooltipHeight;
   }
 
-  const maxTop = Math.max(padding, viewportHeight - tooltipHeight - padding);
-  const top = Math.min(Math.max(rawTop, padding), maxTop);
+  // If fixed chrome insets leave less room than the tooltip needs (e.g. with an on-screen keyboard),
+  // fall back to clamping inside the visual viewport with standard edge padding.
+  const fitsSafeBand = bottomEdge - topEdge >= tooltipHeight;
+  const effectiveTop = fitsSafeBand ? topEdge : viewportOffsetTop + padding;
+  const effectiveBottom = fitsSafeBand
+    ? bottomEdge
+    : viewportOffsetTop + viewportHeight - padding;
+
+  const maxTop = Math.max(effectiveTop, effectiveBottom - tooltipHeight);
+  const top = Math.min(Math.max(rawTop, effectiveTop), maxTop);
 
   return {
     top: Math.round(top),
@@ -157,10 +225,10 @@ export function cancelPendingTooltip(onlyForNode?: HTMLElement): void {
 
 export function showTooltip(
   node: HTMLElement,
-  rawText: string,
+  input: string | TooltipContent,
   source: TooltipSource,
 ): void {
-  const text = rawText.trim();
+  const { text, name = "", side = null } = readContent(input);
   if (!text) {
     hideTooltip(node);
     return;
@@ -177,6 +245,8 @@ export function showTooltip(
   openScrollX = scroll.x;
   openScrollY = scroll.y;
   tooltipState.text = text;
+  tooltipState.name = name;
+  tooltipState.side = side;
   tooltipState.rect = snapshotRect(node);
   tooltipState.source = source;
   tooltipState.trigger = node;
@@ -184,9 +254,12 @@ export function showTooltip(
   attachDescribedBy(node, tooltipState.id);
 }
 
-export function scheduleHoverTooltip(node: HTMLElement, rawText: string): void {
-  const text = rawText.trim();
-  if (!text) {
+export function scheduleHoverTooltip(
+  node: HTMLElement,
+  input: string | TooltipContent,
+): void {
+  const content = readContent(input);
+  if (!content.text) {
     return;
   }
   cancelPendingTooltip();
@@ -194,7 +267,7 @@ export function scheduleHoverTooltip(node: HTMLElement, rawText: string): void {
   hoverTimer = setTimeout(() => {
     hoverTimer = undefined;
     hoverTarget = null;
-    showTooltip(node, text, "hover");
+    showTooltip(node, content, "hover");
   }, HOVER_DELAY_MS);
 }
 
@@ -211,6 +284,8 @@ export function hideTooltip(onlyForNode?: HTMLElement): void {
 
   tooltipState.open = false;
   tooltipState.text = "";
+  tooltipState.name = "";
+  tooltipState.side = null;
   tooltipState.rect = null;
   tooltipState.source = null;
   tooltipState.trigger = null;
@@ -297,17 +372,15 @@ export function handleTooltipScroll(event?: Event): void {
 
 export function tooltip(
   node: HTMLElement,
-  initialContent?: string | null,
-): ActionReturn<string | null | undefined> {
-  let text = (initialContent ?? "").trim();
-  let suppressNextFocus = false;
-  let clearSuppressTimer: ReturnType<typeof setTimeout> | undefined;
+  initialContent?: TooltipInput,
+): ActionReturn<TooltipInput> {
+  let content = readContent(initialContent);
 
   function onPointerEnter(event: PointerEvent) {
-    if (!text || event.pointerType === "touch") {
+    if (!content.text || event.pointerType === "touch") {
       return;
     }
-    scheduleHoverTooltip(node, text);
+    scheduleHoverTooltip(node, content);
   }
 
   function onPointerLeave() {
@@ -318,11 +391,7 @@ export function tooltip(
   }
 
   function onPointerDown() {
-    suppressNextFocus = true;
-    clearTimeout(clearSuppressTimer);
-    clearSuppressTimer = setTimeout(() => {
-      suppressNextFocus = false;
-    }, 0);
+    notePress("pointer");
     cancelPendingTooltip(node);
     if (tooltipState.trigger === node && tooltipState.source !== "tap") {
       hideTooltip(node);
@@ -330,17 +399,12 @@ export function tooltip(
   }
 
   function onFocusIn() {
-    if (suppressNextFocus) {
-      suppressNextFocus = false;
-      return;
-    }
-    if (text) {
-      showTooltip(node, text, "focus");
+    if (content.text && !focusCameFromPointer()) {
+      showTooltip(node, content, "focus");
     }
   }
 
   function onFocusOut() {
-    suppressNextFocus = false;
     cancelPendingTooltip(node);
     if (tooltipState.trigger === node && tooltipState.source === "focus") {
       hideTooltip(node);
@@ -362,18 +426,19 @@ export function tooltip(
 
   return {
     update(nextContent) {
-      text = (nextContent ?? "").trim();
+      content = readContent(nextContent);
       if (tooltipState.trigger === node) {
-        if (!text) {
+        if (!content.text) {
           hideTooltip(node);
         } else {
-          tooltipState.text = text;
+          tooltipState.text = content.text;
+          tooltipState.name = content.name ?? "";
+          tooltipState.side = content.side ?? null;
           tooltipState.rect = snapshotRect(node);
         }
       }
     },
     destroy() {
-      clearTimeout(clearSuppressTimer);
       node.removeEventListener("pointerenter", onPointerEnter);
       node.removeEventListener("pointerleave", onPointerLeave);
       node.removeEventListener("pointerdown", onPointerDown);

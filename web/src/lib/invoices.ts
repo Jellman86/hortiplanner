@@ -1,4 +1,5 @@
 import type { Schemas } from "./types";
+import { formatList, formatNumber, i18n } from "./i18n";
 
 export interface DraftLine {
   description: string;
@@ -9,6 +10,49 @@ export interface DraftLine {
   containerId: string | null;
   batchId: string | null;
   catalogueGross?: number | null;
+  /** The pot size chosen with the plant, so the plant list shows the same choice again. */
+  potSizeId?: string | null;
+  /** The person said these plants don't come off a tray, which isn't the same as not having chosen yet. */
+  noTray?: boolean;
+}
+
+/** A line as the server takes it, without what's only kept to write the form. */
+export function lineToSend(line: DraftLine) {
+  const { description, quantity, unitPrice, vatRate } = line;
+  const { plantId, containerId, batchId } = line;
+  return {
+    description,
+    quantity,
+    unitPrice,
+    vatRate,
+    plantId,
+    containerId,
+    batchId,
+  };
+}
+
+/** Which trays an invoice's plants come off, in a sentence, or nothing when no line is about a plant. */
+export function comesOffTrays(
+  lines: DraftLine[],
+  labelOf: (containerId: string) => string | undefined,
+): string {
+  const m = i18n.m.buying.invoices;
+  const fromTrays = lines.filter((line) => line.containerId && line.batchId);
+
+  if (fromTrays.length === 0) {
+    return lines.some((line) => line.plantId) ? m.noTrayCountChanges : "";
+  }
+
+  const count = fromTrays.reduce((sum, line) => sum + (line.quantity || 0), 0);
+  const trays = [
+    ...new Set(fromTrays.map((line) => labelOf(line.containerId!) ?? "")),
+  ].filter(Boolean);
+  return trays.length === 1
+    ? i18n.plural(m.comeOffTray, count, { tray: trays[0] })
+    : i18n.t(m.comeOffTrays, {
+        count: formatNumber(count, i18n.locale),
+        trays: formatList(trays, i18n.locale),
+      });
 }
 
 /** The rates an invoice line can carry: the standard and reduced rates as set under Settings, and none. */
@@ -17,9 +61,15 @@ export function vatChoices(
   reduced: number,
 ): { rate: number; label: string }[] {
   return [
-    { rate: standard, label: `Standard, ${standard}%` },
-    { rate: reduced, label: `Reduced, ${reduced}%` },
-    { rate: 0, label: "None, 0%" },
+    {
+      rate: standard,
+      label: i18n.t(i18n.m.buying.invoices.standard, { standard }),
+    },
+    {
+      rate: reduced,
+      label: i18n.t(i18n.m.buying.invoices.reduced, { reduced }),
+    },
+    { rate: 0, label: i18n.m.buying.invoices.standingWords.none },
   ];
 }
 
@@ -77,6 +127,30 @@ export function totals(lines: DraftLine[]): {
   };
 }
 
+/** Net and VAT for every rate present on the invoice, including 0%, highest rate first. */
+export function rateBreakdown(
+  lines: DraftLine[],
+): { rate: number; net: number; vat: number }[] {
+  const netOf = (some: DraftLine[]) =>
+    some.reduce(
+      (sum, line) => sum + (line.quantity || 0) * pence(line.unitPrice),
+      0,
+    );
+  const rates = [...new Set(lines.map((line) => line.vatRate))].sort(
+    (a, b) => b - a,
+  );
+  return rates.map((rate) => {
+    const rateNet = netOf(lines.filter((line) => line.vatRate === rate));
+    const vatPence =
+      rate > 0 ? divideHalfUp(rateNet * hundredths(rate), 10_000) : 0;
+    return {
+      rate,
+      net: rateNet / 100,
+      vat: vatPence / 100,
+    };
+  });
+}
+
 export type InvoiceSummary = Schemas["InvoiceSummary"];
 
 /** Where an invoice stands, in a word or two, or which invoice a credit note cancels. */
@@ -87,19 +161,23 @@ export function standing(
 ): string {
   if (invoice.kind === "CreditNote") {
     return cancels == null
-      ? "Credit note"
-      : `Credit note for invoice ${invoiceNumber(cancels)}`;
+      ? i18n.m.buying.invoices.creditNote2
+      : i18n.t(i18n.m.buying.invoices.creditNoteForInvoice, {
+          cancels: invoiceNumber(cancels),
+        });
   }
 
   if (invoice.credited) {
-    return "Cancelled";
+    return i18n.m.buying.invoices.standingWords.cancelled;
   }
 
   if (invoice.paidOn) {
-    return "Paid";
+    return i18n.m.buying.invoices.standingWords.paid;
   }
 
-  return invoice.dueOn && invoice.dueOn < today ? "Overdue" : "Owed";
+  return invoice.dueOn && invoice.dueOn < today
+    ? i18n.m.buying.invoices.standingWords.overdue
+    : i18n.m.buying.invoices.notPaid;
 }
 
 export function invoiceNumber(number: number | string): string {
@@ -114,18 +192,20 @@ export function missingFromInvoices(
   nursery: Pick<Schemas["NurseryDetails"], "name" | "address" | "vatNumber">,
   vatRegistered: boolean,
 ): string {
+  const copy = i18n.m.buying.invoices.missingDetails;
   const missing = [
-    nursery.name?.trim() ? "" : "name",
-    nursery.address?.trim() ? "" : "address",
-    vatRegistered && !nursery.vatNumber?.trim() ? "VAT number" : "",
+    nursery.name?.trim() ? "" : copy.name,
+    nursery.address?.trim() ? "" : copy.address,
+    vatRegistered && !nursery.vatNumber?.trim() ? copy.vatNumber : "",
   ].filter((what) => what !== "");
 
   if (missing.length === 0) {
     return "";
   }
 
-  const several = missing.length > 1;
-  return `The nursery's ${new Intl.ListFormat("en-GB").format(missing)} ${several ? "aren't" : "isn't"} filled in yet. An invoice has to show ${several ? "them" : "it"}, and an issued invoice can't be changed, so please add ${several ? "them" : "it"} first.`;
+  return i18n.t(missing.length > 1 ? copy.several : copy.one, {
+    details: formatList(missing, i18n.locale),
+  });
 }
 
 /** Said once an invoice has been cancelled: the credit note that cancels it, and where its plants went. */
@@ -133,7 +213,10 @@ export function creditedSentence(
   creditNote: number | string,
   invoice: number | string,
 ): string {
-  return `Credit note ${invoiceNumber(creditNote)} cancels invoice ${invoiceNumber(invoice)}. Any plants it took from trays have been put back.`;
+  return i18n.t(i18n.m.buying.invoices.creditNoteCancelsInvoiceAnyPlants, {
+    creditNote: invoiceNumber(creditNote),
+    invoice: invoiceNumber(invoice),
+  });
 }
 
 /** Catalogue prices include VAT; invoice prices are net when registered. */

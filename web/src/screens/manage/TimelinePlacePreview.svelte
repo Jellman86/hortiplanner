@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { pathWords } from "../../lib/places";
+  import { i18n } from "../../lib/i18n";
   import MapPin from "@lucide/svelte/icons/map-pin";
   import X from "@lucide/svelte/icons/x";
   import { cataloguePhotoUrl } from "../../lib/photo";
@@ -74,10 +76,14 @@
     <div class="timeline-place-meta">
       <span class="timeline-place-label">
         <MapPin size={13} aria-hidden="true" />
-        <span>{media.locationPath}</span>
+        <span>{pathWords(media.locationPath)}</span>
       </span>
       {#if media.photoFromParent && media.photoSourceName}
-        <small class="muted">Photo from {media.photoSourceName}</small>
+        <small class="muted">
+          {i18n.t(i18n.m.production.timelinePlace.photoFrom, {
+            name: media.photoSourceName,
+          })}
+        </small>
       {/if}
     </div>
 
@@ -87,11 +93,15 @@
           type="button"
           class="place-inset-btn"
           onclick={openLightbox}
-          aria-label="Enlarge photo of {media.locationPath}"
+          aria-label={i18n.t(i18n.m.production.timelinePlace.enlargePhoto, {
+            path: media.locationPath,
+          })}
         >
           <img
             src={cataloguePhotoUrl(media.photoId, "Small")}
-            alt="Place photo for {media.locationPath}"
+            alt={i18n.t(i18n.m.production.timelinePlace.placePhotoAlt, {
+              path: media.locationPath,
+            })}
             loading="lazy"
             decoding="async"
           />
@@ -102,7 +112,9 @@
         <div
           class="place-map-chip"
           role="img"
-          aria-label="Nursery map position for {media.locationPath}"
+          aria-label={i18n.t(i18n.m.production.timelinePlace.mapPositionAlt, {
+            path: media.locationPath,
+          })}
         >
           <svg viewBox="0 0 80 60" width="64" height="48">
             {#each media.mapShapes as shape (shape.locationId)}
@@ -141,24 +153,28 @@
     onclick={(event) => {
       if (event.target === lightboxDialog) closeLightbox();
     }}
-    aria-label="Photo of {media.locationPath}"
+    aria-label={i18n.t(i18n.m.production.timelinePlace.photoDialogLabel, {
+      path: media.locationPath,
+    })}
   >
     {#if zoomed}
       <div class="card place-lightbox-card">
         <div class="place-lightbox-head">
-          <strong>{media.locationPath}</strong>
+          <strong>{pathWords(media.locationPath)}</strong>
           <button
             type="button"
             class="secondary compact-btn"
             onclick={closeLightbox}
           >
             <X size={15} aria-hidden="true" />
-            Close
+            {i18n.m.common.close}
           </button>
         </div>
         <img
           src={cataloguePhotoUrl(media.photoId)}
-          alt="Full photo of {media.locationPath}"
+          alt={i18n.t(i18n.m.production.timelinePlace.fullPhotoAlt, {
+            path: media.locationPath,
+          })}
         />
       </div>
     {/if}

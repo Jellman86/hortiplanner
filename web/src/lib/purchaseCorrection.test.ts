@@ -4,7 +4,7 @@ import { correctionProblem } from "./purchaseCorrection";
 describe("correctionProblem", () => {
   it("explains when the purchase was already changed or voided", () => {
     expect(correctionProblem(404)).toBe(
-      "This purchase has been changed or voided since you opened it, so your changes weren't saved. Please find it in the list and choose Change again if it still needs correcting.",
+      "This supplier invoice has been changed or voided since you opened it, so your changes weren't saved. Please find it in the list and choose Change again if it still needs correcting.",
     );
   });
 

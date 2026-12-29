@@ -34,9 +34,10 @@ internal static class MoneyEndpoints
             .Select(taking => new TakingResponse(taking.Id, taking.TakenOn, taking.Amount, taking.Notes))
             .ToListAsync(cancellationToken);
 
-    private static async Task<IResult> AddTakingAsync(TakingRequest request, ClaimsPrincipal user, HortiplannerDbContext db, CancellationToken cancellationToken)
+    private static async Task<IResult> AddTakingAsync(TakingRequest request, ClaimsPrincipal user, HortiplannerDbContext db, TimeProvider clock, CancellationToken cancellationToken)
     {
-        if (request.Amount < 0 || request.Amount != decimal.Round(request.Amount, 2) || request.TakenOn > DateOnly.FromDateTime(DateTime.UtcNow.AddDays(1)))
+        var maxDate = DateOnly.FromDateTime(clock.GetLocalNow().DateTime).AddDays(1);
+        if (request.Amount < 0 || request.Amount != decimal.Round(request.Amount, 2) || request.TakenOn > maxDate)
         {
             return TypedResults.BadRequest();
         }
@@ -139,11 +140,50 @@ internal static class MoneyEndpoints
             .ToList();
     }
 
-    internal static async Task<MoneySummary> GetSummaryAsync(HortiplannerDbContext db, CancellationToken cancellationToken)
+    private const decimal VatThreshold = 90_000m;
+    private const decimal VatNearLimit = 85_000m;
+    private const decimal VatApproaching = 75_000m;
+
+    private static string VatThresholdLevelFor(bool vatRegistered, decimal rolling12) =>
+        vatRegistered ? "Registered"
+        : rolling12 > VatThreshold ? "Exceeded"
+        : rolling12 >= VatNearLimit ? "NearLimit"
+        : rolling12 >= VatApproaching ? "Approaching"
+        : "None";
+
+    internal static (DateOnly Start, DateOnly End) UkTaxYear(DateOnly today)
     {
+        var startYear = today.Month > 4 || (today.Month == 4 && today.Day >= 6) ? today.Year : today.Year - 1;
+        return (new DateOnly(startYear, 4, 6), new DateOnly(startYear + 1, 4, 5));
+    }
+
+    private sealed record InvoiceEntry(string Month, decimal Gross, decimal Net, Invoice Invoice, InvoiceTotals Totals);
+
+    private static List<MonthFigures> BuildMonths(
+        IEnumerable<TillTaking> takings,
+        IEnumerable<InvoiceEntry> invoiceEntries,
+        List<Purchase> purchases,
+        bool countAll)
+    {
+        var income = takings.Select(taking => (Month: Month(taking.TakenOn), Amount: taking.Amount))
+            .Concat(invoiceEntries.Select(entry => (entry.Month, Amount: entry.Gross)))
+            .GroupBy(entry => entry.Month, StringComparer.Ordinal)
+            .ToDictionary(group => group.Key, group => group.Sum(entry => entry.Amount), StringComparer.Ordinal);
+        var incomeNet = takings.Select(taking => (Month: Month(taking.TakenOn), Amount: taking.Amount))
+            .Concat(invoiceEntries.Select(entry => (entry.Month, Amount: entry.Net)))
+            .GroupBy(entry => entry.Month, StringComparer.Ordinal)
+            .ToDictionary(group => group.Key, group => group.Sum(entry => entry.Amount), StringComparer.Ordinal);
+
+        return Months(income, incomeNet, purchases, countAll);
+    }
+
+    internal static async Task<MoneySummary> GetSummaryAsync(HortiplannerDbContext db, TimeProvider clock, CancellationToken cancellationToken)
+    {
+        var today = DateOnly.FromDateTime(clock.GetLocalNow().DateTime);
+        var windowStart = today.AddYears(-1).AddDays(1);
+        var (taxYearStart, taxYearEnd) = UkTaxYear(today);
         var takings = await db.TillTakings.AsNoTracking().Where(taking => taking.VoidedAt == null).ToListAsync(cancellationToken);
         var purchases = await LivePurchasesAsync(db, cancellationToken);
-
         var invoices = await db.Invoices.AsNoTracking().Include(invoice => invoice.Lines).ToListAsync(cancellationToken);
         var credited = invoices.Where(invoice => invoice.CreditsInvoiceId is not null).Select(invoice => invoice.CreditsInvoiceId!.Value).ToHashSet();
         var settings = await db.NurserySettings.AsNoTracking()
@@ -158,21 +198,19 @@ internal static class MoneyEndpoints
             {
                 var totals = InvoiceTotals.Of(invoice.Lines);
                 var sign = invoice.Kind == InvoiceKind.CreditNote ? -1 : 1;
-                return (Month: Month(invoice.IssuedOn), Gross: sign * totals.Total, Net: sign * totals.Net, Invoice: invoice, Totals: totals);
+                return new InvoiceEntry(Month(invoice.IssuedOn), sign * totals.Total, sign * totals.Net, invoice, totals);
             })
             .ToList();
 
-        var income = takings.Select(taking => (Month: Month(taking.TakenOn), Amount: taking.Amount))
-            .Concat(invoiceEntries.Select(entry => (entry.Month, Amount: entry.Gross)))
-            .GroupBy(entry => entry.Month, StringComparer.Ordinal)
-            .ToDictionary(group => group.Key, group => group.Sum(entry => entry.Amount), StringComparer.Ordinal);
-        var incomeNet = takings.Select(taking => (Month: Month(taking.TakenOn), Amount: taking.Amount))
-            .Concat(invoiceEntries.Select(entry => (entry.Month, Amount: entry.Net)))
-            .GroupBy(entry => entry.Month, StringComparer.Ordinal)
-            .ToDictionary(group => group.Key, group => group.Sum(entry => entry.Amount), StringComparer.Ordinal);
-
-        var months = Months(income, incomeNet, purchases, countAll);
-        var leftOut = countAll ? [] : purchases.SelectMany(purchase => purchase.Lines).Where(line => line.NotForNursery).ToList();
+        var months = BuildMonths(takings, invoiceEntries, purchases, countAll);
+        var taxYearMonths = BuildMonths(
+            takings.Where(t => t.TakenOn >= taxYearStart && t.TakenOn <= taxYearEnd),
+            invoiceEntries.Where(e => e.Invoice.IssuedOn >= taxYearStart && e.Invoice.IssuedOn <= taxYearEnd),
+            purchases.Where(p => p.PurchasedOn >= taxYearStart && p.PurchasedOn <= taxYearEnd).ToList(),
+            countAll);
+        List<PurchaseLine> leftOut = countAll ? [] : purchases.SelectMany(purchase => purchase.Lines).Where(line => line.NotForNursery).ToList();
+        var rolling12 = takings.Where(t => t.TakenOn >= windowStart && t.TakenOn <= today).Sum(t => t.Amount)
+            + invoiceEntries.Where(e => e.Invoice.IssuedOn >= windowStart && e.Invoice.IssuedOn <= today).Sum(e => e.Gross);
 
         // What is owed to a supplier is the whole invoice, whatever was for the nursery.
         var unpaidPurchasesList = purchases.Where(purchase => purchase.PaidOn is null).ToList();
@@ -191,7 +229,12 @@ internal static class MoneyEndpoints
             vatRegistered,
             leftOut.Sum(line => line.NetCost + line.Vat),
             leftOut.Sum(line => line.NetCost),
-            countAll);
+            countAll,
+            rolling12,
+            VatThresholdLevelFor(vatRegistered, rolling12),
+            taxYearMonths,
+            taxYearStart,
+            taxYearEnd);
     }
 
     /// <summary>Quotes a value for CSV, and stops a spreadsheet treating text as a formula.</summary>
@@ -229,8 +272,13 @@ internal static class MoneyEndpoints
         return $"{Day(invoice.IssuedOn)},Income,{Cell(invoice.CustomerName)},{Cell($"{label} {invoice.Number:D4}")},{Cell(label)},{Amount(sign * totals.Net)},{Amount(sign * vat)},{Amount(sign * totals.Total)},{Day(invoice.PaidOn)},";
     }
 
-    private static async Task<IResult> ExportAsync(HortiplannerDbContext db, CancellationToken cancellationToken)
+    private static async Task<IResult> ExportAsync(DateOnly? from, DateOnly? to, HortiplannerDbContext db, CancellationToken cancellationToken)
     {
+        if (from is not null && to is not null && from > to)
+        {
+            return TypedResults.BadRequest();
+        }
+
         var takings = await db.TillTakings.AsNoTracking().Where(taking => taking.VoidedAt == null).ToListAsync(cancellationToken);
         var purchases = await LivePurchasesAsync(db, cancellationToken);
         var suppliers = await db.Suppliers.AsNoTracking().ToDictionaryAsync(supplier => supplier.Id, supplier => supplier.Name, cancellationToken);
@@ -244,6 +292,7 @@ internal static class MoneyEndpoints
                 Date: purchase.PurchasedOn,
                 Line: $"{Day(purchase.PurchasedOn)},Spending,{Cell(suppliers[purchase.SupplierId])},{Cell(purchase.Reference)},{Cell(line.Description)},{Amount(line.NetCost)},{Amount(line.Vat)},{Amount(line.NetCost + line.Vat)},{Day(purchase.PaidOn)},{(line.NotForNursery ? "No" : "Yes")}"))))
             .Concat(invoices.Select(invoice => (Date: invoice.IssuedOn, Line: InvoiceRow(invoice))))
+            .Where(row => (from is null || row.Date >= from.Value) && (to is null || row.Date <= to.Value))
             .OrderBy(row => row.Date)
             .Select(row => row.Line);
 
@@ -254,8 +303,12 @@ internal static class MoneyEndpoints
             csv.Append(row).Append('\n');
         }
 
+        var fileName = from is { } f && to is { } t
+            ? $"hortiplanner-money-{f:yyyy-MM-dd}-to-{t:yyyy-MM-dd}.csv"
+            : "hortiplanner-money.csv";
+
         // The byte order mark tells Excel the file is UTF-8.
-        return TypedResults.File(Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(csv.ToString())).ToArray(), "text/csv", "hortiplanner-money.csv");
+        return TypedResults.File(Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(csv.ToString())).ToArray(), "text/csv", fileName);
     }
 
     internal sealed record TakingRequest(DateOnly TakenOn, decimal Amount, string? Notes);
@@ -291,5 +344,10 @@ internal static class MoneyEndpoints
         bool VatRegistered,
         decimal NotForNurseryLeftOut = 0m,
         decimal NotForNurseryLeftOutNet = 0m,
-        bool CountsNotForNursery = false);
+        bool CountsNotForNursery = false,
+        decimal Rolling12MonthsIncome = 0m,
+        string VatThresholdLevel = "None",
+        IReadOnlyList<MonthFigures>? TaxYearMonths = null,
+        DateOnly? TaxYearStart = null,
+        DateOnly? TaxYearEnd = null);
 }

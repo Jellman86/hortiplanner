@@ -1,9 +1,13 @@
 <script lang="ts">
   import { playTune, unlockTune } from "../lib/tune";
   import { api } from "../api/client";
+  import { clearAllPurchaseDrafts } from "../lib/purchaseDraft";
+  import { clearAllStartBatchDrafts } from "../lib/startBatchDraft";
   import Avatar from "./Avatar.svelte";
+  import LanguagePicker from "./LanguagePicker.svelte";
   import { onMount } from "svelte";
   import type { Person } from "../lib/boot";
+  import { i18n } from "../lib/i18n";
 
   let { people, onSignedIn }: { people: Person[]; onSignedIn: () => void } =
     $props();
@@ -19,6 +23,8 @@
 
   // Some nurseries choose tapping a name at the bench, with no PIN.
   onMount(async () => {
+    clearAllStartBatchDrafts();
+    clearAllPurchaseDrafts();
     try {
       needsPin =
         (await api.GET("/api/account/sign-in-mode")).data?.benchNeedsPin ??
@@ -30,8 +36,17 @@
 
   // Lets the owner sign in on this device again, rather than being stuck on an empty list.
   async function leave() {
-    await api.POST("/api/bench/leave");
-    location.reload();
+    problem = "";
+    try {
+      const { response } = await api.POST("/api/bench/leave");
+      if (!response.ok) {
+        problem = i18n.m.auth.bench.leaveFailed;
+        return;
+      }
+      location.reload();
+    } catch {
+      problem = i18n.m.common.offline;
+    }
   }
 
   function choose(chosen: Person) {
@@ -73,16 +88,14 @@
         playTune();
         onSignedIn();
       } else if (response.status === 423) {
-        problem =
-          "There have been too many wrong tries. Please wait 15 minutes, or ask the owner to set a new PIN.";
+        problem = i18n.m.auth.bench.tooManyPinTries;
       } else {
         problem = needsPin
-          ? "That PIN isn't right. Please try again."
-          : "That didn't work. Please try again.";
+          ? i18n.m.auth.bench.wrongPin
+          : i18n.m.auth.bench.signInFailed;
       }
     } catch {
-      problem =
-        "This device can't reach Hortiplanner. Please check the connection and try again.";
+      problem = i18n.m.common.offline;
     } finally {
       busy = false;
     }
@@ -91,12 +104,13 @@
 
 {#if person && needsPin}
   <main>
+    <LanguagePicker compact />
     <h1>{person.name}</h1>
     <p class="pin-display" aria-live="polite">
       <span aria-hidden="true">{"•".repeat(pin.length)}</span>
-      <span class="visually-hidden"
-        >{pin.length === 1 ? "1 digit" : `${pin.length} digits`} entered</span
-      >
+      <span class="visually-hidden">
+        {i18n.plural(i18n.m.auth.bench.digitsEntered, pin.length)}
+      </span>
     </p>
     {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
 
@@ -107,29 +121,30 @@
       <button
         class="secondary"
         onclick={() => (pin = pin.slice(0, -1))}
-        aria-label="Delete last digit">⌫</button
+        aria-label={i18n.m.auth.bench.deleteLastDigit}
       >
+        ⌫
+      </button>
       <button class="secondary" onclick={() => press(0)}>0</button>
-      <button onclick={submit} disabled={busy || pin.length < minPinLength}
-        >Sign in</button
-      >
+      <button onclick={submit} disabled={busy || pin.length < minPinLength}>
+        {i18n.m.auth.bench.signInButton}
+      </button>
     </div>
 
-    <button class="secondary" onclick={() => (person = null)}
-      >That's not me</button
-    >
+    <button class="secondary" onclick={() => (person = null)}>
+      {i18n.m.auth.bench.thatsNotMe}
+    </button>
   </main>
 {:else}
   <main>
-    <h1>Who's working?</h1>
+    <LanguagePicker compact />
+    <h1>{i18n.m.auth.bench.whoIsWorking}</h1>
     {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
     {#if people.length === 0}
-      <p class="muted">
-        Nobody has a bench PIN yet. The owner can give people one under Staff.
-      </p>
-      <button class="secondary" onclick={leave}
-        >Stop being a bench station</button
-      >
+      <p class="muted">{i18n.m.auth.bench.noBenchPins}</p>
+      <button class="secondary" onclick={leave}>
+        {i18n.m.auth.bench.stopBeingStation}
+      </button>
     {/if}
     <div class="stack">
       {#each people as entry (entry.id)}

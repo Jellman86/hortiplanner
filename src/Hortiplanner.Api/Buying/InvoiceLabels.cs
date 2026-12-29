@@ -1,11 +1,12 @@
 using System.Text.RegularExpressions;
+using Hortiplanner.Api.Operations;
 
 namespace Hortiplanner.Api.Buying;
 
 /// <summary>What the labels on an invoice mean: its totals, charges, discounts, references and dates.</summary>
 internal static partial class InvoiceLabels
 {
-    private const int MatchTimeout = 500;
+    private const int MatchTimeout = TextPattern.TimeLimit;
 
     /// <summary>What a printed figure below the items is.</summary>
     public enum TotalKind

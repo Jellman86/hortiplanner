@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using System.Reflection;
 using System.Text.Json.Serialization;
 using Hortiplanner.Api;
@@ -12,6 +13,7 @@ using Hortiplanner.Api.Demo;
 using Hortiplanner.Api.Email;
 using Hortiplanner.Api.Figures;
 using Hortiplanner.Api.Labels;
+using Hortiplanner.Api.Localization;
 using Hortiplanner.Api.Lookup;
 using Hortiplanner.Api.Mcp;
 using Hortiplanner.Api.Operations;
@@ -23,6 +25,7 @@ using Hortiplanner.Api.Selling;
 using Hortiplanner.Api.Settings;
 using Hortiplanner.Api.Transfer;
 using Hortiplanner.Api.Work;
+using Microsoft.AspNetCore.ResponseCompression;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddOpenApi();
@@ -40,9 +43,21 @@ if (Assembly.GetEntryAssembly()?.GetName().Name is not "GetDocument.Insider")
     builder.Services.AddHostedService(services => services.GetRequiredService<LineageBackfill>());
     builder.Services.AddSingleton<EmailDigestWorker>();
     builder.Services.AddHostedService(services => services.GetRequiredService<EmailDigestWorker>());
+    builder.Services.AddSingleton<DataRetentionWorker>();
+    builder.Services.AddHostedService(services => services.GetRequiredService<DataRetentionWorker>());
 }
 
 builder.Services.ConfigureHttpJsonOptions(options => options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+builder.Services.AddResponseCompression(options =>
+{
+    options.EnableForHttps = true;
+    options.Providers.Add<BrotliCompressionProvider>();
+    options.Providers.Add<GzipCompressionProvider>();
+    options.MimeTypes = ResponseCompressionDefaults.MimeTypes.Concat(
+        ["image/svg+xml", "application/manifest+json", "application/problem+json"]);
+});
+builder.Services.Configure<BrotliCompressionProviderOptions>(options => options.Level = CompressionLevel.Optimal);
+builder.Services.Configure<GzipCompressionProviderOptions>(options => options.Level = CompressionLevel.Optimal);
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<PictureSizes>();
@@ -80,6 +95,10 @@ builder.Services.AddHortiplannerAccounts(builder.Configuration);
 
 var app = builder.Build();
 
+app.UseProxyForwarding();
+app.UseMiddleware<SecurityHeadersMiddleware>();
+app.UseRequestLanguage();
+
 // Behind the proxy this application sees plain HTTP. Staff sign-in needs the real address.
 app.Use((context, next) =>
 {
@@ -99,16 +118,41 @@ app.Use(async (context, next) =>
     {
         await next(context);
     }
-    catch (LabelStockTooSmallException exception)
+    catch (LabelStockTooSmallException)
     {
         context.Response.StatusCode = StatusCodes.Status422UnprocessableEntity;
-        await context.Response.WriteAsJsonAsync(new { problem = "LabelTooSmall", detail = exception.Message }, context.RequestAborted);
+        await context.Response.WriteAsJsonAsync(new { problem = "LabelTooSmall", detail = ServerText.Say("labels.stockTooSmall") }, context.RequestAborted);
     }
 });
 
+var staticFileOptions = new StaticFileOptions
+{
+    OnPrepareResponse = context =>
+    {
+        var path = context.Context.Request.Path;
+        if (string.Equals(context.File.Name, "index.html", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(context.File.Name, "sw.js", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(context.File.Name, "sw-assets.json", StringComparison.OrdinalIgnoreCase))
+        {
+            context.Context.Response.Headers.CacheControl = "no-cache";
+        }
+        else if (path.StartsWithSegments("/assets", StringComparison.OrdinalIgnoreCase))
+        {
+            context.Context.Response.Headers.CacheControl = "public, max-age=31536000, immutable";
+        }
+
+        // Without this, browsers guess the letters wrong and show names and copyright signs as nonsense.
+        if (string.Equals(Path.GetExtension(context.File.Name), ".txt", StringComparison.OrdinalIgnoreCase))
+        {
+            context.Context.Response.ContentType = "text/plain; charset=utf-8";
+        }
+    },
+};
+
+app.UseResponseCompression();
 app.UseHealthEndpoints();
 app.UseDefaultFiles();
-app.UseStaticFiles();
+app.UseStaticFiles(staticFileOptions);
 app.UseAuthentication();
 app.UseMiddleware<ApiTokenGuardMiddleware>();
 app.UseAuthorization();
@@ -149,11 +193,13 @@ app.MapWorkEndpoints();
 app.MapBatchEditEndpoints();
 app.MapSeedlingGuessEndpoints();
 app.MapContainerHistoryEndpoints();
+app.MapTreatmentEndpoints();
 app.MapPlaceEndpoints();
 app.MapPlaceMapEndpoints();
 app.MapMapPictureEndpoints();
 app.MapAssistantEndpoints();
 app.MapPrinterEndpoints();
+app.MapLabelStockEndpoints();
 app.MapNurserySettingsEndpoints();
 app.MapVatRateEndpoints();
 app.MapCostEndpoints();
@@ -161,9 +207,11 @@ app.MapMissingCostEndpoints();
 app.MapPotAllowanceEndpoints();
 app.MapMoneyFigureEndpoints();
 app.MapFeatureEndpoints();
+app.MapGettingStartedEndpoints();
 app.MapClearRecordsEndpoints();
 app.MapProductionEndpoints();
 app.MapLifecycleEndpoints();
+app.MapInputEndpoints();
 app.MapSeedStockEndpoints();
 app.MapLabelEndpoints();
 app.MapFigureEndpoints();
@@ -172,6 +220,7 @@ app.MapTraceEndpoints();
 app.MapPassportEndpoints();
 app.MapPassportRegisterEndpoints();
 app.MapInspectionReadinessEndpoints();
+app.MapWhereWeStandEndpoints();
 app.MapEmailEndpoints();
 app.MapConsignmentEndpoints();
 app.MapExportEndpoints();
@@ -191,7 +240,7 @@ app.MapAboutEndpoints();
 app.MapDemoEndpoints();
 
 // Deep links load the web app. Unknown API or MCP paths must not.
-app.MapFallbackToFile("{*path:nonfile:regex(^(?!api/|mcp(?:/|$)).*$)}", "index.html").AllowAnonymous();
+app.MapFallbackToFile("{*path:nonfile:regex(^(?!api/|mcp(?:/|$)).*$)}", "index.html", staticFileOptions).AllowAnonymous();
 
 await app.RunAsync();
 

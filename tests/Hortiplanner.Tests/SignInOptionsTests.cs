@@ -44,6 +44,7 @@ public sealed class SignInOptionsTests(PostgresFixture database)
         var id = await AddNameOnlyAsync(owner);
 
         using var phone = Client(app);
+        await RecogniseAsync(phone, ownerKey);
 
         Assert.Equal(HttpStatusCode.NoContent, await ByNameAsync(phone, id));
         Assert.Equal(HttpStatusCode.OK, await MeStatusAsync(phone));
@@ -145,7 +146,8 @@ public sealed class SignInOptionsTests(PostgresFixture database)
         Assert.Equal(HttpStatusCode.Forbidden, await PostStatusAsync(device, "/api/setup/complete-with-password", new { token = SetupToken, name = "Second Owner", password = Password }));
 
         using var phone = Client(app);
-        Assert.Equal(HttpStatusCode.NoContent, await ByPasswordAsync(phone, await OwnerIdAsync(phone)));
+        Assert.Equal(HttpStatusCode.NoContent, await ByPasswordAsync(phone, await OwnerIdAsync(device)));
+        Assert.Equal(HttpStatusCode.NoContent, await PostStatusAsync(Client(app), "/api/account/sign-in/password", new { name = "Sam Fielding", password = Password }));
     }
 
     [Fact]
@@ -158,6 +160,7 @@ public sealed class SignInOptionsTests(PostgresFixture database)
         var id = await AddNameOnlyAsync(owner);
 
         using var phone = Client(app);
+        await RecogniseAsync(phone, ownerKey);
         Assert.Equal(HttpStatusCode.NoContent, await ByNameAsync(phone, id));
         Assert.Equal(HttpStatusCode.Forbidden, await PostStatusAsync(phone, "/api/account/settings/password", new { newPassword = Password }));
 
@@ -252,6 +255,7 @@ public sealed class SignInOptionsTests(PostgresFixture database)
         Assert.Equal(HttpStatusCode.NoContent, await PostStatusAsync(owner, $"/api/staff/{id}/name-only"));
 
         using var phone = Client(app);
+        await RecogniseAsync(phone, ownerKey);
         Assert.Equal(HttpStatusCode.Unauthorized, await ByPasswordAsync(phone, id));
         Assert.Equal(HttpStatusCode.NoContent, await ByNameAsync(phone, id));
     }
@@ -269,6 +273,12 @@ public sealed class SignInOptionsTests(PostgresFixture database)
         await PostStatusAsync(owner, $"/api/staff/{leaver}/archive");
 
         using var anonymous = Client(app);
+        Assert.Empty((await PeopleAsync(anonymous)).EnumerateArray());
+        Assert.Equal(HttpStatusCode.Unauthorized, await ByNameAsync(anonymous, leaver));
+
+        // Once a device has signed in before, it sees only active people who can sign in.
+        Assert.Equal(HttpStatusCode.NoContent, await SignInAsync(anonymous, ownerKey));
+        Assert.Equal(HttpStatusCode.NoContent, await PostStatusAsync(anonymous, "/api/account/sign-out"));
         var names = (await PeopleAsync(anonymous)).EnumerateArray().Select(person => person.GetProperty("name").GetString());
 
         Assert.Equal(["Jo Reed", "Sam Fielding"], names, StringComparer.Ordinal);
@@ -319,7 +329,7 @@ public sealed class SignInOptionsTests(PostgresFixture database)
         Assert.Equal(HttpStatusCode.Conflict, await PostStatusAsync(owner, "/api/staff", new { name = "Sam Reed", nameOnly = true }));
         using var staff = Client(app);
         Assert.Equal(HttpStatusCode.Unauthorized, await ByNameAsync(staff, id));
-        Assert.DoesNotContain((await PeopleAsync(staff)).EnumerateArray(), person => person.GetProperty("id").GetGuid() == id);
+        Assert.DoesNotContain((await PeopleAsync(owner)).EnumerateArray(), person => person.GetProperty("id").GetGuid() == id);
     }
 
     [Fact]
@@ -396,7 +406,11 @@ public sealed class SignInOptionsTests(PostgresFixture database)
         Assert.Equal(HttpStatusCode.NoContent, await PostStatusAsync(owner, $"/api/staff/{id}/restore"));
 
         using var phone = Client(app);
-        Assert.Equal(HttpStatusCode.NoContent, await ByPasswordAsync(phone, id));
+        Assert.Equal(HttpStatusCode.Unauthorized, await ByPasswordAsync(phone, id));
+
+        const string freshPassword = "maple-compost-sieve-29";
+        Assert.Equal(HttpStatusCode.NoContent, await PostStatusAsync(owner, $"/api/staff/{id}/password", new { password = freshPassword }));
+        Assert.Equal(HttpStatusCode.NoContent, await ByPasswordAsync(phone, id, freshPassword));
     }
 
     [Fact]
@@ -417,4 +431,30 @@ public sealed class SignInOptionsTests(PostgresFixture database)
         Assert.Equal(HttpStatusCode.OK, await MeStatusAsync(staff));
     }
 
+    [Fact]
+    public async Task Name_tap_sign_in_requires_a_recognised_device_at_personal_level_but_not_at_names_level()
+    {
+        await using var app = await CreateAppAsync(database);
+        using var owner = Client(app);
+        using var ownerKey = new TestAuthenticator();
+        await SetUpOwnerAsync(owner, ownerKey);
+        var id = await AddNameOnlyAsync(owner);
+
+        // At Personal level, an unrecognised device cannot sign in by tapping a name.
+        using var unrecognised = Client(app);
+        Assert.Equal(HttpStatusCode.Unauthorized, await ByNameAsync(unrecognised, id));
+        Assert.Equal(HttpStatusCode.Unauthorized, await MeStatusAsync(unrecognised));
+
+        // Once recognised on this device, tapping the name works.
+        Assert.Equal(HttpStatusCode.NoContent, await SignInAsync(unrecognised, ownerKey));
+        Assert.Equal(HttpStatusCode.NoContent, await PostStatusAsync(unrecognised, "/api/account/sign-out"));
+        Assert.Equal(HttpStatusCode.NoContent, await ByNameAsync(unrecognised, id));
+        Assert.Equal(HttpStatusCode.OK, await MeStatusAsync(unrecognised));
+
+        // At Names level, a brand new device can still tap a name directly.
+        await SetSignInLevelAsync(owner, "Names");
+        using var newPhone = Client(app);
+        Assert.Equal(HttpStatusCode.NoContent, await ByNameAsync(newPhone, id));
+        Assert.Equal(HttpStatusCode.OK, await MeStatusAsync(newPhone));
+    }
 }

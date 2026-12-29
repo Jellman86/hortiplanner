@@ -3,6 +3,7 @@
   import Box from "@lucide/svelte/icons/box";
   import Plus from "@lucide/svelte/icons/plus";
   import { api } from "../../api/client";
+  import { i18n } from "../../lib/i18n";
   import { attempt } from "../../lib/types";
   import { seedOnly, type Place } from "../../lib/places";
   import type { SeedStockItem } from "../../lib/seedStock";
@@ -51,20 +52,18 @@
   }
   async function create() {
     if (!creating || !parentId || !name.trim()) return;
+    const p = i18n.m.production.seedStock.putAway;
     const { data, response } = await api.POST("/api/locations", {
       body: { kind: creating, name: name.trim(), parentId },
     });
     if (!data) {
-      problem =
-        response.status === 409
-          ? "That name or place isn't available. Check where it belongs or choose another name."
-          : "The place couldn't be added. Check the name and where it belongs.";
+      problem = response.status === 409 ? p.placeConflict : p.placeAddFailed;
       return;
     }
     creating = null;
     const list = await api.GET("/api/locations").catch(() => null);
-    if (!list?.data) {
-      problem = "The place was added. Reopen Seed store to see it.";
+    if (!list?.response.ok || !list.data) {
+      problem = p.placeAddedReopen;
       return;
     }
     onPlaces(list.data);
@@ -72,6 +71,7 @@
     choose(data.id);
   }
   async function move() {
+    const p = i18n.m.production.seedStock.putAway;
     const { data, error } = await api.POST("/api/seed-stock/put-away", {
       body: {
         requestId,
@@ -82,12 +82,13 @@
     if (!data) {
       problem =
         error?.problem === "PlaceUnavailable"
-          ? "Nothing moved. That place is no longer available. Choose another place."
-          : "Nothing moved. Check that all the packets are still in stock and try again.";
+          ? p.movePlaceUnavailable
+          : p.moveFailed;
       return;
     }
     await onSaved(
-      locations.find((p) => p.id === destination)?.path ?? "the chosen place",
+      locations.find((loc) => loc.id === destination)?.path ??
+        p.chosenPlaceFallback,
     );
   }
   async function submit(e: SubmitEvent) {
@@ -113,35 +114,47 @@
 >
   <form class="stack" onsubmit={submit}>
     <div class="heading-with-help">
-      <h2 id="put-title">Put away</h2>
-      <HelpTip topic="putting seed away" text={helpCopy.seedStock.putAway} />
+      <h2 id="put-title">{i18n.m.production.seedStock.putAway.title}</h2>
+      <HelpTip
+        topic={i18n.m.production.seedStock.putAway.helpTopic}
+        text={helpCopy.seedStock.putAway}
+      />
     </div>
     <p>
       {items.length === 1
         ? (items[0].plantName ?? items[0].description)
-        : items.length + " entries selected"}
+        : i18n.plural(
+            i18n.m.production.seedStock.putAway.entriesSelected,
+            items.length,
+          )}
     </p>
     {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
     {#if creating}
-      <label
-        >{creating === "SeedBox" ? "Box name" : "Seed store name"}<input
+      <label>
+        {creating === "SeedBox"
+          ? i18n.m.production.seedStock.putAway.boxNameLabel
+          : i18n.m.production.seedStock.putAway.seedStoreNameLabel}<input
           required
           bind:value={name}
           disabled={busy}
-        /></label
-      >
-      <label
-        >Inside<select bind:value={parentId} required disabled={busy}>
-          {#each parents as place (place.id)}<option value={place.id}
-              >{place.path || place.name}</option
-            >{/each}
-        </select></label
-      >
-      <button disabled={busy || !name.trim() || !parentId} type="submit"
-        >{creating === "SeedBox"
-          ? "Add this box"
-          : "Add this seed store"}</button
-      >
+        />
+      </label>
+      <label>
+        {i18n.m.production.seedStock.putAway.insideLabel}<select
+          bind:value={parentId}
+          required
+          disabled={busy}
+        >
+          {#each parents as place (place.id)}<option value={place.id}>
+              {place.path || place.name}
+            </option>{/each}
+        </select>
+      </label>
+      <button disabled={busy || !name.trim() || !parentId} type="submit">
+        {creating === "SeedBox"
+          ? i18n.m.production.seedStock.putAway.addThisBox
+          : i18n.m.production.seedStock.putAway.addThisSeedStore}
+      </button>
       <button
         class="secondary"
         disabled={busy}
@@ -149,22 +162,26 @@
         onclick={() => {
           creating = null;
           problem = "";
-        }}>Back</button
+        }}
       >
+        {i18n.m.common.back}
+      </button>
     {:else}
-      <label
-        >Put in<select
+      <label>
+        {i18n.m.production.seedStock.putAway.putInLabel}<select
           value={destination}
           onchange={(e) => choose(e.currentTarget.value)}
           required
           disabled={busy}
         >
-          <option value="">Choose a box or place…</option>
-          {#each locations as place (place.id)}<option value={place.id}
-              >{place.path || place.name}</option
-            >{/each}
-        </select></label
-      >
+          <option value="">
+            {i18n.m.production.seedStock.putAway.chooseBoxOrPlace}
+          </option>
+          {#each locations as place (place.id)}<option value={place.id}>
+              {place.path || place.name}
+            </option>{/each}
+        </select>
+      </label>
       {#if canManage}
         <div class="row">
           {#if locations.some((p) => seedOnly(p.kind))}
@@ -173,8 +190,10 @@
               class="secondary"
               disabled={busy}
               onclick={() => start("SeedBox")}
-              ><Plus size={16} aria-hidden="true" />Add a box</button
             >
+              <Plus size={16} aria-hidden="true" />{i18n.m.production.seedStock
+                .putAway.addBoxBtn}
+            </button>
           {/if}
           {#if locations.some((p) => !seedOnly(p.kind))}
             <button
@@ -182,17 +201,25 @@
               class="secondary"
               disabled={busy}
               onclick={() => start("SeedStore")}
-              ><Plus size={16} aria-hidden="true" />Add a seed store</button
             >
-          {:else}<p>Add a site in Places first.</p>{/if}
+              <Plus size={16} aria-hidden="true" />{i18n.m.production.seedStock
+                .putAway.addSeedStoreBtn}
+            </button>
+          {:else}<p>{i18n.m.production.seedStock.putAway.addSiteFirst}</p>{/if}
         </div>
       {/if}
-      <button type="submit" disabled={!destination || busy}
-        ><Box size={16} aria-hidden="true" />Put away here</button
+      <button type="submit" disabled={!destination || busy}>
+        <Box size={16} aria-hidden="true" />{i18n.m.production.seedStock.putAway
+          .putAwayHere}
+      </button>
+      <button
+        class="secondary"
+        disabled={busy}
+        type="button"
+        onclick={onCancel}
       >
-      <button class="secondary" disabled={busy} type="button" onclick={onCancel}
-        >Cancel</button
-      >
+        {i18n.m.common.cancel}
+      </button>
     {/if}
   </form>
 </dialog>

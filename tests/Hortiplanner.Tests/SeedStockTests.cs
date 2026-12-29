@@ -96,6 +96,23 @@ public sealed class SeedStockTests(PostgresFixture database)
             seedStockUsed = used,
         }));
 
+    /// <summary>Recent says which packet the seed came from, so "Do it again" takes the same number out of it.</summary>
+    [Fact]
+    public async Task Recent_work_names_the_packet_so_sowing_again_takes_seed_from_it()
+    {
+        await using var nursery = await TwoPersonNursery.CreateAsync(database);
+        var plant = await AddPlantAsync(nursery.Owner, "Lavender", "Hidcote", "Lavandula angustifolia");
+        var stockId = Json(await PostForTextAsync(nursery.Owner, "/api/seed-stock", new { description = "Lavender Hidcote", plantId = plant, initialAmount = 120m, unit = "Seeds", originCountry = "GB" })).GetProperty("id").GetGuid();
+        await SowFromStockAsync(nursery.Owner, plant, stockId, used: null);
+
+        var line = (await nursery.Owner.GetFromJsonAsync<JsonElement>(Route("/api/events/recent"), Cancellation))[0].GetProperty("lines")[0];
+        Assert.Equal(stockId, line.GetProperty("seedStockId").GetGuid());
+
+        await SowFromStockAsync(nursery.Owner, plant, line.GetProperty("seedStockId").GetGuid(), used: null);
+        var item = (await nursery.Owner.GetFromJsonAsync<JsonElement>(Route($"/api/seed-stock/{stockId}"), Cancellation)).GetProperty("item");
+        Assert.Equal(20m, item.GetProperty("remainingAmount").GetDecimal());
+    }
+
     [Fact]
     public async Task Sowing_from_seed_stock_draws_down_and_allocates_exact_half_packet_cost_and_undo_restores_stock()
     {
@@ -335,6 +352,7 @@ public sealed class SeedStockTests(PostgresFixture database)
             partB = "UK-12345",
             partC = "TOM-88",
             partD = "GB",
+            copiedFromLabelConfirmed = true,
         })).GetProperty("id").GetGuid();
 
         // Immutability trigger blocks changing seed_stock_id on received_passports.
@@ -816,4 +834,188 @@ public sealed class SeedStockTests(PostgresFixture database)
         Assert.Contains("Supplier code: HEL 040 SP", explicitNotes, StringComparison.Ordinal);
         Assert.Contains("Note: LOWER GERM", explicitNotes, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public async Task Correcting_a_purchase_to_remove_or_reclassify_a_seed_line_sets_the_old_seed_aside()
+    {
+        await using var nursery = await TwoPersonNursery.CreateAsync(database);
+        var supplier = await AddSupplierAsync(nursery.Owner);
+
+        // Case 1: "Carriage" £4.50 read as Seed, corrected to Sundries.
+        var carriage = await CreatePurchaseLinesAsync(nursery.Owner, supplier, "COR04-CARRIAGE", [new { description = "Carriage", quantity = 1, netCost = 4.50m, vat = 0m, kind = "Seed" }]);
+        await CorrectPurchaseAsync(nursery.Owner, carriage.Id, supplier, "COR04-CARRIAGE", [new { replacesLineId = carriage.Lines["Carriage"], description = "Carriage", quantity = 1, netCost = 4.50m, vat = 0m, kind = "Sundries" }]);
+
+        // Case 2: "Cosmos 100 seeds" removed and added again in one correction (replacesLineId omitted).
+        var cosmos = await CreatePurchaseLinesAsync(nursery.Owner, supplier, "COR04-COSMOS", [new { description = "Cosmos 100 seeds", quantity = 1, netCost = 2.00m, vat = 0m, kind = "Seed" }]);
+        await CorrectPurchaseAsync(nursery.Owner, cosmos.Id, supplier, "COR04-COSMOS", [new { description = "Cosmos 100 seeds", quantity = 1, netCost = 2.00m, vat = 0m, kind = "Seed" }]);
+
+        // Case 3: Two-line invoice with the tomato line removed.
+        var twoLine = await CreatePurchaseLinesAsync(nursery.Owner, supplier, "COR04-TWO",
+        [
+            new { description = "Tomato 50 seeds", quantity = 1, netCost = 2.00m, vat = 0m, kind = "Seed" },
+            new { description = "Basil 300 seeds", quantity = 1, netCost = 2.00m, vat = 0m, kind = "Seed" },
+        ]);
+        await CorrectPurchaseAsync(nursery.Owner, twoLine.Id, supplier, "COR04-TWO", [new { replacesLineId = twoLine.Lines["Basil 300 seeds"], description = "Basil 300 seeds", quantity = 1, netCost = 2.00m, vat = 0m, kind = "Seed" }]);
+
+        static bool HasRef(JsonElement item, string docRef) =>
+            string.Equals(item.GetProperty("supplierDocumentRef").GetString(), docRef, StringComparison.Ordinal);
+
+        var active = (await nursery.Owner.GetFromJsonAsync<JsonElement>(Route("/api/seed-stock"), Cancellation)).EnumerateArray().ToList();
+        Assert.DoesNotContain(active, item => HasRef(item, "COR04-CARRIAGE"));
+        var activeCosmos = Assert.Single(active, item => HasRef(item, "COR04-COSMOS"));
+        Assert.False(activeCosmos.GetProperty("financialVoided").GetBoolean());
+        var activeTwo = Assert.Single(active, item => HasRef(item, "COR04-TWO"));
+        Assert.Contains("Basil", activeTwo.GetProperty("description").GetString()!, StringComparison.Ordinal);
+
+        var all = (await nursery.Owner.GetFromJsonAsync<JsonElement>(Route("/api/seed-stock?includeFinished=true"), Cancellation)).EnumerateArray().ToList();
+        var carriageStock = Assert.Single(all, item => HasRef(item, "COR04-CARRIAGE"));
+        Assert.Equal("Discarded", carriageStock.GetProperty("status").GetString());
+        Assert.Equal(0m, carriageStock.GetProperty("remainingAmount").GetDecimal());
+        Assert.True(carriageStock.GetProperty("financialVoided").GetBoolean());
+        Assert.True(carriageStock.GetProperty("setAside").GetBoolean());
+
+        var allCosmos = all.Where(item => HasRef(item, "COR04-COSMOS")).ToList();
+        Assert.Equal(2, allCosmos.Count);
+        var oldCosmos = Assert.Single(allCosmos, item => item.GetProperty("setAside").GetBoolean());
+        Assert.Equal("Discarded", oldCosmos.GetProperty("status").GetString());
+        Assert.Equal(0m, oldCosmos.GetProperty("remainingAmount").GetDecimal());
+        Assert.True(oldCosmos.GetProperty("financialVoided").GetBoolean());
+        var liveCosmos = Assert.Single(allCosmos, item => !item.GetProperty("setAside").GetBoolean());
+        Assert.Equal("Held", liveCosmos.GetProperty("status").GetString());
+        Assert.False(liveCosmos.GetProperty("financialVoided").GetBoolean());
+
+        var allTwo = all.Where(item => HasRef(item, "COR04-TWO")).ToList();
+        Assert.Equal(2, allTwo.Count);
+        var oldTomato = Assert.Single(allTwo, item => item.GetProperty("description").GetString()!.Contains("Tomato", StringComparison.Ordinal));
+        Assert.Equal("Discarded", oldTomato.GetProperty("status").GetString());
+        Assert.Equal(0m, oldTomato.GetProperty("remainingAmount").GetDecimal());
+        Assert.True(oldTomato.GetProperty("financialVoided").GetBoolean());
+        Assert.True(oldTomato.GetProperty("setAside").GetBoolean());
+        var liveBasil = Assert.Single(allTwo, item => item.GetProperty("description").GetString()!.Contains("Basil", StringComparison.Ordinal));
+        Assert.Equal("Held", liveBasil.GetProperty("status").GetString());
+        Assert.False(liveBasil.GetProperty("setAside").GetBoolean());
+    }
+
+    [Fact]
+    public async Task Set_aside_seed_stock_cannot_be_linked_or_given_a_cost_while_manually_discarded_or_finished_lots_can()
+    {
+        await using var nursery = await TwoPersonNursery.CreateAsync(database);
+        var supplier = await AddSupplierAsync(nursery.Owner);
+
+        // Purchase P1 has Tomato and Basil; correct P1 to remove Tomato, setting that lot aside.
+        var p1 = await CreatePurchaseLinesAsync(nursery.Owner, supplier, "SETASIDE-P1",
+        [
+            new { description = "Tomato 50 seeds", quantity = 1, netCost = 2.00m, vat = 0m, kind = "Seed" },
+            new { description = "Basil 300 seeds", quantity = 1, netCost = 2.00m, vat = 0m, kind = "Seed" },
+        ]);
+        var p1Saved = await nursery.Owner.GetFromJsonAsync<JsonElement>(Route($"/api/purchases/{p1.Id}"), Cancellation);
+        var oldTomatoStockId = p1Saved.GetProperty("lines").EnumerateArray()
+            .Single(l => string.Equals(l.GetProperty("description").GetString(), "Tomato 50 seeds", StringComparison.Ordinal))
+            .GetProperty("seedStockId").GetGuid();
+        await CorrectPurchaseAsync(nursery.Owner, p1.Id, supplier, "SETASIDE-P1",
+            [new { replacesLineId = p1.Lines["Basil 300 seeds"], description = "Basil 300 seeds", quantity = 1, netCost = 2.00m, vat = 0m, kind = "Seed" }]);
+
+        // Buy Tomato again on P2, creating its own live lot.
+        var p2 = await CreatePurchaseLinesAsync(nursery.Owner, supplier, "SETASIDE-P2",
+            [new { description = "Tomato 50 seeds", quantity = 1, netCost = 2.25m, vat = 0m, kind = "Seed" }]);
+        var p2Line = (await nursery.Owner.GetFromJsonAsync<JsonElement>(Route($"/api/purchases/{p2.Id}"), Cancellation)).GetProperty("lines").EnumerateArray().Single();
+        var (p2LineId, liveTomatoStockId) = (p2Line.GetProperty("id").GetGuid(), p2Line.GetProperty("seedStockId").GetGuid());
+
+        // Linking or costing the set-aside lot must be refused and leave P2's live lot intact.
+        using var linkRefused = await nursery.Owner.PostAsJsonAsync(Route($"/api/seed-stock/{oldTomatoStockId}/link-purchase-line"), new { purchaseLineId = p2LineId, fillMissingDetails = true }, Cancellation);
+        Assert.Equal(HttpStatusCode.Conflict, linkRefused.StatusCode);
+        Assert.Equal("SeedStockSetAside", (await linkRefused.Content.ReadFromJsonAsync<JsonElement>(Cancellation)).GetProperty("problem").GetString());
+
+        var liveDetail = (await nursery.Owner.GetFromJsonAsync<JsonElement>(Route($"/api/seed-stock/{liveTomatoStockId}"), Cancellation)).GetProperty("item");
+        Assert.Equal(("Held", 1m, false), (liveDetail.GetProperty("status").GetString(), liveDetail.GetProperty("remainingAmount").GetDecimal(), liveDetail.GetProperty("setAside").GetBoolean()));
+
+        var oldDetail = (await nursery.Owner.GetFromJsonAsync<JsonElement>(Route($"/api/seed-stock/{oldTomatoStockId}"), Cancellation)).GetProperty("item");
+        Assert.True(oldDetail.GetProperty("setAside").GetBoolean());
+        Assert.NotEqual(p2LineId, oldDetail.GetProperty("purchaseLineId").GetGuid());
+
+        using var costRefused = await nursery.Owner.PostAsJsonAsync(Route($"/api/seed-stock/{oldTomatoStockId}/cost"), new { eventId = Guid.NewGuid(), answer = "Amount", acquiredOn = Today, amount = 2.00m, vatBand = "Zero", includesVat = true }, Cancellation);
+        Assert.Equal(HttpStatusCode.Conflict, costRefused.StatusCode);
+        Assert.Equal("SeedStockSetAside", (await costRefused.Content.ReadFromJsonAsync<JsonElement>(Cancellation)).GetProperty("problem").GetString());
+
+        // Lots a person discarded or finished themselves (SetAsideAt == null) can still be linked and costed.
+        var manualDiscardedId = await AddManualClosedLotAsync(nursery.Owner, "Manual discarded tomato", "Discard");
+        var manualDetail = (await nursery.Owner.GetFromJsonAsync<JsonElement>(Route($"/api/seed-stock/{manualDiscardedId}"), Cancellation)).GetProperty("item");
+        Assert.Equal(("Discarded", false), (manualDetail.GetProperty("status").GetString(), manualDetail.GetProperty("setAside").GetBoolean()));
+        Assert.Equal(HttpStatusCode.OK, await PostStatusAsync(nursery.Owner, $"/api/seed-stock/{manualDiscardedId}/link-purchase-line", new { purchaseLineId = p2LineId, fillMissingDetails = true }));
+
+        var manualCostedDiscard = await AddManualClosedLotAsync(nursery.Owner, "Manual discarded basil", "Discard");
+        Assert.Equal(HttpStatusCode.Created, await PostStatusAsync(nursery.Owner, $"/api/seed-stock/{manualCostedDiscard}/cost", new { eventId = Guid.NewGuid(), answer = "Amount", acquiredOn = Today, amount = 1.95m, vatBand = "Zero", includesVat = true }));
+
+        var manualFinished = await AddManualClosedLotAsync(nursery.Owner, "Manual finished parsley", "Finish");
+        Assert.Equal(HttpStatusCode.Created, await PostStatusAsync(nursery.Owner, $"/api/seed-stock/{manualFinished}/cost", new { eventId = Guid.NewGuid(), answer = "Amount", acquiredOn = Today, amount = 1.50m, vatBand = "Zero", includesVat = true }));
+    }
+
+    [Fact]
+    public async Task Set_aside_seed_stock_from_not_for_nursery_or_voided_duplicate_refuses_linking_and_costing_with_clear_reason()
+    {
+        await using var nursery = await TwoPersonNursery.CreateAsync(database);
+        var supplier = Json(await PostForTextAsync(nursery.Owner, "/api/suppliers", new { name = "Set Aside Ways Ltd", supplies = "Seeds" })).GetProperty("id").GetGuid();
+
+        // Case 1: set aside via NotForNursery.
+        var pNotForNursery = await CreatePurchaseLinesAsync(nursery.Owner, supplier, "NFN-1",
+            [new { description = "Runner Bean Personal", quantity = 1, netCost = 2.50m, vat = 0m, kind = "Seed" }]);
+        var nfnLineId = pNotForNursery.Lines["Runner Bean Personal"];
+        var nfnStockId = (await nursery.Owner.GetFromJsonAsync<JsonElement>(Route($"/api/purchases/{pNotForNursery.Id}"), Cancellation))
+            .GetProperty("lines").EnumerateArray().Single().GetProperty("seedStockId").GetGuid();
+        Assert.Equal(HttpStatusCode.NoContent, await PostStatusAsync(nursery.Owner, $"/api/purchases/{pNotForNursery.Id}/lines/{nfnLineId}/not-for-nursery", new { notForNursery = true }));
+
+        // Case 2: set aside via voiding a duplicate purchase.
+        var pLive = await CreatePurchaseLinesAsync(nursery.Owner, supplier, "DUP-REF",
+            [new { description = "Sweet Pea Duplicate", quantity = 1, netCost = 3.00m, vat = 0m, kind = "Seed" }]);
+        var pDup = await CreatePurchaseLinesAsync(nursery.Owner, supplier, "DUP-REF",
+            [new { description = "Sweet Pea Duplicate", quantity = 1, netCost = 3.00m, vat = 0m, kind = "Seed" }]);
+        var dupStockId = (await nursery.Owner.GetFromJsonAsync<JsonElement>(Route($"/api/purchases/{pDup.Id}"), Cancellation))
+            .GetProperty("lines").EnumerateArray().Single().GetProperty("seedStockId").GetGuid();
+        Assert.Equal(HttpStatusCode.NoContent, await PostStatusAsync(nursery.Owner, $"/api/purchases/{pDup.Id}/void", new { reason = "Duplicate entry" }));
+
+        var pTarget = await CreatePurchaseLinesAsync(nursery.Owner, supplier, "TARGET-LIVE",
+            [new { description = "Target Fresh Seed", quantity = 1, netCost = 4.00m, vat = 0m, kind = "Seed" }]);
+        var targetLine = (await nursery.Owner.GetFromJsonAsync<JsonElement>(Route($"/api/purchases/{pTarget.Id}"), Cancellation))
+            .GetProperty("lines").EnumerateArray().Single();
+        var (targetLineId, targetStockId) = (targetLine.GetProperty("id").GetGuid(), targetLine.GetProperty("seedStockId").GetGuid());
+
+        foreach (var setAsideId in new[] { nfnStockId, dupStockId })
+        {
+            using var linkRes = await nursery.Owner.PostAsJsonAsync(Route($"/api/seed-stock/{setAsideId}/link-purchase-line"), new { purchaseLineId = targetLineId, fillMissingDetails = true }, Cancellation);
+            Assert.Equal(HttpStatusCode.Conflict, linkRes.StatusCode);
+            var linkBody = await linkRes.Content.ReadFromJsonAsync<JsonElement>(Cancellation);
+            Assert.Equal("SeedStockSetAside", linkBody.GetProperty("problem").GetString());
+            Assert.Contains("not for the nursery", linkBody.GetProperty("message").GetString(), StringComparison.OrdinalIgnoreCase);
+
+            using var costRes = await nursery.Owner.PostAsJsonAsync(Route($"/api/seed-stock/{setAsideId}/cost"), new { eventId = Guid.NewGuid(), answer = "Amount", acquiredOn = Today, amount = 2.50m, vatBand = "Zero", includesVat = true }, Cancellation);
+            Assert.Equal(HttpStatusCode.Conflict, costRes.StatusCode);
+            var costBody = await costRes.Content.ReadFromJsonAsync<JsonElement>(Cancellation);
+            Assert.Equal("SeedStockSetAside", costBody.GetProperty("problem").GetString());
+            Assert.Contains("not for the nursery", costBody.GetProperty("message").GetString(), StringComparison.OrdinalIgnoreCase);
+        }
+
+        // Target live lot must remain untouched.
+        var targetItem = (await nursery.Owner.GetFromJsonAsync<JsonElement>(Route($"/api/seed-stock/{targetStockId}"), Cancellation)).GetProperty("item");
+        Assert.Equal(("Held", 1m, false), (targetItem.GetProperty("status").GetString(), targetItem.GetProperty("remainingAmount").GetDecimal(), targetItem.GetProperty("setAside").GetBoolean()));
+        Assert.NotEqual(Guid.Empty, pLive.Id);
+    }
+
+    private static async Task<Guid> AddManualClosedLotAsync(HttpClient owner, string description, string kind)
+    {
+        var id = Json(await PostForTextAsync(owner, "/api/seed-stock", new { description, unit = "Packets", initialAmount = 1m, originCountry = "GB" })).GetProperty("id").GetGuid();
+        Assert.Equal(HttpStatusCode.Created, await PostStatusAsync(owner, $"/api/seed-stock/{id}/adjust", new { adjustmentId = Guid.NewGuid(), kind, note = "Manual close" }));
+        return id;
+    }
+
+    private static async Task<(Guid Id, Dictionary<string, Guid> Lines)> CreatePurchaseLinesAsync(HttpClient owner, Guid supplier, string reference, object[] lines)
+    {
+        var id = Json(await PostForTextAsync(owner, "/api/purchases", new { supplierId = supplier, purchasedOn = Today, reference, lines })).GetProperty("id").GetGuid();
+        var saved = await owner.GetFromJsonAsync<JsonElement>(Route($"/api/purchases/{id}"), Cancellation);
+        var lineIds = saved.GetProperty("lines").EnumerateArray()
+            .ToDictionary(line => line.GetProperty("description").GetString()!, line => line.GetProperty("id").GetGuid(), StringComparer.Ordinal);
+        return (id, lineIds);
+    }
+
+    private static async Task CorrectPurchaseAsync(HttpClient owner, Guid purchaseId, Guid supplier, string reference, object[] lines) =>
+        Assert.Equal(HttpStatusCode.Created, await PostStatusAsync(owner, $"/api/purchases/{purchaseId}/correct", new { supplierId = supplier, purchasedOn = Today, reference, lines }));
 }

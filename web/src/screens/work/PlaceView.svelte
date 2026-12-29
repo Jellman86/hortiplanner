@@ -10,11 +10,12 @@
   import Plus from "@lucide/svelte/icons/plus";
   import Shapes from "@lucide/svelte/icons/shapes";
   import Trash2 from "@lucide/svelte/icons/trash-2";
+  import PlaceList from "../manage/PlaceList.svelte";
   import PlaceMiniMap from "../manage/PlaceMiniMap.svelte";
   import { crumbs } from "../../lib/crumbs.svelte";
   import { isOn } from "../../lib/features.svelte";
   import PrintButton from "../PrintButton.svelte";
-  import { onMount } from "svelte";
+  import { onMount, tick } from "svelte";
   import { api } from "../../api/client";
   import { stopUsing } from "../../lib/archive";
   import { cataloguePhotoUrl } from "../../lib/photo";
@@ -39,9 +40,16 @@
     type Place,
     type AddedPlace,
   } from "../../lib/places";
-  import { recordWork } from "../../lib/queue";
+  import { useScreenWork } from "../../lib/screenWork";
+  import { lookupTimeoutMs, withTimeout } from "../../lib/timeout";
+  import {
+    rememberPlaces,
+    rememberProduction,
+    rememberedPlaces,
+    rememberedProduction,
+  } from "../../lib/offline";
   import { attempt, type Schemas } from "../../lib/types";
-  import { isRecorded, work } from "../../lib/work";
+  import { isRecorded, undoProblem, work } from "../../lib/work";
   import AddPlaces from "../manage/AddPlaces.svelte";
   import EntryPhotos from "../manage/EntryPhotos.svelte";
   import { formatSeedRemaining, type SeedStockItem } from "../../lib/seedStock";
@@ -57,13 +65,14 @@
     type AskAbout,
   } from "../../lib/assistant.svelte";
   import AskAboutButton from "../AskAboutButton.svelte";
+  import { i18n } from "../../lib/i18n";
 
   let {
     placeId,
     said,
     onCheckHealth,
     canManage = false,
-    backLabel = "Back",
+    backLabel = i18n.m.common.back,
     onBack,
     onOpenTray,
     onOpenPlace,
@@ -90,7 +99,7 @@
     onMoveTraysHere: (id: string) => void;
     /** Opens Production showing only the crops in this place and the places inside it. */
     onSeeSeed: (placeId: string, seedStockId?: string) => void;
-    onSeeInProduction: (placeId: string) => void;
+    onSeeInProduction: (placeId: string, placeName?: string) => void;
   } = $props();
 
   type Row = Schemas["ProductionRow"];
@@ -98,6 +107,7 @@
   let places = $state<Place[]>([]);
   let rows = $state<Row[]>([]);
   let loaded = $state(false);
+  let fromDevice = $state(false);
   let problem = $state("");
   let message = $state("");
   let busy = $state(false);
@@ -109,6 +119,9 @@
   let newParent = $state("");
   let destination = $state("");
   let seed = $state<SeedStockItem[] | null>(null);
+  let renameInput = $state<HTMLInputElement | null>(null);
+  let managePanel = $state<HTMLElement | null>(null);
+  let problemBanner = $state<HTMLParagraphElement | null>(null);
   const place = $derived(places.find((item) => item.id === placeId));
 
   // The place and the places it sits in, each one tap away.
@@ -154,23 +167,108 @@
     trayPlaces(places).filter((option) => !here.has(option.id)),
   );
 
-  const setProblem = (text: string) => (problem = text);
+  const setProblem = (text: string) => {
+    problem = text;
+    if (text) {
+      void tick().then(() =>
+        problemBanner?.scrollIntoView({ block: "nearest", behavior: "smooth" }),
+      );
+    }
+  };
+
+  async function toggleRename() {
+    if (task === "rename") {
+      task = null;
+      problem = "";
+      return;
+    }
+
+    problem = "";
+    newName = place?.name ?? "";
+    task = "rename";
+    await tick();
+    renameInput?.focus();
+    renameInput?.select();
+  }
+
+  async function toggleManageTask(next: "move" | "kind" | "add") {
+    if (task === next) {
+      task = null;
+      return;
+    }
+
+    problem = "";
+    if (next === "move") {
+      newParent = place?.parentId ?? "";
+    } else if (next === "kind") {
+      newKind = place?.kind ?? "Bench";
+      newParent = place?.parentId ?? "";
+    }
+    task = next;
+    await tick();
+    managePanel?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    managePanel
+      ?.querySelector<HTMLElement>("input, select, textarea")
+      ?.focus({ preventScroll: true });
+  }
 
   async function load() {
-    const [locations, production] = await Promise.all([
-      api.GET("/api/locations"),
-      api.GET("/api/production"),
-    ]);
-    places = locations.data ?? [];
-    rows = production.data ?? [];
+    let offlineFallback = false;
+
+    try {
+      const [locations, production] = await Promise.all([
+        withTimeout(lookupTimeoutMs, (signal) =>
+          api.GET("/api/locations", { signal }),
+        ),
+        withTimeout(lookupTimeoutMs, (signal) =>
+          api.GET("/api/production", { signal }),
+        ),
+      ]);
+
+      if (locations.response.ok && locations.data) {
+        places = locations.data;
+        rememberPlaces(locations.data);
+      } else {
+        places = rememberedPlaces();
+        offlineFallback = true;
+      }
+
+      if (production.response.ok && production.data) {
+        rows = production.data;
+        rememberProduction(production.data);
+      } else {
+        rows = rememberedProduction();
+        offlineFallback = true;
+      }
+    } catch {
+      places = rememberedPlaces();
+      rows = rememberedProduction();
+      offlineFallback = true;
+    }
+
+    fromDevice = offlineFallback;
     loaded = true;
+
     if (place && seedOnly(place.kind)) {
-      const { data } = await api.GET("/api/seed-stock", {
-        params: { query: { locationId: placeId } },
-      });
-      seed = data?.filter((item) => here.has(item.locationId ?? "")) ?? null;
-      if (!seed)
-        problem = "The seed here couldn't be loaded. Please try again.";
+      if (offlineFallback) {
+        seed = null;
+        return;
+      }
+
+      try {
+        const { data, response } = await api.GET("/api/seed-stock", {
+          params: { query: { locationId: placeId } },
+        });
+        seed =
+          response.ok && data
+            ? data.filter((item) => here.has(item.locationId ?? ""))
+            : null;
+        if (!response.ok || !seed)
+          problem = i18n.m.places.placeView.theSeedHereCouldntBeLoaded;
+      } catch {
+        seed = null;
+        fromDevice = true;
+      }
     }
   }
 
@@ -178,17 +276,43 @@
 
   const rename = (event: SubmitEvent) => {
     event.preventDefault();
+    if (busy || !place) {
+      return;
+    }
+
+    const trimmed = newName.trim();
+    if (!trimmed) {
+      setProblem(i18n.m.places.placeView.pleaseEnterANameForThis);
+      return;
+    }
 
     return attempt(async () => {
-      const { response } = await api.PUT("/api/locations/{id}", {
-        params: { path: { id: placeId } },
-        body: { name: newName },
-      });
-      problem = response.ok
-        ? ""
-        : "There's already a place with that name there.";
-      task = response.ok ? null : task;
-      await load();
+      busy = true;
+      try {
+        const { response } = await api.PUT("/api/locations/{id}", {
+          params: { path: { id: placeId } },
+          body: { name: trimmed },
+        });
+        if (response.ok) {
+          problem = "";
+          task = null;
+          lastMove = [];
+          await load();
+          message = i18n.t(i18n.m.places.placeView.renamedTo, { trimmed });
+        } else {
+          setProblem(
+            response.status === 409
+              ? i18n.m.places.addPlaces.theresAlreadyAPlaceWithThat
+              : response.status === 403
+                ? i18n.m.places.placeView.onlyTheNurseryOwnerCanRename
+                : response.status === 400
+                  ? i18n.m.places.placeView.pleaseEnterANameForThis
+                  : i18n.m.places.placeView.thePlaceCouldntBeRenamedPlease,
+          );
+        }
+      } finally {
+        busy = false;
+      }
     }, setProblem);
   };
 
@@ -200,17 +324,22 @@
         params: { path: { id: placeId } },
         body: { parentId: newParent },
       });
-      problem = response.ok
-        ? ""
-        : response.status === 409
-          ? "There's already a place with that name there."
-          : "It can't go there.";
+      setProblem(
+        response.ok
+          ? ""
+          : response.status === 409
+            ? i18n.m.places.addPlaces.theresAlreadyAPlaceWithThat
+            : i18n.m.places.placeView.itCantGoThere,
+      );
       task = response.ok ? null : task;
       await load();
     }, setProblem);
   };
 
-  let lastMove = $state<string[]>([]);
+  let lastMove = $state<
+    { eventId: string; containerId: string; labelCode: string }[]
+  >([]);
+  const screenWork = useScreenWork();
 
   /** Moves every tray here, and in the places inside, to one other place, saying what didn't move. */
   async function moveEverything() {
@@ -218,48 +347,122 @@
 
     if (
       !target ||
-      !confirm(`Move ${containersWords(growing)} from here to ${target.label}?`)
+      !confirm(
+        i18n.t(i18n.m.places.placeView.moveFromHereTo, {
+          growing: containersWords(growing),
+          target: target.label,
+        }),
+      )
     ) {
       return;
     }
 
     busy = true;
-    const done: string[] = [];
+    const done: { eventId: string; containerId: string; labelCode: string }[] =
+      [];
     const failedLabels: string[] = [];
 
     for (const lines of trays) {
-      const outcome = await recordWork(
+      const outcome = await screenWork.record(
         work.move(lines[0].containerId, { locationId: target.id }),
+        i18n.t(i18n.m.places.placeView.movedTo, {
+          labelCode: lines[0].labelCode,
+          target: target.label,
+        }),
       );
 
       if (isRecorded(outcome)) {
-        done.push(outcome.eventId);
+        done.push({
+          eventId: outcome.eventId,
+          containerId: lines[0].containerId,
+          labelCode: lines[0].labelCode,
+        });
       } else {
         failedLabels.push(lines[0].labelCode);
       }
     }
 
     busy = false;
+    if (!screenWork.isOpen()) {
+      return;
+    }
     task = null;
     lastMove = done;
-    message = `Moved ${done.length} to ${target.label}.`;
+    message = i18n.t(i18n.m.places.placeView.movedTo2, {
+      count: done.length,
+      target: target.label,
+    });
     problem =
       failedLabels.length > 0
-        ? `These didn't move: ${failedLabels.join(", ")}.`
+        ? i18n.t(i18n.m.places.placeView.theseDidntMove, {
+            failedLabels: failedLabels.join(", "),
+          })
         : "";
     await load();
   }
 
   async function undoMove() {
     busy = true;
+    const remaining: {
+      eventId: string;
+      containerId: string;
+      labelCode: string;
+    }[] = [];
+    let undoneCount = 0;
+    let anyQueued = false;
+    let firstReason = "";
 
-    for (const eventId of lastMove) {
-      await recordWork(work.undo(eventId));
+    for (const entry of lastMove) {
+      const outcome = await screenWork.undo(
+        entry.eventId,
+        i18n.t(i18n.m.places.placeView.undoMoving, {
+          labelCode: entry.labelCode,
+        }),
+        entry.containerId,
+      );
+      if (isRecorded(outcome)) {
+        undoneCount += 1;
+        if (outcome.kind === "queued") {
+          anyQueued = true;
+        }
+      } else {
+        remaining.push(entry);
+        if (!firstReason) {
+          firstReason = undoProblem(outcome);
+        }
+      }
     }
 
     busy = false;
-    message = `Undone: ${lastMove.length} moved back.`;
-    lastMove = [];
+    if (!screenWork.isOpen()) {
+      return;
+    }
+    lastMove = remaining;
+    if (remaining.length === 0) {
+      message = anyQueued
+        ? i18n.t(i18n.m.places.placeView.undoSavedOnThisDeviceFor, {
+            undoneCount,
+          })
+        : i18n.t(i18n.m.places.placeView.undoneMovedBack, { undoneCount });
+      problem = "";
+    } else {
+      const notUndone = remaining.map((entry) => entry.labelCode).join(", ");
+      message =
+        undoneCount > 0
+          ? anyQueued
+            ? i18n.plural(
+                i18n.m.places.placeView.undoSavedOnThisDeviceFor2,
+                undoneCount,
+              )
+            : i18n.plural(i18n.m.places.placeView.undoneForTrays, undoneCount)
+          : "";
+      setProblem(
+        i18n.t(i18n.m.places.placeView.couldntUndoMoving, {
+          notUndone,
+          firstReason,
+        }),
+      );
+    }
     await load();
   }
 
@@ -340,42 +543,47 @@
         body: { kind: newKind, parentId: needsParent ? newParent : null },
       });
       const reasons: Record<string, string> = {
-        HasTrays:
-          "Move the trays out first. They can't stand on a site or in seed storage.",
-        HasSeedBoxes: "Move the seed boxes to another store first.",
-        HasOtherPlaces:
-          "Only seed boxes can go inside a seed store or box. Move the other places first.",
-        HasSensors: "Move the sensors out of this place first.",
-        HasMotherPlants: "Move the mother plants out of this place first.",
-        HasJobs: "Move the repeating jobs to another place first.",
-        BoxNeedsSeedStore: "Choose a seed store or another seed box.",
-        OnlySeedBoxes:
-          "Only seed boxes can go in a seed store or another seed box.",
+        HasTrays: i18n.m.places.placeView.moveTheTraysOutFirstThey,
+        HasSeedBoxes: i18n.m.places.placeView.moveTheSeedBoxesToAnother,
+        HasOtherPlaces: i18n.m.places.placeView.onlySeedBoxesCanGoInside,
+        HasSensors: i18n.m.places.placeView.moveTheSensorsOutOfThis,
+        HasMotherPlants: i18n.m.places.placeView.moveTheMotherPlantsOutOf,
+        HasJobs: i18n.m.places.placeView.moveTheRepeatingJobsToAnother,
+        BoxNeedsSeedStore: i18n.m.places.placeView.chooseASeedStoreOrAnother,
+        OnlySeedBoxes: i18n.m.places.placeView.onlySeedBoxesCanGoIn,
       };
-      problem = response.ok
-        ? ""
-        : error?.problem && reasons[error.problem]
-          ? reasons[error.problem]
-          : response.status === 409
-            ? "There's already a place with that name there."
-            : response.status === 400
-              ? "It can't go there."
-              : "That didn't save. Please try again.";
+      setProblem(
+        response.ok
+          ? ""
+          : error?.problem && reasons[error.problem]
+            ? reasons[error.problem]
+            : response.status === 409
+              ? i18n.m.places.addPlaces.theresAlreadyAPlaceWithThat
+              : response.status === 400
+                ? i18n.m.places.placeView.itCantGoThere
+                : i18n.m.places.placeView.thatDidntSavePleaseTryAgain,
+      );
       task = response.ok ? null : task;
       await load();
     }, setProblem);
   };
 
   const whyKept: Record<string, string> = {
-    HasPlaces:
-      "It has places inside it, perhaps ones no longer used. Delete those first.",
-    HasWork:
-      "Work has been recorded there, so it's kept for the records. Mark it no longer used instead.",
-    HasSensors:
-      "A sensor is or was there, so it's kept for its readings. Mark it no longer used instead.",
-    HasRecords:
-      "Mother plants or jobs refer to it, so it's kept. Mark it no longer used instead.",
-    JustUsed: "Something has just been recorded there, so it's kept.",
+    get HasPlaces() {
+      return i18n.m.places.placeView.itHasPlacesInsideItPerhaps;
+    },
+    get HasWork() {
+      return i18n.m.places.placeView.workHasBeenRecordedThereSo;
+    },
+    get HasSensors() {
+      return i18n.m.places.placeView.aSensorIsOrWasThere;
+    },
+    get HasRecords() {
+      return i18n.m.places.placeView.motherPlantsOrJobsReferTo;
+    },
+    get JustUsed() {
+      return i18n.m.places.placeView.somethingHasJustBeenRecordedThere;
+    },
   };
 
   // Only offered for a place that looks unused; the server still has the last word.
@@ -387,7 +595,11 @@
     attempt(async () => {
       if (
         !place ||
-        !confirm(`Delete ${place.name} for good? This can't be undone.`)
+        !confirm(
+          i18n.t(i18n.m.places.placeView.deleteForGoodThisCantBe, {
+            name: place.name,
+          }),
+        )
       ) {
         return;
       }
@@ -399,9 +611,10 @@
       if (response.ok) {
         onBack();
       } else {
-        problem =
+        setProblem(
           whyKept[error?.problem ?? ""] ??
-          "It couldn't be deleted. Please try again.";
+            i18n.m.places.placeView.itCouldntBeDeletedPleaseTry,
+        );
       }
     }, setProblem);
 
@@ -411,10 +624,14 @@
         return;
       }
 
-      const refused = await stopUsing("locations", place.id, place.name);
+      const outcome = await stopUsing("locations", place.id, place.name);
 
-      if (refused) {
-        problem = refused;
+      if (outcome.status === "cancelled") {
+        return;
+      }
+
+      if (outcome.status === "refused") {
+        setProblem(outcome.reason);
       } else {
         onBack();
       }
@@ -423,7 +640,7 @@
   describePage(() => ({ page: place?.name, about: subject, showing: null }));
 </script>
 
-<main>
+<main class="page-wide">
   <div class="detail-top">
     <button type="button" class="secondary detail-back" onclick={onBack}>
       <ArrowLeft size={16} aria-hidden="true" />
@@ -431,9 +648,13 @@
     </button>
   </div>
   {#if !loaded}
-    <Loading text="Opening this place…" />
+    <Loading text={i18n.m.places.placeView.openingThisPlace} />
   {:else if !place}
-    <p class="problem" role="alert">That place couldn't be found.</p>
+    <p class="problem" role="alert">
+      {fromDevice
+        ? i18n.m.places.placeView.theresNoConnectionAndThisPlace
+        : i18n.m.places.placeView.thatPlaceCouldntBeFound}
+    </p>
   {:else}
     <header class="place-title">
       {#if photoId}
@@ -447,21 +668,80 @@
       <div class="plant-title">
         <h1>{place.name}</h1>
         <p class="muted">
-          {kindLabel(place.kind)}{place.path !== place.name
-            ? ` in ${place.path.slice(0, place.path.lastIndexOf(","))}`
-            : ""} · {place.labelCode}
+          {place.path !== place.name
+            ? i18n.t(i18n.m.places.placeView.in, {
+                kind: kindLabel(place.kind),
+                path: place.path.slice(0, place.path.lastIndexOf(",")),
+              })
+            : `${kindLabel(place.kind)}`} · {place.labelCode}
         </p>
       </div>
+      {#if canManage}
+        <button
+          type="button"
+          class="secondary place-rename-trigger"
+          aria-expanded={task === "rename"}
+          onclick={toggleRename}
+        >
+          <Pencil size={16} aria-hidden="true" />
+          {i18n.m.places.placeView.rename}
+        </button>
+      {/if}
     </header>
 
-    {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
+    {#if fromDevice}
+      <p class="muted" role="status">
+        {i18n.m.places.placeView.showingWhatWasLastSavedOn}
+      </p>
+    {/if}
+    {#if problem}
+      <p class="problem" role="alert" bind:this={problemBanner}>{problem}</p>
+    {/if}
+    {#if canManage && task === "rename"}
+      <form class="card stack place-rename-form" onsubmit={rename}>
+        <label>
+          {i18n.m.places.placeView.name}
+          <input
+            bind:this={renameInput}
+            bind:value={newName}
+            required
+            disabled={busy}
+            onkeydown={(event) => {
+              if (event.key === "Escape") {
+                task = null;
+                problem = "";
+              }
+            }}
+          />
+        </label>
+        <div class="row">
+          <button
+            type="submit"
+            disabled={busy || !newName.trim() || newName.trim() === place.name}
+          >
+            {busy ? i18n.m.common.saving : i18n.m.common.save}
+          </button>
+          <button
+            type="button"
+            class="secondary"
+            disabled={busy}
+            onclick={() => {
+              task = null;
+              problem = "";
+            }}
+          >
+            {i18n.m.common.cancel}
+          </button>
+        </div>
+      </form>
+    {/if}
     {#if message || said}
       <div class="card done" role="status">
         <strong class="done-heading">{message || said}</strong>
         {#if lastMove.length > 0}
-          <button class="secondary" disabled={busy} onclick={undoMove}
-            >Undo this move</button
-          >
+          <button class="secondary" disabled={busy} onclick={undoMove}>
+            {i18n.m.places.placeView.undoThisMove}
+          </button>
         {/if}
       </div>
     {/if}
@@ -472,11 +752,13 @@
       {#if trays.length > 0}
         <section
           class="card place-summary"
-          aria-label="What's growing here, including in the places inside"
+          aria-label={i18n.m.places.placeView.whatsGrowingHereIncludingInThe}
         >
           <dl class="place-figures">
             <div>
-              <dt>{totals.plants === 1 ? "Plant" : "Plants"}</dt>
+              <dt>
+                {i18n.plural(i18n.m.places.placeView.plants, totals.plants)}
+              </dt>
               <dd>{formatCount(totals.plants)}</dd>
             </div>
             <div>
@@ -484,20 +766,31 @@
               <dd>{formatCount(containerFigure.count)}</dd>
             </div>
             <div>
-              <dt>{totals.crops === 1 ? "Crop" : "Crops"}</dt>
+              <dt>
+                {i18n.plural(i18n.m.places.placeView.crops, totals.crops)}
+              </dt>
               <dd>{formatCount(totals.crops)}</dd>
             </div>
             <div>
-              <dt>{inside.length === 1 ? "Place inside" : "Places inside"}</dt>
+              <dt>
+                {i18n.plural(
+                  i18n.m.places.placeView.placesInside,
+                  inside.length,
+                )}
+              </dt>
               <dd>{formatCount(inside.length)}</dd>
             </div>
           </dl>
-          <StageTotals rows={growing} label="Plants at each stage" />
+          <StageTotals
+            rows={growing}
+            label={i18n.m.places.placeView.plantsAtEachStage}
+          />
           {#if totals.uncounted > 0}
             <p class="muted place-uncounted">
-              {totals.uncounted === 1
-                ? "1 tray hasn't been counted yet, so its plants aren't in these figures."
-                : `${formatCount(totals.uncounted)} trays haven't been counted yet, so their plants aren't in these figures.`}
+              {i18n.plural(
+                i18n.m.places.placeView.traysHaventBeenCountedYetSo,
+                totals.uncounted,
+              )}
             </p>
           {/if}
         </section>
@@ -506,44 +799,48 @@
         {#if trays.length > 0}
           <div class="place-buttons">
             {#if place.kind !== "Site"}
-              <button onclick={() => onMoveTraysHere(placeId)}
-                ><Move size={16} aria-hidden="true" /> Move trays here</button
-              >
+              <button onclick={() => onMoveTraysHere(placeId)}>
+                <Move size={16} aria-hidden="true" />
+                {i18n.m.places.placeView.moveTraysHere}
+              </button>
             {/if}
             {#if isOn("Passports")}
-              <button class="secondary" onclick={() => onCheckHealth(placeId)}
-                ><ClipboardCheck size={16} aria-hidden="true" /> Check plant health
-                here</button
-              >
+              <button class="secondary" onclick={() => onCheckHealth(placeId)}>
+                <ClipboardCheck size={16} aria-hidden="true" />
+                {i18n.m.places.placeView.checkPlantHealthHere}
+              </button>
             {/if}
             <button
               class="secondary"
               aria-expanded={task === "moveAll"}
               onclick={() => (task = task === "moveAll" ? null : "moveAll")}
-              ><FolderInput size={16} aria-hidden="true" /> Move everything…</button
             >
+              <FolderInput size={16} aria-hidden="true" />
+              {i18n.m.places.placeView.moveEverything}
+            </button>
           </div>
         {/if}
         {#if task === "moveAll"}
           <div class="card stack">
             <label>
-              Move {trays.length === 1 ? "the" : "all"}
-              {containersWords(growing)} to
+              {i18n.plural(i18n.m.places.placeView.moveAllTo, trays.length, {
+                growing: containersWords(growing),
+              })}
               <select bind:value={destination}>
-                <option value="">Choose…</option>
+                <option value="">{i18n.m.places.placeView.choose}</option>
                 {#each destinations as option (option.id)}
                   <option value={option.id}>{option.label}</option>
                 {/each}
               </select>
             </label>
-            <button disabled={busy || !destination} onclick={moveEverything}
-              >{trays.length === 1 ? "Move it" : "Move them"}</button
-            >
+            <button disabled={busy || !destination} onclick={moveEverything}>
+              {i18n.plural(i18n.m.places.placeView.moveThem, trays.length)}
+            </button>
           </div>
         {/if}
         <PrintButton
           href="/api/labels/places/{place.id}"
-          label="Print place label"
+          label={i18n.m.places.placeView.printPlaceLabel}
         />
         <AskAboutButton about={subject!} {onAsk} />
       </div>
@@ -551,28 +848,38 @@
         {#if inside.length > 0}
           <section class="stack tight" aria-labelledby="place-inside">
             <h2 id="place-inside" class="form-heading">
-              {inside.length === 1
-                ? "1 place inside"
-                : `${formatCount(inside.length)} places inside`}
+              {i18n.plural(
+                i18n.m.places.placeView.placesInside2,
+                inside.length,
+              )}
             </h2>
-            <div class="inside-grid">
-              {#each shownInside as child (child.id)}
+            <PlaceList
+              {places}
+              entries={shownInside.map((place) => ({ place }))}
+              canManage={canManage && !fromDevice}
+              onMoved={load}
+              cards
+            >
+              {#snippet children(child)}
                 <InsidePlaceCard
                   place={child}
                   rows={growingInside.get(child.id) ?? []}
                   onOpen={() => onOpenPlace(child.id)}
                 />
-              {/each}
-            </div>
+              {/snippet}
+            </PlaceList>
             {#if inside.length > fewestInside}
               <button
                 class="secondary place-show-more"
                 aria-expanded={allInside}
                 onclick={() => (allInside = !allInside)}
-                >{allInside
-                  ? "Show fewer places"
-                  : `Show all ${formatCount(inside.length)} places`}</button
               >
+                {allInside
+                  ? i18n.m.places.placeView.showFewerPlaces
+                  : i18n.t(i18n.m.places.placeView.showAllPlaces, {
+                      count: formatCount(inside.length),
+                    })}
+              </button>
             {/if}
           </section>
         {/if}
@@ -580,13 +887,11 @@
         {#if seedOnly(place.kind)}
           <section class="stack" aria-labelledby="seed-here">
             <div class="section-head">
-              <h2 id="seed-here">Seed kept here</h2>
-              <button class="secondary" onclick={() => onSeeSeed(placeId)}
-                >Open in Seed store <ArrowRight
-                  size={16}
-                  aria-hidden="true"
-                /></button
-              >
+              <h2 id="seed-here">{i18n.m.places.placeView.seedKeptHere}</h2>
+              <button class="secondary" onclick={() => onSeeSeed(placeId)}>
+                {i18n.m.places.placeView.openInSeedStore}
+                <ArrowRight size={16} aria-hidden="true" />
+              </button>
             </div>
             {#if seed}
               {#each seed as item (item.id)}
@@ -597,36 +902,40 @@
                   <PlantThumb url={seedThumb(item)} />
                   <span class="plant-names">
                     <strong>{item.plantName ?? item.description}</strong>
-                    {#if item.picture?.source === "Species"}<em
-                        >Species picture</em
-                      >{/if}
                     <span>{item.locationPath ?? item.locationName}</span>
-                    <span
-                      >{formatSeedRemaining(
+                    <span>
+                      {formatSeedRemaining(
                         item.remainingAmount,
                         item.unit,
                         item.remainingUncertain,
-                      )}</span
-                    >
+                      )}
+                    </span>
                   </span>
                   <ArrowRight size={16} aria-hidden="true" />
                 </button>
-              {:else}<p class="muted">There is no seed in stock here.</p>{/each}
-            {:else if !problem}<Loading text="Looking for seed here…" />{/if}
+              {:else}<p class="muted">
+                  {i18n.m.places.placeView.thereIsNoSeedInStock}
+                </p>{/each}
+            {:else if fromDevice}
+              <p class="muted">
+                {i18n.m.places.placeView.seedStoreNeedsAConnectionTo}
+              </p>
+            {:else if !problem}<Loading
+                text={i18n.m.places.placeView.lookingForSeedHere}
+              />{/if}
           </section>
         {:else}
           <section class="stack" aria-labelledby="place-whats-here">
             <div class="section-head">
-              <h2 id="place-whats-here">What's here</h2>
+              <h2 id="place-whats-here">{i18n.m.places.placeView.whatsHere}</h2>
               {#if trays.length > 0}
                 <button
                   class="secondary"
-                  onclick={() => onSeeInProduction(placeId)}
-                  >Open in Production <ArrowRight
-                    size={16}
-                    aria-hidden="true"
-                  /></button
+                  onclick={() => onSeeInProduction(placeId, place?.name)}
                 >
+                  {i18n.m.places.placeView.openInProduction}
+                  <ArrowRight size={16} aria-hidden="true" />
+                </button>
               {/if}
             </div>
             {#if crops.length > 0}
@@ -645,24 +954,35 @@
                 <div class="crops-more">
                   <p class="muted">
                     {allCrops
-                      ? `Showing all ${formatCount(crops.length)} crops.`
-                      : `Showing ${fewestCrops} of ${formatCount(crops.length)} crops.`}
+                      ? i18n.t(i18n.m.places.placeView.showingAllCrops, {
+                          count: formatCount(crops.length),
+                        })
+                      : i18n.t(i18n.m.places.placeView.showingOfCrops, {
+                          fewestCrops,
+                          count: formatCount(crops.length),
+                        })}
                   </p>
                   <button
                     class="secondary"
                     aria-expanded={allCrops}
                     onclick={() => (allCrops = !allCrops)}
-                    >{allCrops ? "Show fewer" : "Show all here"}</button
                   >
+                    {allCrops
+                      ? i18n.m.places.placeView.showFewer
+                      : i18n.m.places.placeView.showAllHere}
+                  </button>
                 </div>
               {/if}
             {:else}
               <div class="note-empty place-empty">
-                <p class="muted">Nothing is growing here at the moment.</p>
+                <p class="muted">
+                  {i18n.m.places.placeView.nothingIsGrowingHereAtThe}
+                </p>
                 {#if place.kind !== "Site"}
-                  <button onclick={() => onMoveTraysHere(placeId)}
-                    ><Move size={18} aria-hidden="true" /> Move trays here</button
-                  >
+                  <button onclick={() => onMoveTraysHere(placeId)}>
+                    <Move size={18} aria-hidden="true" />
+                    {i18n.m.places.placeView.moveTraysHere}
+                  </button>
                 {/if}
               </div>
             {/if}
@@ -688,9 +1008,12 @@
             />
           {/key}
         {/if}
-        <section class="stack tight" aria-label="Photos">
+        <section
+          class="stack tight"
+          aria-label={i18n.m.places.placeView.photos}
+        >
           {#if place.photoIds.length > 0}
-            <h2 class="form-heading">Photos</h2>
+            <h2 class="form-heading">{i18n.m.places.placeView.photos}</h2>
           {/if}
           <EntryPhotos
             entry="Location"
@@ -713,67 +1036,62 @@
       </div>
       {#if canManage}
         <section class="place-page-manage stack">
-          <h2 class="form-heading">Change this place</h2>
+          <h2 class="form-heading">
+            {i18n.m.places.placeView.changeThisPlace}
+          </h2>
           <div class="place-buttons">
-            <button
-              class="secondary"
-              aria-expanded={task === "rename"}
-              onclick={() => {
-                task = "rename";
-                newName = place!.name;
-              }}><Pencil size={16} aria-hidden="true" /> Rename</button
-            >
             {#if place.kind !== "Site"}
               <button
+                type="button"
                 class="secondary"
                 aria-expanded={task === "move"}
-                onclick={() => {
-                  task = "move";
-                  newParent = place!.parentId ?? "";
-                }}
-                ><FolderInput size={16} aria-hidden="true" /> Move into…</button
+                onclick={() => toggleManageTask("move")}
               >
+                <FolderInput size={16} aria-hidden="true" />
+                {i18n.m.places.placeView.moveInto}
+              </button>
             {/if}
             <button
+              type="button"
               class="secondary"
               aria-expanded={task === "add"}
-              onclick={() => (task = "add")}
-              ><Plus size={16} aria-hidden="true" /> Add inside</button
+              onclick={() => toggleManageTask("add")}
             >
+              <Plus size={16} aria-hidden="true" />
+              {i18n.m.places.placeView.addInside}
+            </button>
             <button
+              type="button"
               class="secondary"
               aria-expanded={task === "kind"}
-              onclick={() => {
-                task = "kind";
-                newKind = place!.kind;
-                newParent = place!.parentId ?? "";
-              }}><Shapes size={16} aria-hidden="true" /> Change type</button
+              onclick={() => toggleManageTask("kind")}
             >
-            <button class="secondary" onclick={retire}
-              ><Archive size={16} aria-hidden="true" /> Stop using</button
-            >
+              <Shapes size={16} aria-hidden="true" />
+              {i18n.m.places.placeView.changeType}
+            </button>
+            <button type="button" class="secondary" onclick={retire}>
+              <Archive size={16} aria-hidden="true" />
+              {i18n.m.places.placeView.stopUsing}
+            </button>
             {#if mightDelete}
-              <button class="secondary destructive" onclick={remove}
-                ><Trash2 size={16} aria-hidden="true" /> Delete</button
+              <button
+                type="button"
+                class="secondary destructive"
+                onclick={remove}
               >
+                <Trash2 size={16} aria-hidden="true" />
+                {i18n.m.common.delete}
+              </button>
             {/if}
           </div>
-          {#if task === "rename"}
-            <form class="card stack" onsubmit={rename}>
-              <label>Name <input bind:value={newName} required /></label>
-              <div class="row">
-                <button type="submit">Save</button>
-                <button
-                  type="button"
-                  class="secondary"
-                  onclick={() => (task = null)}>Cancel</button
-                >
-              </div>
-            </form>
-          {:else if task === "kind"}
-            <form class="card stack" onsubmit={changeKind}>
+          {#if task === "kind"}
+            <form
+              class="card stack"
+              bind:this={managePanel}
+              onsubmit={changeKind}
+            >
               <label>
-                Type
+                {i18n.m.places.placeView.type}
                 <select bind:value={newKind}>
                   {#each kinds as option (option.kind)}
                     <option value={option.kind}>{option.label}</option>
@@ -782,14 +1100,15 @@
               </label>
               {#if needsParent && parents.length === 0}
                 <p class="muted">
-                  There is nowhere suitable for this place yet. Add a seed store
-                  for a box or a site for other places.
+                  {i18n.m.places.placeView.thereIsNowhereSuitableForThis}
                 </p>
               {:else if needsParent}
                 <label>
-                  Put it inside
+                  {i18n.m.places.placeView.putItInside}
                   <select bind:value={newParent} required>
-                    <option value="" disabled>Choose…</option>
+                    <option value="" disabled>
+                      {i18n.m.places.placeView.choose}
+                    </option>
                     {#each parents as option (option.id)}
                       <option value={option.id}>{option.path}</option>
                     {/each}
@@ -797,18 +1116,15 @@
                 </label>
               {:else if newKind === "Site" && place.parentId}
                 <p class="muted">
-                  A site stands on its own, so it will no longer sit inside
-                  another place. What's inside it stays put.
+                  {i18n.m.places.placeView.aSiteStandsOnItsOwn}
                 </p>
               {/if}
               <p class="muted">
-                Its label number stays the same, so labels already printed still
-                work.
+                {i18n.m.places.placeView.itsLabelNumberStaysTheSame}
               </p>
               {#if coverChanges}
                 <p class="muted">
-                  This changes whether trays here, or in places inside it, count
-                  as under cover for plant passports.
+                  {i18n.m.places.placeView.thisChangesWhetherTraysHereOr}
                 </p>
               {/if}
               <div class="row">
@@ -816,19 +1132,26 @@
                   type="submit"
                   disabled={newKind === place.kind ||
                     (needsParent && !parents.some((p) => p.id === newParent))}
-                  >Save</button
                 >
+                  {i18n.m.common.save}
+                </button>
                 <button
                   type="button"
                   class="secondary"
-                  onclick={() => (task = null)}>Cancel</button
+                  onclick={() => (task = null)}
                 >
+                  {i18n.m.common.cancel}
+                </button>
               </div>
             </form>
           {:else if task === "move"}
-            <form class="card stack" onsubmit={moveInto}>
+            <form
+              class="card stack"
+              bind:this={managePanel}
+              onsubmit={moveInto}
+            >
               <label>
-                Put it inside
+                {i18n.m.places.placeView.putItInside}
                 <select bind:value={newParent} required>
                   {#each parents as option (option.id)}
                     <option value={option.id}>{option.path}</option>
@@ -836,16 +1159,18 @@
                 </select>
               </label>
               <div class="row">
-                <button type="submit">Move it</button>
+                <button type="submit">{i18n.m.places.placeView.moveIt}</button>
                 <button
                   type="button"
                   class="secondary"
-                  onclick={() => (task = null)}>Cancel</button
+                  onclick={() => (task = null)}
                 >
+                  {i18n.m.common.cancel}
+                </button>
               </div>
             </form>
           {:else if task === "add"}
-            <div class="card">
+            <div class="card" bind:this={managePanel}>
               <AddPlaces
                 {places}
                 inside={place.id}

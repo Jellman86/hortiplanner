@@ -195,12 +195,33 @@ test("Production offers a rich list, cards and a sortable table on a desk", asyn
   await pretend(page);
   await openProduction(page);
 
-  // The list is the rich view: where each crop is growing, with the place's photo and map, and how far it has come.
+  // Wide desks open on Table with the core columns and More columns for the rest.
+  await expect(layout(page, "Table")).toHaveAttribute("aria-pressed", "true");
+  const initialTable = page.getByRole("table", {
+    name: "Every crop, one row each",
+  });
+  await expect(initialTable).toBeVisible();
+  await expect(
+    initialTable.getByRole("columnheader", { name: /Unit cost/ }),
+  ).toHaveCount(0);
+  await page.getByRole("button", { name: "More columns", exact: true }).click();
+  await expect(
+    initialTable.getByRole("columnheader", { name: /Unit cost/ }),
+  ).toBeVisible();
+  await page
+    .getByRole("button", { name: "Fewer columns", exact: true })
+    .click();
+  await expect(
+    initialTable.getByRole("columnheader", { name: /Unit cost/ }),
+  ).toHaveCount(0);
+
+  // Switch to List: the rich view showing where each crop is growing, with place photo, map and pathway.
+  await layout(page, "List").click();
   await expect(layout(page, "List")).toHaveAttribute("aria-pressed", "true");
   const basil = page.getByRole("group", {
     name: "Where Basil 'Genovese' is growing",
   });
-  await expect(basil).toContainText("Croft View, Polytunnel 1, Bench 3");
+  await expect(basil).toContainText("Croft View › Polytunnel 1 › Bench 3");
   await expect(basil).toContainText("2 trays");
   await expect(
     basil.getByRole("img", {
@@ -266,14 +287,16 @@ test("Production offers a rich list, cards and a sortable table on a desk", asyn
   await expect(firstPlant()).toContainText("Basil");
   await table.getByRole("button", { name: /Growing now/ }).click();
   await expect(firstPlant()).toContainText("Lettuce");
-  // Status puts what needs attention first.
-  await table.getByRole("button", { name: /Status/ }).click();
+  // Details puts what needs sorting first.
+  await table.getByRole("button", { name: /Details/ }).click();
   await expect(firstPlant()).toContainText("Lettuce");
   await table.getByRole("button", { name: /^Stage/ }).click();
   await expect(firstPlant()).toContainText("Lettuce");
+  await page.getByRole("button", { name: "More columns" }).click();
   await expect(
     table.getByRole("columnheader", { name: /Unit cost/ }),
   ).toBeVisible();
+  await page.getByRole("button", { name: "Fewer columns" }).click();
   await expectAccessible(page, "Production as a table");
 
   await page.setViewportSize({ width: 1000, height: 900 });
@@ -309,7 +332,9 @@ test("Production offers a rich list, cards and a sortable table on a desk", asyn
 
   expect(
     await page.evaluate(
-      () => document.documentElement.scrollWidth <= innerWidth,
+      () =>
+        document.documentElement.scrollWidth <=
+        document.documentElement.clientWidth,
     ),
   ).toBe(true);
 });
@@ -334,7 +359,72 @@ test("a phone always shows the list, whatever a desk chose", async ({
   ).toBeVisible();
   expect(
     await page.evaluate(
-      () => document.documentElement.scrollWidth <= innerWidth,
+      () =>
+        document.documentElement.scrollWidth <=
+        document.documentElement.clientWidth,
     ),
   ).toBe(true);
+});
+
+// Someone checking crops from the path wants the stage, how many and where, without reading past the paperwork.
+test("a phone's crop card leads with the stage, the plants and the place", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await pretend(page);
+  await page.goto("/");
+  await page
+    .getByRole("navigation", { name: "Phone" })
+    .getByRole("button", { name: "Production", exact: true })
+    .click();
+
+  const card = (name: string) =>
+    page.locator(".lifecycle-row-card").filter({ hasText: name });
+  const lettuce = card("Lettuce 'Little Gem'");
+  await expect(lettuce).toContainText("24 plants");
+  await expect(
+    lettuce.getByRole("group", {
+      name: "Where Lettuce 'Little Gem' is growing",
+    }),
+  ).toHaveText("Croft View › Polytunnel 1 › Bench 3 › Bay A");
+  await expect(lettuce.locator("[aria-current='step']")).toHaveText(/Sown/);
+  // The steps keep to three on a line, rather than running into one another.
+  const steps = lettuce.locator(".lifecycle-path-stop");
+  const [third, fourth] = await Promise.all([
+    steps.nth(2).boundingBox(),
+    steps.nth(3).boundingBox(),
+  ]);
+  expect(fourth!.y).toBeGreaterThan(third!.y + third!.height / 2);
+  // A hold is never folded away.
+  await expect(lettuce.getByText("On plant health hold")).toBeVisible();
+  await expect(lettuce).not.toContainText("SS299422");
+  await expect(card("Lavender 'Hidcote'")).toContainText("71 plants");
+  await expect(card("Lavender 'Hidcote'")).toContainText("18 sold");
+  // The words stay whole on the narrowest phones too, with nothing pushed off the side.
+  await page.setViewportSize({ width: 320, height: 844 });
+  for (const step of await steps.all())
+    expect((await step.boundingBox())!.height).toBeLessThan(24);
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(320);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.screenshot({
+    path: "build/peek/production-phone.png",
+    fullPage: true,
+  });
+
+  const open = (await lettuce
+    .getByRole("button", { name: "Open batch" })
+    .boundingBox())!;
+  expect(open.height).toBeGreaterThanOrEqual(44);
+  expect((await lettuce.boundingBox())!.height).toBeLessThan(400);
+
+  const more = lettuce.getByRole("button", { name: "More details" });
+  await expect(more).toHaveAttribute("aria-expanded", "false");
+  await more.click();
+  await expect(lettuce).toContainText("Invoice SS299422");
+  await expect(lettuce).toContainText("C000103");
+  await expectAccessible(page, "Production on a phone with details open");
+  await lettuce.getByRole("button", { name: "Hide the details" }).click();
+  await expect(lettuce).not.toContainText("SS299422");
 });

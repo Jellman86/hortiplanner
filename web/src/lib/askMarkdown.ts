@@ -197,6 +197,8 @@ export function renderAnswer(text: string): string {
     RETURN_DOM_FRAGMENT: true,
   });
 
+  if (!clean) return "";
+
   checkLinks(clean);
   linkTrayCodes(clean);
   const holder = document.createElement("div");

@@ -128,15 +128,19 @@ async function traysHere(page: Page) {
 }
 
 const noSidewaysScroll = (page: Page) =>
-  page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
+  page.evaluate(
+    () =>
+      document.documentElement.scrollWidth <=
+      document.documentElement.clientWidth,
+  );
 
 test.beforeEach(async ({ page }) => {
   await pretendNursery(page, { places, trays });
   await page.route("**/photo?size=Small", (route) =>
-    route.fulfill({ path: "public/logo-96.png" }),
+    route.fulfill({ path: "public/icon-192.png" }),
   );
   await page.route("**/api/catalogue-photos/**", (route) =>
-    route.fulfill({ path: "public/logo-96.png" }),
+    route.fulfill({ path: "public/icon-192.png" }),
   );
 });
 
@@ -194,6 +198,20 @@ for (const width of [390, 1280]) {
       page.getByRole("heading", { name: "Change this place" }),
     ).toBeVisible();
 
+    // However far down the page is, the buttons never slide over the photos beneath them.
+    for (const y of [0, 300, 600]) {
+      await page.evaluate((top) => scrollTo(0, top), y);
+      const actions = (await page
+        .locator(".place-page-actions")
+        .boundingBox())!;
+      const photos = (await page.locator(".entry-photos").boundingBox())!;
+      expect(
+        actions.y + actions.height <= photos.y ||
+          photos.y + photos.height <= actions.y,
+        `${y} pixels down`,
+      ).toBe(true);
+    }
+
     expect(await noSidewaysScroll(page)).toBe(true);
     await expectAccessible(page, `A place's page, at ${width} pixels`);
   });
@@ -241,10 +259,7 @@ test("Trays & bulk work shows the place from Production, and Back returns", asyn
   await placeRow(page, "Bench 1").nth(1).click();
   await traysHere(page);
 
-  const picker = page
-    .locator(".filters label")
-    .filter({ hasText: /^\s*Place/ })
-    .locator("select");
+  const picker = page.getByRole("combobox", { name: "Place", exact: true });
   await expect(picker).toHaveValue(bench1in2);
   await expect(picker.locator("option")).toHaveText([
     "All places",
@@ -295,7 +310,7 @@ test("Trays & bulk work shows the place from Production, and Back returns", asyn
   // A tray opened from here comes back to the same place, and Back then still leads to the place's page.
   await table.getByRole("row", { name: /C000002/ }).click();
   await expect(
-    page.getByRole("heading", { level: 1, name: "C000002" }),
+    page.getByRole("heading", { level: 1, name: /C000002/ }),
   ).toBeVisible();
   await page
     .getByRole("navigation", { name: "Breadcrumb" })
@@ -303,17 +318,45 @@ test("Trays & bulk work shows the place from Production, and Back returns", asyn
     .click();
   await expect(picker).toHaveValue(bench1in2);
 
-  await page.getByRole("button", { name: "Back to Production" }).click();
+  await page
+    .getByRole("navigation", { name: "Breadcrumb" })
+    .getByRole("link", { name: "Production", exact: true })
+    .click();
   await expect(
     page.getByText(
-      "Showing crops growing in Bench 1 and the places inside it.",
+      "Showing crops growing in Greenhouse 2 › Bench 1 and the places inside it.",
     ),
   ).toBeVisible();
-  await page.getByRole("button", { name: "Back to Bench 1" }).click();
+  await page
+    .getByRole("navigation", { name: "Breadcrumb" })
+    .getByRole("link", { name: "Bench 1", exact: true })
+    .click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Bench 1");
   await expect(page.getByText("in Greenhouse 2")).toBeVisible();
-  await page.getByRole("button", { name: "Back to places" }).click();
+  await page
+    .getByRole("navigation", { name: "Breadcrumb" })
+    .getByRole("link", { name: "Places", exact: true })
+    .click();
   await expect(placeRow(page, "Cold frame")).toBeVisible();
+});
+
+// Both greenhouses have a Bench 1, and on a phone the greenhouse above may have scrolled away.
+test("places that share a name say what they're inside, in the list and when moving them", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openPlaces(page, true);
+  await expect(placeRow(page, "Bench 1").nth(0)).toContainText(
+    /Greenhouse 1 ›\s+Bench 1/,
+  );
+  await expect(placeRow(page, "Bench 1").nth(1)).toContainText(
+    /Greenhouse 2 ›\s+Bench 1/,
+  );
+  await expect(noSidewaysScroll(page)).resolves.toBe(true);
+  await page.screenshot({ path: "build/peek/places-phone.png" });
+
+  await placeRow(page, "Bench 1").nth(1).click();
+  await expect(page.getByText("in Greenhouse 2")).toBeVisible();
 });
 
 test("the browser's own Back returns from Production to the place", async ({
@@ -348,9 +391,7 @@ test("a place with nothing growing says so, and offers to move trays there", asy
   ).toHaveCount(0);
   await expectAccessible(page, "A place with nothing growing");
   await page.getByRole("button", { name: "Move trays here" }).click();
-  await expect(
-    page.getByRole("heading", { name: "Move several" }),
-  ).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Move trays" })).toBeVisible();
 });
 
 test("the list of places says how much is growing in each", async ({
@@ -422,6 +463,7 @@ test("a saved place filter keeps an empty place and clears an unavailable one", 
       history.replaceState({ view: { name: "production", placeId } }, "");
   }, coldFrame);
   await page.goto("/");
+  await page.getByRole("button", { name: /^Filters/ }).click();
   const picker = page.getByRole("combobox", { name: "Place", exact: true });
   await expect(picker).toHaveValue(coldFrame);
   await expect(page.getByText("Nothing matches that.")).toBeVisible();
@@ -434,6 +476,7 @@ test("a saved place filter keeps an empty place and clears an unavailable one", 
   await expect(
     page.getByText("That place is no longer in use, so all places are shown."),
   ).toBeVisible();
+  await page.getByRole("button", { name: /^Filters/ }).click();
   await expect(picker).toHaveValue("");
   await expect(page.locator(".production-row")).toHaveCount(trays.length);
 });
@@ -505,9 +548,13 @@ for (const width of [390, 1280]) {
         "Showing crops growing in Greenhouse 2 and the places inside it.",
       ),
     ).toBeVisible();
-    const crops = page.locator(".lifecycle-row-card");
+    const crops = page.locator(".lifecycle-row-card, .data-table tbody tr");
     await expect(crops).toHaveCount(2);
     await expect(crops.filter({ hasText: "Basil" })).toHaveCount(0);
+    const filtersToggle = page.getByRole("button", { name: /^Filters/ });
+    if (await filtersToggle.isVisible()) {
+      await filtersToggle.click();
+    }
     const picker = page.getByRole("combobox", { name: "Place", exact: true });
     await expect(picker).toHaveValue(greenhouse2);
     await expect(picker.locator("option")).toHaveText([
@@ -529,7 +576,14 @@ for (const width of [390, 1280]) {
     await page.getByRole("button", { name: "Show every place" }).click();
     await expect(crops).toHaveCount(3);
     await expect(picker).toHaveValue("");
-    await page.getByRole("button", { name: "Back to Greenhouse 2" }).click();
+    if (width < 900) {
+      await page.getByRole("button", { name: "Back to Greenhouse 2" }).click();
+    } else {
+      await page
+        .getByRole("navigation", { name: "Breadcrumb" })
+        .getByRole("link", { name: "Greenhouse 2", exact: true })
+        .click();
+    }
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(
       "Greenhouse 2",
     );
@@ -588,7 +642,9 @@ test("Production says when the place it was showing is no longer in use", async 
   await expect(
     page.getByRole("combobox", { name: "Place", exact: true }),
   ).toHaveValue("");
-  await expect(page.locator(".lifecycle-row-card")).toHaveCount(3);
+  await expect(
+    page.locator(".lifecycle-row-card, .data-table tbody tr"),
+  ).toHaveCount(3);
 });
 
 test("Back from Production names the place that opened it, whichever place is shown", async ({
@@ -604,10 +660,133 @@ test("Back from Production names the place that opened it, whichever place is sh
   const picker = page.getByRole("combobox", { name: "Place", exact: true });
   await picker.selectOption(bench2);
   await page.getByRole("button", { name: /Trays & bulk work/ }).click();
-  await page.getByRole("button", { name: "Back to Production" }).click();
+  await page
+    .getByRole("navigation", { name: "Breadcrumb" })
+    .getByRole("link", { name: "Production", exact: true })
+    .click();
   await expect(picker).toHaveValue(bench2);
-  await page.getByRole("button", { name: "Back to Greenhouse 2" }).click();
+  await page
+    .getByRole("navigation", { name: "Breadcrumb" })
+    .getByRole("link", { name: "Greenhouse 2", exact: true })
+    .click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
     "Greenhouse 2",
   );
+});
+
+for (const width of [390, 1280]) {
+  test(`the owner can rename a place from the top of its page at ${width} pixels`, async ({
+    page,
+  }) => {
+    const mutablePlaces = places.map((place) => ({ ...place }));
+    let nextStatus = 204;
+    const renameBodies: { name: string }[] = [];
+
+    await pretendNursery(page, { places: mutablePlaces, trays });
+    await page.route(`**/api/locations/${bench2}`, async (route) => {
+      if (route.request().method() !== "PUT") {
+        await route.fallback();
+        return;
+      }
+      const body = route.request().postDataJSON() as { name: string };
+      renameBodies.push(body);
+      if (nextStatus === 204) {
+        const target = mutablePlaces.find((p) => p.id === bench2);
+        if (target) target.name = body.name;
+      }
+      await route.fulfill({ status: nextStatus, body: "" });
+    });
+
+    await page.setViewportSize({ width, height: 844 });
+    await openPlaces(page, width < 900);
+    await placeRow(page, "Bench 2").click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Bench 2");
+
+    // Rename is visible right at the top of the page, without scrolling down.
+    const renameButton = page.getByRole("button", { name: "Rename" });
+    await expect(renameButton).toBeVisible();
+    const buttonBox = await renameButton.boundingBox();
+    expect(buttonBox).not.toBeNull();
+    expect(buttonBox!.y + buttonBox!.height).toBeLessThan(360);
+
+    await renameButton.click();
+    const input = page.getByRole("textbox", { name: "Name" });
+    await expect(input).toBeVisible();
+    await expect(input).toBeFocused();
+    await expect(input).toHaveValue("Bench 2");
+
+    // A duplicate name reports the conflict right next to the form.
+    nextStatus = 409;
+    await input.fill("Bench 1");
+    await page.getByRole("button", { name: "Save" }).click();
+    await expect(page.getByRole("alert")).toHaveText(
+      "There's already a place with that name there.",
+    );
+
+    // Other server errors don't falsely blame a duplicate name.
+    nextStatus = 500;
+    await input.fill("Bench 5");
+    await page.getByRole("button", { name: "Save" }).click();
+    await expect(page.getByRole("alert")).toHaveText(
+      "The place couldn't be renamed. Please try again.",
+    );
+
+    // Saving a valid name updates the heading and confirms the rename.
+    nextStatus = 204;
+    await page.getByRole("button", { name: "Save" }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Bench 5");
+    await expect(page.getByRole("status")).toContainText("Renamed to Bench 5.");
+    await expect(input).toHaveCount(0);
+    expect(renameBodies.at(-1)).toEqual({ name: "Bench 5" });
+    expect(await noSidewaysScroll(page)).toBe(true);
+  });
+}
+
+test("owners can move a place by drag or keyboard, with fixed sites and no cycles", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 960 });
+  await openPlaces(page);
+  const site = placeRow(page, "Example Farm");
+  await expect(site.locator("..")).toHaveAttribute("draggable", "false");
+  const source = placeRow(page, "Greenhouse 2");
+  const dialog = page.getByRole("dialog");
+  await source.dragTo(placeRow(page, "Bay A"));
+  await expect(dialog).toHaveCount(0);
+  await source.dragTo(placeRow(page, "Greenhouse 1"));
+  await expect(dialog.getByRole("combobox")).toHaveValue(greenhouse1);
+  await expect(dialog.locator(`option[value="${bay}"]`)).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await site.click();
+  const card = page.locator(".inside-place", { hasText: "Greenhouse 2" });
+  await expect(card).toBeVisible();
+  await page.screenshot({ path: "build/peek/site.png" });
+  await card.dragTo(page.locator(".inside-place", { hasText: "Greenhouse 1" }));
+  await expect(dialog.getByRole("combobox")).toHaveValue(greenhouse1);
+  await page.keyboard.press("Escape");
+  await card.locator("..").getByRole("button", { name: /Move/ }).press("Enter");
+  await dialog.getByRole("combobox").selectOption(greenhouse1);
+  let move: unknown;
+  await page.route(`**/api/locations/${greenhouse2}/parent`, (r) => {
+    move = r.request().postDataJSON();
+    return r.fulfill({ status: 204 });
+  });
+  await dialog.getByRole("button", { name: "Move this place" }).click();
+  await expect(dialog).toHaveCount(0);
+  expect(move).toEqual({ parentId: greenhouse1 });
+});
+
+test("staff can open a place but cannot drag it or move it", async ({
+  page,
+}) => {
+  await pretendNursery(page, { places, trays, owner: false });
+  await openPlaces(page, true);
+  await expect(placeRow(page, "Greenhouse 2").locator("..")).toHaveAttribute(
+    "draggable",
+    "false",
+  );
+  await expect(page.locator(".grip")).toHaveCount(0);
+  await placeRow(page, "Example Farm").click();
+  await expect(page.locator(".inside-place")).toHaveCount(3);
+  await expect(page.locator(".grip")).toHaveCount(0);
 });

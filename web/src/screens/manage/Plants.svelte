@@ -9,27 +9,39 @@
   import { crumbs, type Crumb } from "../../lib/crumbs.svelte";
   import { untrack, onMount } from "svelte";
   import { api } from "../../api/client";
+  import { expectLoaded } from "../../lib/loadState";
+  import { createLoader } from "../../lib/loader.svelte";
+  import LoadError from "../LoadError.svelte";
   import { stopUsing } from "../../lib/archive";
   import ArchivedEntries from "./ArchivedEntries.svelte";
   import { attempt, optional, type Schemas } from "../../lib/types";
   import { isOn } from "../../lib/features.svelte";
   import { helpCopy } from "../../lib/helpCopy";
+  import { i18n } from "../../lib/i18n";
+  import {
+    getConditionalHerbVatNote,
+    isConditionalCulinaryHerb,
+    plantCategoryToStore,
+    plantCategoryWord,
+  } from "../../lib/plantCreation";
   import {
     evaluateSeedPassport,
     isReviewSeedSpecies,
     promptForSeedPassport,
   } from "../../lib/seedPassport";
-  import { tooltip } from "../../lib/tooltip.svelte";
   import {
     formatSpeciesBotanical,
     plantName,
+    type BatchPrefill,
     type PickedPlant,
   } from "../../lib/work";
   import {
     isHighRiskXylellaHost,
     tryDetermineXylellaHost,
   } from "../../lib/xylella";
+  import FormFooter from "../FormFooter.svelte";
   import HelpTip from "../HelpTip.svelte";
+  import PageHeader from "../PageHeader.svelte";
   import ArticleSection from "../work/ArticleSection.svelte";
   import Loading from "../work/Loading.svelte";
   import PlantCard from "../work/PlantCard.svelte";
@@ -43,6 +55,8 @@
     canManage = true,
     plantId = null,
     onAsk,
+    onOpenTray,
+    onStartBatch,
   }: {
     startNew?: boolean;
     onBack: () => void;
@@ -51,6 +65,10 @@
     canManage?: boolean;
     /** Asks Ask Hortiplanner about a plant, when this person can ask. */
     onAsk?: (about: AskAbout) => void;
+    /** Opens a tray growing this plant from its card. */
+    onOpenTray?: (labelCode: string) => void;
+    /** Starts a batch of this plant from its card. */
+    onStartBatch?: (prefill?: BatchPrefill) => void;
   } = $props();
 
   type Plant = Schemas["PlantResponse"];
@@ -71,6 +89,8 @@
 
   let plants = $state<Plant[]>([]);
   let potSizes = $state<Schemas["PotSizeResponse"][]>([]);
+  let potSizesFailed = $state(false);
+  let vatMetaFailed = $state(false);
   let form = $state({ ...empty });
   let prices = $state<Record<string, string>>({});
   let editing = $state<string | null>(null);
@@ -91,17 +111,23 @@
 
   // The plants opened one from another through their family trees, to go back through.
   let trail = $state<string[]>([]);
+  let returnToCardId = $state<string | null>(null);
+  let returnTrail = $state<string[]>([]);
   const selected = $derived(plants.find((plant) => plant.id === cardId));
 
   const labelForPlant = (id: string) => {
     const match = plants.find((plant) => plant.id === id);
-    return match ? plantName(match.commonName, match.variety) : "Plant";
+    return match
+      ? plantName(match.commonName, match.variety)
+      : i18n.m.production.plants.plantFallback;
   };
 
   const cardBackLabel = $derived(
     trail.length > 0
-      ? `Back to ${labelForPlant(trail.at(-1)!)}`
-      : "Back to plants",
+      ? i18n.t(i18n.m.production.plants.backToPlant, {
+          name: labelForPlant(trail.at(-1)!),
+        })
+      : i18n.m.production.plants.backToPlants,
   );
 
   crumbs((): Crumb[] => {
@@ -109,6 +135,7 @@
       const ancestors: Crumb[] = trail.map((ancestorId, index) => ({
         label: labelForPlant(ancestorId),
         go: () => {
+          problem = "";
           cardId = ancestorId;
           trail = trail.slice(0, index);
           window.scrollTo(0, 0);
@@ -118,7 +145,33 @@
     }
 
     if (showForm) {
-      return [{ label: editing ? "Change plant" : "Add a plant" }];
+      if (editing && returnToCardId) {
+        const ancestors: Crumb[] = returnTrail.map((ancestorId, index) => ({
+          label: labelForPlant(ancestorId),
+          go: () => {
+            const nextTrail = returnTrail.slice(0, index);
+            reset();
+            cardId = ancestorId;
+            trail = nextTrail;
+            window.scrollTo(0, 0);
+          },
+        }));
+        return [
+          ...ancestors,
+          {
+            label: labelForPlant(returnToCardId),
+            go: closeForm,
+          },
+          { label: i18n.m.production.plants.changePlantCrumb },
+        ];
+      }
+      return [
+        {
+          label: editing
+            ? i18n.m.production.plants.changePlantCrumb
+            : i18n.m.production.plants.addPlant,
+        },
+      ];
     }
 
     return [];
@@ -143,6 +196,7 @@
       return null;
     }
 
+    const p = i18n.m.production.plants;
     const requirement = evaluateSeedPassport(
       form.botanicalName,
       form.commonName,
@@ -150,14 +204,14 @@
     if (requirement === "Required") {
       return {
         tone: "passport" as const,
-        text: "Regulated seed: bought seed of this plant needs a received UK Plant Passport from the supplier. Live plants moved for trade or distance sales always need an outgoing UK Plant Passport.",
+        text: p.passportNoteRequired,
       };
     }
 
     if (isReviewSeedSpecies(form.botanicalName)) {
       return {
         tone: "check" as const,
-        text: "Seed passport check: confirm whether bought seed is for vegetable sowing and needs a received UK Plant Passport from the supplier. Live plants moved for trade or distance sales always need an outgoing UK Plant Passport.",
+        text: p.passportNoteReviewSpecies,
       };
     }
 
@@ -167,28 +221,49 @@
     ) {
       return {
         tone: "check" as const,
-        text: "Seed passport check: add the full botanical name to confirm whether bought seed needs a received UK Plant Passport. Live plants moved for trade or distance sales always need an outgoing UK Plant Passport.",
+        text: p.passportNoteCheckFullName,
       };
     }
 
     return {
       tone: "exempt" as const,
-      text: "Bought seed of this plant is exempt from a received UK Plant Passport, though live plants moved for trade or distance sales still need an outgoing UK Plant Passport.",
+      text: p.passportNoteExempt,
     };
   });
 
-  async function load() {
-    plants = (await api.GET("/api/plants")).data ?? [];
-    potSizes = (await api.GET("/api/pot-sizes")).data ?? [];
+  const loader = createLoader(() => i18n.m.production.plants.loadFailed);
 
-    if (canManage) {
-      const rates = (await api.GET("/api/settings/vat-rates")).data;
-      vatRates = rates
-        ? { standard: Number(rates.standard), reduced: Number(rates.reduced) }
-        : null;
-      vatRegistered =
-        (await api.GET("/api/settings/nursery")).data?.vatRegistered ?? null;
-    }
+  async function load(reset = false) {
+    await loader.run(
+      async () => {
+        const [plantsRes, potRes] = await Promise.all([
+          api.GET("/api/plants"),
+          api.GET("/api/pot-sizes"),
+        ]);
+        plants = expectLoaded(plantsRes, i18n.m.production.plants.loadFailed);
+        potSizesFailed = !potRes.response.ok;
+        potSizes = potRes.response.ok ? (potRes.data ?? []) : [];
+
+        if (canManage) {
+          const [ratesRes, nurseryRes] = await Promise.all([
+            api.GET("/api/settings/vat-rates"),
+            api.GET("/api/settings/nursery"),
+          ]);
+          vatMetaFailed = !ratesRes.response.ok || !nurseryRes.response.ok;
+          const rates = ratesRes.response.ok ? ratesRes.data : null;
+          vatRates = rates
+            ? {
+                standard: Number(rates.standard),
+                reduced: Number(rates.reduced),
+              }
+            : null;
+          vatRegistered = nurseryRes.response.ok
+            ? (nurseryRes.data?.vatRegistered ?? null)
+            : null;
+        }
+      },
+      { reset },
+    );
   }
 
   // The rate is named with its percentage when the rates could be fetched.
@@ -196,16 +271,20 @@
     {
       band: "Standard",
       label: vatRates
-        ? `The standard rate, ${vatRates.standard}%`
-        : "The standard rate",
+        ? i18n.t(i18n.m.production.plants.vatStandardRate, {
+            rate: vatRates.standard,
+          })
+        : i18n.m.production.plants.vatStandardPlain,
     },
     {
       band: "Reduced",
       label: vatRates
-        ? `The reduced rate, ${vatRates.reduced}%`
-        : "The reduced rate",
+        ? i18n.t(i18n.m.production.plants.vatReducedRate, {
+            rate: vatRates.reduced,
+          })
+        : i18n.m.production.plants.vatReducedPlain,
     },
-    { band: "Zero", label: "No VAT (the zero rate)" },
+    { band: "Zero", label: i18n.m.production.plants.vatZero },
   ]);
 
   onMount(() => void attempt(load, setProblem));
@@ -220,11 +299,26 @@
     gathering = false;
     showForm = false;
     trail = [];
+    returnToCardId = null;
+    returnTrail = [];
     problem = "";
+  }
+
+  function closeForm() {
+    const targetCard = returnToCardId;
+    const targetTrail = [...returnTrail];
+    reset();
+    if (targetCard) {
+      cardId = targetCard;
+      trail = targetTrail;
+      window.scrollTo(0, 0);
+    }
   }
 
   const pick = (choice: PickedPlant) => {
     problem = "";
+    returnToCardId = null;
+    returnTrail = [];
 
     if (choice.kind === "plant") {
       trail = [];
@@ -291,14 +385,17 @@
 
   function edit(plant: Plant) {
     editing = plant.id;
+    returnToCardId = cardId ?? plant.id;
+    returnTrail = [...trail];
     species = null;
     details = null;
     suggestedXylella = false;
+    problem = "";
     form = {
       commonName: plant.commonName,
       variety: plant.variety ?? "",
       botanicalName: plant.botanicalName ?? "",
-      category: plant.category ?? "",
+      category: plantCategoryWord(plant.category ?? ""),
       position: plant.position ?? "",
       watering: plant.watering ?? "",
       hardiness: plant.hardiness ?? "",
@@ -319,7 +416,7 @@
 
     const shared = {
       variety: optional(form.variety),
-      category: optional(form.category),
+      category: optional(plantCategoryToStore(form.category)),
       position: optional(form.position),
       watering: optional(form.watering),
       hardiness: optional(form.hardiness),
@@ -354,30 +451,44 @@
           : await api.POST("/api/plants", { body });
 
       if (response.ok) {
+        const targetCard = returnToCardId;
+        const targetTrail = [...returnTrail];
         reset();
         await load();
+        if (targetCard && plants.some((plant) => plant.id === targetCard)) {
+          cardId = targetCard;
+          trail = targetTrail;
+          window.scrollTo(0, 0);
+        }
       } else {
         problem =
           response.status === 409
-            ? "That plant is already on the list."
-            : "Please check the name and prices.";
+            ? i18n.m.production.plants.alreadyOnList
+            : i18n.m.production.plants.checkNameAndPrices;
       }
     }, setProblem);
   };
 
   const archive = (plant: Plant) =>
     attempt(async () => {
-      const refused = await stopUsing(
+      const outcome = await stopUsing(
         "plants",
         plant.id,
         plantName(plant.commonName, plant.variety),
       );
-      problem = refused ?? "";
+      if (outcome.status === "cancelled") {
+        return;
+      }
+      if (outcome.status === "refused") {
+        problem = outcome.reason;
+        return;
+      }
+      problem = "";
       cardId = null;
       trail = [];
       await load();
     }, setProblem);
-  describePage(() => ({ page: "Plants", showing: null }));
+  describePage(() => ({ page: i18n.m.nav.pages.plants, showing: null }));
 </script>
 
 {#if cardId}
@@ -386,14 +497,18 @@
       plantId={cardId}
       {canManage}
       {onAsk}
+      {onOpenTray}
+      {onStartBatch}
       backLabel={cardBackLabel}
       onOpenPlant={(id) => {
         // Back returns to the plant this one was opened from, not straight to the list.
+        problem = "";
         if (cardId) trail = [...trail, cardId];
         cardId = id;
         window.scrollTo(0, 0);
       }}
       onBack={() => {
+        problem = "";
         if (trail.length > 0) {
           cardId = trail.at(-1)!;
           trail = trail.slice(0, -1);
@@ -409,35 +524,44 @@
         {#if canManage && selected}
           <div class="stack">
             <section class="stack tight" aria-labelledby="plant-print">
-              <h2 class="form-heading" id="plant-print">Print</h2>
+              <h2 class="form-heading" id="plant-print">
+                {i18n.m.production.plants.printHeading}
+              </h2>
               <div class="print-list">
                 <PrintButton
                   href="/api/labels/bench-cards/{selected.id}"
-                  label="Bench card"
+                  label={i18n.m.production.plants.benchCardLabel}
                 />
                 {#each selected.prices as price (price.potSizeId)}
                   <PrintButton
                     href="/api/labels/plants/{selected.id}?potSizeId={price.potSizeId}"
-                    label="{potSizes.find((size) => size.id === price.potSizeId)
-                      ?.name} plant label"
+                    label={i18n.t(i18n.m.production.plants.potPlantLabel, {
+                      size:
+                        potSizes.find((size) => size.id === price.potSizeId)
+                          ?.name ?? "",
+                    })}
                   />
                 {:else}
                   <PrintButton
                     href="/api/labels/plants/{selected.id}"
-                    label="Plant label"
+                    label={i18n.m.production.plants.plantLabel}
                   />
                 {/each}
               </div>
             </section>
             <div class="row">
-              <button class="secondary" onclick={() => edit(selected)}
-                ><Pencil size={18} aria-hidden="true" /> Change this plant's details</button
-              >
+              <button class="secondary" onclick={() => edit(selected)}>
+                <Pencil size={18} aria-hidden="true" />
+                {i18n.m.production.plants.changeDetailsHeading}
+              </button>
               <button
                 class="secondary destructive"
-                onclick={() => archive(selected)}>No longer grown</button
+                onclick={() => archive(selected)}
               >
+                {i18n.m.production.plants.noLongerGrown}
+              </button>
             </div>
+            {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
           </div>
         {/if}
       {/snippet}
@@ -446,12 +570,20 @@
 {:else if showForm}
   <main class:page-form={!species}>
     <div class="detail-top">
-      <button type="button" class="secondary detail-back" onclick={reset}>
+      <button type="button" class="secondary detail-back" onclick={closeForm}>
         <ArrowLeft size={16} aria-hidden="true" />
-        Back to plants
+        {returnToCardId
+          ? i18n.t(i18n.m.production.plants.backToPlant, {
+              name: labelForPlant(returnToCardId),
+            })
+          : i18n.m.production.plants.backToPlants}
       </button>
     </div>
-    <h1>{editing ? "Change this plant's details" : "Add a plant"}</h1>
+    <h1>
+      {editing
+        ? i18n.m.production.plants.changeDetailsHeading
+        : i18n.m.production.plants.addPlant}
+    </h1>
 
     <div class="plant-layout" class:single={!species}>
       {#if species}
@@ -460,21 +592,20 @@
           <div class="plant-title">
             <h2>{species.commonName ?? species.scientificName}</h2>
             <p class="plant-botanical">
-              <em
-                >{formatSpeciesBotanical(
-                  species.scientificName,
-                  species.rank,
-                )}</em
-              >
+              <em>
+                {formatSpeciesBotanical(species.scientificName, species.rank)}
+              </em>
             </p>
           </div>
 
           {#if details?.family || details?.nativeToUk != null}
             <ul class="tags appear">
               {#if details.family}<li>{details.family}</li>{/if}
-              {#if details.nativeToUk === true}<li>Native to the UK</li>{/if}
+              {#if details.nativeToUk === true}<li>
+                  {i18n.m.production.plants.nativeToUk}
+                </li>{/if}
               {#if details.nativeToUk === false}<li>
-                  Introduced to the UK
+                  {i18n.m.production.plants.introducedToUk}
                 </li>{/if}
             </ul>
           {/if}
@@ -489,127 +620,140 @@
           {/if}
           {#if details?.description}
             <ArticleSection
-              title="About this plant"
+              title={i18n.m.production.plants.aboutThisPlant}
               article={details.description}
             />
           {/if}
           {#if details?.growing}
-            <ArticleSection title="Growing it" article={details.growing} />
+            <ArticleSection
+              title={i18n.m.production.plants.growingIt}
+              article={details.growing}
+            />
           {/if}
         </aside>
       {/if}
 
       <form class="plant-main" onsubmit={save}>
         <fieldset class="form-card">
-          <legend>The plant</legend>
+          <legend>{i18n.m.production.plants.legendThePlant}</legend>
           <div class="field-grid">
             {#if !species}
-              <label
-                >Common name <input
-                  bind:value={form.commonName}
-                  required
-                /></label
-              >
+              <label>
+                {i18n.m.production.plants.commonNameLabel}
+                <input bind:value={form.commonName} required />
+              </label>
             {/if}
-            <label>Variety <input bind:value={form.variety} /></label>
-            <label
-              >Botanical name <input bind:value={form.botanicalName} /></label
-            >
-            <label>Category <input bind:value={form.category} /></label>
+            <label>
+              {i18n.m.production.plants.varietyLabel}
+              <input bind:value={form.variety} />
+            </label>
+            <label>
+              {i18n.m.production.plants.botanicalNameLabel}
+              <input bind:value={form.botanicalName} />
+            </label>
+            <label>
+              {i18n.m.production.plants.categoryLabel}
+              <input bind:value={form.category} />
+            </label>
           </div>
         </fieldset>
 
         <fieldset class="form-card">
-          <legend>Growing</legend>
+          <legend>{i18n.m.production.plants.legendGrowing}</legend>
           {#if species}
             <div class="form-hint">
               {#if gathering}
-                <Loading text="Looking up how to grow it…" />
+                <Loading text={i18n.m.production.plants.lookingUpGrowing} />
               {:else if details?.unavailable}
                 <p class="muted">
-                  We can't reach the online plant details just now. You can
-                  still add it.
+                  {i18n.m.production.plants.onlineDetailsUnavailable}
                 </p>
               {:else if suggested}
                 <p class="muted">
-                  Marked boxes were filled in from Wikipedia. Please check them
-                  before adding.
+                  {i18n.m.production.plants.wikipediaSuggestionsHint}
                 </p>
               {:else}
                 <p class="muted">
-                  There was nothing to suggest for this one, so add what you
-                  know.
+                  {i18n.m.production.plants.nothingToSuggestHint}
                 </p>
               {/if}
             </div>
           {/if}
           <div class="field-grid">
-            <label
-              >Position <input
+            <label>
+              {i18n.m.production.plants.positionLabel}
+              <input
                 bind:value={form.position}
                 class:suggested={isSuggestion(
                   form.position,
                   details?.suggestedPosition,
                 )}
-              /></label
-            >
-            <label
-              >Watering <input
+              />
+            </label>
+            <label>
+              {i18n.m.production.plants.wateringLabel}
+              <input
                 bind:value={form.watering}
                 class:suggested={isSuggestion(
                   form.watering,
                   details?.suggestedWatering,
                 )}
-              /></label
-            >
-            <label
-              >Hardiness <input
+              />
+            </label>
+            <label>
+              {i18n.m.production.plants.hardinessLabel}
+              <input
                 bind:value={form.hardiness}
                 class:suggested={isSuggestion(
                   form.hardiness,
                   details?.suggestedHardiness,
                 )}
-              /></label
-            >
+              />
+            </label>
           </div>
         </fieldset>
 
         <fieldset class="form-card">
-          <legend>Rules that apply</legend>
+          <legend>{i18n.m.production.plants.legendRules}</legend>
           <div class="tick-row">
-            <div class="field-with-help">
-              <div class="label-with-help">
-                <label for="plant-xylella-host">Xylella host</label>
-                <HelpTip
-                  topic="Xylella host"
-                  text={helpCopy.terms.xylellaHost}
-                />
+            {#if isOn("Passports")}
+              <div class="field-with-help">
+                <div class="label-with-help">
+                  <label for="plant-xylella-host">
+                    {i18n.m.production.plants.xylellaHostLabel}
+                  </label>
+                  <HelpTip
+                    topic={i18n.m.production.plants.xylellaHelpTopic}
+                    text={helpCopy.terms.xylellaHost}
+                  />
+                </div>
+                <select
+                  id="plant-xylella-host"
+                  bind:value={form.xylellaHost}
+                  class:suggested={suggestedXylella &&
+                    form.xylellaHost !== null}
+                  onchange={() => (suggestedXylella = false)}
+                >
+                  <option value={null}>
+                    {i18n.m.production.plants.notMarkedYet}
+                  </option>
+                  <option value={true}>{i18n.m.common.yes}</option>
+                  <option value={false}>{i18n.m.common.no}</option>
+                </select>
+                {#if isHighRiskXylellaHost(form.botanicalName, form.commonName)}
+                  <p class="muted field-note">
+                    {i18n.m.production.plants.highRiskXylellaNote}
+                  </p>
+                {/if}
               </div>
-              <select
-                id="plant-xylella-host"
-                bind:value={form.xylellaHost}
-                class:suggested={suggestedXylella && form.xylellaHost !== null}
-                onchange={() => (suggestedXylella = false)}
-                use:tooltip={helpCopy.terms.xylellaHost}
-              >
-                <option value={null}>Not checked yet</option>
-                <option value={true}>Yes</option>
-                <option value={false}>No</option>
-              </select>
-              {#if isHighRiskXylellaHost(form.botanicalName, form.commonName)}
-                <p class="muted field-note">
-                  This plant is on the GB high-risk Xylella fastidiosa host
-                  list.
-                </p>
-              {/if}
-            </div>
+            {/if}
             <div class="tick-with-help">
               <label class="tick">
-                <input type="checkbox" bind:checked={form.protectedVariety} /> Protected
-                variety
+                <input type="checkbox" bind:checked={form.protectedVariety} />
+                {i18n.m.production.plants.protectedVarietyLabel}
               </label>
               <HelpTip
-                topic="protected variety"
+                topic={i18n.m.production.plants.protectedVarietyHelpTopic}
                 text={helpCopy.terms.protectedVariety}
               />
             </div>
@@ -628,29 +772,33 @@
               ? "vat-band-hint vat-band-unregistered"
               : "vat-band-hint"}
           >
-            <legend>VAT when it's sold</legend>
+            <legend>{i18n.m.production.plants.legendVatWhenSold}</legend>
             <div class="stack tight">
               {#each vatOptions as option (option.band)}
-                <label class="tick"
-                  ><input
+                <label class="tick">
+                  <input
                     type="radio"
                     name="vat-band"
                     value={option.band}
                     bind:group={form.vatBand}
                   />
-                  {option.label}</label
-                >
+                  {option.label}
+                </label>
               {/each}
             </div>
             <p class="muted" id="vat-band-hint">
-              Most plants are sold at the standard rate. Please ask your
-              accountant if you aren't sure which rate a plant should have.
+              {i18n.m.production.plants.vatHint}
             </p>
+            {#if form.vatBand === "Zero" && (plantCategoryToStore(form.category)
+                .trim()
+                .toLowerCase() === "herb" || isConditionalCulinaryHerb(form.commonName, form.botanicalName))}
+              <p class="card caution" role="status">
+                {getConditionalHerbVatNote()}
+              </p>
+            {/if}
             {#if vatRegistered === false}
               <p class="muted" id="vat-band-unregistered">
-                The nursery isn't registered for VAT, so no VAT is charged on
-                anything it sells. You can still choose the rate now, and it
-                will be used if the nursery registers later.
+                {i18n.m.production.plants.vatUnregisteredNote}
               </p>
             {/if}
           </fieldset>
@@ -658,11 +806,13 @@
 
         {#if canManage && potSizes.length > 0}
           <fieldset class="form-card">
-            <legend>Prices</legend>
+            <legend>{i18n.m.production.plants.legendPrices}</legend>
             <div class="field-grid">
               {#each potSizes as size (size.id)}
-                <label
-                  >Price for {size.name} (£)
+                <label>
+                  {i18n.t(i18n.m.production.plants.priceForPotLabel, {
+                    size: size.name,
+                  })}
                   <input bind:value={prices[size.id]} inputmode="decimal" />
                 </label>
               {/each}
@@ -670,74 +820,118 @@
           </fieldset>
         {/if}
 
-        {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
-        <div class="form-actions">
-          <button type="submit"
-            >{editing ? "Save changes" : "Add this plant"}</button
-          >
-          <button type="button" class="secondary" onclick={reset}>Cancel</button
-          >
-        </div>
+        <FormFooter
+          primaryLabel={editing
+            ? i18n.m.production.plants.saveChanges
+            : i18n.m.production.plants.addThisPlant}
+          primaryType="submit"
+          cancelLabel={i18n.m.common.cancel}
+          onCancel={closeForm}
+          {problem}
+        />
       </form>
     </div>
   </main>
 {:else}
   <main class="page-wide">
-    <h1>Plants</h1>
+    <PageHeader
+      title={i18n.m.production.plants.title}
+      actionLabel={canManage && !loader.failed
+        ? i18n.m.production.plants.addPlant
+        : ""}
+      actionDisabled={!loader.loaded}
+      onAction={() => {
+        reset();
+        showForm = true;
+      }}
+    />
     <HubNav page="plants" />
-    {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
-
-    <div class="stack plant-list-search">
-      <PlantSearch
-        recent={plants}
-        onPick={pick}
-        showRecent={false}
-        label="Find or add a plant"
-      />
-    </div>
-
-    {#if plants.length > 0}
-      <h2>All plants</h2>
+    {#if loader.loading}
+      <Loading text={i18n.m.production.plants.loading} />
+    {:else if loader.failed}
+      <LoadError message={loader.problem} onRetry={() => void load(true)} />
     {:else}
-      <p class="note-empty muted">
-        There are no plants yet. Search above to add the first one.
-      </p>
+      {#if loader.reloadFailed}
+        <LoadError message={loader.problem} onRetry={() => void load()} />
+      {/if}
+      {#if potSizesFailed || vatMetaFailed}
+        <LoadError
+          message={potSizesFailed && vatMetaFailed
+            ? i18n.m.production.plants.potSizesAndVatFailed
+            : potSizesFailed
+              ? i18n.m.production.plants.potSizesFailed
+              : i18n.m.production.plants.vatMetaFailed}
+          onRetry={() => void load()}
+        />
+      {/if}
+      {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
+
+      <div class="stack plant-list-search">
+        <PlantSearch
+          recent={plants}
+          onPick={pick}
+          showRecent={false}
+          label={i18n.m.production.plants.findOrAddLabel}
+        />
+      </div>
+
+      {#if plants.length > 0}
+        <h2>{i18n.m.production.plants.allPlantsHeading}</h2>
+      {:else}
+        <p class="note-empty muted">
+          {i18n.m.production.plants.emptyNone}
+        </p>
+      {/if}
+      <div class="card-grid">
+        {#each plants as plant (plant.id)}
+          {@const passportsEnabled = isOn("Passports")}
+          {@const passportRequirement = passportsEnabled
+            ? evaluateSeedPassport(plant.botanicalName, plant.commonName)
+            : "NotRequired"}
+          {@const checkSeed =
+            passportsEnabled &&
+            passportRequirement !== "Required" &&
+            promptForSeedPassport(plant.botanicalName, plant.commonName)}
+          <button
+            class="plant-card"
+            onclick={() => {
+              problem = "";
+              cardId = plant.id;
+            }}
+          >
+            <PlantThumb url={plant.hasPhoto ? plantThumbUrl(plant.id) : null} />
+            <span class="plant-names">
+              <strong>{plantName(plant.commonName, plant.variety)}</strong>
+              {#if plant.botanicalName}<em>{plant.botanicalName}</em>{/if}
+              {#if passportsEnabled && (plant.xylellaHost === true || passportRequirement === "Required" || checkSeed)}
+                <span class="plant-rule-pills">
+                  {#if plant.xylellaHost === true}
+                    <span class="rule-pill xylella">
+                      {i18n.m.production.plants.pillXylellaHost}
+                    </span>
+                  {/if}
+                  {#if passportRequirement === "Required"}
+                    <span class="rule-pill regulated">
+                      {i18n.m.production.plants.pillRegulatedSeed}
+                    </span>
+                  {:else if checkSeed}
+                    <span class="rule-pill check">
+                      {i18n.m.production.plants.pillCheckSeedPassport}
+                    </span>
+                  {/if}
+                </span>
+              {/if}
+            </span>
+          </button>
+        {/each}
+      </div>
+
+      {#if canManage}<ArchivedEntries list="plants" onRestored={load} />{/if}
     {/if}
-    <div class="card-grid">
-      {#each plants as plant (plant.id)}
-        {@const passportsEnabled = isOn("Passports")}
-        {@const passportRequirement = passportsEnabled
-          ? evaluateSeedPassport(plant.botanicalName, plant.commonName)
-          : "NotRequired"}
-        {@const checkSeed =
-          passportsEnabled &&
-          passportRequirement !== "Required" &&
-          promptForSeedPassport(plant.botanicalName, plant.commonName)}
-        <button class="plant-card" onclick={() => (cardId = plant.id)}>
-          <PlantThumb url={plant.hasPhoto ? plantThumbUrl(plant.id) : null} />
-          <span class="plant-names">
-            <strong>{plantName(plant.commonName, plant.variety)}</strong>
-            {#if plant.botanicalName}<em>{plant.botanicalName}</em>{/if}
-            {#if passportsEnabled && (plant.xylellaHost === true || passportRequirement === "Required" || checkSeed)}
-              <span class="plant-rule-pills">
-                {#if plant.xylellaHost === true}
-                  <span class="rule-pill xylella">Xylella host</span>
-                {/if}
-                {#if passportRequirement === "Required"}
-                  <span class="rule-pill regulated">Regulated seed</span>
-                {:else if checkSeed}
-                  <span class="rule-pill check">Check seed passport</span>
-                {/if}
-              </span>
-            {/if}
-          </span>
-        </button>
-      {/each}
-    </div>
 
-    {#if canManage}<ArchivedEntries list="plants" onRestored={load} />{/if}
-
-    <button class="back mobile-only" onclick={onBack}>Back</button>
+    <button class="back mobile-only" onclick={onBack}>
+      {i18n.m.common.back}
+    </button>
   </main>
 {/if}
 

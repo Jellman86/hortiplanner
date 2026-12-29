@@ -2,23 +2,30 @@
   import { describePage } from "../../lib/pageContext.svelte";
   import { purchasesShowing } from "../../lib/pageShowing";
   import HubNav from "../HubNav.svelte";
+  import FormFooter from "../FormFooter.svelte";
+  import ListToolbar from "../ListToolbar.svelte";
+  import PageHeader from "../PageHeader.svelte";
+  import ShowMore from "../ShowMore.svelte";
   import ArrowDown from "@lucide/svelte/icons/arrow-down";
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
-  import ArrowRight from "@lucide/svelte/icons/arrow-right";
   import ArrowUp from "@lucide/svelte/icons/arrow-up";
   import ArrowUpDown from "@lucide/svelte/icons/arrow-up-down";
   import Check from "@lucide/svelte/icons/check";
   import Eraser from "@lucide/svelte/icons/eraser";
+  import ExternalLink from "@lucide/svelte/icons/external-link";
   import FileUp from "@lucide/svelte/icons/file-up";
   import Paperclip from "@lucide/svelte/icons/paperclip";
   import Plus from "@lucide/svelte/icons/plus";
   import ScanText from "@lucide/svelte/icons/scan-text";
-  import Search from "@lucide/svelte/icons/search";
   import Sparkles from "@lucide/svelte/icons/sparkles";
   import Trash2 from "@lucide/svelte/icons/trash-2";
   import TriangleAlert from "@lucide/svelte/icons/triangle-alert";
   import { untrack, onDestroy, onMount, tick } from "svelte";
   import { api } from "../../api/client";
+  import { expectLoaded } from "../../lib/loadState";
+  import { createLoader } from "../../lib/loader.svelte";
+  import LoadError from "../LoadError.svelte";
+  import Loading from "../work/Loading.svelte";
   import { assistant } from "../../lib/assistant.svelte";
   import { crumbs } from "../../lib/crumbs.svelte";
   import { dayLabel } from "../../lib/dates";
@@ -26,6 +33,7 @@
   import { groupedLineWarning } from "../../lib/groupedLineWarning";
   import {
     draftFormLines,
+    invoiceTotalsMatch,
     invoiceTotalsSentence,
     liveOutcomeTone,
     nextUnsureIndex,
@@ -40,7 +48,10 @@
     type SeedLinePlantDraft,
   } from "../../lib/plantCreation";
   import { correctionProblem } from "../../lib/purchaseCorrection";
-  import { purchaseLineKinds } from "../../lib/purchaseLines";
+  import {
+    purchaseLineKindLabel,
+    purchaseLineKinds,
+  } from "../../lib/purchaseLines";
   import {
     filterAndSortPurchases,
     hasSeedItems,
@@ -67,6 +78,13 @@
     type ReadingState,
   } from "../../lib/readingProgress";
   import { attempt, optional, type Schemas } from "../../lib/types";
+  import {
+    onStepChange,
+    pushSteps,
+    replaceSteps,
+    stepOf,
+  } from "../../lib/steps";
+  import { createWizardHistory } from "../../lib/wizardHistory";
   import type { LifecycleRef } from "../../lib/lifecycles";
   import {
     prepareReceiptFile,
@@ -81,18 +99,28 @@
     type VatRatePair,
   } from "../../lib/vatRates";
   import { money, plantName, type BatchPrefill } from "../../lib/work";
+  import {
+    clearPurchaseDraft,
+    getKeptPendingInvoiceFile,
+    keepPendingInvoiceFile,
+    readPurchaseDraft,
+    writePurchaseDraft,
+  } from "../../lib/purchaseDraft";
   import { helpCopy } from "../../lib/helpCopy";
-  import { tooltip } from "../../lib/tooltip.svelte";
   import DayPicker from "../DayPicker.svelte";
   import HelpTip from "../HelpTip.svelte";
   import ReadingProgress from "../ReadingProgress.svelte";
   import WizardSteps from "../WizardSteps.svelte";
   import PurchaseDetail from "./PurchaseDetail.svelte";
   import QuickPlantCreateModal from "./QuickPlantCreateModal.svelte";
+  import QuickSupplierCreateModal from "./QuickSupplierCreateModal.svelte";
   import SupplierBadge from "./SupplierBadge.svelte";
+  import { i18n } from "../../lib/i18n";
 
   let {
+    userId = null,
     startNew = false,
+    initialUnpaidOnly = false,
     purchaseId = null,
     onBack,
     onStartBatch,
@@ -101,7 +129,9 @@
     onOpenLifecycle,
     onAsk,
   }: {
+    userId?: string | null;
     startNew?: boolean;
+    initialUnpaidOnly?: boolean;
     purchaseId?: string | null;
     onBack: () => void;
     onStartBatch: (prefill: BatchPrefill) => void;
@@ -158,6 +188,10 @@
     category: "",
     vatBand: "Standard",
   });
+  let createSupplierOpen = $state(false);
+  let createSupplierInitialName = $state("");
+  let unmatchedSupplierName = $state("");
+  let purchaseDraftRestored = $state(false);
 
   // Navigation within Purchases: list, add/edit form, or single purchase details.
   let view = $state<"list" | "form" | "detail">(
@@ -166,10 +200,12 @@
   let selectedId = $state<string | null>(null);
   let checkNewSeed = $state(false);
   let editing = $state<Purchase | null>(null);
+  let formSessionSeq = 0;
+  let activeFormSession = $state(0);
 
   // List filters and sorting.
   let query = $state("");
-  let unpaidOnly = $state(false);
+  let unpaidOnly = $state(untrack(() => initialUnpaidOnly));
   let seedOnly = $state(false);
   let sortBy = $state<PurchaseSortBy>("date");
   let sortDir = $state<SortDirection>("desc");
@@ -178,6 +214,16 @@
   // Add/edit form state.
   type PurchaseStep = 1 | 2 | 3;
   let purchaseStep = $state<PurchaseStep>(1);
+  const purchaseHistory = createWizardHistory<PurchaseStep>({
+    stepKey: "purchaseStep",
+    trailKey: "purchaseTrail",
+    initialStep: 1,
+    extra: () => ({
+      purchaseView: "form",
+      purchaseId: editing?.id ?? null,
+      purchaseFormSession: activeFormSession,
+    }),
+  });
   let supplierId = $state("");
   let purchasedOn = $state(today());
   let reference = $state("");
@@ -217,15 +263,23 @@
   const formHasSeed = $derived(lines.some((line) => line.kind === "Seed"));
   const purchaseSteps = $derived<readonly string[]>(
     editing
-      ? ["Supplier and details", "Items and costs", "Check and save"]
+      ? [
+          i18n.m.buying.purchases.supplierAndDetails,
+          i18n.m.buying.purchases.itemsAndCosts,
+          i18n.m.buying.purchases.checkAndSave,
+        ]
       : formHasSeed
         ? [
-            "Invoice and details",
-            "Items and costs",
-            "Check and save",
-            "Put new seed in stock",
+            i18n.m.buying.purchases.invoiceAndDetails,
+            i18n.m.buying.purchases.itemsAndCosts,
+            i18n.m.buying.purchases.checkAndSave,
+            i18n.m.buying.purchaseDetail.putNewSeedInSeedStore,
           ]
-        : ["Invoice and details", "Items and costs", "Check and save"],
+        : [
+            i18n.m.buying.purchases.invoiceAndDetails,
+            i18n.m.buying.purchases.itemsAndCosts,
+            i18n.m.buying.purchases.checkAndSave,
+          ],
   );
   const canReadWithAi = $derived(assistant.canAsk);
   const canRereadCurrentWithAi = $derived.by(() => {
@@ -280,13 +334,17 @@
           isPdf:
             pendingInvoiceFile.type === "application/pdf" ||
             pendingInvoiceFile.name.toLowerCase().endsWith(".pdf"),
-          title: "Uploaded invoice",
+          get title() {
+            return i18n.m.buying.purchases.uploadedInvoice;
+          },
         }
       : savedReceiptPreview
         ? {
             url: savedReceiptPreview.url,
             isPdf: savedReceiptPreview.isPdf,
-            title: "Saved invoice",
+            get title() {
+              return i18n.m.buying.purchases.savedInvoice;
+            },
           }
         : null,
   );
@@ -302,6 +360,9 @@
 
   function setPendingInvoice(file: File | null) {
     clearPendingInvoice();
+    if (!editing) {
+      keepPendingInvoiceFile(userId, file);
+    }
     if (!file) return;
     pendingInvoiceFile = file;
     pendingInvoiceUrl = URL.createObjectURL(file);
@@ -347,7 +408,8 @@
       : null,
   );
   const totalsMatch = $derived(
-    invoiceTotalsLine === "This matches the invoice's total.",
+    filledFromInvoice &&
+      invoiceTotalsMatch(invoiceTotals, sums.total, totalVat) === true,
   );
   function parseStrictMoney(raw: string): number | null {
     const trimmed = raw.trim().replace(/^£\s*/, "");
@@ -383,7 +445,7 @@
     if (lines.length === 0) {
       return {
         step: 2,
-        message: "Please add at least one item before continuing.",
+        message: i18n.m.buying.purchases.pleaseAddAtLeastOneItem,
       };
     }
     for (let index = 0; index < lines.length; index++) {
@@ -391,7 +453,7 @@
       if (line.description.trim() === "") {
         return {
           step: 2,
-          message: "Please enter a description for each item.",
+          message: i18n.m.buying.purchases.pleaseEnterADescriptionForEach,
           lineKey: line.key,
           field: "description",
         };
@@ -399,8 +461,7 @@
       if (!isValidQuantityText(line.quantity)) {
         return {
           step: 2,
-          message:
-            "Please enter a whole number greater than zero for quantity, or leave it blank.",
+          message: i18n.m.buying.purchases.pleaseEnterAWholeNumberGreater,
           lineKey: line.key,
           field: "quantity",
         };
@@ -408,8 +469,7 @@
       if (!isValidMoneyText(line.net)) {
         return {
           step: 2,
-          message:
-            "Please enter a cost before VAT with up to two decimal places for each item.",
+          message: i18n.m.buying.purchases.pleaseEnterACostBeforeVat,
           lineKey: line.key,
           field: "net",
         };
@@ -418,8 +478,7 @@
       if (vatText !== "" && !isValidMoneyText(vatText)) {
         return {
           step: 2,
-          message:
-            "Please enter VAT with up to two decimal places for each item.",
+          message: i18n.m.buying.purchases.pleaseEnterVatWithUpTo,
           lineKey: line.key,
           field: "vat",
         };
@@ -432,7 +491,7 @@
     if (!supplierId) {
       return {
         step: 1,
-        message: "Please choose a supplier before continuing.",
+        message: i18n.m.buying.purchases.pleaseChooseASupplierBeforeContinuing,
       };
     }
     return validateStep2Lines();
@@ -445,9 +504,32 @@
     stepHeading?.focus({ preventScroll: true });
   }
 
+  function pushFormStep(next: PurchaseStep) {
+    purchaseStep = next;
+    purchaseHistory.push(next);
+  }
+
+  function replaceFormStep(next: PurchaseStep) {
+    purchaseStep = next;
+    purchaseHistory.replace(next);
+  }
+
+  function jumpToFormStep(target: PurchaseStep) {
+    problem = "";
+    const previous = purchaseStep;
+    const mode = purchaseHistory.jumpTo(target, previous);
+    if (mode !== "history") {
+      purchaseStep = target;
+    }
+    void focusStepHeading();
+  }
+
   async function showDraftIssue(issue: DraftIssue) {
     problem = issue.message;
-    purchaseStep = issue.step;
+    supplierMissing = issue.step === 1;
+    if (issue.step !== purchaseStep) {
+      replaceFormStep(issue.step);
+    }
     await tick();
     if (issue.step === 1) {
       supplierSelect?.focus();
@@ -473,12 +555,13 @@
       if (!supplierId) {
         void showDraftIssue({
           step: 1,
-          message: "Please choose a supplier before continuing.",
+          message:
+            i18n.m.buying.purchases.pleaseChooseASupplierBeforeContinuing,
         });
         return;
       }
       problem = "";
-      purchaseStep = 2;
+      pushFormStep(2);
       void focusStepHeading();
       return;
     }
@@ -490,7 +573,7 @@
         return;
       }
       problem = "";
-      purchaseStep = 3;
+      pushFormStep(3);
       void focusStepHeading();
     }
   }
@@ -498,7 +581,11 @@
   function prevPurchaseStep() {
     problem = "";
     if (purchaseStep > 1) {
-      purchaseStep = (purchaseStep - 1) as PurchaseStep;
+      const target = (purchaseStep - 1) as PurchaseStep;
+      const mode = purchaseHistory.back(target);
+      if (mode !== "history") {
+        purchaseStep = target;
+      }
       void focusStepHeading();
     }
   }
@@ -510,7 +597,7 @@
       return;
     }
     problem = "";
-    purchaseStep = 3;
+    pushFormStep(3);
     void focusStepHeading();
   }
 
@@ -541,6 +628,9 @@
 
   const maxInvoiceBytes = 10 * 1024 * 1024;
   let problem = $state("");
+  /** The problem shown is that no supplier has been chosen. */
+  let supplierMissing = $state(false);
+  let savedNotice = $state("");
   const setProblem = (message: string) => (problem = message);
 
   const owed = $derived(
@@ -554,7 +644,13 @@
       return [{ label: selectedPurchase.supplierName }];
     }
     if (view === "form") {
-      return [{ label: editing ? "Change purchase" : "Add a purchase" }];
+      return [
+        {
+          label: editing
+            ? i18n.m.buying.purchases.changeSupplierInvoice
+            : i18n.m.buying.purchases.addASupplierInvoice,
+        },
+      ];
     }
     return [];
   });
@@ -568,27 +664,138 @@
     }
   });
 
-  function openList() {
+  function openList(syncHistory = true) {
+    const hasStep = syncHistory && stepOf<string>("purchaseView") !== null;
     cancelRead();
     clearPendingInvoice();
     editing = null;
     selectedId = null;
+    activeFormSession = 0;
     view = "list";
     problem = "";
+    savedNotice = "";
+    if (hasStep) {
+      purchaseHistory.clear({
+        purchaseView: null,
+        purchaseId: null,
+        purchaseFormSession: null,
+      });
+    }
   }
 
-  function openDetail(id: string) {
+  function openDetail(id: string, push = true) {
     cancelRead();
     clearPendingInvoice();
     editing = null;
     selectedId = id;
+    activeFormSession = 0;
     view = "detail";
     problem = "";
+    savedNotice = "";
+    if (push) {
+      pushSteps({
+        purchaseView: "detail",
+        purchaseStep: null,
+        purchaseTrail: null,
+        purchaseId: id,
+        purchaseFormSession: null,
+      });
+    }
   }
 
   function openNewPurchase() {
-    reset();
+    reset(true);
+    savedNotice = "";
+    restoreNewPurchaseDraft();
+    activeFormSession = ++formSessionSeq;
     view = "form";
+    purchaseHistory.start(purchaseStep, true);
+  }
+
+  function restoreNewPurchaseDraft(): boolean {
+    const kept = readPurchaseDraft(userId);
+    if (!kept) return false;
+    purchaseStep = kept.purchaseStep ?? 1;
+    supplierId = kept.supplierId ?? "";
+    purchasedOn = kept.purchasedOn || today();
+    reference = kept.reference ?? "";
+    unmatchedSupplierName = kept.unmatchedSupplierName ?? "";
+    filledFromInvoice = Boolean(kept.filledFromInvoice);
+    readOutcome = kept.readOutcome ?? null;
+    invoiceTotals = kept.invoiceTotals ?? null;
+    lines = kept.lines.length > 0 ? kept.lines : [emptyLine()];
+    const keptFile = getKeptPendingInvoiceFile(userId);
+    if (keptFile) {
+      setPendingInvoice(keptFile);
+    }
+    purchaseDraftRestored = true;
+    return true;
+  }
+
+  function openCreateSupplierModal(initialName = unmatchedSupplierName) {
+    createSupplierInitialName = initialName.trim();
+    createSupplierOpen = true;
+  }
+
+  function handleInlineSupplierCreated(created: Schemas["SupplierResponse"]) {
+    suppliers = [...suppliers.filter((s) => s.id !== created.id), created].sort(
+      (a, b) => a.name.localeCompare(b.name, "en-GB"),
+    );
+    supplierId = created.id;
+    unmatchedSupplierName = "";
+    createSupplierOpen = false;
+    if (supplierMissing) {
+      problem = "";
+    }
+    if (readOutcome) {
+      const remainingChecks = readOutcome.toCheck.filter(
+        (line) => line !== readOutcome?.unknownSupplier,
+      );
+      const nextDetails = [
+        ...readOutcome.details,
+        i18n.t(i18n.m.buying.purchases.addedAsASupplierAndSelected, {
+          name: created.name,
+        }),
+      ];
+      readOutcome = {
+        ...readOutcome,
+        tone:
+          remainingChecks.length > 0 || unsureCount > 0 ? "caution" : "done",
+        toCheck: remainingChecks,
+        details: nextDetails,
+      };
+    }
+  }
+
+  function syncFromHistory() {
+    const nextView = stepOf<"list" | "form" | "detail">("purchaseView");
+    const nextId = stepOf<string>("purchaseId");
+    const session = stepOf<number>("purchaseFormSession");
+
+    if (nextView === "form") {
+      if (activeFormSession > 0 && session === activeFormSession) {
+        const targetStep = purchaseHistory.readStep(1);
+        const changed = view !== "form" || purchaseStep !== targetStep;
+        view = "form";
+        purchaseStep = targetStep;
+        problem = "";
+        if (changed) {
+          void focusStepHeading();
+        }
+      } else {
+        history.back();
+      }
+      return;
+    }
+
+    if (nextView === "detail" && nextId) {
+      openDetail(nextId, false);
+      return;
+    }
+
+    if (view !== "list") {
+      openList(false);
+    }
   }
 
   function toggleSort(column: PurchaseSortBy) {
@@ -625,7 +832,11 @@
     }
 
     if (purchaseStep !== 2) {
-      purchaseStep = 2;
+      if (purchaseStep < 2) {
+        pushFormStep(2);
+      } else {
+        replaceFormStep(2);
+      }
       await tick();
     }
 
@@ -870,6 +1081,9 @@
       if (supplier) {
         supplierId = supplier.id;
         readSupplierId = supplier.id;
+        unmatchedSupplierName = "";
+      } else {
+        unmatchedSupplierName = draft.supplierName?.trim() ?? "";
       }
     }
     draftRates = nextDraftRates;
@@ -988,7 +1202,7 @@
           ...notes,
           toCheck: [
             ...notes.toCheck,
-            "Some lines on this purchase already have batches started from them, so please check those rows carefully before saving.",
+            i18n.m.buying.purchases.someLinesOnThisSupplierInvoice,
           ],
         }
       : notes;
@@ -1026,6 +1240,9 @@
     }
 
     clearPendingInvoice();
+    clearPurchaseDraft(userId);
+    purchaseDraftRestored = false;
+    unmatchedSupplierName = "";
     draftRates = null;
     reference = "";
     lines = [emptyLine()];
@@ -1037,16 +1254,16 @@
     lastJumpedKey = null;
     announcement = "";
     problem = "";
-    purchaseStep = 1;
+    replaceFormStep(1);
     await tick();
     supplierSelect?.focus();
   }
 
   async function loadRates() {
     try {
-      const { data } = await api.GET("/api/settings/vat-rates");
+      const { data, response } = await api.GET("/api/settings/vat-rates");
 
-      if (!data) {
+      if (!response.ok || !data) {
         ratesKnown = false;
         return;
       }
@@ -1069,38 +1286,98 @@
     }
   }
 
-  async function load() {
-    const everything =
-      (
-        await api.GET("/api/purchases", {
-          params: { query: { includeVoided: true } },
-        })
-      ).data ?? [];
-    purchases = everything.filter((item) => !item.voided);
-    voidedPurchases = everything.filter(voidedByHand);
-    if (voidedPurchases.length === 0) showVoided = false;
-    if (
-      view === "detail" &&
-      selectedId &&
-      !purchases.some((item) => item.id === selectedId) &&
-      !voidedPurchases.some((item) => item.id === selectedId)
-    ) {
-      selectedId = null;
-      view = "list";
-    }
+  const listLoader = createLoader(
+    i18n.m.buying.purchases.supplierInvoicesCouldntBeLoadedJust,
+  );
+  const suppliersLoader = createLoader(
+    i18n.m.buying.purchases.suppliersCouldntBeLoadedJustNow,
+  );
+  const plantsLoader = createLoader(
+    i18n.m.buying.purchases.plantsCouldntBeLoadedJustNow,
+  );
+
+  async function load(reset = false) {
+    await listLoader.run(
+      async () => {
+        const everything = expectLoaded(
+          await api.GET("/api/purchases", {
+            params: { query: { includeVoided: true } },
+          }),
+          i18n.m.buying.purchases.supplierInvoicesCouldntBeLoadedJust,
+        );
+        purchases = everything.filter((item) => !item.voided);
+        voidedPurchases = everything.filter(voidedByHand);
+        if (voidedPurchases.length === 0) showVoided = false;
+        if (
+          view === "detail" &&
+          selectedId &&
+          !purchases.some((item) => item.id === selectedId) &&
+          !voidedPurchases.some((item) => item.id === selectedId)
+        ) {
+          selectedId = null;
+          view = "list";
+        }
+      },
+      { reset },
+    );
   }
 
-  onMount(() =>
-    attempt(async () => {
-      await Promise.all([load(), loadRates()]);
-      const [supplierRes, plantRes] = await Promise.all([
-        api.GET("/api/suppliers"),
-        api.GET("/api/plants"),
-      ]);
-      suppliers = supplierRes.data ?? [];
-      plants = (plantRes.data ?? []).filter((plant) => !plant.archived);
-    }, setProblem),
-  );
+  async function loadSuppliers(reset = false) {
+    await suppliersLoader.run(
+      async () => {
+        suppliers = expectLoaded(
+          await api.GET("/api/suppliers"),
+          i18n.m.buying.purchases.suppliersCouldntBeLoadedJustNow,
+        );
+      },
+      { reset },
+    );
+  }
+
+  async function loadPlants(reset = false) {
+    await plantsLoader.run(
+      async () => {
+        const list = expectLoaded(
+          await api.GET("/api/plants"),
+          i18n.m.buying.purchases.plantsCouldntBeLoadedJustNow,
+        );
+        plants = list.filter((plant) => !plant.archived);
+      },
+      { reset },
+    );
+  }
+
+  onMount(() => {
+    if (startNew && view === "form") {
+      restoreNewPurchaseDraft();
+      activeFormSession = ++formSessionSeq;
+      purchaseHistory.start(purchaseStep, false);
+    }
+    return onStepChange(syncFromHistory);
+  });
+
+  $effect(() => {
+    if (view !== "form" || editing || !userId || activeFormSession === 0) {
+      return;
+    }
+    writePurchaseDraft(userId, {
+      version: 2,
+      userId,
+      purchaseStep,
+      supplierId,
+      purchasedOn,
+      reference,
+      unmatchedSupplierName,
+      filledFromInvoice,
+      readOutcome: readOutcome ? $state.snapshot(readOutcome) : null,
+      invoiceTotals: invoiceTotals ? $state.snapshot(invoiceTotals) : null,
+      lines: $state.snapshot(lines),
+    });
+  });
+
+  onMount(async () => {
+    await Promise.all([load(), loadRates(), loadSuppliers(), loadPlants()]);
+  });
 
   async function enrichSeedLine(key: string) {
     const line = lines.find((item) => item.key === key);
@@ -1154,13 +1431,18 @@
     createPlantLineKey = null;
   }
 
-  function reset() {
+  function reset(keepFile = false) {
     cancelRead();
     clearPendingInvoice();
+    if (!keepFile) {
+      keepPendingInvoiceFile(userId, null);
+    }
     editing = null;
     purchaseStep = 1;
     requestId = crypto.randomUUID();
     supplierId = "";
+    unmatchedSupplierName = "";
+    purchaseDraftRestored = false;
     purchasedOn = today();
     draftRates = null;
     reference = "";
@@ -1218,6 +1500,8 @@
       seedEdited: false,
     }));
     view = "form";
+    activeFormSession = ++formSessionSeq;
+    purchaseHistory.start(1, true);
   }
 
   const save = (event: SubmitEvent) => {
@@ -1289,22 +1573,39 @@
                 );
                 if (!upload.ok) {
                   receiptWarning =
-                    "The changes were saved, but the new invoice couldn't be attached as a receipt. You can add it from the Invoice tab.";
+                    i18n.m.buying.purchases.theChangesWereSavedButThe;
                 }
               } catch {
                 receiptWarning =
-                  "The changes were saved, but the new invoice couldn't be attached as a receipt. You can add it from the Invoice tab.";
+                  i18n.m.buying.purchases.theChangesWereSavedButThe;
               }
             }
             const savedSeedLines = lines.some((line) => line.kind === "Seed");
-            reset();
+            const savedSupplier = selectedSupplierName;
+            activeFormSession = 0;
+            // The form stays as it was, saying Saving…, until there's a saved invoice to show instead.
             await load();
+            reset(true);
             problem = receiptWarning;
+            savedNotice = savedSupplier
+              ? i18n.t(
+                  i18n.m.buying.purchases.changesToThisSupplierInvoiceFrom,
+                  { savedSupplier },
+                )
+              : i18n.m.buying.purchases.changesToThisSupplierInvoiceHave;
             selectedId = nextId;
             checkNewSeed = savedSeedLines;
             view = purchases.some((item) => item.id === nextId)
               ? "detail"
               : "list";
+            replaceSteps({
+              purchaseView: view === "detail" ? "detail" : null,
+              purchaseStep: null,
+              purchaseTrail: null,
+              purchaseId: view === "detail" ? nextId : null,
+              purchaseFormSession: null,
+            });
+            window.scrollTo?.({ top: 0, behavior: "auto" });
           } else {
             const refused = error as
               { reason?: string; message?: string } | undefined;
@@ -1364,26 +1665,50 @@
                 );
                 if (!upload.ok) {
                   receiptWarning =
-                    "The purchase was saved, but its invoice couldn't be attached as a receipt. You can add it below.";
+                    i18n.m.buying.purchases.theSupplierInvoiceWasSavedBut;
                 }
               } catch {
                 receiptWarning =
-                  "The purchase was saved, but its invoice couldn't be attached as a receipt. You can add it below.";
+                  i18n.m.buying.purchases.theSupplierInvoiceWasSavedBut;
               }
             }
             const savedSeedLines = lines.some((line) => line.kind === "Seed");
-            reset();
+            const savedSupplier = selectedSupplierName;
+            activeFormSession = 0;
+            clearPurchaseDraft(userId);
+            keepPendingInvoiceFile(userId, null);
             await load();
+            reset();
             problem = receiptWarning;
+            savedNotice = savedSupplier
+              ? i18n.t(i18n.m.buying.purchases.thisSupplierInvoiceFromHasBeen, {
+                  savedSupplier,
+                })
+              : i18n.m.buying.purchases.thisSupplierInvoiceHasBeenSaved;
             if (createdId && purchases.some((item) => item.id === createdId)) {
               selectedId = createdId;
               checkNewSeed = savedSeedLines;
               view = "detail";
+              replaceSteps({
+                purchaseView: "detail",
+                purchaseStep: null,
+                purchaseTrail: null,
+                purchaseId: createdId,
+                purchaseFormSession: null,
+              });
             } else {
               view = "list";
+              replaceSteps({
+                purchaseView: null,
+                purchaseStep: null,
+                purchaseTrail: null,
+                purchaseId: null,
+                purchaseFormSession: null,
+              });
             }
+            window.scrollTo?.({ top: 0, behavior: "auto" });
           } else {
-            problem = "Please check the supplier, date and amounts.";
+            problem = i18n.m.buying.purchases.pleaseCheckTheSupplierDateAnd;
           }
         }
       } finally {
@@ -1395,11 +1720,16 @@
   const setPaid = (id: string, paidOn: string | null) =>
     attempt(async () => {
       busy = true;
+      problem = "";
       try {
-        await api.POST("/api/purchases/{id}/paid", {
+        const { response } = await api.POST("/api/purchases/{id}/paid", {
           params: { path: { id } },
           body: { paidOn },
         });
+        if (!response.ok) {
+          problem = i18n.m.buying.purchases.thatPaymentChangeCouldntBeSaved;
+          return;
+        }
         await load();
       } finally {
         busy = false;
@@ -1434,12 +1764,12 @@
         } else {
           problem =
             response.status === 413
-              ? "That file is bigger than 10 MB. Please choose a smaller one."
+              ? i18n.m.buying.purchases.thatFileIsBiggerThan10
               : response.status === 415
-                ? "Please choose a photo (JPEG, PNG or WebP) or a PDF."
+                ? i18n.m.buying.purchases.pleaseChooseAPhotoJpegPng
                 : response.status === 404
-                  ? "This purchase changed before the receipt could be saved. Please refresh and try again."
-                  : "That receipt couldn't be saved just now. Please try again.";
+                  ? i18n.m.buying.purchases.thisSupplierInvoiceChangedBeforeThe
+                  : i18n.m.buying.purchases.thatReceiptCouldntBeSavedJust;
         }
       } finally {
         busy = false;
@@ -1448,7 +1778,7 @@
   };
 
   const removeReceipt = (purchaseIdForReceipt: string, receiptId: string) => {
-    if (!confirm("Remove this invoice or receipt from the purchase?")) {
+    if (!confirm(i18n.m.buying.purchases.removeThisInvoiceOrReceiptFrom)) {
       return;
     }
 
@@ -1467,7 +1797,7 @@
           problem = "";
           await load();
         } else {
-          problem = "That receipt couldn't be removed just now.";
+          problem = i18n.m.buying.purchases.thatReceiptCouldntBeRemovedJust;
         }
       } finally {
         busy = false;
@@ -1490,7 +1820,7 @@
         const refused = error as { message?: string } | undefined;
         return (
           refused?.message ??
-          "That invoice couldn't be voided just now. Please try again."
+          i18n.m.buying.purchases.thatInvoiceCouldntBeVoidedJust
         );
       }
       if (editing?.id === purchase.id) {
@@ -1499,14 +1829,95 @@
       await load();
       return null;
     } catch {
-      return "That invoice couldn't be voided just now. Please try again.";
+      return i18n.m.buying.purchases.thatInvoiceCouldntBeVoidedJust;
     } finally {
       busy = false;
     }
   };
+  let shownCount = $state(25);
+  let formHeading = $state<HTMLHeadingElement>();
+
+  $effect(() => {
+    if (view === "form") {
+      void tick().then(() => formHeading?.focus({ preventScroll: true }));
+    }
+  });
+  const purchaseSortOptions = [
+    {
+      value: "date:desc",
+      get label() {
+        return i18n.m.buying.purchases.newestFirst;
+      },
+    },
+    {
+      value: "date:asc",
+      get label() {
+        return i18n.m.buying.purchases.oldestFirst;
+      },
+    },
+    {
+      value: "supplier:asc",
+      get label() {
+        return i18n.m.buying.purchases.supplierAToZ;
+      },
+    },
+    {
+      value: "supplier:desc",
+      get label() {
+        return i18n.m.buying.purchases.supplierZToA;
+      },
+    },
+    {
+      value: "total:desc",
+      get label() {
+        return i18n.m.buying.purchases.highestTotalFirst;
+      },
+    },
+    {
+      value: "total:asc",
+      get label() {
+        return i18n.m.buying.purchases.lowestTotalFirst;
+      },
+    },
+  ];
+
+  $effect(() => {
+    void query;
+    void unpaidOnly;
+    void seedOnly;
+    void showVoided;
+    void sortBy;
+    void sortDir;
+    shownCount = 25;
+  });
+
+  const pagedPurchases = $derived(visiblePurchases.slice(0, shownCount));
+  const activePurchaseFilters = $derived(
+    (unpaidOnly ? 1 : 0) + (seedOnly ? 1 : 0) + (showVoided ? 1 : 0),
+  );
+
+  function cancelPurchaseForm() {
+    if (editing && selectedId) {
+      const targetId = selectedId;
+      activeFormSession = 0;
+      openDetail(targetId, false);
+      replaceSteps({
+        purchaseView: "detail",
+        purchaseStep: null,
+        purchaseTrail: null,
+        purchaseId: targetId,
+        purchaseFormSession: null,
+      });
+    } else {
+      clearPurchaseDraft(userId);
+      reset();
+      openList();
+    }
+  }
+
   describePage(() => ({
     screenKind: "Buying",
-    page: "Buying",
+    page: i18n.m.nav.hubs.buying,
     showing: purchasesShowing({
       shared: assistant.canAskBusinessData,
       query,
@@ -1517,12 +1928,13 @@
   }));
 </script>
 
-<main>
+<main class="page-wide">
   {#if view === "detail" && selectedPurchase}
     <PurchaseDetail
       purchase={selectedPurchase}
       {busy}
       {problem}
+      {savedNotice}
       {checkNewSeed}
       {onOpenLifecycle}
       onBack={() => {
@@ -1543,39 +1955,68 @@
     />
   {:else if view === "form"}
     <div class="stack">
-      <div class="form-top-bar">
+      <div class="form-top-bar detail-top">
         <button
           type="button"
-          class="secondary"
+          class="secondary detail-back"
           disabled={busy}
           onclick={() => {
             if (editing && selectedId) {
-              openDetail(selectedId);
+              const targetId = selectedId;
+              activeFormSession = 0;
+              openDetail(targetId, false);
+              replaceSteps({
+                purchaseView: "detail",
+                purchaseStep: null,
+                purchaseTrail: null,
+                purchaseId: targetId,
+                purchaseFormSession: null,
+              });
             } else {
               openList();
             }
           }}
         >
           <ArrowLeft size={16} aria-hidden="true" />
-          {editing ? "Back to purchase" : "Back to purchases"}
+          {editing
+            ? i18n.m.buying.purchases.backToSupplierInvoice
+            : i18n.m.buying.purchases.backToSupplierInvoices}
         </button>
       </div>
 
-      <h1>{editing ? "Change this purchase" : "Add a purchase"}</h1>
+      <h1 tabindex="-1" bind:this={formHeading}>
+        {editing
+          ? i18n.m.buying.purchases.changeThisSupplierInvoice
+          : i18n.m.buying.purchases.addASupplierInvoice}
+      </h1>
       <WizardSteps
         steps={purchaseSteps}
         current={purchaseStep}
-        label="Purchase steps"
+        label={i18n.m.buying.purchases.supplierInvoiceSteps}
         busy={busy || reading}
         canVisit={(target) => target < purchaseStep}
-        onSelect={(target) => {
-          problem = "";
-          purchaseStep = target as 1 | 2 | 3;
-          void focusStepHeading();
-        }}
+        onSelect={(target) => jumpToFormStep(target as PurchaseStep)}
       />
 
       {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
+
+      {#if purchaseDraftRestored && !editing}
+        <div class="card notice row" role="status">
+          <span class="grow">
+            {i18n.m.buying.purchases.yourUnfinishedSupplierInvoiceWasBrought}
+          </span>
+          <button
+            type="button"
+            class="secondary"
+            onclick={() => {
+              clearPurchaseDraft(userId);
+              reset();
+            }}
+          >
+            {i18n.m.buying.purchases.startAgain}
+          </button>
+        </div>
+      {/if}
 
       <div class="purchase-form-layout" class:has-preview={!!activePreview}>
         <form
@@ -1609,18 +2050,35 @@
                     onclick={goToNextUnsure}
                   >
                     <ArrowDown size={16} aria-hidden="true" />
-                    {unsureCount === 1
-                      ? "Go to the item to check"
-                      : "Go to the next item to check"}
+                    {i18n.plural(
+                      i18n.m.buying.purchases.goToTheNextItemTo,
+                      unsureCount,
+                    )}
                   </button>
                 </div>
               {/if}
               {#each readOutcome.toCheck as sentence, index (index)}
                 <p>{sentence}</p>
               {/each}
+              {#if !headerLocked && !supplierId && unmatchedSupplierName}
+                <div class="read-notice-actions">
+                  <button
+                    type="button"
+                    class="secondary"
+                    disabled={busy || reading}
+                    onclick={() =>
+                      openCreateSupplierModal(unmatchedSupplierName)}
+                  >
+                    <Plus size={16} aria-hidden="true" />
+                    {i18n.t(i18n.m.buying.purchases.addAsASupplier, {
+                      unmatchedSupplierName,
+                    })}
+                  </button>
+                </div>
+              {/if}
               {#if readOutcome.details.length > 0}
                 <details class="read-details">
-                  <summary>What was filled in</summary>
+                  <summary>{i18n.m.buying.purchases.whatWasFilledIn}</summary>
                   <div class="read-details-body">
                     {#each readOutcome.details as sentence, index (index)}
                       <p>{sentence}</p>
@@ -1638,7 +2096,7 @@
                       onclick={rereadCurrentWithAi}
                     >
                       <Sparkles size={16} aria-hidden="true" />
-                      Try reading with AI instead
+                      {i18n.m.buying.purchases.tryReadingWithAiInstead}
                     </button>
                   {/if}
                   {#if filledFromInvoice}
@@ -1649,7 +2107,9 @@
                       onclick={clearForm}
                     >
                       <Eraser size={16} aria-hidden="true" />
-                      {editing ? "Restore original purchase" : "Clear the form"}
+                      {editing
+                        ? i18n.m.buying.purchases.restoreOriginalSupplierInvoice
+                        : i18n.m.buying.purchases.clearTheForm}
                     </button>
                   {/if}
                 </div>
@@ -1669,8 +2129,7 @@
               {#if purchaseStep === 1}
                 {#if editing}
                   <p class="muted">
-                    Whether it's been paid, and any receipts, stay with this
-                    purchase when you save your changes.
+                    {i18n.m.buying.purchases.whetherItsBeenPaidAndAny}
                   </p>
                 {/if}
                 <section class="invoice-step invoice-reader card stack tight">
@@ -1678,18 +2137,18 @@
                     <div class="heading-with-help">
                       <h2>
                         {editing
-                          ? "Fill in from an invoice"
-                          : "Read an invoice, or enter details by hand"}
+                          ? i18n.m.buying.purchases.fillInFromAnInvoice
+                          : i18n.m.buying.purchases.readAnInvoiceOrEnterDetails}
                       </h2>
                       <HelpTip
-                        topic="reading an invoice"
+                        topic={i18n.m.buying.purchases.readingAnInvoice}
                         text={helpCopy.terms.invoiceReading}
                       />
                     </div>
                     <p class="muted">
                       {editing
-                        ? "Read a saved receipt or upload a new PDF, scan or photo to update these items for you to check."
-                        : "This works with a digital PDF, a scan or a photo of the invoice. We'll fill in the details for you to check, and keep the file attached as the receipt."}
+                        ? i18n.m.buying.purchases.readASavedReceiptOrUpload
+                        : i18n.m.buying.purchases.thisWorksWithADigitalPdf}
                     </p>
                   </div>
                   <input
@@ -1726,9 +2185,11 @@
                               )}
                           >
                             <ScanText size={18} aria-hidden="true" />
-                            {editingReceipts.length === 1
-                              ? "Read saved invoice"
-                              : `Read saved receipt ${idx + 1}`}
+                            {i18n.plural(
+                              i18n.m.buying.purchases.readSavedReceipt,
+                              editingReceipts.length,
+                              { idx: idx + 1 },
+                            )}
                           </button>
                           {#if canReadWithAi && (!isImageReceipt(receipt) || assistant.readsImages)}
                             <button
@@ -1744,9 +2205,11 @@
                                 )}
                             >
                               <Sparkles size={18} aria-hidden="true" />
-                              {editingReceipts.length === 1
-                                ? "Read saved invoice with AI"
-                                : `Read receipt ${idx + 1} with AI`}
+                              {i18n.plural(
+                                i18n.m.buying.purchases.readReceiptWithAi,
+                                editingReceipts.length,
+                                { idx: idx + 1 },
+                              )}
                             </button>
                           {/if}
                         {/each}
@@ -1756,88 +2219,136 @@
                         type="button"
                         class="secondary"
                         disabled={busy}
-                        use:tooltip={helpCopy.terms.invoiceReading}
                         onclick={() => pickInvoiceToRead("local")}
                       >
                         <FileUp size={18} aria-hidden="true" />
                         {editing
-                          ? "Upload and read another invoice"
-                          : "Fill in from an invoice"}
+                          ? i18n.m.buying.purchases.uploadAndReadAnotherInvoice
+                          : i18n.m.buying.purchases.fillInFromAnInvoice}
                       </button>
                       {#if canReadWithAi}
                         <button
                           type="button"
                           class="secondary"
                           disabled={busy}
-                          use:tooltip={helpCopy.terms.invoiceReading}
                           onclick={() => pickInvoiceToRead("ai")}
                         >
                           <Sparkles size={18} aria-hidden="true" />
-                          Read an invoice with AI
+                          {i18n.m.buying.purchases.readAnInvoiceWithAi}
                         </button>
                       {/if}
                       {#if pendingInvoiceFile}
                         <span class="muted invoice-attached-note">
                           <Paperclip size={15} aria-hidden="true" />
-                          {pendingInvoiceFile.name} will be saved as the receipt.
+                          {i18n.t(
+                            i18n.m.buying.purchases.willBeSavedAsTheReceipt,
+                            { name: pendingInvoiceFile.name },
+                          )}
                         </span>
                       {/if}
                     </div>
                     {#if canReadWithAi}
                       <p class="muted">
-                        AI reading is optional: it sends only this invoice
-                        document to your configured OpenRouter model with data
-                        collection denied (scanned PDFs also use OpenRouter's
-                        Mistral OCR parser), and nothing is saved until you
-                        check the result.
+                        {i18n.m.buying.purchases.fillInFromAnInvoiceReads}
                       </p>
                     {/if}
                   {/if}
                 </section>
 
                 <fieldset class="stack" disabled={reading}>
+                  {#if suppliersLoader.failed && !headerLocked}
+                    <LoadError
+                      message={suppliersLoader.problem}
+                      onRetry={() => void loadSuppliers()}
+                    />
+                  {/if}
                   <div class="form-row-grid">
-                    <label>
-                      Supplier
-                      <select
-                        bind:this={supplierSelect}
-                        bind:value={supplierId}
-                        required
-                        disabled={headerLocked || reading}
-                      >
-                        <option value="">Choose…</option>
-                        {#if editing && !suppliers.some((supplier) => supplier.id === editing?.supplierId)}
-                          <option value={editing.supplierId}
-                            >{editing.supplierName}</option
+                    {#if !suppliersLoader.failed || headerLocked}
+                      <div class="supplier-picker-field stack tight">
+                        <label>
+                          {i18n.m.buying.purchases.supplier}
+                          <select
+                            bind:this={supplierSelect}
+                            value={supplierId}
+                            onchange={(event) => {
+                              const nextVal = event.currentTarget.value;
+                              if (nextVal === "__new__") {
+                                event.currentTarget.value = supplierId;
+                                openCreateSupplierModal(unmatchedSupplierName);
+                                return;
+                              }
+                              supplierId = nextVal;
+                              if (nextVal) {
+                                unmatchedSupplierName = "";
+                              }
+                            }}
+                            required
+                            disabled={headerLocked || reading}
                           >
+                            <option value="">
+                              {i18n.m.buying.purchases.choose}
+                            </option>
+                            {#if editing && !suppliers.some((supplier) => supplier.id === editing?.supplierId)}
+                              <option value={editing.supplierId}>
+                                {editing.supplierName}
+                              </option>
+                            {/if}
+                            {#each suppliers as supplier (supplier.id)}
+                              <option value={supplier.id}>
+                                {supplier.name}
+                              </option>
+                            {/each}
+                            {#if !headerLocked}
+                              <option value="__new__">
+                                {i18n.m.buying.purchases.addANewSupplier}
+                              </option>
+                            {/if}
+                          </select>
+                        </label>
+                        {#if !headerLocked}
+                          <div class="row">
+                            <button
+                              type="button"
+                              class="secondary compact"
+                              disabled={busy || reading}
+                              onclick={() =>
+                                openCreateSupplierModal(unmatchedSupplierName)}
+                            >
+                              <Plus size={16} aria-hidden="true" />
+                              {unmatchedSupplierName && !supplierId
+                                ? i18n.t(
+                                    i18n.m.buying.purchases.addAsASupplier,
+                                    { unmatchedSupplierName },
+                                  )
+                                : i18n.m.buying.purchases.addANewSupplier2}
+                            </button>
+                          </div>
                         {/if}
-                        {#each suppliers as supplier (supplier.id)}
-                          <option value={supplier.id}>{supplier.name}</option>
-                        {/each}
-                      </select>
-                    </label>
+                      </div>
+                    {/if}
                     <DayPicker
                       bind:value={() => purchasedOn, changePurchasedOn}
-                      label="Date"
+                      label={i18n.m.buying.purchases.date}
                       disabled={headerLocked || reading}
                     />
-                    <label
-                      >Invoice reference <input bind:value={reference} /></label
-                    >
+                    <label>
+                      {i18n.m.buying.purchases.invoiceReference}
+                      <input bind:value={reference} />
+                    </label>
                   </div>
                   {#if headerLocked}
                     <p class="muted">
-                      {totalBatches === 1
-                        ? "A batch has already been started from this purchase, so the supplier and date can't be changed."
-                        : "Batches have already been started from this purchase, so the supplier and date can't be changed."}
+                      {i18n.plural(
+                        i18n.m.buying.purchases
+                          .batchesHaveAlreadyBeenStartedFrom,
+                        totalBatches,
+                      )}
                     </p>
                   {/if}
                 </fieldset>
               {:else if purchaseStep === 2}
                 <p class="muted">
-                  Enter each item with its cost before VAT, and choose whether
-                  it is seed, plants or sundries so only growing stock starts
-                  batches.
+                  {i18n.m.buying.purchases.enterEachItemWithItsCost}
                 </p>
 
                 <fieldset class="stack" disabled={reading}>
@@ -1858,7 +2369,10 @@
                     >
                       {#if lines.length > 1}
                         <h3 class="item-heading">
-                          Item {index + 1} of {lines.length}
+                          {i18n.t(i18n.m.buying.purchases.itemOf, {
+                            index: index + 1,
+                            count: lines.length,
+                          })}
                         </h3>
                       {/if}
                       {#if line.unsureReason}
@@ -1873,12 +2387,12 @@
                             onclick={() => (line.unsureReason = null)}
                           >
                             <Check size={16} aria-hidden="true" />
-                            This item is right
+                            {i18n.m.buying.purchases.thisItemIsRight}
                           </button>
                         </div>
                       {/if}
                       <label>
-                        Item
+                        {i18n.m.buying.purchases.item}
                         <input
                           data-field="description"
                           class:field-unsure={doubtField === "description"}
@@ -1902,10 +2416,10 @@
                             class="kind-label"
                             id={`kind-label-${line.key}`}
                           >
-                            What it is
+                            {i18n.m.buying.purchases.whatItIs}
                           </span>
                           <HelpTip
-                            topic="line categories"
+                            topic={i18n.m.buying.purchases.lineCategories}
                             text={helpCopy.terms.lineKindSummary}
                           />
                         </div>
@@ -1920,17 +2434,21 @@
                               aria-pressed={line.kind === kind}
                               disabled={reading ||
                                 (kind === "Sundries" && line.batchCount > 0)}
-                              use:tooltip={helpCopy.terms.lineKind[kind]}
                               onclick={() => {
                                 line.kind = kind;
                                 line.kindSuggested = false;
                                 if (kind === "Seed" && !line.seedDetails) {
                                   void enrichSeedLine(line.key);
                                 }
-                              }}>{kind}</button
+                              }}
                             >
+                              {purchaseLineKindLabel(kind)}
+                            </button>
                           {/each}
                         </div>
+                        <p class="muted kind-hint">
+                          {helpCopy.terms.lineKind[line.kind]}
+                        </p>
                       </div>
                       <label class="tick not-for-nursery-tick">
                         <input
@@ -1939,16 +2457,16 @@
                           disabled={reading ||
                             (line.batchCount > 0 && !line.notForNursery)}
                         />
-                        Not for the nursery
+                        {i18n.m.buying.purchases.notForTheNursery}
                         <HelpTip
-                          topic="the Not for the nursery tick"
+                          topic={i18n.m.buying.purchases
+                            .theNotForTheNurseryTick}
                           text={helpCopy.terms.notForNursery}
                         />
                       </label>
                       {#if line.batchCount > 0 && !line.notForNursery}
                         <p class="muted kind-hint">
-                          A batch was started from this item, so it stays as
-                          nursery stock.
+                          {i18n.m.buying.purchases.aBatchWasStartedFromThis}
                         </p>
                       {/if}
                       {#if groupedWarning}
@@ -1959,11 +2477,24 @@
                       {/if}
                       {#if line.kind === "Seed" && line.kindSuggested}
                         <p class="muted kind-hint">
-                          Suggested as seed{#if line.seedDetails?.seedsPerPacket}
-                            · {line.seedDetails.seedsPerPacket} seeds/pkt{/if}{#if line.seedDetails?.sowBy}
-                            · Sow by {line.seedDetails
-                              .sowBy}{/if}{#if line.seedDetails?.sourceReference}
-                            · Lot {line.seedDetails.sourceReference}{/if}.
+                          {line.seedDetails?.seedsPerPacket
+                            ? i18n.t(
+                                i18n.m.buying.purchases.suggestedAsSeedSeedsPkt,
+                                {
+                                  seedsPerPacket:
+                                    line.seedDetails.seedsPerPacket,
+                                },
+                              )
+                            : i18n.m.buying.purchases
+                                .suggestedAsSeed}{#if line.seedDetails?.sowBy}
+                            · {i18n.t(i18n.m.buying.purchases.sowBy, {
+                              sowBy: line.seedDetails.sowBy,
+                            })}{/if}{line.seedDetails?.sourceReference
+                            ? i18n.t(i18n.m.buying.purchases.lot, {
+                                sourceReference:
+                                  line.seedDetails.sourceReference,
+                              })
+                            : "."}
                         </p>
                       {/if}
                       {#if line.kind === "Seed" && !line.replacesLineId && !line.notForNursery}
@@ -1974,84 +2505,106 @@
                         )}
                         <div class="seed-ingestion-panel stack tight">
                           <label>
-                            Seed store name
+                            {i18n.m.buying.purchases.seedStoreName}
                             <input
                               bind:value={line.seedStockDescription}
                               oninput={() => (line.seedEdited = true)}
                               placeholder={line.seedDetails?.displayName ??
                                 (line.description ||
-                                  "Clean name for Seed store")}
+                                  i18n.m.buying.purchases
+                                    .cleanNameForSeedStore)}
                             />
                           </label>
-                          <div class="seed-plant-row">
-                            <label class="seed-plant-select">
-                              Match to plant (optional)
-                              <select bind:value={line.plantId}>
-                                <option value=""
-                                  >Match later in Seed store</option
-                                >
-                                {#if matches.length > 0}
-                                  <optgroup label="Suggested matches">
-                                    {#each matches as candidate (candidate.id)}
-                                      <option value={candidate.id}
-                                        >{plantName(
-                                          candidate.commonName,
-                                          candidate.variety,
-                                        )}{candidate.botanicalName
-                                          ? ` (${candidate.botanicalName})`
-                                          : ""}</option
-                                      >
-                                    {/each}
-                                  </optgroup>
-                                {/if}
-                                {#if otherPlants.length > 0}
-                                  <optgroup label="All nursery plants">
-                                    {#each otherPlants as plant (plant.id)}
-                                      <option value={plant.id}
-                                        >{plantName(
-                                          plant.commonName,
-                                          plant.variety,
-                                        )}{plant.botanicalName
-                                          ? ` (${plant.botanicalName})`
-                                          : ""}</option
-                                      >
-                                    {/each}
-                                  </optgroup>
-                                {/if}
-                              </select>
-                            </label>
-                            <button
-                              type="button"
-                              class="secondary create-plant-btn"
-                              disabled={busy || reading}
-                              onclick={() => openCreatePlantModal(line)}
-                            >
-                              <Plus size={16} aria-hidden="true" />
-                              Create new plant
-                            </button>
-                          </div>
+                          {#if plantsLoader.failed}
+                            <LoadError
+                              message={plantsLoader.problem}
+                              onRetry={() => void loadPlants()}
+                            />
+                          {:else}
+                            <div class="seed-plant-row">
+                              <label class="seed-plant-select">
+                                {i18n.m.buying.purchases.matchToPlantOptional}
+                                <select bind:value={line.plantId}>
+                                  <option value="">
+                                    {i18n.m.buying.purchases
+                                      .matchLaterInSeedStore}
+                                  </option>
+                                  {#if matches.length > 0}
+                                    <optgroup
+                                      label={i18n.m.buying.purchases
+                                        .suggestedMatches}
+                                    >
+                                      {#each matches as candidate (candidate.id)}
+                                        <option value={candidate.id}>
+                                          {plantName(
+                                            candidate.commonName,
+                                            candidate.variety,
+                                          )}{candidate.botanicalName
+                                            ? ` (${candidate.botanicalName})`
+                                            : ""}
+                                        </option>
+                                      {/each}
+                                    </optgroup>
+                                  {/if}
+                                  {#if otherPlants.length > 0}
+                                    <optgroup
+                                      label={i18n.m.buying.purchases
+                                        .allNurseryPlants}
+                                    >
+                                      {#each otherPlants as plant (plant.id)}
+                                        <option value={plant.id}>
+                                          {plantName(
+                                            plant.commonName,
+                                            plant.variety,
+                                          )}{plant.botanicalName
+                                            ? ` (${plant.botanicalName})`
+                                            : ""}
+                                        </option>
+                                      {/each}
+                                    </optgroup>
+                                  {/if}
+                                </select>
+                              </label>
+                              <button
+                                type="button"
+                                class="secondary create-plant-btn"
+                                disabled={busy || reading}
+                                onclick={() => openCreatePlantModal(line)}
+                              >
+                                <Plus size={16} aria-hidden="true" />
+                                {i18n.m.buying.purchases.createNewPlant}
+                              </button>
+                            </div>
+                          {/if}
                           {#if line.seedDetails?.supplierCode || line.seedDetails?.inlinePassport?.botanicalName || line.seedDetails?.inlinePassport?.originCountry}
                             <p class="muted kind-hint">
-                              Saved to Seed store{#if line.seedDetails?.supplierCode}
-                                · Code {line.seedDetails
-                                  .supplierCode}{/if}{#if line.seedDetails?.inlinePassport?.botanicalName}
+                              {line.seedDetails?.supplierCode
+                                ? i18n.t(
+                                    i18n.m.buying.purchases
+                                      .savedToSeedStoreCode,
+                                    {
+                                      supplierCode:
+                                        line.seedDetails.supplierCode,
+                                    },
+                                  )
+                                : i18n.m.buying.purchases
+                                    .savedToSeedStore}{#if line.seedDetails?.inlinePassport?.botanicalName}
                                 · {line.seedDetails.inlinePassport
-                                  .botanicalName}{/if}{#if line.seedDetails?.inlinePassport?.originCountry}
-                                · Origin {line.seedDetails.inlinePassport
-                                  .originCountry}{/if}.
+                                  .botanicalName}{/if}{line.seedDetails
+                                ?.inlinePassport?.originCountry
+                                ? i18n.t(i18n.m.buying.purchases.origin, {
+                                    originCountry:
+                                      line.seedDetails.inlinePassport
+                                        .originCountry,
+                                  })
+                                : "."}
                             </p>
                           {/if}
                         </div>
                       {/if}
-                      {#if line.kind === "Sundries"}
-                        <p class="muted kind-hint">
-                          Sundries cover compost, pots, carriage and other
-                          supplies that don't become batches.
-                        </p>
-                      {/if}
                       <div class="item-numbers-grid">
                         <label>
-                          Quantity
+                          {i18n.m.buying.purchases.quantity}
                           <input
                             data-field="quantity"
                             bind:value={line.quantity}
@@ -2059,7 +2612,7 @@
                           />
                         </label>
                         <label>
-                          Cost before VAT (£)
+                          {i18n.m.buying.purchases.costOfAllOfTheseBefore}
                           <input
                             data-field="net"
                             class:field-unsure={doubtField === "net"}
@@ -2082,10 +2635,20 @@
                           />
                         </label>
                       </div>
+                      {#if Number(line.quantity) > 1 && (parseStrictMoney(line.net) ?? 0) > 0}
+                        <p class="muted item-unit-hint">
+                          {i18n.t(i18n.m.buying.purchases.thatsEachBeforeVat, {
+                            net: money(
+                              (parseStrictMoney(line.net) ?? 0) /
+                                Number(line.quantity),
+                            ),
+                          })}
+                        </p>
+                      {/if}
                       <div class="purchase-vat">
                         {#if ratesKnown !== false}
                           <label>
-                            VAT rate
+                            {i18n.m.buying.purchases.vatRate}
                             <select
                               data-field="vatRate"
                               class:field-unsure={doubtField === "vatRate"}
@@ -2107,7 +2670,7 @@
                           </label>
                         {/if}
                         <label>
-                          VAT (£)
+                          {i18n.m.buying.purchases.vat}
                           <input
                             data-field="vat"
                             class:field-unsure={doubtField === "vat"}
@@ -2141,14 +2704,16 @@
                             ))}
                         >
                           <Trash2 size={16} aria-hidden="true" />
-                          Remove this item
+                          {i18n.m.buying.purchases.removeThisItem}
                         </button>
                       {/if}
                       {#if line.batchCount > 0}
                         <p class="muted">
-                          {line.batchCount === 1
-                            ? "A batch was started from this item, so it stays as seed or plants and can't be removed."
-                            : `${line.batchCount} batches were started from this item, so it stays as seed or plants and can't be removed.`}
+                          {i18n.plural(
+                            i18n.m.buying.purchases
+                              .batchesWereStartedFromThisItem,
+                            line.batchCount,
+                          )}
                         </p>
                       {/if}
                     </div>
@@ -2156,8 +2721,7 @@
 
                   {#if ratesKnown === false}
                     <p class="muted">
-                      The VAT rates couldn't be fetched just now, so please type
-                      in the VAT for each item.
+                      {i18n.m.buying.purchases.theVatRatesCouldntBeFetched}
                     </p>
                   {/if}
 
@@ -2167,7 +2731,7 @@
                       class="secondary"
                       onclick={() => lines.push(emptyLine())}
                     >
-                      Add another item
+                      {i18n.m.buying.purchases.addAnotherItem}
                     </button>
                     {#if lines.some((line) => line.kind === "Plants")}
                       <button
@@ -2188,44 +2752,68 @@
                           }
                         }}
                       >
-                        Mark all plants as seed
+                        {i18n.m.buying.purchases.markAllPlantsAsSeed}
                       </button>
                     {/if}
                   </div>
                   <p class="muted purchase-running-total">
-                    Running total with VAT: <strong>{money(sums.total)}</strong>
-                    across {lines.length}
-                    {lines.length === 1 ? "item" : "items"}.
+                    {#each i18n.pluralParts( i18n.m.buying.purchases.runningTotal, lines.length, { total: money(sums.total) } ) as part, index (index)}{#if part.key === "total"}<strong>
+                          {part.text}
+                        </strong>{:else}{part.text}{/if}{/each}
                   </p>
                 </fieldset>
               {:else}
                 <p class="muted">
-                  Check the supplier, items and VAT breakdown against the
-                  invoice before you save this purchase.
+                  {i18n.m.buying.purchases.checkTheSupplierItemsAndVat}
                 </p>
 
                 <fieldset class="stack" disabled={reading}>
                   <dl class="facts card purchase-review">
-                    <dt>Supplier</dt>
-                    <dd>{selectedSupplierName || "Not chosen"}</dd>
-                    <dt>Date</dt>
+                    <dt>{i18n.m.buying.purchases.supplier}</dt>
+                    <dd>
+                      {selectedSupplierName ||
+                        i18n.m.buying.purchases.notChosen}
+                    </dd>
+                    <dt>{i18n.m.buying.purchases.date}</dt>
                     <dd>{dayLabel(purchasedOn)}</dd>
                     {#if reference.trim()}
-                      <dt>Invoice reference</dt>
+                      <dt>{i18n.m.buying.purchases.invoiceReference}</dt>
                       <dd>{reference.trim()}</dd>
                     {/if}
-                    <dt>Items</dt>
+                    <dt>{i18n.m.buying.purchases.items}</dt>
                     <dd>
                       <ul class="purchase-review-lines">
                         {#each lines as line, index (line.key)}
+                          {@const qty = Number(line.quantity)}
+                          {@const netVal = Number(line.net) || 0}
+                          {@const vatVal = Number(vats[index] || 0)}
                           <li>
                             <span>
-                              {line.description || "Untitled item"}
-                              <span class="muted">({line.kind})</span>
+                              {#if Number.isFinite(qty) && qty > 1}
+                                {i18n.t(
+                                  i18n.m.buying.purchases.altogetherWhichIsEach,
+                                  {
+                                    qty,
+                                    description:
+                                      line.description ||
+                                      i18n.m.buying.purchases.untitledItem,
+                                    netVal: money(netVal),
+                                    netVal2: money(netVal / qty),
+                                  },
+                                )}
+                              {:else if Number.isFinite(qty) && qty === 1}
+                                1 {line.description ||
+                                  i18n.m.buying.purchases.untitledItem}
+                              {:else}
+                                {line.description ||
+                                  i18n.m.buying.purchases.untitledItem}
+                              {/if}
+                              <span class="muted">
+                                ({purchaseLineKindLabel(line.kind)})
+                              </span>
                               {#if line.notForNursery}
                                 <span class="muted review-seed-note">
-                                  Not for the nursery, so it won't go into
-                                  stock.
+                                  {i18n.m.buying.purchases.notForTheNurserySoIt}
                                 </span>
                               {/if}
                               {#if line.kind === "Seed" && !line.replacesLineId && !line.notForNursery && (line.seedStockDescription?.trim() || line.plantId)}
@@ -2233,8 +2821,11 @@
                                   (p) => p.id === line.plantId,
                                 )}
                                 <span class="muted review-seed-note">
-                                  Seed store: {line.seedStockDescription?.trim() ||
-                                    line.description}{#if matchedPlant}
+                                  {i18n.t(i18n.m.buying.purchases.seedStore, {
+                                    seedStockDescription:
+                                      line.seedStockDescription?.trim() ||
+                                      line.description,
+                                  })}{#if matchedPlant}
                                     · {plantName(
                                       matchedPlant.commonName,
                                       matchedPlant.variety,
@@ -2243,9 +2834,10 @@
                               {/if}
                             </span>
                             <span>
-                              {money(Number(line.net) || 0)} + {money(
-                                Number(vats[index] || 0),
-                              )} VAT
+                              {i18n.t(i18n.m.buying.purchases.vat2, {
+                                netVal: money(netVal),
+                                vatVal: money(vatVal),
+                              })}
                             </span>
                           </li>
                         {/each}
@@ -2254,15 +2846,32 @@
                   </dl>
 
                   <div class="card purchase-sums">
-                    <p>Cost before VAT: {money(sums.net)}</p>
+                    <p>
+                      {i18n.t(i18n.m.buying.purchases.costBeforeVat, {
+                        net: money(sums.net),
+                      })}
+                    </p>
                     {#if ratesKnown === false}
-                      <p>VAT: {money(totalVat)}</p>
+                      <p>
+                        {i18n.t(i18n.m.buying.purchases.vat3, {
+                          totalVat: money(totalVat),
+                        })}
+                      </p>
                     {:else}
                       {#each sums.vat as rate (rate.rate)}
-                        <p>VAT at {rate.rate}%: {money(rate.vat)}</p>
+                        <p>
+                          {i18n.t(i18n.m.buying.purchases.vatAt, {
+                            rate: rate.rate,
+                            vat: money(rate.vat),
+                          })}
+                        </p>
                       {/each}
                     {/if}
-                    <strong>Total with VAT: {money(sums.total)}</strong>
+                    <strong>
+                      {i18n.t(i18n.m.buying.purchases.totalWithVat, {
+                        total: money(sums.total),
+                      })}
+                    </strong>
                     {#if invoiceTotalsLine}
                       <p
                         class:invoice-total-match={totalsMatch}
@@ -2273,10 +2882,7 @@
                     {/if}
                     {#if ratesKnown}
                       <p class="muted">
-                        The VAT on each item is worked out from its rate, so
-                        that it adds up to the VAT on the total, as most
-                        invoices show it. If a figure doesn't match the invoice,
-                        go back to the items step to type the right one in.
+                        {i18n.m.buying.purchases.theVatOnEachItemIs}
                       </p>
                     {/if}
                   </div>
@@ -2285,23 +2891,25 @@
             </div>
           {/key}
 
-          <div class="form-actions wizard-actions">
-            {#if purchaseStep > 1}
-              <button
-                type="button"
-                class="secondary"
-                disabled={busy || reading}
-                onclick={prevPurchaseStep}
-              >
-                <ArrowLeft size={16} aria-hidden="true" />
-                Back
-              </button>
-            {/if}
-            {#if purchaseStep < 3}
-              <button type="submit" disabled={busy || reading}>
-                Next
-                <ArrowRight size={16} aria-hidden="true" />
-              </button>
+          <FormFooter
+            primaryLabel={purchaseStep < 3
+              ? i18n.m.common.next
+              : editing
+                ? i18n.m.buying.purchases.saveChanges
+                : i18n.m.buying.purchases.saveSupplierInvoice}
+            primaryType="submit"
+            saving={busy && purchaseStep === 3}
+            primaryDisabled={busy ||
+              reading ||
+              (purchaseStep === 1 && !headerLocked && suppliersLoader.failed)}
+            backLabel={purchaseStep > 1 ? i18n.m.common.back : ""}
+            backDisabled={busy || reading}
+            onBack={purchaseStep > 1 ? prevPurchaseStep : undefined}
+            cancelLabel={i18n.m.common.cancel}
+            cancelDisabled={busy || reading}
+            onCancel={cancelPurchaseForm}
+          >
+            {#snippet extra()}
               {#if purchaseStep === 1 && supplierId && linesReady}
                 <button
                   type="button"
@@ -2309,29 +2917,11 @@
                   disabled={busy || reading}
                   onclick={skipToTotals}
                 >
-                  Skip to totals
+                  {i18n.m.buying.purchases.skipToTotals}
                 </button>
               {/if}
-            {:else}
-              <button type="submit" disabled={busy || reading}>
-                {editing ? "Save changes" : "Save purchase"}
-              </button>
-            {/if}
-            <button
-              type="button"
-              class="secondary"
-              disabled={busy || reading}
-              onclick={() => {
-                if (editing && selectedId) {
-                  openDetail(selectedId);
-                } else {
-                  openList();
-                }
-              }}
-            >
-              Cancel
-            </button>
-          </div>
+            {/snippet}
+          </FormFooter>
         </form>
 
         {#if activePreview}
@@ -2339,18 +2929,31 @@
             class="card stack draft-preview"
             aria-label={activePreview.title}
           >
-            <h2>{activePreview.title}</h2>
+            <div class="draft-preview-head">
+              <h2>{activePreview.title}</h2>
+              {#if activePreview.isPdf}
+                <a
+                  class="small-button"
+                  href={activePreview.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <ExternalLink size={16} aria-hidden="true" />
+                  {i18n.m.buying.purchases.openPdf}
+                </a>
+              {/if}
+            </div>
             {#if activePreview.isPdf}
               <iframe
                 class="draft-preview-frame"
                 src={activePreview.url}
-                title="Preview of invoice"
+                title={i18n.m.buying.purchases.previewOfInvoice}
               ></iframe>
             {:else}
               <img
                 class="draft-preview-image"
                 src={activePreview.url}
-                alt="Preview of invoice"
+                alt={i18n.m.buying.purchases.previewOfInvoice}
               />
             {/if}
           </aside>
@@ -2365,405 +2968,422 @@
       onCreated={handleInlinePlantCreated}
       onClose={() => (createPlantLineKey = null)}
     />
+
+    <QuickSupplierCreateModal
+      open={createSupplierOpen}
+      initialName={createSupplierInitialName}
+      onCreated={handleInlineSupplierCreated}
+      onClose={() => (createSupplierOpen = false)}
+    />
   {:else}
-    <h1>Purchases</h1>
+    <PageHeader
+      title={i18n.m.buying.purchases.supplierInvoices}
+      actionLabel={!listLoader.failed
+        ? i18n.m.buying.purchases.addASupplierInvoice
+        : ""}
+      actionDisabled={!listLoader.loaded}
+      onAction={openNewPurchase}
+    />
     <HubNav page="purchases" />
 
-    <div class="stack">
-      <div class="purchases-hero card">
-        <div class="purchases-hero-copy">
+    {#if savedNotice}
+      <p class="card done" role="status">{savedNotice}</p>
+    {/if}
+
+    {#if listLoader.loading}
+      <Loading text={i18n.m.buying.purchases.loadingSupplierInvoices} />
+    {:else if listLoader.failed}
+      <LoadError message={listLoader.problem} onRetry={() => void load(true)} />
+    {:else}
+      {#if listLoader.reloadFailed}
+        <LoadError message={listLoader.problem} onRetry={() => void load()} />
+      {/if}
+      <div class="stack">
+        <p class="muted purchases-summary">
           <strong>
             {owed > 0
-              ? `${money(owed)} is still owed to suppliers.`
-              : "Nothing is owed to suppliers."}
+              ? i18n.t(i18n.m.buying.purchases.weOweSuppliers, {
+                  owed: money(owed),
+                })
+              : i18n.m.buying.purchases.nothingIsOwedToSuppliers}
           </strong>
-          <p class="muted">
-            {purchases.length === 0
-              ? "Record an invoice or purchase to track costs and start batches."
-              : `${purchases.length} ${purchases.length === 1 ? "purchase" : "purchases"} recorded.`}
-          </p>
-        </div>
-        <button
-          type="button"
-          class="add-purchase-btn"
-          onclick={openNewPurchase}
-        >
-          <Plus size={18} aria-hidden="true" />
-          Add a purchase
-        </button>
-      </div>
-
-      {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
-
-      {#if purchases.length > 0}
-        <div class="purchases-toolbar">
-          <label class="search-field">
-            <span class="visually-hidden">Filter purchases</span>
-            <Search size={16} aria-hidden="true" />
-            <input
-              type="search"
-              bind:value={query}
-              placeholder="Search by supplier, reference or item…"
-            />
-          </label>
-          <div class="filter-pills" role="group" aria-label="Filter purchases">
-            <button
-              type="button"
-              class="pill-button"
-              aria-pressed={unpaidOnly}
-              onclick={() => (unpaidOnly = !unpaidOnly)}
-            >
-              {unpaidCount > 0 ? `Not paid (${unpaidCount})` : "Not paid"}
-            </button>
-            <button
-              type="button"
-              class="pill-button"
-              aria-pressed={seedOnly}
-              onclick={() => (seedOnly = !seedOnly)}
-            >
-              {seedPurchaseCount > 0
-                ? `Has seed (${seedPurchaseCount})`
-                : "Has seed"}
-            </button>
-            {#if voidedPurchases.length > 0}
-              <button
-                type="button"
-                class="pill-button"
-                aria-pressed={showVoided}
-                onclick={() => (showVoided = !showVoided)}
-              >
-                {`Voided (${voidedPurchases.length})`}
-              </button>
-            {/if}
-          </div>
-          <label class="narrow-only mobile-sort">
-            <span class="visually-hidden">Sort purchases</span>
-            <select
-              value={`${sortBy}:${sortDir}`}
-              onchange={(event) => setMobileSort(event.currentTarget.value)}
-            >
-              <option value="date:desc">Newest first</option>
-              <option value="date:asc">Oldest first</option>
-              <option value="supplier:asc">Supplier A to Z</option>
-              <option value="supplier:desc">Supplier Z to A</option>
-              <option value="total:desc">Highest total first</option>
-              <option value="total:asc">Lowest total first</option>
-            </select>
-          </label>
-        </div>
-      {/if}
-
-      {#if visiblePurchases.length === 0}
-        <p class="note-empty muted">
-          {showVoided
-            ? "No voided invoices match these filters."
-            : purchases.length === 0
-              ? "No purchases have been recorded yet."
-              : "No purchases match these filters."}
+          {purchases.length === 0
+            ? i18n.m.buying.purchases.addASupplierInvoiceToTrack
+            : i18n.plural(
+                i18n.m.buying.purchases.supplierInvoicesRecorded,
+                purchases.length,
+              )}
         </p>
-      {:else}
-        <div class="narrow-only stack">
-          {#each visiblePurchases as purchase (purchase.id)}
+
+        {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
+
+        {#if purchaseDraftRestored && !editing}
+          <div class="card notice row" role="status">
+            <span class="grow">
+              {i18n.m.buying.purchases.yourUnfinishedSupplierInvoiceWasBrought}
+            </span>
             <button
               type="button"
-              class="card purchase-card"
-              onclick={() => openDetail(purchase.id)}
+              class="secondary"
+              onclick={() => {
+                clearPurchaseDraft(userId);
+                reset();
+              }}
             >
-              <div class="purchase-card-head">
-                <SupplierBadge
-                  supplierId={purchase.supplierId}
-                  name={purchase.supplierName}
-                  hasLogo={purchase.supplierHasLogo}
-                  size="sm"
-                />
-                <div class="purchase-card-title">
-                  <strong>{purchase.supplierName}</strong>
-                  <span class="muted">
-                    {dayLabel(purchase.purchasedOn)}{purchase.reference
-                      ? ` · ${purchase.reference}`
-                      : ""}
-                  </span>
-                </div>
-                <strong class="purchase-card-total"
-                  >{money(purchaseTotal(purchase))}</strong
+              {i18n.m.buying.purchases.startAgain}
+            </button>
+          </div>
+        {/if}
+
+        {#if purchases.length > 0}
+          <ListToolbar
+            bind:query
+            searchLabel={i18n.m.buying.purchases.filterSupplierInvoices}
+            searchPlaceholder={i18n.m.buying.purchases.supplierRefOrItem}
+            activeFilterCount={activePurchaseFilters}
+            bind:sortValue={() => `${sortBy}:${sortDir}`, setMobileSort}
+            sortOptions={purchaseSortOptions}
+            sortLabel={i18n.m.buying.purchases.sortSupplierInvoices}
+          >
+            {#snippet filters()}
+              <div
+                class="filter-pills"
+                role="group"
+                aria-label={i18n.m.buying.purchases.filterSupplierInvoices}
+              >
+                <button
+                  type="button"
+                  class="pill-button"
+                  aria-pressed={unpaidOnly}
+                  onclick={() => (unpaidOnly = !unpaidOnly)}
                 >
-              </div>
-              <div class="purchase-card-foot">
-                <span class="muted">{purchaseItemSummary(purchase.lines)}</span>
-                {#if purchase.voided}
-                  <span class="status-pill voided">Voided</span>
-                {:else}
-                  <span
-                    class="status-pill"
-                    class:paid={!!purchase.paidOn}
-                    class:unpaid={!purchase.paidOn}
+                  {unpaidCount > 0
+                    ? i18n.t(i18n.m.buying.purchases.notPaid, { unpaidCount })
+                    : i18n.m.buying.purchases.notPaid2}
+                </button>
+                <button
+                  type="button"
+                  class="pill-button"
+                  aria-pressed={seedOnly}
+                  onclick={() => (seedOnly = !seedOnly)}
+                >
+                  {seedPurchaseCount > 0
+                    ? i18n.t(i18n.m.buying.purchases.hasSeed, {
+                        seedPurchaseCount,
+                      })
+                    : i18n.m.buying.purchases.hasSeed2}
+                </button>
+                {#if voidedPurchases.length > 0}
+                  <button
+                    type="button"
+                    class="pill-button"
+                    aria-pressed={showVoided}
+                    onclick={() => (showVoided = !showVoided)}
                   >
-                    {purchase.paidOn
-                      ? `Paid ${dayLabel(purchase.paidOn)}`
-                      : "Not paid"}
-                  </span>
+                    {i18n.t(i18n.m.buying.purchases.voided, {
+                      count: voidedPurchases.length,
+                    })}
+                  </button>
                 {/if}
               </div>
-            </button>
-          {/each}
-        </div>
+            {/snippet}
+          </ListToolbar>
+        {/if}
 
-        <div class="wide-only">
-          <div class="table-wrap purchases-table-wrap">
-            <table class="data-table purchases-table">
-              <caption class="visually-hidden">Purchases</caption>
-              <thead>
-                <tr>
-                  <th
-                    scope="col"
-                    aria-sort={sortBy === "date"
-                      ? sortDir === "asc"
-                        ? "ascending"
-                        : "descending"
-                      : "none"}
-                  >
-                    <button
-                      type="button"
-                      class="sort-header"
-                      onclick={() => toggleSort("date")}
+        {#if visiblePurchases.length === 0}
+          <p class="note-empty muted">
+            {showVoided
+              ? i18n.m.buying.purchases.noVoidedInvoicesMatchTheseFilters
+              : purchases.length === 0
+                ? i18n.m.buying.purchases.noSupplierInvoicesHaveBeenRecorded
+                : i18n.m.buying.purchases.noSupplierInvoicesMatchTheseFilters}
+          </p>
+        {:else}
+          <div class="narrow-only stack">
+            {#each pagedPurchases as purchase (purchase.id)}
+              <button
+                type="button"
+                class="card purchase-card"
+                onclick={() => openDetail(purchase.id)}
+              >
+                <div class="purchase-card-head">
+                  <SupplierBadge
+                    supplierId={purchase.supplierId}
+                    name={purchase.supplierName}
+                    hasLogo={purchase.supplierHasLogo}
+                    size="sm"
+                  />
+                  <div class="purchase-card-title">
+                    <strong>{purchase.supplierName}</strong>
+                    <span class="muted">
+                      {dayLabel(purchase.purchasedOn)}{purchase.reference
+                        ? ` · ${purchase.reference}`
+                        : ""}
+                    </span>
+                  </div>
+                  <strong class="purchase-card-total">
+                    {money(purchaseTotal(purchase))}
+                  </strong>
+                </div>
+                <div class="purchase-card-foot">
+                  <span class="muted">
+                    {purchaseItemSummary(purchase.lines)}
+                  </span>
+                  {#if purchase.voided}
+                    <span class="status-pill voided">
+                      {i18n.m.buying.purchases.voided2}
+                    </span>
+                  {:else}
+                    <span
+                      class="status-pill"
+                      class:paid={!!purchase.paidOn}
+                      class:unpaid={!purchase.paidOn}
                     >
-                      Date
-                      {#if sortBy === "date" && sortDir === "asc"}
-                        <ArrowUp size={14} aria-hidden="true" />
-                      {:else if sortBy === "date"}
-                        <ArrowDown size={14} aria-hidden="true" />
-                      {:else}
-                        <ArrowUpDown size={14} aria-hidden="true" />
-                      {/if}
-                    </button>
-                  </th>
-                  <th
-                    scope="col"
-                    aria-sort={sortBy === "supplier"
-                      ? sortDir === "asc"
-                        ? "ascending"
-                        : "descending"
-                      : "none"}
-                  >
-                    <button
-                      type="button"
-                      class="sort-header"
-                      onclick={() => toggleSort("supplier")}
-                    >
-                      Supplier
-                      {#if sortBy === "supplier" && sortDir === "asc"}
-                        <ArrowUp size={14} aria-hidden="true" />
-                      {:else if sortBy === "supplier"}
-                        <ArrowDown size={14} aria-hidden="true" />
-                      {:else}
-                        <ArrowUpDown size={14} aria-hidden="true" />
-                      {/if}
-                    </button>
-                  </th>
-                  <th scope="col">Items</th>
-                  <th
-                    scope="col"
-                    class="numeric"
-                    aria-sort={sortBy === "total"
-                      ? sortDir === "asc"
-                        ? "ascending"
-                        : "descending"
-                      : "none"}
-                  >
-                    <button
-                      type="button"
-                      class="sort-header numeric"
-                      onclick={() => toggleSort("total")}
-                    >
-                      Total
-                      {#if sortBy === "total" && sortDir === "asc"}
-                        <ArrowUp size={14} aria-hidden="true" />
-                      {:else if sortBy === "total"}
-                        <ArrowDown size={14} aria-hidden="true" />
-                      {:else}
-                        <ArrowUpDown size={14} aria-hidden="true" />
-                      {/if}
-                    </button>
-                  </th>
-                  <th scope="col">Status</th>
-                  <th scope="col"><span class="visually-hidden">Open</span></th>
-                </tr>
-              </thead>
-              <tbody>
-                {#each visiblePurchases as purchase (purchase.id)}
-                  <tr
-                    class="purchase-row"
-                    onmouseenter={() => (previewRowId = purchase.id)}
-                    onmouseleave={() => {
-                      if (previewRowId === purchase.id) previewRowId = null;
-                    }}
-                  >
-                    <td class="nowrap">{dayLabel(purchase.purchasedOn)}</td>
-                    <td>
-                      <button
-                        type="button"
-                        class="row-supplier-btn"
-                        onclick={() => openDetail(purchase.id)}
-                      >
-                        <SupplierBadge
-                          supplierId={purchase.supplierId}
-                          name={purchase.supplierName}
-                          hasLogo={purchase.supplierHasLogo}
-                          size="sm"
-                        />
-                        <span class="row-supplier-text">
-                          <strong>{purchase.supplierName}</strong>
-                          {#if purchase.reference}
-                            <span class="muted cell-note"
-                              >{purchase.reference}</span
-                            >
-                          {/if}
-                        </span>
-                      </button>
-                    </td>
-                    <td class="items-cell">
-                      <button
-                        type="button"
-                        class="items-summary-trigger"
-                        onfocus={() => (previewRowId = purchase.id)}
-                        onblur={() => {
-                          if (previewRowId === purchase.id) previewRowId = null;
-                        }}
-                        onclick={() => openDetail(purchase.id)}
-                      >
-                        {purchaseItemSummary(purchase.lines)}
-                      </button>
-                      {#if previewRowId === purchase.id}
-                        <div class="row-popover card" role="tooltip">
-                          <strong class="popover-title"
-                            >{purchase.supplierName} · {dayLabel(
-                              purchase.purchasedOn,
-                            )}</strong
-                          >
-                          <ul class="popover-lines">
-                            {#each purchase.lines.slice(0, 8) as line (line.id)}
-                              <li>
-                                <span class="popover-desc">
-                                  {line.description}
-                                  {#if line.quantity != null}
-                                    <span class="muted">× {line.quantity}</span>
-                                  {/if}
-                                </span>
-                                <span class="nowrap">
-                                  {money(
-                                    Number(line.netCost) + Number(line.vat),
-                                  )}
-                                </span>
-                              </li>
-                            {/each}
-                            {#if purchase.lines.length > 8}
-                              <li class="muted">
-                                And {purchase.lines.length - 8} more…
-                              </li>
-                            {/if}
-                          </ul>
-                          <div class="popover-foot">
-                            <span class="muted"
-                              >Net {money(Number(purchase.netTotal))} + VAT {money(
-                                Number(purchase.vatTotal),
-                              )}</span
-                            >
-                            <strong>{money(purchaseTotal(purchase))}</strong>
-                          </div>
-                        </div>
-                      {/if}
-                    </td>
-                    <td class="numeric nowrap">
-                      <strong>{money(purchaseTotal(purchase))}</strong>
-                    </td>
-                    <td class="nowrap">
-                      {#if purchase.voided}
-                        <span class="status-pill voided">Voided</span>
-                      {:else}
-                        <span
-                          class="status-pill"
-                          class:paid={!!purchase.paidOn}
-                          class:unpaid={!purchase.paidOn}
-                        >
-                          {purchase.paidOn
-                            ? `Paid ${dayLabel(purchase.paidOn)}`
-                            : "Not paid"}
-                        </span>
-                      {/if}
-                    </td>
-                    <td class="nowrap">
-                      <button
-                        type="button"
-                        class="secondary row-open-btn"
-                        onclick={() => openDetail(purchase.id)}
-                      >
-                        Open
-                      </button>
-                    </td>
-                  </tr>
-                {/each}
-              </tbody>
-            </table>
+                      {purchase.paidOn
+                        ? i18n.t(i18n.m.buying.purchases.paid, {
+                            paidOn: dayLabel(purchase.paidOn),
+                          })
+                        : i18n.m.buying.purchases.notPaid2}
+                    </span>
+                  {/if}
+                </div>
+              </button>
+            {/each}
           </div>
-        </div>
-      {/if}
-    </div>
 
-    <button class="back mobile-only" onclick={onBack}>Back</button>
+          <div class="wide-only">
+            <div class="table-wrap purchases-table-wrap">
+              <table class="data-table purchases-table">
+                <caption class="visually-hidden">
+                  {i18n.m.buying.purchases.supplierInvoices}
+                </caption>
+                <thead>
+                  <tr>
+                    <th
+                      scope="col"
+                      aria-sort={sortBy === "date"
+                        ? sortDir === "asc"
+                          ? "ascending"
+                          : "descending"
+                        : "none"}
+                    >
+                      <button
+                        type="button"
+                        class="sort-header"
+                        onclick={() => toggleSort("date")}
+                      >
+                        {i18n.m.buying.purchases.date}
+                        {#if sortBy === "date" && sortDir === "asc"}
+                          <ArrowUp size={14} aria-hidden="true" />
+                        {:else if sortBy === "date"}
+                          <ArrowDown size={14} aria-hidden="true" />
+                        {:else}
+                          <ArrowUpDown size={14} aria-hidden="true" />
+                        {/if}
+                      </button>
+                    </th>
+                    <th
+                      scope="col"
+                      aria-sort={sortBy === "supplier"
+                        ? sortDir === "asc"
+                          ? "ascending"
+                          : "descending"
+                        : "none"}
+                    >
+                      <button
+                        type="button"
+                        class="sort-header"
+                        onclick={() => toggleSort("supplier")}
+                      >
+                        {i18n.m.buying.purchases.supplier}
+                        {#if sortBy === "supplier" && sortDir === "asc"}
+                          <ArrowUp size={14} aria-hidden="true" />
+                        {:else if sortBy === "supplier"}
+                          <ArrowDown size={14} aria-hidden="true" />
+                        {:else}
+                          <ArrowUpDown size={14} aria-hidden="true" />
+                        {/if}
+                      </button>
+                    </th>
+                    <th scope="col">{i18n.m.buying.purchases.items}</th>
+                    <th
+                      scope="col"
+                      class="numeric"
+                      aria-sort={sortBy === "total"
+                        ? sortDir === "asc"
+                          ? "ascending"
+                          : "descending"
+                        : "none"}
+                    >
+                      <button
+                        type="button"
+                        class="sort-header numeric"
+                        onclick={() => toggleSort("total")}
+                      >
+                        {i18n.m.buying.purchases.total}
+                        {#if sortBy === "total" && sortDir === "asc"}
+                          <ArrowUp size={14} aria-hidden="true" />
+                        {:else if sortBy === "total"}
+                          <ArrowDown size={14} aria-hidden="true" />
+                        {:else}
+                          <ArrowUpDown size={14} aria-hidden="true" />
+                        {/if}
+                      </button>
+                    </th>
+                    <th scope="col">{i18n.m.buying.purchases.paid2}</th>
+                    <th scope="col">
+                      <span class="visually-hidden">
+                        {i18n.m.buying.purchases.open}
+                      </span>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {#each pagedPurchases as purchase (purchase.id)}
+                    <tr
+                      class="purchase-row"
+                      onmouseenter={() => (previewRowId = purchase.id)}
+                      onmouseleave={() => {
+                        if (previewRowId === purchase.id) previewRowId = null;
+                      }}
+                    >
+                      <td class="nowrap">{dayLabel(purchase.purchasedOn)}</td>
+                      <td>
+                        <button
+                          type="button"
+                          class="row-supplier-btn"
+                          onclick={() => openDetail(purchase.id)}
+                        >
+                          <SupplierBadge
+                            supplierId={purchase.supplierId}
+                            name={purchase.supplierName}
+                            hasLogo={purchase.supplierHasLogo}
+                            size="sm"
+                          />
+                          <span class="row-supplier-text">
+                            <strong>{purchase.supplierName}</strong>
+                            {#if purchase.reference}
+                              <span class="muted cell-note">
+                                {purchase.reference}
+                              </span>
+                            {/if}
+                          </span>
+                        </button>
+                      </td>
+                      <td class="items-cell">
+                        <button
+                          type="button"
+                          class="items-summary-trigger"
+                          onfocus={() => (previewRowId = purchase.id)}
+                          onblur={() => {
+                            if (previewRowId === purchase.id)
+                              previewRowId = null;
+                          }}
+                          onclick={() => openDetail(purchase.id)}
+                        >
+                          {purchaseItemSummary(purchase.lines)}
+                        </button>
+                        {#if previewRowId === purchase.id}
+                          <div class="row-popover card" role="tooltip">
+                            <strong class="popover-title">
+                              {purchase.supplierName} · {dayLabel(
+                                purchase.purchasedOn,
+                              )}
+                            </strong>
+                            <ul class="popover-lines">
+                              {#each purchase.lines.slice(0, 8) as line (line.id)}
+                                <li>
+                                  <span class="popover-desc">
+                                    {line.description}
+                                    {#if line.quantity != null}
+                                      <span class="muted">
+                                        × {line.quantity}
+                                      </span>
+                                    {/if}
+                                  </span>
+                                  <span class="nowrap">
+                                    {money(
+                                      Number(line.netCost) + Number(line.vat),
+                                    )}
+                                  </span>
+                                </li>
+                              {/each}
+                              {#if purchase.lines.length > 8}
+                                <li class="muted">
+                                  {i18n.t(i18n.m.buying.purchases.andMore, {
+                                    count: purchase.lines.length - 8,
+                                  })}
+                                </li>
+                              {/if}
+                            </ul>
+                            <div class="popover-foot">
+                              <span class="muted">
+                                {i18n.t(i18n.m.buying.purchases.netVat, {
+                                  netTotal: money(Number(purchase.netTotal)),
+                                  vatTotal: money(Number(purchase.vatTotal)),
+                                })}
+                              </span>
+                              <strong>{money(purchaseTotal(purchase))}</strong>
+                            </div>
+                          </div>
+                        {/if}
+                      </td>
+                      <td class="numeric nowrap">
+                        <strong>{money(purchaseTotal(purchase))}</strong>
+                      </td>
+                      <td class="nowrap">
+                        {#if purchase.voided}
+                          <span class="status-pill voided">
+                            {i18n.m.buying.purchases.voided2}
+                          </span>
+                        {:else}
+                          <span
+                            class="status-pill"
+                            class:paid={!!purchase.paidOn}
+                            class:unpaid={!purchase.paidOn}
+                          >
+                            {purchase.paidOn
+                              ? i18n.t(i18n.m.buying.purchases.paid, {
+                                  paidOn: dayLabel(purchase.paidOn),
+                                })
+                              : i18n.m.buying.purchases.notPaid2}
+                          </span>
+                        {/if}
+                      </td>
+                      <td class="nowrap">
+                        <button
+                          type="button"
+                          class="secondary row-open-btn"
+                          onclick={() => openDetail(purchase.id)}
+                        >
+                          {i18n.m.buying.purchases.open}
+                        </button>
+                      </td>
+                    </tr>
+                  {/each}
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <ShowMore
+            total={visiblePurchases.length}
+            shown={pagedPurchases.length}
+            noun={i18n.m.buying.purchases.supplierInvoices2}
+            onMore={() => (shownCount += 25)}
+          />
+        {/if}
+      </div>
+    {/if}
+
+    <button class="back mobile-only" onclick={onBack}>
+      {i18n.m.common.back}
+    </button>
   {/if}
 </main>
 
 <style>
-  .purchases-hero {
-    display: flex;
-    flex-direction: row;
-    flex-wrap: wrap;
-    gap: 1rem;
-    align-items: center;
-    justify-content: space-between;
-  }
-
-  .purchases-hero-copy {
-    display: grid;
-    gap: 0.2rem;
-  }
-
-  .purchases-hero-copy p {
+  .purchases-summary {
     margin: 0;
-  }
-
-  .add-purchase-btn {
-    width: auto;
-  }
-
-  .purchases-toolbar {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.65rem;
-    align-items: center;
-  }
-
-  .search-field {
-    position: relative;
-    display: flex;
-    flex-direction: row;
-    flex: 1 1 15rem;
-    align-items: center;
-    min-width: 0;
-  }
-
-  .search-field :global(svg) {
-    position: absolute;
-    top: 50%;
-    left: 0.75rem;
-    transform: translateY(-50%);
-    color: var(--muted);
-    pointer-events: none;
-  }
-
-  .search-field input {
-    width: 100%;
-    padding-left: 2.25rem;
   }
 
   .filter-pills {
@@ -2790,18 +3410,23 @@
     color: var(--on-accent);
   }
 
-  .mobile-sort {
-    width: 100%;
-  }
-
   .purchase-card {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.65rem;
     width: 100%;
+    border-color: var(--line);
+    background: var(--surface);
     text-align: left;
-    color: inherit;
+    color: var(--text);
     font-weight: 400;
     cursor: pointer;
+  }
+
+  .purchase-card:hover:not(:disabled) {
+    border-color: var(--primary);
+    background: color-mix(in srgb, var(--primary) 6%, var(--surface));
+    color: var(--text);
   }
 
   .purchase-card-head {
@@ -3052,8 +3677,16 @@
 
     .draft-preview {
       position: sticky;
-      top: calc(var(--topbar-height, 3.5rem) + 1rem);
+      top: calc(var(--topbar-height, 3.5rem) + env(safe-area-inset-top) + 1rem);
     }
+  }
+
+  .draft-preview-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
   }
 
   .draft-preview h2 {
@@ -3088,15 +3721,7 @@
   }
 
   .heading-with-help {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.45rem;
     margin-bottom: 0.25rem;
-  }
-
-  .heading-with-help h2 {
-    margin: 0;
   }
 
   .kind-field {
@@ -3155,9 +3780,21 @@
 
   .item-numbers-grid {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.5rem;
-    align-items: end;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.65rem;
+  }
+
+  @media (min-width: 36rem) {
+    .item-numbers-grid {
+      grid-template-columns: minmax(6rem, 0.7fr) minmax(0, 1.3fr);
+      gap: 0.5rem;
+      align-items: end;
+    }
+  }
+
+  .item-unit-hint {
+    margin: -0.2rem 0 0;
+    font-size: 0.88rem;
   }
 
   .purchase-vat {
@@ -3173,11 +3810,13 @@
   }
 
   .purchase-item {
-    scroll-margin-top: calc(var(--topbar-height, 3.5rem) + 1rem);
+    scroll-margin-top: calc(
+      var(--topbar-height, 3.5rem) + env(safe-area-inset-top) + 1rem
+    );
     scroll-margin-bottom: calc(5rem + env(safe-area-inset-bottom));
   }
 
-  .purchase-item :is(input, select) {
+  .purchase-item :is(input:not([type="checkbox"]), select) {
     width: 100%;
     min-width: 0;
   }
@@ -3284,7 +3923,9 @@
     display: flex;
     flex-direction: column;
     gap: 0.5rem;
-    scroll-margin-top: calc(var(--topbar-height, 3.5rem) + 1rem);
+    scroll-margin-top: calc(
+      var(--topbar-height, 3.5rem) + env(safe-area-inset-top) + 1rem
+    );
     scroll-margin-bottom: calc(5rem + env(safe-area-inset-bottom));
   }
 

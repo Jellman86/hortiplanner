@@ -404,6 +404,14 @@ async function mockBenchServer(
       "/api/pot-sizes": [{ id: "pot-9cm", name: "9cm" }],
       "/api/seed-stock": seedStock,
       "/api/production": production,
+      "/api/production/bench-counts": {
+        buyingWaitingCount: isOwner ? 1 : 0,
+        loggedInvoiceCount: isOwner ? 2 : 0,
+        seedStoreCount: 2,
+        uncertainSeedCount: 0,
+        growingTrayCount: 2,
+        readyTrayCount: 1,
+      },
       "/api/lifecycles": lifecycles,
       "/api/money/summary": { months: [], owed: 0, owedToUs: 0 },
     };
@@ -444,7 +452,7 @@ test("owner sees 4-stage Lifecycle Bench, live counts, and launchers cleanly on 
     }),
   ).toBeVisible();
   await expect(
-    benchBar.getByRole("button", { name: /Growing\s*2\s*trays growing/ }),
+    benchBar.getByRole("button", { name: /Growing\s*3\s*trays growing/ }),
   ).toBeVisible();
   await expect(
     benchBar.getByRole("button", { name: /Ready\s*1\s*tray ready to sell/ }),
@@ -463,6 +471,11 @@ test("owner sees 4-stage Lifecycle Bench, live counts, and launchers cleanly on 
     ).toBeVisible();
   }
 
+  await expect(
+    launchers.getByRole("button", {
+      name: /^Trade invoice|^Consignment|^Customer/,
+    }),
+  ).toHaveCount(0);
   await expectNoOverflow(page, "Owner Record work desktop");
   await expectAccessible(page, "Owner Lifecycle Bench Record work");
 
@@ -470,15 +483,20 @@ test("owner sees 4-stage Lifecycle Bench, live counts, and launchers cleanly on 
   await page.setViewportSize({ width: 390, height: 844 });
   await expectNoOverflow(page, "Owner Record work phone");
 
-  // Stage buttons jump to the matching hubs, including Ready filtered lifecycles.
+  // Growing and Ready open the list of trays they count, and Ready shows only those.
+  const trayList = page.getByRole("heading", { name: "Trays & bulk work" });
+  const trays = page.locator(".narrow-only .production-row");
+  await benchBar.getByRole("button", { name: /Growing/ }).click();
+  await expect(trayList).toBeVisible();
+  await expect(trays).toHaveCount(3);
+  await page
+    .locator(".bottom-nav")
+    .getByRole("button", { name: "Record", exact: true })
+    .click();
   await benchBar.getByRole("button", { name: /Ready/ }).click();
-  await expect(
-    page.getByRole("heading", { name: "Production", exact: true }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole("button", { name: /Ready/ }).first(),
-  ).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByText("Lavender 'Hidcote'")).toBeVisible();
+  await expect(trayList).toBeVisible();
+  await expect(trays).toHaveCount(1);
+  await expect(trays).toContainText("C000013");
 });
 
 test("staff see only 3 non-financial stages and never request /api/purchases", async ({
@@ -630,7 +648,7 @@ test("supplier invoice picker starts Plants via purchaseLineId and Seed via seed
   await expect(page.getByLabel(/cost\? \(£, optional\)/)).toHaveCount(0);
   await expect(
     page.getByText(
-      "The cost comes from the purchase, so there's nothing to add here.",
+      "The cost comes from the supplier invoice, so there's nothing to add here.",
     ),
   ).toBeVisible();
   await page
@@ -701,4 +719,94 @@ test("New batch can start from cuttings", async ({ page }) => {
   await expect(
     page.getByRole("button", { name: "Cuttings", exact: true }),
   ).toHaveAttribute("aria-pressed", "true");
+});
+
+test("the dashboard keeps stock counts in Seed store and puts urgent work beside the scanner", async ({
+  page,
+}) => {
+  await mockBenchServer(page, { isOwner: true });
+  await page.route("**/api/consumables*", (route) =>
+    route.fulfill({
+      json: [
+        {
+          id: "compost",
+          name: "Seed compost",
+          archived: false,
+          unit: "litres",
+          needsCount: true,
+        },
+      ],
+    }),
+  );
+  await page.route("**/api/alerts", (route) =>
+    route.fulfill({
+      json: [
+        {
+          kind: "ClimateFrost",
+          where: "climate",
+          title: "Frost risk in Greenhouse 1",
+          why: "The last reading was 2 °C.",
+          level: "Problem",
+          count: 1,
+        },
+        {
+          kind: "SeedSowBy",
+          where: "seed-stock",
+          title: "Two packets are approaching their sow-by date",
+          why: "Check the packets before sowing.",
+          level: "Soon",
+          count: 2,
+        },
+      ],
+    }),
+  );
+  await page.route("**/api/jobs", (route) =>
+    route.fulfill({
+      json: [
+        {
+          id: "water",
+          title: "Water the seedlings",
+          locationName: "Greenhouse 1",
+          daysLate: 1,
+          due: true,
+        },
+        {
+          id: "clean",
+          title: "Clean the seed trays",
+          locationName: "Potting shed",
+          daysLate: 0,
+          due: true,
+        },
+      ],
+    }),
+  );
+  await page.setViewportSize({ width: 1440, height: 950 });
+  await page.goto("/");
+  const scanner = page.locator(".home-lookup");
+  const frost = page.getByText("Frost risk in Greenhouse 1");
+  await expect(frost).toBeVisible();
+  await expect(page.getByText("Water the seedlings")).toBeVisible();
+  await expect(page.getByText("1 consumable needs a count")).toHaveCount(0);
+  expect((await frost.boundingBox())!.x).toBeGreaterThan(
+    (await scanner.boundingBox())!.x,
+  );
+  await page.screenshot({ path: "build/peek/desk-work.png" });
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect((await scanner.boundingBox())!.y).toBeLessThan(
+    (await frost.boundingBox())!.y,
+  );
+  expect((await frost.boundingBox())!.y).toBeLessThan(
+    (await page.locator(".home-launchers").boundingBox())!.y,
+  );
+  await page.screenshot({ path: "build/peek/phone-work.png" });
+  await page
+    .getByRole("region", { name: "Nursery stages" })
+    .getByRole("button", { name: /Seed store/ })
+    .click();
+  await page
+    .getByRole("button", { name: "1 consumable needs a count" })
+    .click();
+  await expect(
+    page.getByRole("heading", { name: "Seed compost" }),
+  ).toBeVisible();
 });

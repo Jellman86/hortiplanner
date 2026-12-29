@@ -1,8 +1,15 @@
 import { isBatchForSale } from "./batchPurpose";
 import { dayLabel } from "./dates";
+import { i18n } from "./i18n";
 import { seedOnly } from "./sowing";
 import type { Schemas } from "./types";
-import { creditReturnWords, isCreditReturn, lossReasons } from "./work";
+import {
+  creditReturnWords,
+  isCreditReturn,
+  lossReasons,
+  undoProblem,
+  type Outcome,
+} from "./work";
 
 export type TrayAction =
   | "lost"
@@ -94,18 +101,42 @@ export function otherActions(container: Container): TrayAction[] {
 }
 
 export const actionLabels: Record<TrayAction, string> = {
-  lost: "Lost",
-  move: "Move",
-  potOn: "Pot on",
-  prickOut: "Prick out",
-  count: "Count",
-  treat: "Treated",
-  note: "Note",
-  passports: "Plant passports",
-  plantHealth: "Record a plant health examination",
-  germinated: "Germinated",
-  ready: "Ready",
-  sold: "Sold",
+  get lost() {
+    return i18n.m.tray.actions.lost;
+  },
+  get move() {
+    return i18n.m.tray.actions.move;
+  },
+  get potOn() {
+    return i18n.m.tray.actions.potOn;
+  },
+  get prickOut() {
+    return i18n.m.tray.actions.prickOut;
+  },
+  get count() {
+    return i18n.m.tray.actions.count;
+  },
+  get treat() {
+    return i18n.m.tray.actions.treat;
+  },
+  get note() {
+    return i18n.m.tray.actions.note;
+  },
+  get passports() {
+    return i18n.m.tray.actions.passports;
+  },
+  get plantHealth() {
+    return i18n.m.tray.actions.plantHealth;
+  },
+  get germinated() {
+    return i18n.m.tray.actions.germinated;
+  },
+  get ready() {
+    return i18n.m.tray.actions.ready;
+  },
+  get sold() {
+    return i18n.m.tray.actions.sold;
+  },
 };
 
 /** A short, friendly time: "today", "yesterday", "3 days ago", then the date. */
@@ -116,15 +147,15 @@ export function whenWords(date: string, now: Date): string {
   const days = Math.round((startOfDay(now) - startOfDay(then)) / 86_400_000);
 
   if (days <= 0) {
-    return "today";
+    return i18n.m.tray.when.today;
   }
 
   if (days === 1) {
-    return "yesterday";
+    return i18n.m.tray.when.yesterday;
   }
 
   if (days < 7) {
-    return `${days} days ago`;
+    return i18n.plural(i18n.m.tray.when.daysAgo, days);
   }
 
   const pad = (value: number) => String(value).padStart(2, "0");
@@ -134,64 +165,138 @@ export function whenWords(date: string, now: Date): string {
   );
 }
 
+function inspectorInstructionParts(raw: unknown): string {
+  if (!raw || typeof raw !== "object") return "";
+  const info = raw as { who?: string; instructedOn?: string; note?: string };
+  return [
+    info.who?.trim() ?? "",
+    info.instructedOn?.trim() ? dayLabel(info.instructedOn.trim()) : "",
+    info.note?.trim() ?? "",
+  ]
+    .filter(Boolean)
+    .join(", ");
+}
+
+/** Why an entry in a tray's history couldn't be undone, and what to do about it from there. */
+export function undoEntryProblem(
+  outcome: Outcome,
+  entry: HistoryEntry,
+): string {
+  if (outcome.kind === "refused") {
+    if (outcome.problem === "BelowZero") {
+      return i18n.m.tray.outcomes.undoDependsFirst;
+    }
+    // Plants pricked out or potted on from here were counted in the tray they went into, not this one.
+    const wentElsewhere =
+      (entry.type === "PrickedOut" || entry.type === "PottedOn") &&
+      Number(entry.quantity) <= 0;
+    if (outcome.problem === "CountedSince" && !wentElsewhere) {
+      return i18n.m.tray.outcomes.undoCountedHereFirst;
+    }
+  }
+  return undoProblem(outcome);
+}
+
 /** One line about something that happened to a tray. */
 export function describeHistory(entry: HistoryEntry): string {
   const quantity = Math.abs(Number(entry.quantity ?? 0));
-  const details = entry.details as Record<string, string> | null;
+  const details = entry.details as Record<string, unknown> | null;
+  const text = (name: string) =>
+    typeof details?.[name] === "string" ? (details[name] as string) : "";
   const transferDetails = entry.details as {
     uncountedSource?: boolean;
     uncountedRemaining?: boolean;
     moved?: number;
   } | null;
-  const into = entry.potSizeName ? ` into ${entry.potSizeName}` : "";
+  const h = i18n.m.tray.history;
+  const into = entry.potSizeName
+    ? i18n.t(h.intoPot, { pot: entry.potSizeName })
+    : "";
+
+  const startDetails = entry.details as {
+    startDateUnknown?: boolean;
+  } | null;
+
+  if (startDetails?.startDateUnknown) {
+    switch (entry.type) {
+      case "Sown":
+        return i18n.t(h.alreadyGrowingSeed, { quantity });
+      case "Received":
+        return i18n.t(h.alreadyGrowingBoughtIn, { quantity });
+      case "CuttingsTaken":
+        return i18n.t(h.alreadyGrowingCuttings, { quantity });
+      default:
+        return i18n.t(h.alreadyGrowingOther, { quantity });
+    }
+  }
 
   switch (entry.type) {
     case "Sown":
       if (quantity === 0) {
         return entry.sown && entry.sown.sownAs !== "Unknown"
-          ? `Sown: ${seedOnly(entry.sown)}`
-          : "Sown";
+          ? i18n.t(h.sownMeasure, { measure: seedOnly(entry.sown) })
+          : h.sownBare;
       }
-      return `Sown: ${quantity}`;
+      return i18n.t(h.sownCount, { quantity });
     case "Received":
-      return `Arrived: ${quantity}`;
+      return i18n.t(h.arrived, { quantity });
     case "CuttingsTaken":
-      return `Cuttings taken: ${quantity}`;
+      return i18n.t(h.cuttingsTaken, { quantity });
     case "Germinated":
-      return "Germinated";
+      return h.germinated;
     case "PrickedOut":
       if (transferDetails?.uncountedSource && Number(entry.quantity) === 0) {
-        return `Pricked out: ${Number(transferDetails.moved ?? 0)} (rest left uncounted)`;
+        return i18n.t(h.prickedOutUncounted, {
+          quantity: Number(transferDetails.moved ?? 0),
+        });
       }
       if (transferDetails?.uncountedRemaining && Number(entry.quantity) < 0) {
-        return `Pricked out: ${quantity} (rest left uncounted)`;
+        return i18n.t(h.prickedOutUncounted, { quantity });
       }
       return Number(entry.quantity) > 0
-        ? `Pricked out here: ${quantity}${into}`
-        : `Pricked out: ${quantity}`;
+        ? i18n.t(h.prickedOutHere, { quantity, into })
+        : i18n.t(h.prickedOut, { quantity });
     case "PottedOn":
       if (transferDetails?.uncountedSource && Number(entry.quantity) === 0) {
-        return `Potted on: ${Number(transferDetails.moved ?? 0)} (rest left uncounted)`;
+        return i18n.t(h.pottedOnUncounted, {
+          quantity: Number(transferDetails.moved ?? 0),
+        });
       }
       if (transferDetails?.uncountedRemaining && Number(entry.quantity) < 0) {
-        return `Potted on: ${quantity} (rest left uncounted)`;
+        return i18n.t(h.pottedOnUncounted, { quantity });
       }
       return Number(entry.quantity) > 0
-        ? `Potted on here: ${quantity}${into}`
-        : `Potted on: ${quantity}`;
-    case "Moved":
-      return `Moved to ${entry.locationName ?? "another place"}`;
+        ? i18n.t(h.pottedOnHere, { quantity, into })
+        : i18n.t(h.pottedOn, { quantity });
+    case "Moved": {
+      const place = entry.locationName ?? h.anotherPlace;
+      const instruction = inspectorInstructionParts(
+        details?.inspectorInstruction,
+      );
+      return instruction
+        ? i18n.t(h.movedToWithInstruction, { place, instruction })
+        : i18n.t(h.movedTo, { place });
+    }
     case "Lost": {
       const reason = lossReasons.find(
-        (item) => item.reason === details?.reason,
+        (item) => item.reason === text("reason"),
       )?.label;
       const all = (entry.details as { all?: boolean } | null)?.all;
       const how =
-        all === true ? "all of them" : all === false ? "some" : `${quantity}`;
-      return reason ? `Lost ${how} (${reason})` : `Lost ${how}`;
+        all === true ? h.lostAll : all === false ? h.lostSome : `${quantity}`;
+      return reason
+        ? i18n.t(h.lostWithReason, { how, reason })
+        : i18n.t(h.lostBare, { how });
     }
-    case "Treated":
-      return `Treated with ${details?.product ?? "a product"}`;
+    case "Treated": {
+      const product = text("product") || h.aProduct;
+      const instruction = inspectorInstructionParts(
+        details?.inspectorInstruction,
+      );
+      return instruction
+        ? i18n.t(h.treatedWithInstruction, { product, instruction })
+        : i18n.t(h.treatedWith, { product });
+    }
     case "StockCounted": {
       const countDetails = entry.details as {
         counted?: number;
@@ -202,33 +307,60 @@ export function describeHistory(entry: HistoryEntry): string {
         ? ` (${Number(entry.quantity) > 0 ? "+" : "−"}${quantity})`
         : "";
       if (counted === undefined) {
-        return `Counted${change}`;
+        return i18n.t(h.countedNoValue, { change });
       }
       if (countDetails?.rough) {
-        return `Rough count: about ${counted}${change || ", as expected"}`;
+        return i18n.t(h.roughCount, {
+          counted,
+          change: change || h.asExpected,
+        });
       }
-      return `Counted ${counted}${change || ", as expected"}`;
+      return i18n.t(h.countedExact, {
+        counted,
+        change: change || h.asExpected,
+      });
     }
     case "Note":
-      return `Note: ${details?.note ?? ""}`;
+      return i18n.t(h.note, { text: text("note") });
     case "Ready":
-      return "Marked ready";
+      return h.markedReady;
     case "Sold":
       if (isCreditReturn(entry.quantity, entry.details)) {
         return creditReturnWords(quantity, entry.details);
       }
 
-      return details?.sale === "tray"
-        ? `Sold ${quantity} from this tray`
-        : `Sold ${quantity} on an invoice`;
-    case "Examined":
-      if (details?.plantHealth === "Suspected")
-        return `Plant health hold recorded. ${details.findings ?? ""}`.trim();
-      if (details?.plantHealth === "Released")
-        return `Plant health hold released. ${details.findings ?? ""}`.trim();
+      return text("sale") === "tray"
+        ? i18n.t(h.soldFromTray, { quantity })
+        : i18n.t(h.soldOnInvoice, { quantity });
+    case "Examined": {
+      const plantHealth = text("plantHealth");
+      const findings = text("findings");
+      if (plantHealth === "Suspected")
+        return findings
+          ? i18n.t(h.holdRecorded, { findings })
+          : h.holdRecordedBare;
+      if (plantHealth === "AphaReported")
+        return findings
+          ? i18n.t(h.reportedToApha, { findings })
+          : h.reportedToAphaBare;
+      if (plantHealth === "Released") {
+        if (text("releaseKind") === "Mistake") {
+          return findings
+            ? i18n.t(h.holdEndedMistake, { findings })
+            : h.holdEndedMistakeBare;
+        }
+        return findings
+          ? i18n.t(h.holdReleased, { findings })
+          : h.holdReleasedBare;
+      }
       return details?.forPassport
-        ? `Examined for a plant passport: ${details?.findings ?? "no pests or diseases seen"}`
-        : `Examined${details?.findings ? `: ${details.findings}` : ""}`;
+        ? i18n.t(h.examinedPassport, {
+            findings: findings || h.noPestsSeen,
+          })
+        : findings
+          ? i18n.t(h.examinedWithFindings, { findings })
+          : h.examinedBare;
+    }
     default:
       return String(entry.type);
   }
@@ -285,10 +417,20 @@ export function quantityPresets(
   const half = Math.floor(available / 2);
   return [
     ...(half > 0 && half < available
-      ? [{ label: `Half (${half})`, value: half }]
+      ? [
+          {
+            label: i18n.t(i18n.m.tray.presets.half, { count: half }),
+            value: half,
+          },
+        ]
       : []),
     ...(available > 0
-      ? [{ label: `All (${available})`, value: available }]
+      ? [
+          {
+            label: i18n.t(i18n.m.tray.presets.all, { count: available }),
+            value: available,
+          },
+        ]
       : []),
   ];
 }

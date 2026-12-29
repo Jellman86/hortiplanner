@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Hortiplanner.Api.Accounts;
 using Hortiplanner.Api.Data;
+using Hortiplanner.Api.Production;
 using Hortiplanner.Api.Settings;
 using Microsoft.EntityFrameworkCore;
 
@@ -32,10 +33,19 @@ internal static class MissingCostEndpoints
             return [];
         }
 
-        var stock = await store.GetStockAsync(cancellationToken);
-        var labels = await db.Containers.AsNoTracking().ToDictionaryAsync(container => container.Id, container => container.LabelCode, cancellationToken);
+        var missingIds = missing.ToArray();
+        var stockByBatch = (await store.GetStockAsync(cancellationToken))
+            .Where(row => missing.Contains(row.BatchId))
+            .ToLookup(row => row.BatchId);
+        var containerIds = stockByBatch.SelectMany(group => group).Select(row => row.ContainerId).Distinct().ToArray();
+        var labels = containerIds.Length == 0
+            ? []
+            : await db.Containers.AsNoTracking()
+                .Where(container => containerIds.Contains(container.Id))
+                .ToDictionaryAsync(container => container.Id, container => container.LabelCode, cancellationToken);
+        var startedByBatch = await LoadStartedAtAsync(missingIds, db, cancellationToken);
         var batches = await db.Batches.AsNoTracking()
-            .Where(batch => missing.Contains(batch.Id))
+            .Where(batch => missingIds.Contains(batch.Id))
             .Join(db.Plants, batch => batch.PlantId, plant => plant.Id, (batch, plant) => new
             {
                 batch.Id,
@@ -45,27 +55,46 @@ internal static class MissingCostEndpoints
                 plant.Variety,
                 batch.Source,
                 CanLinkSource = batch.Source != BatchSource.Cuttings && batch.SeedStockId == null && batch.PurchaseLineId == null,
-                HasPhoto = db.PlantPhotos.Any(photo => photo.PlantId == plant.Id) || db.Species.Any(species => species.Id == plant.SpeciesId && species.PhotoUrl != null),
-                StartedAt = db.EventLines.Where(line => line.BatchId == batch.Id && !db.Events.Any(correction => correction.CorrectsEventId == line.EventId))
-                    .Join(db.Events, line => line.EventId, e => e.Id, (line, e) => line.EffectiveAt ?? e.OccurredAt)
-                    .Min(occurredAt => (DateTimeOffset?)occurredAt),
+                HasPhoto = db.PlantPhotos.Any(photo => photo.PlantId == plant.Id)
+                    || (!plant.HideSpeciesPhoto && db.Species.Any(species => species.Id == plant.SpeciesId && species.PhotoUrl != null)),
             })
             .ToListAsync(cancellationToken);
 
         return [.. batches
-            .OrderBy(batch => batch.StartedAt)
-            .ThenBy(batch => batch.TraceabilityCode, StringComparer.Ordinal)
-            .Select(batch => new MissingCost(
-                batch.Id,
-                batch.TraceabilityCode,
-                batch.PlantId,
-                batch.CommonName,
-                batch.Variety,
-                batch.Source,
-                batch.HasPhoto,
-                batch.StartedAt,
-                [.. stock.Where(row => row.BatchId == batch.Id).Select(row => labels[row.ContainerId]).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)],
-                batch.CanLinkSource))];
+            .Select(batch => (Batch: batch, StartedAt: startedByBatch.TryGetValue(batch.Id, out var at) ? (DateTimeOffset?)at : null))
+            .OrderBy(item => item.StartedAt)
+            .ThenBy(item => item.Batch.TraceabilityCode, StringComparer.Ordinal)
+            .Select(item => new MissingCost(
+                item.Batch.Id,
+                item.Batch.TraceabilityCode,
+                item.Batch.PlantId,
+                item.Batch.CommonName,
+                item.Batch.Variety,
+                item.Batch.Source,
+                item.Batch.HasPhoto,
+                item.StartedAt,
+                [.. stockByBatch[item.Batch.Id].Select(row => labels[row.ContainerId]).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)],
+                item.Batch.CanLinkSource))];
+    }
+
+    private static async Task<Dictionary<Guid, DateTimeOffset>> LoadStartedAtAsync(
+        Guid[] batchIds,
+        HortiplannerDbContext db,
+        CancellationToken cancellationToken)
+    {
+        var unknownStart = await ProductionEndpoints.BatchesWithUnknownStartDateAsync(batchIds, db, cancellationToken);
+        var started = await db.EventLines.AsNoTracking()
+            .Where(line => batchIds.Contains(line.BatchId) && !db.Events.Any(correction => correction.CorrectsEventId == line.EventId))
+            .Join(db.Events.AsNoTracking(), line => line.EventId, e => e.Id, (line, e) => new { line.BatchId, At = line.EffectiveAt ?? e.OccurredAt })
+            .GroupBy(row => row.BatchId)
+            .Select(group => new { BatchId = group.Key, StartedAt = group.Min(row => row.At) })
+            .ToDictionaryAsync(row => row.BatchId, row => row.StartedAt, cancellationToken);
+        foreach (var id in unknownStart)
+        {
+            started.Remove(id);
+        }
+
+        return started;
     }
 
     /// <summary>

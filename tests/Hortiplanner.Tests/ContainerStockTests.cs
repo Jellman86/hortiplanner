@@ -63,9 +63,9 @@ public sealed class ContainerStockTests(PostgresFixture database)
         OriginCountry = origin,
     };
 
-    private async Task<Guid> NewContainerAsync()
+    private async Task<Guid> NewContainerAsync(ContainerKind kind = ContainerKind.Tray)
     {
-        var container = new Container { LabelCode = Unique("C"), Kind = ContainerKind.Tray };
+        var container = new Container { LabelCode = Unique("C"), Kind = kind };
         await SaveAsync(container);
         return container.Id;
     }
@@ -323,13 +323,16 @@ public sealed class ContainerStockTests(PostgresFixture database)
     [Fact]
     public async Task Potting_on_sets_the_pot_size()
     {
-        var container = await NewContainerAsync();
+        var pots = await NewContainerAsync(ContainerKind.PotGroup);
+        var tray = await NewContainerAsync(ContainerKind.Tray);
         var potSize = new PotSize { Name = Unique("9cm") };
         await SaveAsync(potSize);
 
-        await AppendAsync(Work(EventType.PottedOn, container, potSize: potSize.Id));
+        await AppendAsync(Work(EventType.PottedOn, pots, potSize: potSize.Id));
+        await AppendAsync(Work(EventType.PottedOn, tray, potSize: potSize.Id));
 
-        Assert.Equal(potSize.Id, (await StateAsync(container)).PotSizeId);
+        Assert.Equal(potSize.Id, (await StateAsync(pots)).PotSizeId);
+        Assert.Null((await StateAsync(tray)).PotSizeId);
     }
 
     [Fact]
@@ -503,5 +506,29 @@ public sealed class ContainerStockTests(PostgresFixture database)
 
         Assert.Equal(AppendResult.IdInUse, await AppendAsync(clash));
         Assert.Equal(AppendResult.AlreadyStored, await AppendAsync(Lines(new Event { Id = loss.Id, Type = EventType.Lost, OccurredAt = DateTimeOffset.UtcNow, RecordedBy = database.UserId, ContainerId = container }, (container, batch, -1))));
+    }
+
+    [Fact]
+    public async Task Work_dated_before_a_later_count_cannot_take_more_than_the_tray_held_then()
+    {
+        var (container, batch) = await SownEarlierAsync(100);
+
+        // 09:50: prick out 60 (leaving 40). 10:30: count 40.
+        Assert.Equal(AppendResult.Stored, await AppendAsync(Lines(Work(EventType.PrickedOut, container, occurredAt: HoursAgo(3)), (container, batch, -60))));
+        Assert.Equal(AppendResult.Stored, await CountAsync(container, batch, 40, HoursAgo(1)));
+
+        // 10:00 (offline): sale of 80 when only 40 stood in the tray must be refused as BelowZeroBeforeCount.
+        Assert.Equal(AppendResult.BelowZeroBeforeCount, await AppendAsync(Lines(Work(EventType.Sold, container, occurredAt: HoursAgo(2)), (container, batch, -80))));
+        // Massive late loss of 5,000 before the count must also be refused as BelowZeroBeforeCount.
+        Assert.Equal(AppendResult.BelowZeroBeforeCount, await AppendAsync(Lines(Work(EventType.Lost, container, occurredAt: HoursAgo(2)), (container, batch, -5000))));
+        // A late count of 20 before a later loss of 60 would drive the tray below zero, so it is refused too.
+        Assert.Equal(AppendResult.BelowZeroBeforeCount, await CountAsync(container, batch, 20, HoursAgo(4)));
+
+        // A real shortage now (more than the 40 standing today) still returns BelowZero.
+        Assert.Equal(AppendResult.BelowZero, await AppendAsync(Lines(Work(EventType.Lost, container, occurredAt: DateTimeOffset.UtcNow), (container, batch, -50))));
+
+        // A legitimate late sale of 30 at 10:00 (when 40 stood there) is still accepted and leaves the 10:30 count at 40.
+        Assert.Equal(AppendResult.Stored, await AppendAsync(Lines(Work(EventType.Sold, container, occurredAt: HoursAgo(2)), (container, batch, -30))));
+        Assert.Equal(40, await QuantityAsync(container, batch));
     }
 }

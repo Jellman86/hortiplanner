@@ -1,11 +1,12 @@
 import type { components } from "../api/schema";
+import { i18n } from "./i18n";
 
 export type Schemas = components["schemas"];
 
-export const unreachable =
-  "This device can't reach Hortiplanner. Please check the connection and try again.";
-
-/** Runs an action, turning a lost connection into a message for the screen. */
+/**
+ * Runs an action, turning a lost connection into a message for the screen. The message is cleared first, by passing "",
+ * so anything else `setProblem` does on a failure has to wait for words.
+ */
 export async function attempt(
   action: () => Promise<void>,
   setProblem: (message: string) => void,
@@ -15,7 +16,7 @@ export async function attempt(
   try {
     await action();
   } catch {
-    setProblem(unreachable);
+    setProblem(i18n.m.common.offline);
   }
 }
 

@@ -165,13 +165,15 @@ describe("the words for a cost", () => {
               purchasedOn: "2026-03-03",
               shared: true,
               equally,
+              otherBatches: true,
+              seedRemaining: false,
               share: { withVat: 1, beforeVat: 1 },
             },
           },
         }),
       );
     expect(shared(false)).toMatch(
-      /^The seed is from the purchase from Example Seeds on 3 March( 2026)?, which gives the cost and its VAT\. Other batches were started from the same purchase, so this is this batch's share of the cost, by how many plants each one started with\.$/,
+      /^The seed is from the supplier invoice from Example Seeds on 3 March( 2026)?, which gives the cost and its VAT\. Other batches were started from the same supplier invoice, so this is this batch's share of the cost, by how many plants each one started with\.$/,
     );
     expect(shared(true)).toMatch(
       /so the cost is shared equally between them, because one was sown without a count\.$/,
@@ -200,13 +202,15 @@ describe("the words for a cost", () => {
               purchasedOn: "2026-03-03",
               shared: false,
               equally: false,
+              otherBatches: false,
+              seedRemaining: false,
               share: { withVat: 18, beforeVat: 15 },
             },
           },
         }),
       ),
     ).toMatch(
-      /^The plants are from the purchase from Example Plugs on 3 March( 2026)?, which gives the cost and its VAT\.$/,
+      /^The plants are from the supplier invoice from Example Plugs on 3 March( 2026)?, which gives the cost and its VAT\.$/,
     );
   });
 
@@ -230,14 +234,12 @@ describe("the words for a cost", () => {
       replacedParts(slugs, [
         slugs,
         entry({ id: "r", answer: "Removed", replacesId: "s" }),
-      ]),
-    ).toEqual({
-      lead: "Removed: ",
-      struck: "£3.00 including VAT at 20%",
-      rest: expect.stringMatching(
-        /^ for slug pellets, added by Alex Moss on 3 March( 2026)?\.$/,
-      ),
-    });
+      ])
+        .map((part) => (part.struck ? `<s>${part.text}</s>` : part.text))
+        .join(""),
+    ).toMatch(
+      /^Removed: <s>£3\.00 including VAT at 20%<\/s> for slug pellets, added by Alex Moss on 3 March( 2026)?\.$/,
+    );
     expect(replacedSentence(entry({ answer: "Free" }))).toMatch(
       /^Replaced: Alex Moss said on 3 March( 2026)? that it cost nothing\.$/,
     );
@@ -245,7 +247,7 @@ describe("the words for a cost", () => {
       /^Replaced: Alex Moss said on 3 March( 2026)? that nobody knows what it cost\.$/,
     );
     expect(supersededSentence(entry())).toMatch(
-      /^The purchase now gives this batch's cost, so the £2\.99 typed in on 3 March( 2026)? is no longer counted\.$/,
+      /^The supplier invoice now gives this batch's cost, so the £2\.99 typed in on 3 March( 2026)? is no longer counted\.$/,
     );
   });
 });

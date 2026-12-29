@@ -1,11 +1,13 @@
 <script lang="ts">
   import { seedThumb } from "../../lib/seedDisplay";
   import { isOn } from "../../lib/features.svelte";
+  import { homeCountry, rememberHomeCountry } from "../../lib/homeCountry";
   import Camera from "@lucide/svelte/icons/camera";
   import FileText from "@lucide/svelte/icons/file-text";
   import FileUp from "@lucide/svelte/icons/file-up";
   import PackageOpen from "@lucide/svelte/icons/package-open";
   import Scissors from "@lucide/svelte/icons/scissors";
+  import Sprout from "@lucide/svelte/icons/sprout";
   import {
     batchPurposeLabel,
     batchPurposeOptions,
@@ -13,6 +15,7 @@
   import { onDestroy, onMount, tick } from "svelte";
   import { dayLabel } from "../../lib/dates";
   import { helpCopy } from "../../lib/helpCopy";
+  import { formatList, formatNumber, i18n } from "../../lib/i18n";
   import {
     cleanInvoiceDescriptionForPlantSearch,
     extractStartableInvoiceLines,
@@ -29,15 +32,31 @@
     type SeedStockItem,
   } from "../../lib/seedStock";
   import { tooltip } from "../../lib/tooltip.svelte";
+  import { focusHeading, onStepChange } from "../../lib/steps";
+  import { createWizardHistory } from "../../lib/wizardHistory";
+  import { api, sessionEnded } from "../../api/client";
+  import { plantThumbUrl, shrinkPhoto } from "../../lib/photo";
   import {
-    focusHeading,
-    onStepChange,
-    pushStep,
-    replaceSteps,
-    stepOf,
-  } from "../../lib/steps";
-  import { api } from "../../api/client";
-  import { shrinkPhoto } from "../../lib/photo";
+    addPendingPhoto,
+    updatePendingPhoto,
+  } from "../../lib/pendingPhotos.svelte";
+  import {
+    alreadySavedBatchMessage,
+    clearPendingEventId,
+    confirmFromRecent,
+    findRecentBatchByEvent,
+    finishPendingRequest,
+    preparePendingRequest,
+    stableBatchKey,
+  } from "../../lib/pendingIdentity";
+  import { activeOwner } from "../../lib/queue";
+  import { reveal } from "../../lib/reveal";
+  import { useScreenWork } from "../../lib/screenWork";
+  import {
+    lookupTimeoutMs,
+    photoTimeoutMs,
+    withTimeout,
+  } from "../../lib/timeout";
   import { attempt, optional, type Schemas } from "../../lib/types";
   import {
     formatSpeciesBotanical,
@@ -45,20 +64,28 @@
     outcomeProblem,
     plantName,
     submit,
-    retainIdentity,
     work,
     workPlaces,
     type BatchPrefill,
     type PickedPlant,
+    type WorkRequest,
   } from "../../lib/work";
   import ActionFrame from "./ActionFrame.svelte";
+  import AddPlaces from "../manage/AddPlaces.svelte";
+  import FormFooter from "../FormFooter.svelte";
+  import InlineAddPotSize from "./InlineAddPotSize.svelte";
+  import LoadError from "../LoadError.svelte";
   import WizardSteps from "../WizardSteps.svelte";
   import PlantSearch from "./PlantSearch.svelte";
   import PlantThumb from "./PlantThumb.svelte";
   import ReadLabel from "./ReadLabel.svelte";
   import Stepper from "./Stepper.svelte";
   import TrayLayoutPicker from "./TrayLayoutPicker.svelte";
-  import { layoutForRequest, trayLayoutText } from "../../lib/trayLayout";
+  import {
+    layoutForRequest,
+    trayLayoutInLower,
+    trayLayoutText,
+  } from "../../lib/trayLayout";
   import SowByPicker from "./SowByPicker.svelte";
   import SupplierRegistrations from "./SupplierRegistrations.svelte";
   import SeedPassportFields from "./SeedPassportFields.svelte";
@@ -74,20 +101,31 @@
     type SownMeasure,
   } from "../../lib/sowing";
   import DayPicker from "../DayPicker.svelte";
-  import { isoDay, momentOn, onDay } from "../../lib/days";
+  import { dayWordsLower, isoDay, momentOn } from "../../lib/days";
   import { originCountries } from "../../lib/countries";
+  import {
+    clearSentStartBatchDraft,
+    clearStartBatchDraft,
+    readStartBatchDraft,
+    writeStartBatchDraft,
+    type StartBatchDraft,
+    type StartBatchPhotoKind,
+  } from "../../lib/startBatchDraft";
 
-  type PhotoKind = Schemas["BatchPhotoKind"] | "Plant";
+  type PhotoKind = StartBatchPhotoKind;
 
   let {
+    userId = null,
     prefill,
     embedded = false,
     isOwner = false,
     initialOrigin = null,
     onLogInvoice,
     onDone,
+    onOpenTray,
     onCancel,
   }: {
+    userId?: string | null;
     prefill?: BatchPrefill;
     embedded?: boolean;
     isOwner?: boolean;
@@ -99,37 +137,50 @@
       newLabel?: string,
       batchId?: string,
     ) => void;
+    onOpenTray?: (label: string) => void;
     onCancel: () => void;
   } = $props();
 
-  const stages = [
-    "Find the plant",
-    "How many?",
-    "Where from?",
-    "Photos",
-    "Where is it going?",
-    "Check and start",
-  ];
+  const stages = $derived([
+    i18n.m.work.startBatch.stages.findPlant,
+    i18n.m.work.startBatch.stages.howMany,
+    i18n.m.work.startBatch.stages.whereFrom,
+    i18n.m.work.startBatch.stages.photos,
+    i18n.m.work.startBatch.stages.whereGoing,
+    i18n.m.work.startBatch.stages.checkAndStart,
+  ]);
 
-  const containerKinds: Record<Schemas["ContainerKind"], string> = {
-    Tray: "Tray",
-    PotGroup: "Group of pots",
-    BenchLot: "Bench lot",
-    GardenBed: "Garden bed",
-  };
+  const photoChoices = $derived<{ kind: PhotoKind; label: string }[]>([
+    { kind: "Packet", label: i18n.m.work.startBatch.photoChoices.Packet },
+    { kind: "Label", label: i18n.m.work.startBatch.photoChoices.Label },
+    { kind: "Packaging", label: i18n.m.work.startBatch.photoChoices.Packaging },
+    { kind: "Plant", label: i18n.m.work.startBatch.photoChoices.Plant },
+  ]);
 
-  const photoChoices: { kind: PhotoKind; label: string }[] = [
-    { kind: "Packet", label: "Seed packet" },
-    { kind: "Label", label: "Label" },
-    { kind: "Packaging", label: "Packaging" },
-    { kind: "Plant", label: "The plant itself" },
-  ];
+  const sources = $derived<{ source: Schemas["BatchSource"]; label: string }[]>(
+    [
+      { source: "SeedLot", label: i18n.m.work.startBatch.sources.SeedLot },
+      { source: "BoughtIn", label: i18n.m.work.startBatch.sources.BoughtIn },
+      { source: "Cuttings", label: i18n.m.work.startBatch.sources.Cuttings },
+    ],
+  );
 
-  const sources: { source: Schemas["BatchSource"]; label: string }[] = [
-    { source: "SeedLot", label: "Seed" },
-    { source: "BoughtIn", label: "Bought in" },
-    { source: "Cuttings", label: "Cuttings" },
-  ];
+  const existingStageOptions = $derived<
+    {
+      stage: "Germinated" | "PottedOn" | "Ready";
+      label: string;
+    }[]
+  >([
+    {
+      stage: "Germinated",
+      label: i18n.m.work.startBatch.existingStages.Germinated,
+    },
+    {
+      stage: "PottedOn",
+      label: i18n.m.work.startBatch.existingStages.PottedOn,
+    },
+    { stage: "Ready", label: i18n.m.work.startBatch.existingStages.Ready },
+  ]);
 
   type OriginTab = "seed-stock" | "invoice" | null;
 
@@ -137,12 +188,29 @@
 
   let plants = $state<Schemas["PlantResponse"][]>([]);
   let suppliers = $state<Schemas["SupplierResponse"][]>([]);
+  let allLocations = $state<Schemas["LocationResponse"][]>([]);
   let places = $state<{ id: string; label: string }[]>([]);
+  let addingPlace = $state(false);
+  let addedSite = $state<{ id: string; name: string } | null>(null);
   let potSizes = $state<Schemas["PotSizeResponse"][]>([]);
   let activeSeedStock = $state<SeedStockItem[]>([]);
   let purchases = $state<Schemas["PurchaseResponse"][]>([]);
   let originsLoaded = $state(false);
+  let plantsOk = $state(false);
+  let plantsFailed = $state(false);
+  let suppliersOk = $state(false);
+  let suppliersFailed = $state(false);
+  let locationsOk = $state(false);
+  let locationsFailed = $state(false);
+  let potSizesOk = $state(false);
+  let potSizesFailed = $state(false);
+  let seedStockOk = $state(false);
+  let seedStockFailed = $state(false);
   let purchasesLoaded = $state(false);
+  let purchasesOk = $state(false);
+  let purchasesFailed = $state(false);
+  let mothersFailed = $state(false);
+  let draftLoadProblem = $state("");
   let seedStockQuery = $state("");
   let invoiceQuery = $state("");
   let showStartedInvoiceLines = $state(false);
@@ -156,6 +224,12 @@
   );
   // svelte-ignore state_referenced_locally
   let cuttingsMode = $state(!prefill && initialOrigin === "cuttings");
+  // svelte-ignore state_referenced_locally
+  let alreadyGrowingMode = $state(
+    !prefill && initialOrigin === "already-growing",
+  );
+  let startingStage = $state<"Germinated" | "PottedOn" | "Ready">("PottedOn");
+  let dismissedSeedStorePrompt = $state(false);
   let chosenInvoiceLine = $state<{
     purchaseLineId: string;
     supplierId: string;
@@ -182,28 +256,289 @@
     ownSavedSeed: boolean;
   } | null>(null);
   let packetCount = $state(1);
+  let invalidQuantity = $state<string | null>(null);
+  let invalidAboutSeeds = $state<string | null>(null);
+  let invalidPacketCount = $state<string | null>(null);
 
   let stage = $state(1);
   let picked = $state<PickedPlant | null>(null);
   let details = $state<Schemas["SpeciesDetailsResponse"] | null>(null);
   let variety = $state("");
   let plantId = $state("");
+  const selectedPlant = $derived(
+    plants.find((plant) => plant.id === plantId) ?? null,
+  );
   // The species pick and variety a plant was made for, so a changed variety makes a new plant.
   let plantMadeFor = "";
-  // Set while the browser moves back to a step, so a second tap can't move it twice.
-  let moving = false;
+  const batchHistory = createWizardHistory<number>({
+    stepKey: "batchStage",
+    trailKey: "batchTrail",
+    initialStep: 1,
+  });
+
+  const lastLocationKey = "hortiplanner.startBatch.locationId";
+  const lastPotSizeKey = "hortiplanner.startBatch.potSizeId";
+
+  let draftRestored = $state(false);
+  let draftWarnings = $state<string[]>([]);
+  let restoringDraft = $state(false);
+  let pendingRestoredMotherId = $state("");
+  let mothersLoadedForPlantId = $state("");
+
+  /** A start that may have reached the server, kept until there is a definite answer. */
+  let pending: WorkRequest | null = null;
+
+  function clearDraft() {
+    clearStartBatchDraft(userId);
+  }
+
+  function saveDraft() {
+    if (
+      !userId ||
+      prefill ||
+      embedded ||
+      initialOrigin ||
+      (!picked && !chosenStock && !chosenInvoiceLine)
+    ) {
+      return;
+    }
+    const photoKinds = Object.keys(photos) as PhotoKind[];
+    const draft: StartBatchDraft = {
+      version: 2,
+      userId,
+      stage,
+      picked: picked ? $state.snapshot(picked) : null,
+      variety,
+      plantId,
+      plantMadeFor,
+      quantity,
+      sownAs,
+      packetShare,
+      packetCount,
+      aboutSeeds,
+      grams,
+      packetSays,
+      purpose,
+      containerKind,
+      trays,
+      traysChosen,
+      moduleTrays,
+      customCellSize,
+      cellsPerTray,
+      potSizeId,
+      source,
+      startedOn: startedOnChosen ? startedOn : null,
+      startedOnChosen,
+      supplierId,
+      newSupplier,
+      newPassport,
+      newOther,
+      sourceReference,
+      sowBy,
+      originCountry,
+      otherCountry,
+      cost,
+      costNothing,
+      locationId,
+      cuttingsMode,
+      alreadyGrowingMode,
+      startingStage: alreadyGrowingMode ? startingStage : null,
+      startDateUnknown: alreadyGrowingMode ? startDateUnknown : false,
+      motherId: motherId || pendingRestoredMotherId,
+      newMother,
+      chosenStock: chosenStock
+        ? {
+            id: chosenStock.id,
+            description: chosenStock.description,
+            remainingAmount: Number(chosenStock.remainingAmount),
+          }
+        : null,
+      chosenInvoiceLine: chosenInvoiceLine
+        ? {
+            purchaseLineId: chosenInvoiceLine.purchaseLineId,
+            description: chosenInvoiceLine.description,
+            supplierName: chosenInvoiceLine.supplierName,
+          }
+        : null,
+      seedPassport: seedPassport ? $state.snapshot(seedPassport) : null,
+      packet: packet ? $state.snapshot(packet) : null,
+      fromPhoto: { ...$state.snapshot(fromPhoto) },
+      madeSeed,
+      photoKinds,
+      sent: pending
+        ? {
+            eventId: pending.body.eventId,
+            occurredAt: pending.body.occurredAt,
+          }
+        : null,
+    };
+    writeStartBatchDraft(userId, draft);
+  }
+
+  function defaultLocationId(): string {
+    const saved = readRemembered(lastLocationKey);
+    return saved && places.some((place) => place.id === saved) ? saved : "";
+  }
+
+  function defaultPotSizeId(): string {
+    const saved = readRemembered(lastPotSizeKey);
+    return saved && potSizes.some((size) => size.id === saved) ? saved : "";
+  }
+
+  async function startFresh() {
+    // An earlier try may have been saved, so find out before this becomes a separate batch.
+    problem = "";
+    alreadySaved = null;
+    if (!(await resolvePendingBeforeSwitch())) {
+      return;
+    }
+    clearDraft();
+    for (const photo of Object.values(photos)) {
+      URL.revokeObjectURL(photo.url);
+    }
+    photos = {};
+    packetPhotoRead = false;
+    packet = null;
+    fromPhoto = {};
+    madeSeed = false;
+    chosenStock = null;
+    chosenInvoiceLine = null;
+    cuttingsMode = false;
+    alreadyGrowingMode = false;
+    startingStage = "PottedOn";
+    dismissedSeedStorePrompt = false;
+    originTab = null;
+    picked = null;
+    details = null;
+    variety = "";
+    plantId = "";
+    plantMadeFor = "";
+    quantity = 1;
+    sownAs = "Counted";
+    packetShare = "Whole";
+    packetCount = 1;
+    aboutSeeds = 200;
+    grams = "";
+    packetSays = "";
+    leaveOverdrawUnmeasured = false;
+    purpose = "ForSale";
+    containerKind = "Tray";
+    trays = 1;
+    traysChosen = false;
+    moduleTrays = false;
+    customCellSize = null;
+    cellsPerTray = null;
+    potSizeId = defaultPotSizeId();
+    source = "SeedLot";
+    startedOn = isoDay(new Date());
+    startedOnChosen = false;
+    supplierId = "";
+    newSupplier = "";
+    newPassport = "";
+    newOther = "";
+    sourceReference = "";
+    sowBy = "";
+    originCountry = homeCountry();
+    otherCountry = false;
+    cost = "";
+    costNothing = false;
+    costChecked = false;
+    locationId = defaultLocationId();
+    motherId = "";
+    newMother = "";
+    pendingRestoredMotherId = "";
+    mothersLoadedForPlantId = "";
+    seedPassport = null;
+    problem = "";
+    draftRestored = false;
+    draftWarnings = [];
+    searchFor = "";
+    searchSeed += 1;
+    stage = 1;
+    batchHistory.start(1, false);
+    void focusHeading();
+  }
+
+  async function reloadPotSizesAfterAdd(createdId: string) {
+    try {
+      const res = await api.GET("/api/pot-sizes");
+      if (res.response.ok && Array.isArray(res.data)) {
+        potSizes = res.data.filter((size) => !size.archived);
+        potSizesOk = true;
+        potSizesFailed = false;
+        potSizeId = createdId;
+      }
+    } catch {
+      problem = i18n.m.work.startBatch.potSizesRefreshFailed;
+    }
+  }
+
+  async function reloadPlacesAfterAdd(
+    added: {
+      id: string;
+      name: string;
+      kind: string;
+    } | null,
+  ) {
+    try {
+      const { data, response } = await api.GET("/api/locations");
+      if (!response.ok || !data) {
+        problem = i18n.m.work.startBatch.placesRefreshFailed;
+        return;
+      }
+      allLocations = data;
+      places = workPlaces(allLocations);
+      locationsOk = true;
+      locationsFailed = false;
+      if (added && places.some((place) => place.id === added.id)) {
+        locationId = added.id;
+        addingPlace = false;
+        addedSite = null;
+      } else if (added?.kind === "Site") {
+        addedSite = { id: added.id, name: added.name };
+        addingPlace = true;
+      }
+    } catch {
+      problem = i18n.m.work.startBatch.placesRefreshFailed;
+    }
+  }
+
+  function readRemembered(key: string): string | null {
+    try {
+      return localStorage.getItem(key);
+    } catch {
+      return null;
+    }
+  }
+
+  function rememberStartDefaults(place: string, potSize: string) {
+    try {
+      if (place) localStorage.setItem(lastLocationKey, place);
+      if (potSize) localStorage.setItem(lastPotSizeKey, potSize);
+    } catch {
+      // Private browsing or full storage should never stop a batch being started.
+    }
+  }
   let quantity = $state(1);
   // svelte-ignore state_referenced_locally
   let source = $state<Schemas["BatchSource"]>(
-    !prefill && initialOrigin === "cuttings" ? "Cuttings" : "SeedLot",
+    !prefill &&
+      (initialOrigin === "cuttings" || initialOrigin === "already-growing")
+      ? "Cuttings"
+      : "SeedLot",
   );
   let purpose = $state<Schemas["BatchPurpose"]>("ForSale");
   let sourceReference = $state("");
   let supplierId = $state("");
   let newSupplier = $state("");
   let newPassport = $state("");
-  // Sown, arrived or taken today unless someone says otherwise: work is often written up later.
-  let startedOn = $state(isoDay(new Date()));
+  // Sown, arrived or taken today unless someone says otherwise; for already-growing stock, choose no date.
+  // svelte-ignore state_referenced_locally
+  let startedOn = $state(
+    !prefill && initialOrigin === "already-growing" ? "" : isoDay(new Date()),
+  );
+  let startedOnChosen = $state(false);
+  let startDateUnknown = $state(false);
   let seedPassport = $state<Schemas["SeedPassportDetails"] | null>(null);
   const seedBotanical = $derived(
     picked?.kind === "species"
@@ -211,16 +546,17 @@
       : picked?.botanicalName,
   );
   const showSeedPassport = $derived(
-    source === "SeedLot" &&
-      purpose !== "PersonalUse" &&
+    purpose !== "PersonalUse" &&
       isOn("Passports") &&
-      !chosenStock?.hasValidPassport &&
-      !chosenStock?.ownSavedSeed &&
-      promptForSeedPassport(
-        seedBotanical,
-        picked?.commonName,
-        chosenStock?.description,
-      ),
+      (source === "BoughtIn" ||
+        (source === "SeedLot" &&
+          !chosenStock?.hasValidPassport &&
+          !chosenStock?.ownSavedSeed &&
+          promptForSeedPassport(
+            seedBotanical,
+            picked?.commonName,
+            chosenStock?.description,
+          ))),
   );
   const passportIncomplete = $derived(
     showSeedPassport &&
@@ -228,18 +564,24 @@
       (!supplierId ||
         !seedPassport.partA.trim().includes(" ") ||
         !seedPassport.partB.trim() ||
-        !seedPassport.partC.trim() ||
+        (source === "SeedLot" && !(seedPassport.partC ?? "").trim()) ||
         !/^[a-z]{2}$/i.test(seedPassport.partD.trim()) ||
         !seedPassport.receivedOn ||
-        seedPassport.receivedOn > startedOn),
+        seedPassport.receivedOn > (startedOn || isoDay(new Date()))),
   );
   let newOther = $state("");
+  let lastPassportContext = "";
   $effect(() => {
     // Changing the plant or supplier invalidates the passport entered for the original lot.
-    void picked;
-    void supplierId;
-    void source;
-    seedPassport = null;
+    const nextContext = `${picked?.kind ?? ""}:${picked?.kind === "plant" || picked?.kind === "species" ? picked.id : (picked?.commonName ?? "")}|${supplierId}|${source}`;
+    if (
+      lastPassportContext &&
+      nextContext !== lastPassportContext &&
+      !restoringDraft
+    ) {
+      seedPassport = null;
+    }
+    lastPassportContext = nextContext;
   });
   let sowBy = $state("");
   // What the seed or plants cost, if anyone knows. Optional, and the owner can add it later.
@@ -253,16 +595,60 @@
   let motherId = $state("");
   let newMother = $state("");
 
+  async function loadMothers(forPlantId: string, expectedMotherId = "") {
+    mothersFailed = false;
+    if (!forPlantId || !isOn("MotherPlants")) {
+      mothers = [];
+      return;
+    }
+    try {
+      const { data, response } = await api.GET("/api/mother-plants", {
+        params: { query: { plantId: forPlantId } },
+      });
+      if (forPlantId !== plantId) return;
+      if (!response.ok || data === undefined) {
+        mothersFailed = true;
+        if (expectedMotherId) {
+          pendingRestoredMotherId = expectedMotherId;
+        }
+        return;
+      }
+      mothers = data;
+      mothersLoadedForPlantId = forPlantId;
+      mothersFailed = false;
+      if (expectedMotherId) {
+        pendingRestoredMotherId = "";
+        if (mothers.some((m) => m.id === expectedMotherId)) {
+          motherId = expectedMotherId;
+        } else {
+          draftWarnings = [
+            ...draftWarnings,
+            i18n.m.work.startBatch.draftWarnings.motherGone,
+          ];
+        }
+      }
+    } catch {
+      if (forPlantId !== plantId) return;
+      mothersFailed = true;
+      if (expectedMotherId) {
+        pendingRestoredMotherId = expectedMotherId;
+      }
+    }
+  }
+
   $effect(() => {
     const id = plantId;
+    if (id && id === mothersLoadedForPlantId) {
+      return;
+    }
+    const expectedMotherId = pendingRestoredMotherId;
     motherId = "";
     mothers = [];
+    mothersFailed = false;
+    mothersLoadedForPlantId = "";
 
     if (id && isOn("MotherPlants")) {
-      void api
-        .GET("/api/mother-plants", { params: { query: { plantId: id } } })
-        .then(({ data }) => (mothers = data ?? []))
-        .catch(() => (mothers = []));
+      void loadMothers(id, expectedMotherId);
     }
   });
 
@@ -278,19 +664,21 @@
       });
 
       if (data) {
-        mothers =
-          (
-            await api.GET("/api/mother-plants", {
-              params: { query: { plantId } },
-            })
-          ).data ?? mothers;
+        const refreshed = await api.GET("/api/mother-plants", {
+          params: { query: { plantId } },
+        });
+        if (refreshed.response.ok && refreshed.data) {
+          mothers = refreshed.data;
+        } else {
+          problem = i18n.m.work.startBatch.motherAddedListFailed;
+        }
         motherId = data.id;
         newMother = "";
       } else {
         problem =
           response.status === 409
-            ? "That plant already has a mother with that name."
-            : "Please give the mother plant a name.";
+            ? i18n.m.work.startBatch.motherDuplicate
+            : i18n.m.work.startBatch.motherNameRequired;
       }
     }, setProblem);
   // How the seed was measured; only "I counted them" starts the tray with a number.
@@ -301,8 +689,38 @@
   let packetSays = $state("");
   let leaveOverdrawUnmeasured = $state(false);
 
-  const seed = $derived(source === "SeedLot");
-  const counting = $derived(!seed || startsCounted(sownAs));
+  const seed = $derived(source === "SeedLot" && !alreadyGrowingMode);
+  const counting = $derived(
+    alreadyGrowingMode || !seed || startsCounted(sownAs),
+  );
+  const matchingSeedStock = $derived.by(() => {
+    if (
+      chosenStock ||
+      chosenInvoiceLine ||
+      prefill ||
+      alreadyGrowingMode ||
+      dismissedSeedStorePrompt ||
+      source !== "SeedLot" ||
+      picked?.kind !== "plant" ||
+      !plantId
+    ) {
+      return [] as SeedStockItem[];
+    }
+    return activeSeedStock.filter((item) => item.plantId === plantId);
+  });
+  $effect(() => {
+    if (
+      alreadyGrowingMode &&
+      purpose !== "ForSale" &&
+      startingStage === "Ready"
+    ) {
+      startingStage = "PottedOn";
+    }
+  });
+  $effect(() => {
+    void plantId;
+    dismissedSeedStorePrompt = false;
+  });
   const sowing = $derived(
     sowingWords({
       sownAs: seed ? sownAs : null,
@@ -313,27 +731,37 @@
   );
   let locationId = $state("");
   let potSizeId = $state("");
-  let containerKind = $state<Schemas["ContainerKind"]>("Tray");
+  // svelte-ignore state_referenced_locally
+  let containerKind = $state<Schemas["ContainerKind"]>(
+    !prefill && initialOrigin === "already-growing" ? "PotGroup" : "Tray",
+  );
   let trays = $state(1);
   let traysChosen = $state(false);
   let moduleTrays = $state(false);
   let customCellSize = $state<string | null>(null);
   let cellsPerTray = $state<number | null>(null);
   let layoutComplete = $state(true);
-  // Grown here starts as Great Britain; bought-in plants must have their origin chosen.
-  let originCountry = $state("GB");
+  // Grown here starts as this nursery's own country; bought-in plants must have their origin chosen.
+  let originCountry = $state(homeCountry());
   let otherCountry = $state(false);
 
-  const whenAsked: Record<Schemas["BatchSource"], string> = {
-    SeedLot: "When were they sown?",
-    BoughtIn: "When did they arrive?",
-    Cuttings: "When were the cuttings taken?",
-  };
-  const started: Record<Schemas["BatchSource"], string> = {
-    SeedLot: "Sown",
-    BoughtIn: "Arrived",
-    Cuttings: "Cuttings taken",
-  };
+  const whenAsked = $derived<Record<Schemas["BatchSource"], string>>({
+    SeedLot: i18n.m.work.startBatch.whenAsked.SeedLot,
+    BoughtIn: i18n.m.work.startBatch.whenAsked.BoughtIn,
+    Cuttings: i18n.m.work.startBatch.whenAsked.Cuttings,
+  });
+  const whenAskedAlreadyGrowing = $derived<
+    Record<Schemas["BatchSource"], string>
+  >({
+    SeedLot: i18n.m.work.startBatch.whenAskedAlreadyGrowing.SeedLot,
+    BoughtIn: i18n.m.work.startBatch.whenAskedAlreadyGrowing.BoughtIn,
+    Cuttings: i18n.m.work.startBatch.whenAskedAlreadyGrowing.Cuttings,
+  });
+  const started = $derived<Record<Schemas["BatchSource"], string>>({
+    SeedLot: i18n.m.work.startBatch.startedLabel.SeedLot,
+    BoughtIn: i18n.m.work.startBatch.startedLabel.BoughtIn,
+    Cuttings: i18n.m.work.startBatch.startedLabel.Cuttings,
+  });
 
   function chooseSource(chosen: Schemas["BatchSource"]) {
     // A cost given for seed isn't the cost of bought-in plants, nor the other way round.
@@ -367,7 +795,7 @@
       // Suppliers come most recently used first.
       supplierId = supplierId || (suppliers[0]?.id ?? "");
     } else if (!originCountry) {
-      originCountry = "GB";
+      originCountry = homeCountry();
     }
   }
   let photos = $state<Partial<Record<PhotoKind, { blob: Blob; url: string }>>>(
@@ -386,6 +814,14 @@
   let madeSeed = $state(false);
   let packetNote = $state<HTMLParagraphElement>();
   const forget = (field: string) => (fromPhoto[field] = false);
+  // With nothing at all to choose from it's the signal, so that's said once rather than list by list.
+  const nothingLoaded = $derived(
+    plantsFailed &&
+      suppliersFailed &&
+      locationsFailed &&
+      potSizesFailed &&
+      seedStockFailed,
+  );
   const packetName = $derived(
     packet ? (packet.commonName ?? packet.botanicalName ?? "") : "",
   );
@@ -508,16 +944,20 @@
     }
 
     const price = money(packetPrice);
+    const m = i18n.m.work.startBatch;
 
     switch (usedOfPacket) {
       case "Whole":
-        return `The packet says ${price}.`;
+        return i18n.t(m.packetPriceWhole, { price });
       case "Half":
-        return `The packet says ${price} and half of it went in, so ${money(halfOf(packetPrice))} has been put in. Change it if that isn't right.`;
+        return i18n.t(m.packetPriceHalf, {
+          price,
+          half: money(halfOf(packetPrice)),
+        });
       case "Part":
-        return `The packet says ${price} and part of it went in, so put in roughly what that part cost.`;
+        return i18n.t(m.packetPricePart, { price });
       default:
-        return `The packet says ${price}, so that has been put in. Change it if only some of the packet went in.`;
+        return i18n.t(m.packetPriceDefault, { price });
     }
   });
   const costFromPhoto = $derived(
@@ -575,12 +1015,18 @@
   );
   const sowingReady = $derived(
     (counting
-      ? quantity >= 1
+      ? quantity >= 1 && invalidQuantity == null
       : sownAs === "Grams"
         ? Number(grams) > 0
         : sownAs === "About"
-          ? aboutSeeds >= 1
-          : true) &&
+          ? aboutSeeds >= 1 && invalidAboutSeeds == null
+          : !(
+              chosenStock &&
+              chosenStock.unit === "Packets" &&
+              packetShare === "Whole" &&
+              chosenStock.remainingAmount > 1 &&
+              invalidPacketCount != null
+            )) &&
       (!usedExceedsRemaining || leaveOverdrawUnmeasured) &&
       (containerKind !== "Tray" || layoutComplete),
   );
@@ -592,27 +1038,39 @@
   });
   const stockRemainderPreview = $derived.by(() => {
     if (!chosenStock || !seed) return "";
+    const m = i18n.m.work.startBatch;
     if (usedExceedsRemaining) {
-      return `Only ${formatSeedAmount(Number(chosenStock.remainingAmount), chosenStock.unit)} left in Seed store, which is less than this sowing (${formatSeedAmount(usedFromStock ?? 0, chosenStock.unit)}). Update the packet count in Seed store first, or tick below to leave this sowing unmeasured.`;
+      return i18n.t(m.overdrawMessage, {
+        remaining: formatSeedAmount(
+          Number(chosenStock.remainingAmount),
+          chosenStock.unit,
+        ),
+        used: formatSeedAmount(usedFromStock ?? 0, chosenStock.unit),
+      });
     }
     if (usedFromStock === null) {
-      return "We won't know how much is left in the packet. Confirm what is left in Seed store once you finish sowing.";
+      return m.stockUnmeasuredPreview;
     }
     if (chosenStock.remainingUncertain) {
-      return `Uses ${formatSeedAmount(usedFromStock, chosenStock.unit)}. Check the packet afterwards to confirm what is left.`;
+      return i18n.t(m.stockUncertainPreview, {
+        used: formatSeedAmount(usedFromStock, chosenStock.unit),
+      });
     }
     const left = Math.max(
       0,
       Math.round((chosenStock.remainingAmount - usedFromStock) * 1000) / 1000,
     );
-    return `Uses ${formatSeedAmount(usedFromStock, chosenStock.unit)}, leaving ${formatSeedAmount(left, chosenStock.unit)} in Seed store.`;
+    return i18n.t(m.stockRemainderPreview, {
+      used: formatSeedAmount(usedFromStock, chosenStock.unit),
+      left: formatSeedAmount(left, chosenStock.unit),
+    });
   });
 
   const plantPhotoById = $derived(
     new Map(
       plants.map((plant) => [
         plant.id,
-        plant.hasPhoto ? `/api/plants/${plant.id}/photo` : null,
+        plant.hasPhoto ? plantThumbUrl(plant.id) : null,
       ]),
     ),
   );
@@ -670,6 +1128,7 @@
   ) {
     chosenInvoiceLine = null;
     cuttingsMode = false;
+    alreadyGrowingMode = false;
     originTab = null;
     packet = null;
     fromPhoto = {};
@@ -682,7 +1141,7 @@
     supplierId = stock.supplierId ?? "";
     sourceReference = stock.sourceReference ?? "";
     sowBy = stock.sowBy ?? "";
-    originCountry = stock.originCountry || "GB";
+    originCountry = stock.originCountry || homeCountry();
     packetSays = stock.packetSays ?? "";
     packetCount = 1;
     if (stock.unit === "Packets") {
@@ -703,7 +1162,7 @@
           commonName: match.commonName,
           variety: match.variety ?? null,
           botanicalName: match.botanicalName ?? null,
-          photoUrl: match.hasPhoto ? `/api/plants/${match.id}/photo` : null,
+          photoUrl: match.hasPhoto ? plantThumbUrl(match.id) : null,
         };
         plantId = match.id;
         if (autoAdvance) {
@@ -746,7 +1205,7 @@
     sourceReference = "";
     sowBy = "";
     packetSays = "";
-    originCountry = "GB";
+    originCountry = homeCountry();
     picked = null;
     plantId = "";
     searchFor = "";
@@ -765,17 +1224,24 @@
         selectSeedStockItem(matched);
         return;
       }
-      const { data } = await api
+      const res = await api
         .GET("/api/seed-stock/{id}", {
           params: { path: { id: line.seedStockId } },
         })
-        .catch(() => ({ data: undefined }));
-      if (data?.item && isActiveSeedStock(data.item)) {
-        selectSeedStockItem(data.item);
+        .catch(() => null);
+      if (
+        res?.response.ok &&
+        res.data?.item &&
+        isActiveSeedStock(res.data.item)
+      ) {
+        selectSeedStockItem(res.data.item);
         return;
       }
-      problem =
-        "That seed packet is no longer active in Seed store. Choose another line or check Seed store.";
+      if (!res || (!res.response.ok && res.response.status !== 404)) {
+        problem = i18n.m.work.startBatch.seedPacketCheckFailed;
+        return;
+      }
+      problem = i18n.m.work.startBatch.seedPacketNoLongerActive;
       return;
     }
 
@@ -815,7 +1281,7 @@
     chosenInvoiceLine = null;
     source = "SeedLot";
     supplierId = "";
-    originCountry = "GB";
+    originCountry = homeCountry();
     quantity = 1;
     startedOn = isoDay(new Date());
     picked = null;
@@ -828,28 +1294,48 @@
     }
   }
 
+  async function loadPurchasesOnDemand() {
+    try {
+      const { data, response } = await api.GET("/api/purchases");
+      if (response.ok && Array.isArray(data)) {
+        purchases = data;
+        purchasesOk = true;
+        purchasesFailed = false;
+        purchasesLoaded = true;
+      } else {
+        purchasesFailed = true;
+        purchasesLoaded = true;
+      }
+    } catch {
+      purchasesFailed = true;
+      purchasesLoaded = true;
+    }
+  }
+
   function toggleOriginTab(tab: Exclude<OriginTab, null>) {
     cuttingsMode = false;
+    if (alreadyGrowingMode) {
+      alreadyGrowingMode = false;
+      startDateUnknown = false;
+      if (!startedOn) startedOn = isoDay(new Date());
+    }
     if (originTab === tab) {
       originTab = null;
       return;
     }
     originTab = tab;
     if (tab === "invoice" && !purchasesLoaded && canUsePurchases) {
-      void api
-        .GET("/api/purchases")
-        .then(({ data }) => {
-          purchases = Array.isArray(data) ? data : [];
-          purchasesLoaded = true;
-        })
-        .catch(() => {
-          purchases = [];
-        });
+      void loadPurchasesOnDemand();
     }
   }
 
   function toggleCuttingsOrigin() {
     originTab = null;
+    if (alreadyGrowingMode) {
+      alreadyGrowingMode = false;
+      startDateUnknown = false;
+      if (!startedOn) startedOn = isoDay(new Date());
+    }
     if (cuttingsMode) {
       cuttingsMode = false;
       chooseSource("SeedLot");
@@ -859,42 +1345,555 @@
     }
   }
 
+  function toggleAlreadyGrowingOrigin() {
+    originTab = null;
+    cuttingsMode = false;
+    if (alreadyGrowingMode) {
+      alreadyGrowingMode = false;
+      containerKind = "Tray";
+      startDateUnknown = false;
+      if (!startedOn) startedOn = isoDay(new Date());
+      chooseSource("SeedLot");
+    } else {
+      alreadyGrowingMode = true;
+      startingStage = "PottedOn";
+      containerKind = "PotGroup";
+      sownAs = "Counted";
+      startedOn = "";
+      startedOnChosen = false;
+      startDateUnknown = false;
+      chooseSource("Cuttings");
+    }
+  }
+
+  function formatFailedLookupList(names: string[]): string {
+    return formatList(names, i18n.locale);
+  }
+
+  async function loadOrigins() {
+    const fetchPurchases = isOwner && isOn("Purchases");
+    const [
+      plantsRes,
+      suppliersRes,
+      locationsRes,
+      potRes,
+      stockRes,
+      purchasesRes,
+    ] = await Promise.all([
+      api.GET("/api/plants").catch(() => null),
+      api.GET("/api/suppliers").catch(() => null),
+      api.GET("/api/locations").catch(() => null),
+      api.GET("/api/pot-sizes").catch(() => null),
+      api.GET("/api/seed-stock").catch(() => null),
+      fetchPurchases
+        ? api.GET("/api/purchases").catch(() => null)
+        : Promise.resolve(null),
+    ]);
+
+    if (plantsRes?.response.ok && Array.isArray(plantsRes.data)) {
+      plants = plantsRes.data;
+      plantsOk = true;
+      plantsFailed = false;
+    } else {
+      plantsOk = false;
+      plantsFailed = true;
+    }
+
+    if (suppliersRes?.response.ok && Array.isArray(suppliersRes.data)) {
+      suppliers = suppliersRes.data;
+      suppliersOk = true;
+      suppliersFailed = false;
+    } else {
+      suppliersOk = false;
+      suppliersFailed = true;
+    }
+
+    if (locationsRes?.response.ok && Array.isArray(locationsRes.data)) {
+      allLocations = locationsRes.data;
+      places = workPlaces(allLocations);
+      locationsOk = true;
+      locationsFailed = false;
+    } else {
+      locationsOk = false;
+      locationsFailed = true;
+    }
+
+    if (potRes?.response.ok && Array.isArray(potRes.data)) {
+      potSizes = potRes.data;
+      potSizesOk = true;
+      potSizesFailed = false;
+    } else {
+      potSizesOk = false;
+      potSizesFailed = true;
+    }
+
+    if (stockRes?.response.ok && Array.isArray(stockRes.data)) {
+      activeSeedStock = stockRes.data.filter(isActiveSeedStock);
+      seedStockOk = true;
+      seedStockFailed = false;
+    } else {
+      seedStockOk = false;
+      seedStockFailed = true;
+    }
+
+    if (fetchPurchases) {
+      if (purchasesRes?.response.ok && Array.isArray(purchasesRes.data)) {
+        purchases = purchasesRes.data;
+        purchasesOk = true;
+        purchasesFailed = false;
+      } else {
+        purchasesOk = false;
+        purchasesFailed = true;
+      }
+      purchasesLoaded = true;
+    } else {
+      purchases = [];
+      purchasesOk = false;
+      purchasesFailed = false;
+      purchasesLoaded = false;
+    }
+
+    originsLoaded = true;
+
+    if (!draftRestored) {
+      const savedLocationId = readRemembered(lastLocationKey);
+      const savedPotSizeId = readRemembered(lastPotSizeKey);
+      if (locationsOk && !locationId) {
+        locationId =
+          savedLocationId &&
+          places.some((place) => place.id === savedLocationId)
+            ? savedLocationId
+            : "";
+      }
+      if (potSizesOk && !potSizeId) {
+        potSizeId =
+          savedPotSizeId && potSizes.some((size) => size.id === savedPotSizeId)
+            ? savedPotSizeId
+            : "";
+      }
+    }
+
+    const keptDraft =
+      !draftRestored && !prefill && !embedded && !initialOrigin
+        ? readStartBatchDraft(userId)
+        : null;
+    if (keptDraft) {
+      const dl = i18n.m.work.startBatch.draftLookupNames;
+      const dw = i18n.m.work.startBatch.draftWarnings;
+      const blockedBy: string[] = [];
+      if (keptDraft.picked?.kind === "plant" && !plantsOk) {
+        blockedBy.push(dl.plants);
+      }
+      if (
+        keptDraft.containerKind !== "Tray" &&
+        keptDraft.potSizeId &&
+        !potSizesOk
+      ) {
+        blockedBy.push(dl.potSizes);
+      }
+      if (keptDraft.locationId && !locationsOk) {
+        blockedBy.push(dl.places);
+      }
+      if (
+        !keptDraft.chosenInvoiceLine &&
+        !keptDraft.chosenStock &&
+        keptDraft.supplierId &&
+        !suppliersOk
+      ) {
+        blockedBy.push(dl.suppliers);
+      }
+      if (keptDraft.chosenInvoiceLine && canUsePurchases && !purchasesOk) {
+        blockedBy.push(dl.supplierInvoices);
+      }
+
+      let restoredMothers: Schemas["MotherSummary"][] | null = null;
+      if (
+        keptDraft.motherId &&
+        keptDraft.source === "Cuttings" &&
+        keptDraft.plantId &&
+        isOn("MotherPlants")
+      ) {
+        const mothersRes = await api
+          .GET("/api/mother-plants", {
+            params: { query: { plantId: keptDraft.plantId } },
+          })
+          .catch(() => null);
+        if (mothersRes?.response.ok && mothersRes.data !== undefined) {
+          restoredMothers = mothersRes.data;
+        } else {
+          blockedBy.push(dl.motherPlants);
+        }
+      }
+
+      let singleStockItem: SeedStockItem | null = null;
+      let stockCheckFailed = false;
+      if (keptDraft.chosenStock) {
+        if (seedStockOk) {
+          singleStockItem =
+            activeSeedStock.find(
+              (item) => item.id === keptDraft.chosenStock!.id,
+            ) ?? null;
+          if (!singleStockItem) {
+            const single = await api
+              .GET("/api/seed-stock/{id}", {
+                params: { path: { id: keptDraft.chosenStock.id } },
+              })
+              .catch(() => null);
+            if (!single) {
+              stockCheckFailed = true;
+            } else if (single.response.ok && single.data?.item) {
+              if (isActiveSeedStock(single.data.item)) {
+                singleStockItem = single.data.item;
+              }
+            } else if (single.response.status !== 404) {
+              stockCheckFailed = true;
+            }
+          }
+        } else {
+          const single = await api
+            .GET("/api/seed-stock/{id}", {
+              params: { path: { id: keptDraft.chosenStock.id } },
+            })
+            .catch(() => null);
+          if (single?.response.ok && single.data?.item) {
+            if (isActiveSeedStock(single.data.item)) {
+              singleStockItem = single.data.item;
+            }
+          } else if (!single || single.response.status !== 404) {
+            stockCheckFailed = true;
+          }
+        }
+        if (stockCheckFailed) {
+          blockedBy.push(dl.seedStore);
+        }
+      }
+
+      if (blockedBy.length > 0) {
+        draftLoadProblem = i18n.t(i18n.m.work.startBatch.draftLoadBlocked, {
+          lookups: formatFailedLookupList(blockedBy),
+        });
+        return;
+      }
+
+      draftLoadProblem = "";
+      restoringDraft = true;
+      try {
+        const warnings: string[] = [];
+        let targetStage = Math.min(Math.max(1, keptDraft.stage), stages.length);
+        let returnToChooseOrigin = false;
+
+        // The same batch keeps the same identity, so a first try that was saved is never started twice.
+        pending = keptDraft.sent
+          ? { url: "/api/batches", body: { ...keptDraft.sent } }
+          : null;
+        picked = keptDraft.picked;
+        variety = keptDraft.variety ?? "";
+        plantId = keptDraft.plantId ?? "";
+        plantMadeFor = keptDraft.plantMadeFor ?? "";
+        quantity = keptDraft.quantity ?? 1;
+        sownAs = keptDraft.sownAs ?? "Counted";
+        packetShare = keptDraft.packetShare ?? "Whole";
+        packetCount = keptDraft.packetCount ?? 1;
+        aboutSeeds = keptDraft.aboutSeeds ?? 200;
+        grams = keptDraft.grams ?? "";
+        packetSays = keptDraft.packetSays ?? "";
+        leaveOverdrawUnmeasured = false;
+        purpose = keptDraft.purpose ?? "ForSale";
+        containerKind = keptDraft.containerKind ?? "Tray";
+        trays = keptDraft.trays ?? 1;
+        traysChosen = keptDraft.traysChosen ?? false;
+        moduleTrays = keptDraft.moduleTrays ?? false;
+        customCellSize = keptDraft.customCellSize ?? null;
+        cellsPerTray = keptDraft.cellsPerTray ?? null;
+        source = keptDraft.source ?? "SeedLot";
+        cuttingsMode = Boolean(keptDraft.cuttingsMode);
+        alreadyGrowingMode = Boolean(keptDraft.alreadyGrowingMode);
+        startingStage =
+          keptDraft.startingStage === "Germinated" ||
+          keptDraft.startingStage === "PottedOn" ||
+          keptDraft.startingStage === "Ready"
+            ? keptDraft.startingStage
+            : "PottedOn";
+        newSupplier = keptDraft.newSupplier ?? "";
+        newPassport = keptDraft.newPassport ?? "";
+        newOther = keptDraft.newOther ?? "";
+        sourceReference = keptDraft.sourceReference ?? "";
+        sowBy = keptDraft.sowBy ?? "";
+        originCountry = keptDraft.originCountry ?? homeCountry();
+        otherCountry = Boolean(keptDraft.otherCountry);
+        cost = keptDraft.cost ?? "";
+        costNothing = Boolean(keptDraft.costNothing);
+        newMother = keptDraft.newMother ?? "";
+        packet = keptDraft.packet ?? null;
+        fromPhoto = keptDraft.fromPhoto ? { ...keptDraft.fromPhoto } : {};
+        madeSeed = Boolean(keptDraft.madeSeed);
+        seedPassport = keptDraft.seedPassport ?? null;
+
+        startDateUnknown = Boolean(
+          alreadyGrowingMode && keptDraft.startDateUnknown,
+        );
+        if (alreadyGrowingMode) {
+          if (startDateUnknown) {
+            startedOn = "";
+            startedOnChosen = true;
+          } else if (keptDraft.startedOnChosen && keptDraft.startedOn) {
+            startedOn = keptDraft.startedOn;
+            startedOnChosen = true;
+          } else {
+            startedOn = "";
+            startedOnChosen = false;
+          }
+        } else if (keptDraft.startedOnChosen && keptDraft.startedOn) {
+          startedOn = keptDraft.startedOn;
+          startedOnChosen = true;
+        } else {
+          startedOn = isoDay(new Date());
+          startedOnChosen = false;
+        }
+
+        if (keptDraft.potSizeId && containerKind !== "Tray") {
+          if (potSizes.some((size) => size.id === keptDraft.potSizeId)) {
+            potSizeId = keptDraft.potSizeId;
+          } else {
+            potSizeId = "";
+            warnings.push(dw.potSizeUnavailable);
+          }
+        } else {
+          potSizeId = "";
+        }
+
+        if (keptDraft.locationId) {
+          if (places.some((place) => place.id === keptDraft.locationId)) {
+            locationId = keptDraft.locationId;
+          } else {
+            locationId = "";
+            warnings.push(dw.placeUnavailable);
+          }
+        } else {
+          locationId = "";
+        }
+
+        if (keptDraft.chosenStock) {
+          if (singleStockItem) {
+            chosenStock = {
+              id: singleStockItem.id,
+              description: singleStockItem.description,
+              plantId: singleStockItem.plantId ?? null,
+              unit: singleStockItem.unit,
+              remainingAmount: Number(singleStockItem.remainingAmount),
+              remainingUncertain: singleStockItem.remainingUncertain,
+              seedsPerPacket:
+                singleStockItem.seedsPerPacket != null
+                  ? Number(singleStockItem.seedsPerPacket)
+                  : null,
+              packetSays: singleStockItem.packetSays ?? null,
+              supplierId: singleStockItem.supplierId ?? null,
+              sourceReference: singleStockItem.sourceReference ?? null,
+              sowBy: singleStockItem.sowBy ?? null,
+              originCountry: singleStockItem.originCountry,
+              hasValidPassport: singleStockItem.hasValidPassport,
+              ownSavedSeed: singleStockItem.ownSavedSeed,
+            };
+            source = "SeedLot";
+            supplierId =
+              singleStockItem.supplierId ?? keptDraft.supplierId ?? "";
+            const liveUsed = sowingUsedAmount({
+              unit: singleStockItem.unit,
+              sownAs,
+              packetShare,
+              packetCount,
+              quantity,
+              aboutSeeds,
+              grams,
+              seedsPerPacket: chosenStock.seedsPerPacket,
+            });
+            if (
+              liveUsed !== null &&
+              liveUsed > Number(singleStockItem.remainingAmount)
+            ) {
+              warnings.push(dw.lessSeedLeft);
+              if (targetStage > 2) {
+                targetStage = 2;
+              }
+            }
+            if (!picked) {
+              const hint = cleanInvoiceDescriptionForPlantSearch(
+                singleStockItem.description,
+              );
+              if (hint) {
+                searchFor = hint;
+                searchSeed += 1;
+              }
+            }
+          } else {
+            chosenStock = null;
+            originTab = "seed-stock";
+            returnToChooseOrigin = true;
+            warnings.push(
+              i18n.t(dw.seedPacketGone, {
+                description: keptDraft.chosenStock.description,
+              }),
+            );
+          }
+        } else if (keptDraft.chosenInvoiceLine) {
+          const targetLineId = keptDraft.chosenInvoiceLine.purchaseLineId;
+          let liveLine: StartableInvoiceLine | null = null;
+          if (canUsePurchases) {
+            for (const purchase of purchases) {
+              if (!purchase || purchase.voided) continue;
+              const found = purchase.lines.find(
+                (line) =>
+                  line.id === targetLineId &&
+                  line.kind === "Plants" &&
+                  !line.notForNursery,
+              );
+              if (found) {
+                const rawQty = Number(found.quantity);
+                liveLine = {
+                  purchaseId: purchase.id,
+                  purchaseLineId: found.id,
+                  supplierId: purchase.supplierId,
+                  supplierName: purchase.supplierName,
+                  purchasedOn: purchase.purchasedOn,
+                  reference: purchase.reference ?? null,
+                  description: found.description,
+                  quantity:
+                    Number.isFinite(rawQty) && rawQty > 0
+                      ? Math.round(rawQty)
+                      : 1,
+                  kind: "Plants",
+                  batchCount: Number(found.batchCount ?? 0),
+                  seedStockId: null,
+                };
+                break;
+              }
+            }
+          }
+          if (liveLine) {
+            const today = isoDay(new Date());
+            chosenInvoiceLine = {
+              purchaseLineId: liveLine.purchaseLineId,
+              supplierId: liveLine.supplierId,
+              supplierName: liveLine.supplierName,
+              receivedOn: liveLine.purchasedOn,
+              description: liveLine.description,
+              quantity: liveLine.quantity,
+              reference: liveLine.reference,
+            };
+            source = "BoughtIn";
+            supplierId = liveLine.supplierId;
+            if (!keptDraft.startedOnChosen) {
+              startedOn =
+                liveLine.purchasedOn && liveLine.purchasedOn <= today
+                  ? liveLine.purchasedOn
+                  : today;
+            }
+            if (!picked) {
+              searchFor = cleanInvoiceDescriptionForPlantSearch(
+                liveLine.description,
+              );
+              searchSeed += 1;
+            }
+          } else {
+            chosenInvoiceLine = null;
+            originTab = canUsePurchases ? "invoice" : null;
+            returnToChooseOrigin = true;
+            warnings.push(
+              i18n.t(dw.invoiceItemGone, {
+                description: keptDraft.chosenInvoiceLine.description,
+              }),
+            );
+          }
+        }
+
+        if (!chosenInvoiceLine && !chosenStock) {
+          if (keptDraft.supplierId) {
+            if (suppliers.some((item) => item.id === keptDraft.supplierId)) {
+              supplierId = keptDraft.supplierId;
+            } else {
+              supplierId = "";
+              warnings.push(dw.supplierGone);
+            }
+          } else {
+            supplierId = "";
+          }
+        }
+
+        if (picked?.kind === "plant" && plantId) {
+          if (!plants.some((item) => item.id === plantId)) {
+            picked = null;
+            plantId = "";
+            returnToChooseOrigin = true;
+            warnings.push(dw.plantGone);
+          }
+        } else if (picked?.kind === "species") {
+          const speciesId = picked.id;
+          void api
+            .GET("/api/species/{id}/details", {
+              params: { path: { id: speciesId } },
+            })
+            .then(({ data, response }) => {
+              if (response.ok && data) details = data;
+            })
+            .catch(() => {});
+        }
+
+        if (
+          restoredMothers !== null &&
+          keptDraft.motherId &&
+          source === "Cuttings" &&
+          plantId
+        ) {
+          mothers = restoredMothers;
+          mothersLoadedForPlantId = plantId;
+          mothersFailed = false;
+          pendingRestoredMotherId = "";
+          if (restoredMothers.some((m) => m.id === keptDraft.motherId)) {
+            motherId = keptDraft.motherId;
+          } else {
+            motherId = "";
+            warnings.push(dw.motherGone);
+          }
+        } else if (keptDraft.motherId && source === "Cuttings" && plantId) {
+          pendingRestoredMotherId = keptDraft.motherId;
+        }
+
+        if (
+          Array.isArray(keptDraft.photoKinds) &&
+          keptDraft.photoKinds.length > 0
+        ) {
+          const labels = keptDraft.photoKinds.map(
+            (kind) =>
+              photoChoices.find((choice) => choice.kind === kind)?.label ??
+              kind,
+          );
+          warnings.push(
+            labels.length === 1
+              ? i18n.t(dw.photoNotKeptOne, {
+                  label: i18n.inSentence(labels[0]),
+                })
+              : i18n.t(dw.photoNotKeptMany, {
+                  labels: formatFailedLookupList(
+                    labels.map((label) => i18n.inSentence(label)),
+                  ),
+                }),
+          );
+        }
+
+        stage = returnToChooseOrigin ? 1 : targetStage;
+        batchHistory.start(stage, false);
+        draftRestored = true;
+        draftWarnings = warnings;
+        await tick();
+      } finally {
+        restoringDraft = false;
+      }
+    }
+  }
+
   onMount(() =>
     attempt(async () => {
-      const fetchPurchases = isOwner && isOn("Purchases");
-      const [
-        plantsRes,
-        suppliersRes,
-        locationsRes,
-        potRes,
-        stockRes,
-        purchasesRes,
-      ] = await Promise.all([
-        api.GET("/api/plants"),
-        api.GET("/api/suppliers"),
-        api.GET("/api/locations"),
-        api.GET("/api/pot-sizes"),
-        api.GET("/api/seed-stock"),
-        fetchPurchases
-          ? api.GET("/api/purchases").catch(() => ({
-              data: [] as Schemas["PurchaseResponse"][],
-            }))
-          : Promise.resolve({
-              data: [] as Schemas["PurchaseResponse"][],
-            }),
-      ]);
-      plants = plantsRes.data ?? [];
-      suppliers = suppliersRes.data ?? [];
-      places = workPlaces(locationsRes.data ?? []);
-      potSizes = potRes.data ?? [];
-      activeSeedStock = Array.isArray(stockRes.data)
-        ? stockRes.data.filter(isActiveSeedStock)
-        : [];
-      purchases = Array.isArray(purchasesRes.data) ? purchasesRes.data : [];
-      purchasesLoaded = fetchPurchases;
-      originsLoaded = true;
-      locationId = places[0]?.id ?? "";
-      potSizeId = potSizes[0]?.id ?? "";
+      await loadOrigins();
 
       if (prefill?.seedStockId) {
         const live = activeSeedStock.find((s) => s.id === prefill.seedStockId);
@@ -917,11 +1916,34 @@
           sourceReference:
             live?.sourceReference ?? prefill.sourceReference ?? null,
           sowBy: live?.sowBy ?? prefill.sowBy ?? null,
-          originCountry: live?.originCountry ?? prefill.originCountry ?? "GB",
+          originCountry:
+            live?.originCountry ?? prefill.originCountry ?? homeCountry(),
           hasValidPassport:
             live?.hasValidPassport ?? prefill.hasValidPassport ?? false,
           ownSavedSeed: live?.ownSavedSeed ?? prefill.ownSavedSeed ?? false,
         });
+      } else if (
+        prefill?.plantId &&
+        !prefill.purchaseLineId &&
+        !prefill.supplierId
+      ) {
+        const match = plants.find((p) => p.id === prefill.plantId);
+        source = prefill.source ?? "SeedLot";
+        if (match) {
+          picked = {
+            kind: "plant",
+            id: match.id,
+            commonName: match.commonName,
+            variety: match.variety ?? null,
+            botanicalName: match.botanicalName ?? null,
+            photoUrl: match.hasPhoto ? plantThumbUrl(match.id) : null,
+          };
+          plantId = match.id;
+          goTo(2);
+        } else if (prefill.description) {
+          searchFor = prefill.description;
+          searchSeed += 1;
+        }
       } else if (prefill) {
         source = prefill.source ?? "BoughtIn";
         supplierId = prefill.supplierId;
@@ -945,6 +1967,23 @@
 
   onMount(() => onStepChange(stepped));
 
+  $effect(() => {
+    if (
+      !originsLoaded ||
+      restoringDraft ||
+      draftLoadProblem ||
+      prefill ||
+      embedded ||
+      initialOrigin ||
+      !userId
+    ) {
+      return;
+    }
+    if (picked || chosenStock || chosenInvoiceLine) {
+      saveDraft();
+    }
+  });
+
   onDestroy(() => {
     for (const photo of Object.values(photos)) {
       URL.revokeObjectURL(photo.url);
@@ -952,6 +1991,19 @@
   });
 
   function pick(choice: PickedPlant) {
+    void pickAsync(choice);
+  }
+
+  async function pickAsync(choice: PickedPlant) {
+    if (pending) {
+      const samePlant = choice.kind === "plant" && choice.id === plantId;
+      if (!samePlant) {
+        const resolved = await resolvePendingBeforeSwitch();
+        if (!resolved || !screenWork.isOpen()) {
+          return;
+        }
+      }
+    }
     problem = "";
     picked = choice;
     details = null;
@@ -963,13 +2015,22 @@
     }
 
     if (choice.kind === "species") {
-      void attempt(async () => {
-        const { data } = await api.GET("/api/species/{id}/details", {
-          params: { path: { id: choice.id } },
-        });
-
-        details = data ?? null;
-      }, setProblem);
+      void attempt(
+        async () => {
+          const { data, response } = await api.GET(
+            "/api/species/{id}/details",
+            {
+              params: { path: { id: choice.id } },
+            },
+          );
+          if (response.ok) {
+            details = data ?? null;
+          }
+        },
+        () => {
+          // Optional species summary; batch creation still works without it.
+        },
+      );
     }
 
     if (choice.kind !== "species") {
@@ -981,20 +2042,26 @@
   // keeping what was entered, rather than leaving New batch.
   function goTo(next: number) {
     stage = next;
-    pushStep("batchStage", next);
+    batchHistory.push(next);
     void focusHeading();
   }
 
   function jumpBackTo(target: number) {
-    if (target >= stage) return;
-    stage = target;
-    replaceSteps({ batchStage: target });
+    if (target < 1 || target >= stage) return;
+    problem = "";
+    const previous = stage;
+    const mode = batchHistory.jumpTo(target, previous);
+    if (mode !== "history") {
+      stage = target;
+    }
+    if (target === 1 && picked?.kind !== "species") {
+      picked = null;
+    }
     void focusHeading();
   }
 
   function stepped() {
-    moving = false;
-    const kept = stepOf<number>("batchStage") ?? 1;
+    const kept = batchHistory.readStep(1);
 
     if (kept < stage) {
       stage = kept;
@@ -1013,10 +2080,21 @@
     problem = "";
 
     if (stage > 1) {
-      history.back();
+      const target =
+        stage === 4 && chosenStock && whereFromDone ? 2 : stage - 1;
+      const mode = batchHistory.back(target);
+      if (mode !== "history") {
+        stage = target;
+        if (target === 1 && picked?.kind !== "species") {
+          picked = null;
+        }
+      }
+      void focusHeading();
     } else if (picked) {
       picked = null;
+      clearDraft();
     } else {
+      clearDraft();
       onCancel();
     }
   }
@@ -1026,7 +2104,20 @@
   );
 
   async function reloadSuppliers() {
-    suppliers = (await api.GET("/api/suppliers")).data ?? [];
+    try {
+      const { data, response } = await api.GET("/api/suppliers");
+      if (response.ok && data !== undefined) {
+        suppliers = data;
+        suppliersOk = true;
+        suppliersFailed = false;
+      } else {
+        suppliersFailed = true;
+        problem = i18n.m.work.startBatch.suppliersRefreshFailed;
+      }
+    } catch {
+      suppliersFailed = true;
+      problem = i18n.m.work.startBatch.suppliersRefreshFailed;
+    }
   }
 
   async function next() {
@@ -1055,7 +2146,9 @@
       !supplierId &&
       newSupplier.trim()
     ) {
-      problem = `Press Add supplier to add ${newSupplier.trim()} to your suppliers, or clear the name to carry on without one.`;
+      problem = i18n.t(i18n.m.work.startBatch.pressAddSupplierFirst, {
+        name: newSupplier.trim(),
+      });
       return;
     }
 
@@ -1074,17 +2167,9 @@
     goTo(stage + 1);
   }
 
-  // Back through the browser's history, so Back after changing something still behaves.
+  // Jump directly to the chosen step inside New batch without ever overshooting browser history.
   function change(target: number) {
-    if (moving) {
-      return;
-    }
-
-    moving = true;
-    problem = "";
-    history.go(target - stage);
-    // In case the browser never says it moved.
-    setTimeout(() => (moving = false), 1000);
+    jumpBackTo(target);
   }
 
   // Cuttings taken here cost nothing to buy, and a batch from a purchase or seed stock takes its cost from there.
@@ -1104,14 +2189,83 @@
   // One bought-in plant is "it", not "all 1 of them".
   const onePlant = $derived(source === "BoughtIn" && quantity === 1);
 
+  const step2BlockedReason = $derived.by(() => {
+    if (sowingReady) return "";
+    const b = i18n.m.work.startBatch.step2Blocked;
+    if (counting && (quantity < 1 || invalidQuantity != null)) {
+      return b.quantity;
+    }
+    if (!counting && sownAs === "Grams" && !(Number(grams) > 0)) {
+      return b.grams;
+    }
+    if (
+      !counting &&
+      sownAs === "About" &&
+      (aboutSeeds < 1 || invalidAboutSeeds != null)
+    ) {
+      return b.about;
+    }
+    if (invalidPacketCount != null) {
+      return b.packets;
+    }
+    if (usedExceedsRemaining && !leaveOverdrawUnmeasured) {
+      return b.overdraw;
+    }
+    if (containerKind === "Tray" && !layoutComplete) {
+      return b.layout;
+    }
+    return b.generic;
+  });
+
+  const startDateReady = $derived(
+    !alreadyGrowingMode || Boolean(startedOn || startDateUnknown),
+  );
+
+  const step3BlockedReason = $derived.by(() => {
+    if (whereFromDone) return "";
+    const b = i18n.m.work.startBatch.step3Blocked;
+    if (!startDateReady) {
+      return b.startDate;
+    }
+    const missingSupplier = source === "BoughtIn" && !supplierId;
+    const missingOrigin = originCountry.trim().length !== 2;
+    if (missingSupplier && missingOrigin) {
+      return b.supplierAndOrigin;
+    }
+    if (missingSupplier) {
+      return b.supplier;
+    }
+    if (source === "BoughtIn") {
+      return b.boughtInOrigin;
+    }
+    return b.origin;
+  });
+
+  const startBlockedReason = $derived.by(() => {
+    if (busy) return "";
+    const b = i18n.m.work.startBatch.startBlocked;
+    if (!picked) return b.plant;
+    if (!sowingReady) return step2BlockedReason;
+    if (!whereFromDone) return step3BlockedReason;
+    if (costProblem) {
+      return b.cost;
+    }
+    if (passportIncomplete) {
+      return b.passport;
+    }
+    return "";
+  });
+
   // The answers on "Where from?" must be complete, even if the browser's Forward skipped past it.
   const whereFromDone = $derived(
     originCountry.trim().length === 2 &&
-      (source !== "BoughtIn" || !!supplierId),
+      (source !== "BoughtIn" || !!supplierId) &&
+      startDateReady,
   );
 
   /** Everything about to be recorded, each with the step that changes it. */
   const summary = $derived.by(() => {
+    const sm = i18n.m.work.startBatch.summary;
     const supplier =
       suppliers.find((item) => item.id === supplierId)?.name ??
       (chosenInvoiceLine?.supplierId === supplierId
@@ -1120,7 +2274,10 @@
     const country =
       originCountries.find((item) => item.code === originCountry)?.name ??
       originCountry;
-    const potSize = potSizes.find((item) => item.id === potSizeId)?.name;
+    const potSize =
+      containerKind === "Tray"
+        ? undefined
+        : potSizes.find((item) => item.id === potSizeId)?.name;
     const photoCount = Object.keys(photos).length;
     const rows: {
       name: string;
@@ -1128,9 +2285,9 @@
       stage: number;
       field?: string;
     }[] = [
-      { name: "Plant", value: chosenName, stage: 1 },
+      { name: sm.plant, value: chosenName, stage: 1 },
       {
-        name: counting ? "How many" : "Seed sown",
+        name: counting ? sm.howMany : sm.seedSown,
         // Module trays with a count lead with the cells used, as the tray's page will: "210 cells used in 2½ module
         // trays of 104".
         value:
@@ -1139,11 +2296,11 @@
           cellsPerTray != null &&
           quantity <= Math.floor(trays * cellsPerTray)
             ? `${trayLayoutText(trays, cellsPerTray, quantity)}${potSize ? `, ${potSize}` : ""}`
-            : `${counting ? quantity : sowing}, ${
+            : `${counting ? (i18n.locale === "en" ? quantity : formatNumber(quantity, i18n.locale)) : sowing}, ${
                 (containerKind === "Tray"
-                  ? trayLayoutText(trays, cellsPerTray)?.replace(/^In /, "in ")
+                  ? trayLayoutInLower(trays, cellsPerTray)
                   : null) ??
-                `in a ${containerKinds[containerKind].toLowerCase()}`
+                i18n.m.work.startBatch.inContainerKind[containerKind]
               }${potSize ? `, ${potSize}` : ""}`,
         stage: 2,
         field: !seed
@@ -1155,14 +2312,34 @@
               : undefined,
       },
       {
-        name: started[source],
-        value: onDay(startedOn).replace(/^on /, ""),
+        name:
+          alreadyGrowingMode && startDateUnknown
+            ? sm.startDate
+            : started[source],
+        value:
+          alreadyGrowingMode && startDateUnknown
+            ? sm.notKnownToday
+            : startedOn
+              ? dayWordsLower(startedOn)
+              : sm.notChosenYet,
         stage: 3,
       },
+      ...(alreadyGrowingMode
+        ? [
+            {
+              name: sm.stage,
+              value:
+                existingStageOptions.find(
+                  (item) => item.stage === startingStage,
+                )?.label ?? startingStage,
+              stage: 2,
+            },
+          ]
+        : []),
       ...(purpose !== "ForSale"
         ? [
             {
-              name: "Purpose",
+              name: sm.purpose,
               value: batchPurposeLabel(purpose),
               stage: 2,
             },
@@ -1172,14 +2349,14 @@
 
     if (source !== "Cuttings") {
       rows.push({
-        name: "Supplier",
-        value: supplier ?? "Not listed",
+        name: sm.supplier,
+        value: supplier ?? i18n.m.work.startBatch.notListed,
         stage: 3,
         field: "supplier",
       });
       if (chosenInvoiceLine) {
         rows.push({
-          name: "Invoice",
+          name: sm.invoice,
           value: chosenInvoiceLine.reference
             ? `${chosenInvoiceLine.reference} · ${chosenInvoiceLine.description}`
             : chosenInvoiceLine.description,
@@ -1188,7 +2365,7 @@
       }
       if (sourceReference.trim()) {
         rows.push({
-          name: "Lot or reference",
+          name: sm.lotOrReference,
           value: sourceReference.trim(),
           stage: 3,
           field: "sourceReference",
@@ -1197,7 +2374,7 @@
 
       if (source === "SeedLot" && sowBy) {
         rows.push({
-          name: "Sow by",
+          name: sm.sowBy,
           value: sowByWords(sowBy),
           stage: 3,
           field: "sowBy",
@@ -1209,10 +2386,10 @@
       ...(source === "Cuttings" && motherId
         ? [
             {
-              name: "Taken from",
+              name: sm.takenFrom,
               value:
                 mothers.find((item) => item.id === motherId)?.name ??
-                "A mother plant",
+                sm.motherPlantFallback,
               stage: 3,
             },
           ]
@@ -1221,33 +2398,37 @@
         ? [
             {
               name: seed
-                ? "Seed cost"
+                ? sm.seedCost
                 : onePlant
-                  ? "Cost of the plant"
-                  : "Cost of the plants",
+                  ? sm.onePlantCost
+                  : sm.manyPlantsCost,
               value:
                 paid === 0
-                  ? "Nothing"
+                  ? sm.costNothing
                   : costProblem
-                    ? `"${cost.trim()}", which isn't an amount`
+                    ? i18n.t(sm.costInvalidValue, { value: cost.trim() })
                     : paid === null
-                      ? "Not added yet"
+                      ? sm.costNotAdded
                       : money(paid),
               stage: 3,
               field: costFromPhoto && !costProblem ? "cost" : undefined,
             },
           ]
         : []),
-      { name: "Country of origin", value: country, stage: 3 },
+      { name: sm.originCountry, value: country, stage: 3 },
       {
-        name: "Photos",
-        value: photoCount === 0 ? "None" : String(photoCount),
+        name: sm.photos,
+        value:
+          photoCount === 0
+            ? sm.photosNone
+            : formatNumber(photoCount, i18n.locale),
         stage: 4,
       },
       {
-        name: "Place",
+        name: sm.place,
         value:
-          places.find((item) => item.id === locationId)?.label ?? "Not set",
+          places.find((item) => item.id === locationId)?.label ??
+          i18n.m.work.startBatch.notSet,
         stage: 5,
       },
     );
@@ -1275,7 +2456,34 @@
       });
 
       if (data) {
-        suppliers = (await api.GET("/api/suppliers")).data ?? [];
+        const listRes = await api.GET("/api/suppliers").catch(() => null);
+        if (listRes?.response.ok && listRes.data) {
+          suppliers = listRes.data;
+          suppliersOk = true;
+          suppliersFailed = false;
+        } else {
+          suppliersFailed = true;
+          suppliers = [
+            ...suppliers.filter((s) => s.id !== data.id),
+            {
+              id: data.id,
+              name,
+              contactName: null,
+              phone: null,
+              email: null,
+              address: null,
+              accountReference: null,
+              supplies: null,
+              typicalLeadTimeDays: null,
+              passportRegistrationNumber: newPassport.trim() || null,
+              otherRegistrations: newOther.trim() || null,
+              notes: null,
+              archived: false,
+              hasLogo: false,
+              purchaseCount: 0,
+            },
+          ];
+        }
         supplierId = data.id;
         newSupplier = "";
         newPassport = "";
@@ -1284,8 +2492,8 @@
       } else {
         problem =
           response.status === 409
-            ? "That supplier is already on the list."
-            : "Please enter a name.";
+            ? i18n.m.work.startBatch.supplierAlreadyListed
+            : i18n.m.work.startBatch.supplierNameRequired;
       }
     }, setProblem);
 
@@ -1341,8 +2549,8 @@
       if (!data) {
         problem =
           response.status === 409
-            ? "That plant was taken off the list. Ask the owner to restore it."
-            : "That plant couldn't be added. Please try again.";
+            ? i18n.m.work.startBatch.plantErrors.archived
+            : i18n.m.work.startBatch.plantErrors.addSpeciesFailed;
       }
 
       return data?.id ?? null;
@@ -1366,15 +2574,38 @@
     if (!data) {
       problem =
         response.status === 409
-          ? "That plant is already on the list. Go back and search for it."
-          : "Please check the name.";
+          ? i18n.m.work.startBatch.plantErrors.alreadyOnList
+          : i18n.m.work.startBatch.plantErrors.checkName;
     }
 
     return data?.id ?? null;
   }
 
-  async function sendPhotos(batchId: string, savedPlantId: string) {
+  async function sendPhotos(
+    batchId: string,
+    savedPlantId: string,
+    owner: string | null,
+    containerId: string | null,
+    trayLabel: string | null,
+  ) {
     let failed = 0;
+    let signedOut = false;
+
+    const keepBatchPhoto = (
+      kind: Schemas["BatchPhotoKind"],
+      blob: Blob,
+      message: string,
+    ) => {
+      const added = addPendingPhoto({
+        owner,
+        batchId,
+        containerId,
+        trayLabel,
+        kind,
+        blob,
+      });
+      updatePendingPhoto(added.id, { problem: message });
+    };
 
     for (const [kind, photo] of Object.entries(photos)) {
       // With batch photos turned off only the plant's own picture is kept.
@@ -1382,110 +2613,337 @@
         continue;
       }
 
+      const at = containerId ? `&containerId=${containerId}` : "";
       const address =
         kind === "Plant"
           ? `/api/plants/${savedPlantId}/photo`
-          : `/api/batches/${batchId}/photos?kind=${kind}`;
+          : `/api/batches/${batchId}/photos?kind=${kind}${at}`;
 
       try {
-        const response = await fetch(address, {
-          method: kind === "Plant" ? "PUT" : "POST",
-          body: photo.blob,
-        });
-        failed += response.ok ? 0 : 1;
+        const response = await withTimeout(photoTimeoutMs, (signal) =>
+          fetch(address, {
+            method: kind === "Plant" ? "PUT" : "POST",
+            headers: owner ? { "X-Expected-Actor": owner } : undefined,
+            body: photo.blob,
+            signal,
+          }),
+        );
+
+        let problemCode: string | null = null;
+        if (response.status === 409) {
+          try {
+            const body = (await response.json()) as { problem?: string };
+            problemCode = body.problem ?? null;
+          } catch {
+            problemCode = null;
+          }
+        }
+
+        if (response.ok) {
+          continue;
+        }
+
+        failed += 1;
+        if (response.status === 401 || problemCode === "actor_mismatch") {
+          signedOut = true;
+          if (kind !== "Plant") {
+            keepBatchPhoto(
+              kind as Schemas["BatchPhotoKind"],
+              photo.blob,
+              i18n.m.work.startBatch.photoErrors.signedOut,
+            );
+          }
+        } else if (
+          kind !== "Plant" &&
+          response.status !== 413 &&
+          response.status !== 415
+        ) {
+          keepBatchPhoto(
+            kind as Schemas["BatchPhotoKind"],
+            photo.blob,
+            i18n.m.work.startBatch.photoErrors.offline,
+          );
+        }
       } catch {
         failed += 1;
+        if (kind !== "Plant") {
+          keepBatchPhoto(
+            kind as Schemas["BatchPhotoKind"],
+            photo.blob,
+            i18n.m.work.startBatch.photoErrors.offline,
+          );
+        }
       }
+    }
+
+    if (signedOut) {
+      window.dispatchEvent(new Event(sessionEnded));
     }
 
     return failed;
   }
 
-  let pending: ReturnType<typeof work.startBatch> | null = null;
+  const screenWork = useScreenWork();
+  let alreadySaved = $state<{
+    message: string;
+    labelCode: string | null;
+    /** This very batch was saved, so another only starts when someone asks for a separate one. */
+    sameBatch?: boolean;
+  } | null>(null);
+
+  const loadRecentActions = async () => {
+    const res = await withTimeout(lookupTimeoutMs, (signal) =>
+      api.GET("/api/events/recent", {
+        params: { query: { limit: 50 } },
+        signal,
+      }),
+    );
+    return res.response.ok ? res.data : null;
+  };
+
+  /** Looks up an unresolved earlier draft before switching plants so we never silently start a duplicate. */
+  async function resolvePendingBeforeSwitch(): Promise<boolean> {
+    if (!pending) {
+      return true;
+    }
+    const oldId = pending.body.eventId;
+    const owner = activeOwner();
+    const lookup = await findRecentBatchByEvent(oldId, loadRecentActions);
+    if (lookup.status === "found") {
+      clearPendingEventId(owner, oldId);
+      pending = null;
+      alreadySaved = {
+        message: lookup.batch.labelCode
+          ? i18n.t(i18n.m.work.startBatch.earlierBatchSavedCode, {
+              code: lookup.batch.labelCode,
+            })
+          : i18n.m.work.startBatch.earlierBatchSavedPlain,
+        labelCode: lookup.batch.labelCode ?? null,
+      };
+      return true;
+    }
+    if (lookup.status === "notFound") {
+      clearPendingEventId(owner, oldId);
+      pending = null;
+      return true;
+    }
+    problem = i18n.m.work.startBatch.earlierBatchCheckFailed;
+    return false;
+  }
+
   const start = () =>
     attempt(async () => {
       busy = true;
+      alreadySaved = null;
 
       try {
         const savedPlantId = await resolvePlant();
 
-        if (!savedPlantId) {
+        if (!savedPlantId || !screenWork.isOpen()) {
           return;
         }
 
         plantId = savedPlantId;
         plantMadeFor =
           picked?.kind === "species" ? `${picked.id}|${variety.trim()}` : "";
-        pending = retainIdentity(
-          work.startBatch(
-            {
-              plantId: savedPlantId,
-              quantity: counting ? quantity : 0,
-              sownAs: seed ? sownAs : null,
-              sownAmount: !seed
-                ? null
-                : sownAs === "About"
-                  ? aboutSeeds
-                  : sownAs === "Grams"
-                    ? Number(grams)
-                    : sownAs === "Packet" &&
-                        packetShare === "Whole" &&
-                        packetCount > 1
-                      ? packetCount
-                      : null,
-              packetShare: seed && sownAs === "Packet" ? packetShare : null,
-              packetSays:
-                seed && sownAs === "Packet" ? packetSays.trim() || null : null,
-              source,
-              sourceReference:
-                source === "Cuttings" ? null : optional(sourceReference),
-              supplierId: source === "Cuttings" ? null : supplierId || null,
-              parentBatchId: null,
-              motherPlant: null,
-              motherPlantId:
-                source === "Cuttings" && motherId ? motherId : null,
-              originCountry,
-              containerKind,
-              ...layoutForRequest(containerKind, trays, cellsPerTray),
-              locationId: locationId || null,
-              potSizeId: potSizeId || null,
-              purchaseLineId: chosenStock
-                ? null
-                : (chosenInvoiceLine?.purchaseLineId ??
-                  prefill?.purchaseLineId ??
-                  null),
-              seedStockId: chosenStock?.id ?? null,
-              seedStockUsed:
-                chosenStock && !usedExceedsRemaining ? usedFromStock : null,
-              leaveSeedStockUnmeasured: Boolean(
-                chosenStock &&
-                (usedFromStock === null ||
-                  (usedExceedsRemaining && leaveOverdrawUnmeasured)),
-              ),
-              sowBy: source === "SeedLot" && sowBy ? sowBy : null,
-              // Nought is taken as it costing nothing.
-              costAmount: paid ? paid : null,
-              costNothing: paid === 0,
-              seedPassport: showSeedPassport ? seedPassport : null,
-              purpose,
-            },
-            momentOn(startedOn),
-          ),
-          pending,
+        const base = work.startBatch(
+          {
+            plantId: savedPlantId,
+            quantity: counting ? quantity : 0,
+            sownAs: seed ? sownAs : null,
+            sownAmount: !seed
+              ? null
+              : sownAs === "About"
+                ? aboutSeeds
+                : sownAs === "Grams"
+                  ? Number(grams)
+                  : sownAs === "Packet" &&
+                      packetShare === "Whole" &&
+                      packetCount > 1
+                    ? packetCount
+                    : null,
+            packetShare: seed && sownAs === "Packet" ? packetShare : null,
+            packetSays:
+              seed && sownAs === "Packet" ? packetSays.trim() || null : null,
+            source,
+            sourceReference:
+              source === "Cuttings" ? null : optional(sourceReference),
+            supplierId: source === "Cuttings" ? null : supplierId || null,
+            parentBatchId: null,
+            motherPlant: null,
+            motherPlantId: source === "Cuttings" && motherId ? motherId : null,
+            originCountry,
+            containerKind,
+            ...layoutForRequest(containerKind, trays, cellsPerTray),
+            locationId: locationId || null,
+            potSizeId: containerKind === "Tray" ? null : potSizeId || null,
+            purchaseLineId: chosenStock
+              ? null
+              : (chosenInvoiceLine?.purchaseLineId ??
+                prefill?.purchaseLineId ??
+                null),
+            seedStockId: chosenStock?.id ?? null,
+            seedStockUsed:
+              chosenStock && !usedExceedsRemaining ? usedFromStock : null,
+            leaveSeedStockUnmeasured: Boolean(
+              chosenStock &&
+              (usedFromStock === null ||
+                (usedExceedsRemaining && leaveOverdrawUnmeasured)),
+            ),
+            sowBy: source === "SeedLot" && sowBy ? sowBy : null,
+            // Nought is taken as it costing nothing.
+            costAmount: paid ? paid : null,
+            costNothing: paid === 0,
+            seedPassport: showSeedPassport ? seedPassport : null,
+            purpose,
+            ...(alreadyGrowingMode ? { startingStage, startDateUnknown } : {}),
+          } as never,
+          alreadyGrowingMode && startDateUnknown
+            ? new Date().toISOString()
+            : momentOn(startedOn),
         );
-        const outcome = await submit(pending);
+        const owner = activeOwner();
+        const batchKey = stableBatchKey(
+          base,
+          alreadyGrowingMode && startDateUnknown ? "unknown" : startedOn,
+        );
+        const prepared = preparePendingRequest(owner, batchKey, base, pending, {
+          keepDraft: true,
+        });
+        pending = prepared.request;
+        saveDraft();
+        let outcome = await submit(pending, owner ?? undefined);
+        if (
+          screenWork.isOpen() &&
+          (outcome.kind === "serverError" || outcome.kind === "unreachable")
+        ) {
+          const confirmed = await confirmFromRecent(
+            pending.body.eventId,
+            loadRecentActions,
+          );
+          if (confirmed) {
+            outcome = confirmed;
+          }
+        }
+        if (
+          screenWork.isOpen() &&
+          outcome.kind === "refused" &&
+          outcome.problem === "IdInUse"
+        ) {
+          const lookup = await findRecentBatchByEvent(
+            pending.body.eventId,
+            loadRecentActions,
+          );
+          if (lookup.status === "found") {
+            clearPendingEventId(owner, pending.body.eventId);
+            pending = null;
+            clearDraft();
+            problem = "";
+            alreadySaved = {
+              message: alreadySavedBatchMessage(lookup.batch),
+              labelCode: lookup.batch.labelCode ?? null,
+              sameBatch: true,
+            };
+            return;
+          }
+          if (lookup.status === "notFound") {
+            clearPendingEventId(owner, pending.body.eventId);
+            pending = null;
+            clearDraft();
+            problem = "";
+            alreadySaved = {
+              message: i18n.m.work.startBatch.alreadySavedProduction,
+              labelCode: null,
+              sameBatch: true,
+            };
+            return;
+          }
+          problem = i18n.m.work.startBatch.alreadySavedUncertain;
+          return;
+        }
+        const cleared = finishPendingRequest(
+          owner,
+          batchKey,
+          outcome,
+          prepared.wasAttempted,
+          pending.body.eventId,
+        );
+        if (cleared) {
+          const answeredId = pending.body.eventId;
+          pending = null;
+          if (outcome.kind === "stored") {
+            // Even after leaving this screen, or coming back would offer a batch that's already saved.
+            clearSentStartBatchDraft(userId, answeredId);
+          } else if (screenWork.isOpen()) {
+            saveDraft();
+          }
+        }
+
+        if (!screenWork.isOpen()) {
+          return;
+        }
 
         if (outcome.kind !== "stored") {
           problem = outcomeProblem(outcome);
           return;
         }
 
+        rememberStartDefaults(
+          locationId,
+          containerKind === "Tray" ? "" : potSizeId,
+        );
+        clearDraft();
+
         const failed = outcome.batchId
-          ? await sendPhotos(outcome.batchId, savedPlantId)
+          ? await sendPhotos(
+              outcome.batchId,
+              savedPlantId,
+              owner,
+              outcome.containerId ?? null,
+              outcome.labelCode ?? null,
+            )
           : Object.keys(photos).length;
 
+        if (!screenWork.isOpen()) {
+          return;
+        }
+
+        const m = i18n.m.work.startBatch;
+        const code = outcome.labelCode ?? "";
+        const qtyText =
+          i18n.locale === "en"
+            ? String(quantity)
+            : formatNumber(quantity, i18n.locale);
+        const doneMessage = counting
+          ? failed > 0
+            ? i18n.plural(m.doneCountedPhotosFailed, failed, {
+                quantity: qtyText,
+                plant: chosenName,
+                code,
+              })
+            : i18n.t(m.doneCounted, {
+                quantity: qtyText,
+                plant: chosenName,
+                code,
+              })
+          : sownAs !== "Unknown" && sowing
+            ? failed > 0
+              ? i18n.plural(m.doneFromSowingPhotosFailed, failed, {
+                  plant: chosenName,
+                  sowing,
+                  code,
+                })
+              : i18n.t(m.doneFromSowing, { plant: chosenName, sowing, code })
+            : failed > 0
+              ? i18n.plural(m.doneFromSeedPhotosFailed, failed, {
+                  plant: chosenName,
+                  code,
+                })
+              : i18n.t(m.doneFromSeed, { plant: chosenName, code });
+
+        if (source !== "BoughtIn") rememberHomeCountry(originCountry);
         onDone(
-          `Started ${counting ? `${quantity} ${chosenName}` : `${chosenName} from ${sownAs !== "Unknown" && sowing ? sowing : "seed"}`}. Label: ${outcome.labelCode}${failed > 0 ? `. ${failed} photo${failed === 1 ? "" : "s"} didn't save.` : ""}`,
+          doneMessage,
           outcome.eventId,
           outcome.labelCode,
           outcome.batchId ?? undefined,
@@ -1497,59 +2955,150 @@
 </script>
 
 {#snippet tag(field: string)}
-  {#if fromPhoto[field]}<span class="pill read-tag">Read from the photo</span
-    >{/if}
+  {#if fromPhoto[field]}<span class="pill read-tag">
+      {i18n.m.work.startBatch.readFromPhotoTag}
+    </span>{/if}
 {/snippet}
 
-<ActionFrame title={stages[stage - 1]} {problem} onCancel={back} {embedded}>
+<!-- On the last step the finishing bar says what went wrong, beside the button that was pressed. -->
+<ActionFrame
+  title={stages[stage - 1]}
+  problem={stage === stages.length ? "" : problem}
+  onCancel={back}
+  {embedded}
+  hideBack={stage > 1}
+  {busy}
+>
   <WizardSteps
     steps={stages}
     current={stage}
-    label="New batch steps"
+    label={i18n.m.work.startBatch.stepsAria}
     {busy}
     canVisit={(target) => target < stage}
     onSelect={jumpBackTo}
   />
+  {#if draftLoadProblem}
+    <LoadError message={draftLoadProblem} onRetry={() => void loadOrigins()} />
+  {/if}
+  {#if draftRestored && !alreadySaved?.sameBatch}
+    <div
+      class="card draft-banner"
+      class:caution={draftWarnings.length > 0}
+      role="status"
+    >
+      <div class="stack tight draft-banner-copy">
+        <p>
+          {draftWarnings.length > 0
+            ? i18n.m.work.startBatch.draftRestoredWithWarnings
+            : i18n.m.work.startBatch.draftRestoredPlain}
+        </p>
+        {#each draftWarnings as warning (warning)}
+          <p>{warning}</p>
+        {/each}
+      </div>
+      <button type="button" class="secondary" onclick={startFresh}>
+        {i18n.m.work.startBatch.startAgain}
+      </button>
+    </div>
+  {/if}
+  {#if alreadySaved}
+    <div
+      class="card notice stack tight"
+      role="status"
+      data-testid="already-saved-batch"
+      use:reveal={alreadySaved.message}
+    >
+      <p>{alreadySaved.message}</p>
+      {#if alreadySaved.sameBatch}
+        <p>{i18n.m.work.startBatch.startSeparateHint}</p>
+      {/if}
+      {#if (alreadySaved.labelCode && onOpenTray) || alreadySaved.sameBatch}
+        <div class="row">
+          {#if alreadySaved.labelCode && onOpenTray}
+            <button
+              type="button"
+              onclick={() => onOpenTray(alreadySaved!.labelCode!)}
+            >
+              {i18n.t(i18n.m.work.startBatch.openLabelButton, {
+                code: alreadySaved.labelCode,
+              })}
+            </button>
+          {/if}
+          {#if alreadySaved.sameBatch}
+            <button
+              type="button"
+              class="secondary"
+              disabled={busy}
+              onclick={start}
+            >
+              {i18n.m.work.startBatch.startSeparateButton}
+            </button>
+          {/if}
+        </div>
+      {/if}
+    </div>
+  {/if}
   {#if chosenStock}
     <div class="card origin-banner">
       <span>
-        From Seed store: <strong>{chosenStock.description}</strong> · {formatSeedRemaining(
+        {i18n.m.work.startBatch.fromSeedStoreBanner}
+        <strong>{chosenStock.description}</strong> · {formatSeedRemaining(
           chosenStock.remainingAmount,
           chosenStock.unit,
           chosenStock.remainingUncertain,
         )}
       </span>
       {#if !prefill}
-        <button type="button" class="link-button" onclick={clearChosenStock}
-          >Change</button
-        >
+        <button type="button" class="link-button" onclick={clearChosenStock}>
+          {i18n.m.common.change}
+        </button>
       {/if}
     </div>
   {:else if chosenInvoiceLine}
     <div class="card origin-banner">
       <span>
-        From invoice: <strong>{chosenInvoiceLine.supplierName}</strong
-        >{chosenInvoiceLine.reference ? ` ${chosenInvoiceLine.reference}` : ""} ·
+        {i18n.m.work.startBatch.fromInvoiceBanner}
+        <strong>
+          {chosenInvoiceLine.supplierName}
+        </strong>{chosenInvoiceLine.reference
+          ? ` ${chosenInvoiceLine.reference}`
+          : ""} ·
         {chosenInvoiceLine.description}
       </span>
-      <button type="button" class="link-button" onclick={clearChosenInvoiceLine}
-        >Change</button
+      <button
+        type="button"
+        class="link-button"
+        onclick={clearChosenInvoiceLine}
       >
+        {i18n.m.common.change}
+      </button>
     </div>
-  {:else if prefill}
+  {:else if prefill && (prefill.purchaseLineId || prefill.supplierId)}
     <div class="card origin-banner">
-      <span>From purchase: <strong>{prefill.description}</strong></span>
+      <span>
+        {i18n.m.work.startBatch.fromSupplierInvoiceBanner}
+        <strong>{prefill.description}</strong>
+      </span>
     </div>
   {/if}
 
   {#key `${stage}:${confirming ? 1 : 0}`}
     <div class="stack wizard-step">
-      {#if stage === 1 && !confirming}
+      {#if stage === 1 && !confirming && nothingLoaded}
+        {#if !draftLoadProblem}
+          <LoadError
+            message={i18n.m.work.startBatch.nothingLoaded}
+            onRetry={() => void loadOrigins()}
+          />
+        {/if}
+      {:else if stage === 1 && !confirming}
         {#if !prefill && !chosenStock && !chosenInvoiceLine}
           <div class="card stack tight origin-card">
-            <h2 class="origin-heading">Where is this batch from?</h2>
+            <h2 class="origin-heading">
+              {i18n.m.work.startBatch.whereFromHeading}
+            </h2>
             <div class="origin-buttons">
-              {#if activeSeedStock.length > 0 || originTab === "seed-stock"}
+              {#if activeSeedStock.length > 0 || seedStockFailed || originTab === "seed-stock"}
                 <button
                   type="button"
                   class="secondary"
@@ -1558,7 +3107,14 @@
                   onclick={() => toggleOriginTab("seed-stock")}
                 >
                   <PackageOpen size={17} aria-hidden="true" />
-                  Sow from Seed store ({activeSeedStock.length})
+                  {seedStockOk
+                    ? i18n.t(i18n.m.work.startBatch.sowFromSeedStoreCount, {
+                        count: formatNumber(
+                          activeSeedStock.length,
+                          i18n.locale,
+                        ),
+                      })
+                    : i18n.m.work.startBatch.sowFromSeedStore}
                 </button>
               {/if}
               {#if canUsePurchases}
@@ -1570,7 +3126,11 @@
                   onclick={() => toggleOriginTab("invoice")}
                 >
                   <FileText size={17} aria-hidden="true" />
-                  From a supplier invoice ({invoiceStartableCount})
+                  {purchasesOk
+                    ? i18n.t(i18n.m.work.startBatch.fromSupplierInvoiceCount, {
+                        count: formatNumber(invoiceStartableCount, i18n.locale),
+                      })
+                    : i18n.m.work.startBatch.fromSupplierInvoice}
                 </button>
               {/if}
               <button
@@ -1581,148 +3141,207 @@
                 onclick={toggleCuttingsOrigin}
               >
                 <Scissors size={17} aria-hidden="true" />
-                Take cuttings
+                {i18n.m.work.startBatch.takeCuttings}
+              </button>
+              <button
+                type="button"
+                class="secondary"
+                aria-pressed={alreadyGrowingMode}
+                use:tooltip={helpCopy.startBatch.alreadyGrowing}
+                onclick={toggleAlreadyGrowingOrigin}
+              >
+                <Sprout size={17} aria-hidden="true" />
+                {i18n.m.work.startBatch.alreadyGrowing}
               </button>
             </div>
 
+            {#if seedStockFailed && originTab !== "seed-stock"}
+              <LoadError
+                message={i18n.m.work.startBatch.seedStoreLoadFailed}
+                onRetry={() => void loadOrigins()}
+              />
+            {/if}
+
             {#if originTab === "seed-stock"}
               <div class="stack tight origin-panel">
-                <label>
-                  <span class="visually-hidden">Search seed packets</span>
-                  <input
-                    type="search"
-                    bind:value={seedStockQuery}
-                    autocomplete="off"
-                    placeholder="Search seed packets by plant, supplier or lot..."
+                {#if seedStockFailed}
+                  <LoadError
+                    message={i18n.m.work.startBatch.seedStoreLoadFailed}
+                    onRetry={() => void loadOrigins()}
                   />
-                </label>
-                {#if !originsLoaded}
-                  <p class="muted">Loading seed store...</p>
-                {:else if activeSeedStock.length === 0}
-                  <p class="muted">
-                    There are no active seed packets in Seed store yet.
-                  </p>
-                {:else if filteredSeedStock.length === 0}
-                  <p class="muted">No active seed packets match that search.</p>
                 {:else}
-                  <div class="origin-list" aria-label="Seed store packets">
-                    {#each filteredSeedStock as item (item.id)}
-                      <button
-                        type="button"
-                        class="secondary origin-row"
-                        onclick={() => selectSeedStockItem(item)}
-                      >
-                        <PlantThumb
-                          url={seedThumb(
-                            item,
-                            !!plantPhotoById.get(item.plantId ?? ""),
-                          )}
-                        />
-                        <span class="origin-row-body">
-                          <strong>{item.plantName ?? item.description}</strong>
-                          <span class="origin-row-sub">
-                            {[
-                              item.picture?.source === "Species"
-                                ? "Species picture"
-                                : null,
-                              item.locationPath ?? item.locationName,
-                              item.supplierName,
-                              item.sourceReference
-                                ? `Lot ${item.sourceReference}`
-                                : null,
-                              item.sowBy
-                                ? `Sow by ${sowByWords(item.sowBy)}`
-                                : null,
-                            ]
-                              .filter(Boolean)
-                              .join(" · ")}
+                  <label>
+                    <span class="visually-hidden">
+                      {i18n.m.work.startBatch.searchSeedPacketsAria}
+                    </span>
+                    <input
+                      type="search"
+                      bind:value={seedStockQuery}
+                      autocomplete="off"
+                      placeholder={i18n.m.work.startBatch
+                        .searchSeedPacketsPlaceholder}
+                    />
+                  </label>
+                  {#if !originsLoaded}
+                    <p class="muted">
+                      {i18n.m.work.startBatch.loadingSeedStore}
+                    </p>
+                  {:else if activeSeedStock.length === 0}
+                    <p class="muted">
+                      {i18n.m.work.startBatch.noActiveSeedPackets}
+                    </p>
+                  {:else if filteredSeedStock.length === 0}
+                    <p class="muted">
+                      {i18n.m.work.startBatch.noMatchingSeedPackets}
+                    </p>
+                  {:else}
+                    <div
+                      class="origin-list"
+                      aria-label={i18n.m.work.startBatch.seedPacketsListAria}
+                    >
+                      {#each filteredSeedStock as item (item.id)}
+                        <button
+                          type="button"
+                          class="secondary origin-row"
+                          onclick={() => selectSeedStockItem(item)}
+                        >
+                          <PlantThumb
+                            url={seedThumb(
+                              item,
+                              !!plantPhotoById.get(item.plantId ?? ""),
+                            )}
+                          />
+                          <span class="origin-row-body">
+                            <strong>
+                              {item.plantName ?? item.description}
+                            </strong>
+                            <span class="origin-row-sub">
+                              {[
+                                item.locationPath ?? item.locationName,
+                                item.supplierName,
+                                item.sourceReference
+                                  ? i18n.t(i18n.m.work.startBatch.lotMeta, {
+                                      reference: item.sourceReference,
+                                    })
+                                  : null,
+                                item.sowBy
+                                  ? i18n.t(i18n.m.work.startBatch.sowByMeta, {
+                                      date: sowByWords(item.sowBy),
+                                    })
+                                  : null,
+                              ]
+                                .filter(Boolean)
+                                .join(" · ")}
+                            </span>
                           </span>
-                        </span>
-                        <span class="origin-row-meta">
-                          {formatSeedRemaining(
-                            item.remainingAmount,
-                            item.unit,
-                            item.remainingUncertain,
-                          )}
-                        </span>
-                      </button>
-                    {/each}
-                  </div>
+                          <span class="origin-row-meta">
+                            {formatSeedRemaining(
+                              item.remainingAmount,
+                              item.unit,
+                              item.remainingUncertain,
+                            )}
+                          </span>
+                        </button>
+                      {/each}
+                    </div>
+                  {/if}
                 {/if}
               </div>
             {:else if originTab === "invoice" && canUsePurchases}
               <div class="stack tight origin-panel">
-                <label>
-                  <span class="visually-hidden"
-                    >Search supplier invoice items</span
-                  >
-                  <input
-                    type="search"
-                    bind:value={invoiceQuery}
-                    autocomplete="off"
-                    placeholder="Search by supplier, invoice reference, plant or date..."
+                {#if purchasesFailed}
+                  <LoadError
+                    message={i18n.m.work.startBatch.invoiceLoadFailed}
+                    onRetry={() => void loadOrigins()}
                   />
-                </label>
-                {#if extractedInvoiceLines.startedPlantLines.length > 0}
-                  <label class="tick">
-                    <input
-                      type="checkbox"
-                      bind:checked={showStartedInvoiceLines}
-                    />
-                    Show plant lines that already have a batch ({extractedInvoiceLines
-                      .startedPlantLines.length})
-                  </label>
-                {/if}
-                {#if !originsLoaded || !purchasesLoaded}
-                  <p class="muted">Loading supplier invoices...</p>
-                {:else if visiblePlantLines.length === 0 && visibleSeedLines.length === 0}
-                  <p class="muted">
-                    {invoiceQuery.trim()
-                      ? "No invoice items match that search."
-                      : "There are no unstarted plant or seed lines on logged invoices yet."}
-                  </p>
                 {:else}
-                  <div class="origin-list" aria-label="Supplier invoice items">
-                    {#each visiblePlantLines as line (line.purchaseLineId)}
-                      <button
-                        type="button"
-                        class="secondary origin-row"
-                        onclick={() => void selectInvoiceLine(line)}
-                      >
-                        <span class="origin-row-body">
-                          <strong>{line.description}</strong>
-                          <span class="origin-row-sub">
-                            {line.supplierName}{line.reference
-                              ? ` · ${line.reference}`
-                              : ""} · {dayLabel(line.purchasedOn)}
+                  <label>
+                    <span class="visually-hidden">
+                      {i18n.m.work.startBatch.searchInvoiceItemsAria}
+                    </span>
+                    <input
+                      type="search"
+                      bind:value={invoiceQuery}
+                      autocomplete="off"
+                      placeholder={i18n.m.work.startBatch
+                        .searchInvoiceItemsPlaceholder}
+                    />
+                  </label>
+                  {#if extractedInvoiceLines.startedPlantLines.length > 0}
+                    <label class="tick">
+                      <input
+                        type="checkbox"
+                        bind:checked={showStartedInvoiceLines}
+                      />
+                      {i18n.t(i18n.m.work.startBatch.showStartedPlantLines, {
+                        count: formatNumber(
+                          extractedInvoiceLines.startedPlantLines.length,
+                          i18n.locale,
+                        ),
+                      })}
+                    </label>
+                  {/if}
+                  {#if !originsLoaded || !purchasesLoaded}
+                    <p class="muted">
+                      {i18n.m.work.startBatch.loadingInvoices}
+                    </p>
+                  {:else if visiblePlantLines.length === 0 && visibleSeedLines.length === 0}
+                    <p class="muted">
+                      {invoiceQuery.trim()
+                        ? i18n.m.work.startBatch.noMatchingInvoiceItems
+                        : i18n.m.work.startBatch.noUnstartedInvoiceLines}
+                    </p>
+                  {:else}
+                    <div
+                      class="origin-list"
+                      aria-label={i18n.m.work.startBatch.invoiceItemsListAria}
+                    >
+                      {#each visiblePlantLines as line (line.purchaseLineId)}
+                        <button
+                          type="button"
+                          class="secondary origin-row"
+                          onclick={() => void selectInvoiceLine(line)}
+                        >
+                          <span class="origin-row-body">
+                            <strong>{line.description}</strong>
+                            <span class="origin-row-sub">
+                              {line.supplierName}{line.reference
+                                ? ` · ${line.reference}`
+                                : ""} · {dayLabel(line.purchasedOn)}
+                            </span>
                           </span>
-                        </span>
-                        <span class="origin-row-meta">
-                          {line.quantity}
-                          {line.quantity === 1
-                            ? "plant"
-                            : "plants"}{line.batchCount > 0 ? " · started" : ""}
-                        </span>
-                      </button>
-                    {/each}
-                    {#each visibleSeedLines as line (line.purchaseLineId)}
-                      <button
-                        type="button"
-                        class="secondary origin-row"
-                        onclick={() => void selectInvoiceLine(line)}
-                      >
-                        <span class="origin-row-body">
-                          <strong>{line.description}</strong>
-                          <span class="origin-row-sub">
-                            {line.supplierName}{line.reference
-                              ? ` · ${line.reference}`
-                              : ""} · {dayLabel(line.purchasedOn)}
+                          <span class="origin-row-meta">
+                            {i18n.plural(
+                              line.batchCount > 0
+                                ? i18n.m.work.startBatch
+                                    .invoiceLinePlantsStarted
+                                : i18n.m.work.startBatch.invoiceLinePlantsCount,
+                              line.quantity,
+                            )}
                           </span>
-                        </span>
-                        <span class="origin-row-meta">Seed store</span>
-                      </button>
-                    {/each}
-                  </div>
+                        </button>
+                      {/each}
+                      {#each visibleSeedLines as line (line.purchaseLineId)}
+                        <button
+                          type="button"
+                          class="secondary origin-row"
+                          onclick={() => void selectInvoiceLine(line)}
+                        >
+                          <span class="origin-row-body">
+                            <strong>{line.description}</strong>
+                            <span class="origin-row-sub">
+                              {line.supplierName}{line.reference
+                                ? ` · ${line.reference}`
+                                : ""} · {dayLabel(line.purchasedOn)}
+                            </span>
+                          </span>
+                          <span class="origin-row-meta">
+                            {i18n.m.work.startBatch.seedStoreBadge}
+                          </span>
+                        </button>
+                      {/each}
+                    </div>
+                  {/if}
                 {/if}
                 {#if onLogInvoice}
                   <div class="origin-panel-foot">
@@ -1733,22 +3352,32 @@
                       onclick={onLogInvoice}
                     >
                       <FileUp size={16} aria-hidden="true" />
-                      Log a new invoice PDF
+                      {i18n.m.work.startBatch.logNewInvoicePdf}
                     </button>
                   </div>
                 {/if}
               </div>
             {:else if cuttingsMode}
               <div class="origin-cuttings-banner">
-                <span>
-                  Taking cuttings. Choose the plant below to pick its mother
-                  plant.
-                </span>
+                <span>{i18n.m.work.startBatch.cuttingsBanner}</span>
                 <button
                   type="button"
                   class="link-button"
-                  onclick={toggleCuttingsOrigin}>Change</button
+                  onclick={toggleCuttingsOrigin}
                 >
+                  {i18n.m.common.change}
+                </button>
+              </div>
+            {:else if alreadyGrowingMode}
+              <div class="origin-cuttings-banner">
+                <span>{i18n.m.work.startBatch.alreadyGrowingBanner}</span>
+                <button
+                  type="button"
+                  class="link-button"
+                  onclick={toggleAlreadyGrowingOrigin}
+                >
+                  {i18n.m.common.change}
+                </button>
               </div>
             {/if}
           </div>
@@ -1758,9 +3387,16 @@
         {/if}
         {#if packetName}
           <p class="muted" tabindex="-1" bind:this={packetNote}>
-            The packet says this is {packetName}. Choose the matching plant
-            below.
+            {i18n.t(i18n.m.work.startBatch.packetSaysPlant, {
+              name: packetName,
+            })}
           </p>
+        {/if}
+        {#if plantsFailed}
+          <LoadError
+            message={i18n.m.work.startBatch.plantsLoadFailed}
+            onRetry={() => void loadOrigins()}
+          />
         {/if}
         {#key searchSeed}
           <PlantSearch
@@ -1775,143 +3411,283 @@
             <PlantThumb url={picked.photoUrl} />
             <span class="plant-names">
               <strong>{picked.commonName ?? picked.scientificName}</strong>
-              {#if picked.commonName}<em
-                  >{formatSpeciesBotanical(
-                    picked.scientificName,
-                    picked.rank,
-                  )}</em
-                >{/if}
+              {#if picked.commonName}<em>
+                  {formatSpeciesBotanical(picked.scientificName, picked.rank)}
+                </em>{/if}
             </span>
           </div>
           {#if picked.credit}<p class="muted credit">{picked.credit}</p>{/if}
         </div>
         {#if details?.suggestedPosition || details?.suggestedWatering || details?.suggestedHardiness}
           <p class="muted">
-            These came from Wikipedia and are saved with the plant:
-            {[
-              details.suggestedPosition,
-              details.suggestedWatering,
-              details.suggestedHardiness,
-            ]
-              .filter(Boolean)
-              .join(". ")}. You can change these under Plants.
+            {i18n.t(i18n.m.work.startBatch.wikipediaSuggestions, {
+              details: [
+                details.suggestedPosition,
+                details.suggestedWatering,
+                details.suggestedHardiness,
+              ]
+                .filter(Boolean)
+                .join(". "),
+            })}
           </p>
         {/if}
-        <label
-          >Variety (if there is one) {@render tag("variety")}
-          <input
-            bind:value={variety}
-            oninput={() => forget("variety")}
-          /></label
-        >
-        <button onclick={next}>Next</button>
-        <button class="secondary" onclick={() => (picked = null)}
-          >Choose a different plant</button
-        >
+        <label>
+          {i18n.m.work.startBatch.varietyLabel}
+          {@render tag("variety")}
+          <input bind:value={variety} oninput={() => forget("variety")} />
+        </label>
+        <button onclick={next}>{i18n.m.common.next}</button>
+        <button class="secondary" onclick={() => (picked = null)}>
+          {i18n.m.work.startBatch.chooseDifferentPlant}
+        </button>
       {:else if stage === 2}
         <p class="muted">{chosenName}</p>
+        {#if matchingSeedStock.length > 0}
+          <div class="card notice stack tight" role="status">
+            {#if matchingSeedStock.length === 1}
+              {@const match = matchingSeedStock[0]}
+              <p>
+                {i18n.t(i18n.m.work.startBatch.matchingSeedSingle, {
+                  remaining: formatSeedRemaining(
+                    match.remainingAmount,
+                    match.unit,
+                    match.remainingUncertain,
+                  ),
+                  plant: chosenName,
+                })}
+              </p>
+              <div class="row">
+                <button
+                  type="button"
+                  onclick={() =>
+                    applyStock(
+                      {
+                        id: match.id,
+                        description: match.description,
+                        plantId: match.plantId ?? null,
+                        unit: match.unit,
+                        remainingAmount: Number(match.remainingAmount),
+                        remainingUncertain: match.remainingUncertain,
+                        seedsPerPacket:
+                          match.seedsPerPacket != null
+                            ? Number(match.seedsPerPacket)
+                            : null,
+                        packetSays: match.packetSays ?? null,
+                        supplierId: match.supplierId ?? null,
+                        sourceReference: match.sourceReference ?? null,
+                        sowBy: match.sowBy ?? null,
+                        originCountry: match.originCountry,
+                        hasValidPassport: match.hasValidPassport,
+                        ownSavedSeed: match.ownSavedSeed,
+                      },
+                      false,
+                    )}
+                >
+                  {match.unit === "Packets"
+                    ? i18n.m.work.startBatch.useThisPacket
+                    : i18n.m.work.startBatch.useThisSeed}
+                </button>
+                <button
+                  type="button"
+                  class="secondary"
+                  onclick={() => (dismissedSeedStorePrompt = true)}
+                >
+                  {i18n.m.work.startBatch.useSeedElsewhere}
+                </button>
+              </div>
+            {:else}
+              <p>
+                {i18n.plural(
+                  i18n.m.work.startBatch.matchingSeedMultiple,
+                  matchingSeedStock.length,
+                  { plant: chosenName },
+                )}
+              </p>
+              <div class="stack tight">
+                {#each matchingSeedStock as match (match.id)}
+                  <button
+                    type="button"
+                    class="secondary"
+                    onclick={() =>
+                      applyStock(
+                        {
+                          id: match.id,
+                          description: match.description,
+                          plantId: match.plantId ?? null,
+                          unit: match.unit,
+                          remainingAmount: Number(match.remainingAmount),
+                          remainingUncertain: match.remainingUncertain,
+                          seedsPerPacket:
+                            match.seedsPerPacket != null
+                              ? Number(match.seedsPerPacket)
+                              : null,
+                          packetSays: match.packetSays ?? null,
+                          supplierId: match.supplierId ?? null,
+                          sourceReference: match.sourceReference ?? null,
+                          sowBy: match.sowBy ?? null,
+                          originCountry: match.originCountry,
+                          hasValidPassport: match.hasValidPassport,
+                          ownSavedSeed: match.ownSavedSeed,
+                        },
+                        false,
+                      )}
+                  >
+                    {i18n.t(i18n.m.work.startBatch.useNamedLot, {
+                      description: match.description,
+                      remaining: formatSeedRemaining(
+                        match.remainingAmount,
+                        match.unit,
+                        match.remainingUncertain,
+                      ),
+                    })}
+                  </button>
+                {/each}
+                <button
+                  type="button"
+                  class="secondary"
+                  onclick={() => (dismissedSeedStorePrompt = true)}
+                >
+                  {i18n.m.work.startBatch.useSeedElsewhere}
+                </button>
+              </div>
+            {/if}
+          </div>
+        {/if}
+        {#if alreadyGrowingMode}
+          <fieldset class="day-picker">
+            <legend class="field-label">
+              {i18n.m.work.startBatch.stageQuestion}
+            </legend>
+            <div
+              class="segmented"
+              role="group"
+              aria-label={i18n.m.work.startBatch.stageQuestion}
+            >
+              {#each existingStageOptions as option (option.stage)}
+                <button
+                  type="button"
+                  aria-pressed={startingStage === option.stage}
+                  disabled={option.stage === "Ready" && purpose !== "ForSale"}
+                  onclick={() => (startingStage = option.stage)}
+                >
+                  {option.label}
+                </button>
+              {/each}
+            </div>
+            {#if purpose !== "ForSale"}
+              <p class="muted">{i18n.m.work.startBatch.onlyForSaleReady}</p>
+            {/if}
+          </fieldset>
+        {/if}
         {#if packet?.contentsAsPrinted}
           <p class="muted">
-            The packet says it holds {packet.contentsAsPrinted.replace(
-              /\.$/,
-              "",
-            )}.
+            {i18n.t(i18n.m.work.startBatch.packetHolds, {
+              contents: packet.contentsAsPrinted.replace(/\.$/, ""),
+            })}
           </p>
         {/if}
         {#if seed}
           <fieldset class="day-picker">
-            <legend class="field-label">How much seed went in?</legend>
+            <legend class="field-label">
+              {i18n.m.work.startBatch.howMuchSeedLegend}
+            </legend>
             <div class="segmented sowing-choices">
               {#each sowingChoices as choice (choice.measure)}
                 <button
                   aria-pressed={sownAs === choice.measure}
                   onclick={() => (sownAs = choice.measure)}
-                  >{choice.label}</button
                 >
+                  {choice.label}
+                </button>
               {/each}
             </div>
           </fieldset>
         {/if}
         {#if counting}
-          <Stepper bind:value={quantity} presets={[10, 24, 40, 42, 84]} />
+          <Stepper
+            bind:value={quantity}
+            bind:invalidEntry={invalidQuantity}
+            presets={[10, 24, 40, 42, 84]}
+          />
         {:else if sownAs === "About"}
-          <p class="muted">
-            About how many seeds? Give a guess, or what the packet says.
-          </p>
+          <p class="muted">{i18n.m.work.startBatch.aboutSeedsHint}</p>
           {@render tag("aboutSeeds")}
-          <Stepper bind:value={aboutSeeds} presets={[50, 100, 250, 500]} />
+          <Stepper
+            bind:value={aboutSeeds}
+            bind:invalidEntry={invalidAboutSeeds}
+            presets={[50, 100, 250, 500]}
+          />
         {:else if sownAs === "Grams"}
-          <label
-            >Grams of seed <input
-              bind:value={grams}
-              inputmode="decimal"
-              placeholder="0.5"
-            /></label
-          >
+          <label>
+            {i18n.m.work.startBatch.gramsLabel}
+            <input bind:value={grams} inputmode="decimal" placeholder="0.5" />
+          </label>
         {:else if sownAs === "Packet"}
           <div class="segmented">
             {#each packetShares as item (item.share)}
               <button
                 aria-pressed={packetShare === item.share}
-                onclick={() => (packetShare = item.share)}>{item.label}</button
+                onclick={() => (packetShare = item.share)}
               >
+                {item.label}
+              </button>
             {/each}
           </div>
           {#if chosenStock && chosenStock.unit === "Packets" && packetShare === "Whole" && chosenStock.remainingAmount > 1}
-            <p class="muted">How many whole packets?</p>
+            <p class="muted">{i18n.m.work.startBatch.howManyWholePackets}</p>
             <Stepper
               bind:value={packetCount}
+              bind:invalidEntry={invalidPacketCount}
               presets={[1, 2, 3, 5].filter(
                 (n) => n <= chosenStock!.remainingAmount,
               )}
             />
           {/if}
-          <label
-            >What does the packet say? (optional) {@render tag("packetSays")}
+          <label>
+            {i18n.m.work.startBatch.packetSaysLabel}
+            {@render tag("packetSays")}
             <input
               oninput={() => forget("packetSays")}
               bind:value={packetSays}
               maxlength="200"
-              placeholder="approx. 250 seeds, or 1 g"
-            /></label
-          >
+              placeholder={i18n.m.work.startBatch.packetSaysPlaceholder}
+            />
+          </label>
         {/if}
         {#if usedExceedsRemaining}
           <div class="card overdraw-callout">
             <p style="margin: 0">
-              <strong>Recorded stock is short:</strong>
+              <strong>{i18n.m.work.startBatch.overdrawLead}</strong>
               {stockRemainderPreview}
             </p>
             <label class="row overdraw-check">
               <input type="checkbox" bind:checked={leaveOverdrawUnmeasured} />
-              <span>
-                Leave seed used unmeasured for now (I will confirm or adjust the
-                packet count afterwards)
-              </span>
+              <span>{i18n.m.work.startBatch.overdrawCheckbox}</span>
             </label>
           </div>
         {:else if stockRemainderPreview}
           <p class="muted">{stockRemainderPreview}</p>
         {/if}
         {#if !counting}
-          <p class="muted">
-            The tray shows how much seed went in until someone counts what's
-            come up, either when it germinates or when it's pricked out.
-          </p>
+          <p class="muted">{i18n.m.work.startBatch.uncountedTrayNote}</p>
         {/if}
         <fieldset class="day-picker">
-          <legend class="field-label">What are these plants for?</legend>
+          <legend class="field-label">
+            {i18n.m.work.startBatch.purposeLegend}
+          </legend>
           <div
             class="segmented"
             role="group"
-            aria-label="What are these plants for?"
+            aria-label={i18n.m.work.startBatch.purposeLegend}
           >
             {#each batchPurposeOptions as option (option.value)}
               <button
                 type="button"
                 aria-pressed={purpose === option.value}
-                onclick={() => (purpose = option.value)}>{option.label}</button
+                onclick={() => (purpose = option.value)}
               >
+                {option.label}
+              </button>
             {/each}
           </div>
           <p class="muted">
@@ -1919,12 +3695,20 @@
           </p>
         </fieldset>
         <label>
-          Going into
+          {i18n.m.work.startBatch.goingIntoLabel}
           <select bind:value={containerKind}>
-            <option value="Tray">Tray</option>
-            <option value="PotGroup">Group of pots</option>
-            <option value="BenchLot">Bench lot</option>
-            <option value="GardenBed">Garden bed</option>
+            <option value="Tray">
+              {i18n.m.work.startBatch.containerKinds.Tray}
+            </option>
+            <option value="PotGroup">
+              {i18n.m.work.startBatch.containerKinds.PotGroup}
+            </option>
+            <option value="BenchLot">
+              {i18n.m.work.startBatch.containerKinds.BenchLot}
+            </option>
+            <option value="GardenBed">
+              {i18n.m.work.startBatch.containerKinds.GardenBed}
+            </option>
           </select>
         </label>
         {#if containerKind === "Tray"}
@@ -1937,18 +3721,48 @@
             bind:complete={layoutComplete}
             plants={counting ? quantity : null}
           />
+        {:else if potSizesFailed}
+          <LoadError
+            message={i18n.m.work.startBatch.potSizesLoadFailed}
+            onRetry={() => void loadOrigins()}
+          />
+        {:else if potSizesOk && potSizes.length === 0}
+          {#if isOwner}
+            <InlineAddPotSize onAdded={reloadPotSizesAfterAdd} />
+          {:else}
+            <p class="muted">{i18n.m.work.startBatch.noPotSizesStaff}</p>
+          {/if}
+        {:else}
+          <label>
+            {i18n.m.work.startBatch.potSizeLabel}
+            <select bind:value={potSizeId}>
+              <option value="">{i18n.m.work.startBatch.notSet}</option>
+              {#each potSizes as size (size.id)}
+                <option value={size.id}>{size.name}</option>
+              {/each}
+            </select>
+          </label>
         {/if}
-        <label>
-          Pot size
-          <select bind:value={potSizeId}>
-            <option value="">Not set</option>
-            {#each potSizes as size (size.id)}
-              <option value={size.id}>{size.name}</option>
-            {/each}
-          </select>
-        </label>
-        <button onclick={next} disabled={!sowingReady}>Next</button>
+        {#if potSizesOk && potSizes.length > 0 && containerKind === "PotGroup" && !potSizeId}
+          <p class="caution">{i18n.m.work.startBatch.noPotSizeCostWarning}</p>
+        {/if}
+        {#if step2BlockedReason}
+          <p class="muted">{step2BlockedReason}</p>
+        {/if}
+        <FormFooter
+          primaryLabel={i18n.m.common.next}
+          primaryDisabled={!sowingReady}
+          onPrimary={next}
+          secondaryLabel={i18n.m.common.back}
+          onSecondary={back}
+          cancelLabel={i18n.m.common.cancel}
+          {onCancel}
+          sticky={!embedded}
+        />
       {:else if stage === 3}
+        {#if alreadyGrowingMode}
+          <p class="muted">{i18n.m.work.startBatch.alreadyGrowingStep3Hint}</p>
+        {/if}
         <div class="segmented">
           {#each sources as item (item.source)}
             <button
@@ -1958,109 +3772,158 @@
               onclick={() => {
                 madeSeed = false;
                 chooseSource(item.source);
-              }}>{item.label}</button
+              }}
             >
+              {item.label}
+            </button>
           {/each}
         </div>
-        {#if chosenInvoiceLine}
-          <p class="muted">
-            The supplier, arrival date and cost come from the selected invoice
-            line. Choose the country of origin below.
+        {#if selectedPlant?.protectedVariety && (source === "Cuttings" || chosenStock?.ownSavedSeed)}
+          <p class="card caution" role="status">
+            {i18n.t(i18n.m.work.startBatch.protectedVarietyWarning, {
+              plant: plantName(selectedPlant.commonName, selectedPlant.variety),
+            })}
           </p>
         {/if}
+        {#if chosenInvoiceLine}
+          <p class="muted">{i18n.m.work.startBatch.invoiceLineStep3Note}</p>
+        {/if}
         {#if madeSeed && source === "SeedLot"}
-          <p class="muted">
-            This is now set to Seed, because you read a seed packet.
-          </p>
+          <p class="muted">{i18n.m.work.startBatch.madeSeedNote}</p>
         {/if}
         <DayPicker
           bind:value={startedOn}
-          label={whenAsked[source]}
+          bind:unknown={startDateUnknown}
+          label={alreadyGrowingMode
+            ? whenAskedAlreadyGrowing[source]
+            : whenAsked[source]}
+          quickChoices={alreadyGrowingMode ? "none" : "past"}
+          unknownLabel={alreadyGrowingMode
+            ? i18n.m.work.startBatch.iDontKnow
+            : undefined}
           disabled={!!chosenInvoiceLine}
           min={linkedReceivedOn && source === "SeedLot"
             ? linkedReceivedOn
             : null}
+          onChoose={() => {
+            startedOnChosen = true;
+            startDateUnknown = false;
+          }}
+          onUnknown={() => {
+            startedOnChosen = true;
+          }}
         />
         {#if source === "Cuttings" && plantId && isOn("MotherPlants")}
-          <label
-            >Taken from <select bind:value={motherId}>
-              <option value="">No mother plant recorded</option>
-              {#each mothers as mother (mother.id)}
-                <option value={mother.id}
-                  >{mother.name}{mother.locationName
-                    ? ` · ${mother.locationName}`
-                    : ""}</option
-                >
-              {/each}
-            </select></label
-          >
+          {#if mothersFailed}
+            <LoadError
+              message={i18n.m.work.startBatch.mothersLoadFailed}
+              onRetry={() => void loadMothers(plantId, pendingRestoredMotherId)}
+            />
+          {:else}
+            <label>
+              {i18n.m.work.startBatch.takenFromLabel}
+              <select bind:value={motherId}>
+                <option value="">
+                  {i18n.m.work.startBatch.noMotherPlantRecorded}
+                </option>
+                {#each mothers as mother (mother.id)}
+                  <option value={mother.id}>
+                    {mother.name}{mother.locationName
+                      ? ` · ${mother.locationName}`
+                      : ""}
+                  </option>
+                {/each}
+              </select>
+            </label>
+          {/if}
           {#if !motherId}
             <div class="row">
-              <label class="grow"
-                >Or a new mother plant <input
+              <label class="grow">
+                {i18n.m.work.startBatch.newMotherLabel}
+                <input
                   bind:value={newMother}
                   maxlength="100"
-                  placeholder="By the door"
-                /></label
-              >
+                  placeholder={i18n.m.work.startBatch.newMotherPlaceholder}
+                />
+              </label>
               {#if newMother.trim()}
-                <button type="button" class="secondary" onclick={addMother}
-                  >Add this mother plant</button
-                >
+                <button type="button" class="secondary" onclick={addMother}>
+                  {i18n.m.work.startBatch.addMotherButton}
+                </button>
               {/if}
             </div>
           {/if}
         {/if}
         {#if source !== "Cuttings"}
-          <label>
-            Supplier {@render tag("supplier")}
-            <select
-              bind:value={supplierId}
-              disabled={!!chosenInvoiceLine}
-              onchange={() => forget("supplier")}
-            >
-              <option value="">Not listed</option>
-              {#if chosenInvoiceLine && !suppliers.some((s) => s.id === chosenInvoiceLine?.supplierId)}
-                <option value={chosenInvoiceLine.supplierId}
-                  >{chosenInvoiceLine.supplierName}</option
-                >
-              {/if}
-              {#each suppliers as supplier (supplier.id)}
-                <option value={supplier.id}>{supplier.name}</option>
-              {/each}
-            </select>
-          </label>
+          {#if suppliersFailed && !chosenInvoiceLine}
+            <LoadError
+              message={i18n.m.work.startBatch.suppliersLoadFailed}
+              onRetry={() => void loadOrigins()}
+            />
+          {:else}
+            <label>
+              {i18n.m.work.startBatch.supplierLabel}
+              {@render tag("supplier")}
+              <select
+                bind:value={supplierId}
+                disabled={!!chosenInvoiceLine}
+                onchange={() => forget("supplier")}
+              >
+                <option value="">{i18n.m.work.startBatch.notListed}</option>
+                {#if chosenInvoiceLine && !suppliers.some((s) => s.id === chosenInvoiceLine?.supplierId)}
+                  <option value={chosenInvoiceLine.supplierId}>
+                    {chosenInvoiceLine.supplierName}
+                  </option>
+                {/if}
+                {#each suppliers as supplier (supplier.id)}
+                  <option value={supplier.id}>{supplier.name}</option>
+                {/each}
+              </select>
+            </label>
+          {/if}
           {#if !supplierId}
-            <label
-              >New supplier {@render tag("supplier")}
+            <label>
+              {i18n.m.work.startBatch.newSupplierLabel}
+              {@render tag("supplier")}
               <input
                 bind:value={newSupplier}
                 oninput={() => forget("supplier")}
-              /></label
-            >
+              />
+            </label>
             {#if fromPhoto.supplier && newSupplier.trim()}
               <p class="muted">
-                {newSupplier.trim()} isn't on your supplier list yet. Press Add supplier
-                to add them.
+                {i18n.t(i18n.m.work.startBatch.newSupplierPhotoHint, {
+                  name: newSupplier.trim(),
+                })}
               </p>
             {/if}
             {#if newSupplier.trim()}
-              <label
-                >Their plant passport number (if known) <input
-                  bind:value={newPassport}
-                  autocapitalize="characters"
-                  placeholder="GB 123456"
-                /></label
-              >
-              <label
-                >Other registration numbers <textarea
+              {#if isOn("Passports")}
+                <label>
+                  {i18n.m.work.startBatch.newSupplierPassportLabel}
+                  <input
+                    bind:value={newPassport}
+                    autocapitalize="characters"
+                    placeholder={i18n.m.work.startBatch
+                      .newSupplierPassportPlaceholder}
+                  />
+                </label>
+              {/if}
+              <label>
+                {i18n.m.work.startBatch.newSupplierOtherLabel}
+                <textarea
                   bind:value={newOther}
                   rows="2"
-                  placeholder="Seed standards: 12345"></textarea></label
-              >
-              <button class="secondary" onclick={addSupplier}
-                >Add supplier</button
-              >
+                  placeholder={i18n.m.work.startBatch
+                    .newSupplierOtherPlaceholder}
+                  aria-describedby="start-batch-other-reg-note"></textarea>
+              </label>
+              <p class="muted" id="start-batch-other-reg-note">
+                {helpCopy.terms.otherRegistrations}
+              </p>
+              <button class="secondary" onclick={addSupplier}>
+                {i18n.m.work.startBatch.addSupplierButton}
+              </button>
             {/if}
           {:else if chosenSupplier}
             <SupplierRegistrations
@@ -2068,24 +3931,29 @@
               onSaved={reloadSuppliers}
             />
           {/if}
-          <label
-            >Lot or reference {@render tag("sourceReference")}
+          <label>
+            {i18n.m.work.startBatch.lotOrReferenceLabel}
+            {@render tag("sourceReference")}
             <input
               bind:value={sourceReference}
               oninput={() => forget("sourceReference")}
-            /></label
-          >
+              aria-describedby="start-batch-lot-note"
+            />
+          </label>
+          <p class="muted" id="start-batch-lot-note">
+            {i18n.m.work.startBatch.lotOrReferenceHint}
+          </p>
           {#if source === "SeedLot"}
             <SowByPicker bind:value={sowBy}>{@render tag("sowBy")}</SowByPicker>
           {/if}
         {/if}
         {#if asksCost}
-          <label
-            >{seed
-              ? "What did this seed cost? (£, optional)"
+          <label>
+            {seed
+              ? i18n.m.work.startBatch.costLabelSeed
               : onePlant
-                ? "What did this plant cost? (£, optional)"
-                : "What did these plants cost altogether? (£, optional)"}
+                ? i18n.m.work.startBatch.costLabelOnePlant
+                : i18n.m.work.startBatch.costLabelPlants}
             {#if costFromPhoto}{@render tag("cost")}{/if}
             <input
               bind:this={costBox}
@@ -2102,37 +3970,38 @@
                 .filter(Boolean)
                 .join(" ")}
               aria-invalid={showCostProblem ? "true" : undefined}
-            /></label
-          >
+            />
+          </label>
           {#if showCostProblem}<p class="problem" id="new-cost-problem">
-              {moneyProblem}
+              {moneyProblem()}
             </p>{/if}
           {#if packetPriceWords}<p id="new-cost-packet">
               {packetPriceWords}
             </p>{/if}
           <p class="muted" id="new-cost-help">
             {seed
-              ? "Put in what was paid for the seed this batch is sown from, with any VAT included, as it's printed on the packet or the receipt. If only part of a packet is sown, put in roughly that part of its price. You can leave this empty and add it later."
+              ? i18n.m.work.startBatch.costHelpSeed
               : onePlant
-                ? "Put in what was paid for it, with any VAT included. You can leave this empty and add it later."
-                : `Put in what was paid for all ${quantity} of them, with any VAT included, and not the price of one. You can leave this empty and add it later.`}
+                ? i18n.m.work.startBatch.costHelpOnePlant
+                : i18n.t(i18n.m.work.startBatch.costHelpManyPlants, {
+                    quantity: formatNumber(quantity, i18n.locale),
+                  })}
           </p>
-          <label class="tick"
-            ><input type="checkbox" bind:checked={costNothing} />
+          <label class="tick">
+            <input type="checkbox" bind:checked={costNothing} />
             {seed
-              ? "It cost nothing, because it was our own seed or a gift."
+              ? i18n.m.work.startBatch.costNothingSeed
               : onePlant
-                ? "It cost nothing, because it was a gift."
-                : "They cost nothing, because they were a gift."}</label
-          >
+                ? i18n.m.work.startBatch.costNothingOnePlant
+                : i18n.m.work.startBatch.costNothingManyPlants}
+          </label>
         {:else if isOn("Costs") && linkedPurchaseLineId}
-          <p class="muted">
-            The cost comes from the purchase, so there's nothing to add here.
-          </p>
+          <p class="muted">{i18n.m.work.startBatch.costFromInvoiceNote}</p>
         {/if}
         <label>
-          Country of origin
+          {i18n.m.work.startBatch.originCountryLabel}
           <select
+            aria-describedby="start-batch-origin-note"
             value={originCountries.some((item) => item.code === originCountry)
               ? originCountry
               : originCountry
@@ -2144,32 +4013,43 @@
               otherCountry = chosen === "other";
             }}
           >
-            <option value="">Choose…</option>
+            <option value="">{i18n.m.work.startBatch.choosePlaceholder}</option>
             {#each originCountries as item (item.code)}
               <option value={item.code}>{item.name}</option>
             {/each}
-            <option value="other">Somewhere else…</option>
+            <option value="other">
+              {i18n.m.work.startBatch.somewhereElse}
+            </option>
           </select>
         </label>
+        <p class="muted" id="start-batch-origin-note">
+          {i18n.m.work.startBatch.originCountryHint}
+        </p>
         {#if otherCountry}
-          <label
-            >Two-letter country code, as on the passport <input
+          <label>
+            {i18n.m.work.startBatch.twoLetterCodeLabel}
+            <input
               bind:value={originCountry}
               maxlength="2"
               autocapitalize="characters"
-            /></label
-          >
+            />
+          </label>
         {/if}
-        {#if source === "BoughtIn" && !supplierId}
-          <p class="muted">
-            Bought-in plants need their supplier, for the passport record.
-          </p>
+        {#if step3BlockedReason}
+          <p class="muted">{step3BlockedReason}</p>
         {/if}
-        <button onclick={next} disabled={!whereFromDone}>Next</button>
+        <FormFooter
+          primaryLabel={i18n.m.common.next}
+          primaryDisabled={!whereFromDone}
+          onPrimary={next}
+          secondaryLabel={i18n.m.common.back}
+          onSecondary={back}
+          cancelLabel={i18n.m.common.cancel}
+          {onCancel}
+          sticky={!embedded}
+        />
       {:else if stage === 4}
-        <p class="muted">
-          Take a photo of anything worth keeping. They're all optional.
-        </p>
+        <p class="muted">{i18n.m.work.startBatch.photosHint}</p>
         <div class="card-grid">
           {#each photoChoices.filter((choice) => choice.kind === "Plant" || isOn("BatchPhotos")) as choice (choice.kind)}
             <label class="photo-choice">
@@ -2180,8 +4060,9 @@
                   alt=""
                 />
               {:else}
-                <span class="plant-thumb placeholder"><Camera size={26} /></span
-                >
+                <span class="plant-thumb placeholder">
+                  <Camera size={26} />
+                </span>
               {/if}
               <span>{choice.label}</span>
               <input
@@ -2192,51 +4073,111 @@
             </label>
           {/each}
         </div>
-        <button onclick={next}
-          >{Object.keys(photos).length > 0 ? "Next" : "Skip photos"}</button
-        >
+        <FormFooter
+          primaryLabel={Object.keys(photos).length > 0
+            ? i18n.m.common.next
+            : i18n.m.work.startBatch.skipPhotos}
+          onPrimary={next}
+          secondaryLabel={i18n.m.common.back}
+          onSecondary={back}
+          cancelLabel={i18n.m.common.cancel}
+          {onCancel}
+          sticky={!embedded}
+        />
       {:else if stage === 5}
-        <label>
-          Place
-          <select bind:value={locationId}>
-            <option value="">Not set</option>
-            {#each places as place (place.id)}
-              <option value={place.id}>{place.label}</option>
-            {/each}
-          </select>
-        </label>
-        <button onclick={next}>Next</button>
+        {#if locationsFailed}
+          <LoadError
+            message={i18n.m.work.startBatch.placesLoadFailed}
+            onRetry={() => void loadOrigins()}
+          />
+        {:else if locationsOk && places.length === 0}
+          <div class="card stack tight">
+            <p>
+              {#if addedSite}
+                {i18n.t(i18n.m.work.startBatch.addedSitePrompt, {
+                  site: addedSite.name,
+                })}
+              {:else if allLocations.some((p) => !p.archived)}
+                {isOwner
+                  ? i18n.m.work.startBatch.siteWithoutAreasOwner
+                  : i18n.m.work.startBatch.siteWithoutAreasStaff}
+              {:else}
+                {isOwner
+                  ? i18n.m.work.startBatch.noPlacesOwner
+                  : i18n.m.work.startBatch.noPlacesStaff}
+              {/if}
+            </p>
+            {#if isOwner && !addingPlace}
+              <div>
+                <button
+                  type="button"
+                  class="secondary"
+                  onclick={() => (addingPlace = true)}
+                >
+                  {i18n.m.work.startBatch.addPlaceNow}
+                </button>
+              </div>
+            {/if}
+            {#if isOwner && addingPlace}
+              {#key addedSite?.id ?? "root"}
+                <AddPlaces
+                  places={allLocations}
+                  inside={addedSite?.id ?? null}
+                  onAdded={reloadPlacesAfterAdd}
+                />
+              {/key}
+            {/if}
+          </div>
+        {:else}
+          <label>
+            {i18n.m.work.startBatch.placeLabel}
+            <select bind:value={locationId}>
+              <option value="">{i18n.m.work.startBatch.notSet}</option>
+              {#each places as place (place.id)}
+                <option value={place.id}>{place.label}</option>
+              {/each}
+            </select>
+          </label>
+        {/if}
+        <FormFooter
+          primaryLabel={i18n.m.common.next}
+          onPrimary={next}
+          secondaryLabel={i18n.m.common.back}
+          onSecondary={back}
+          cancelLabel={i18n.m.common.cancel}
+          {onCancel}
+          sticky={!embedded}
+        />
       {:else}
-        <p class="muted">
-          Check these before starting: the label prints with them, and the
-          passport record relies on them.
-        </p>
+        <p class="muted">{i18n.m.work.startBatch.checkIntro}</p>
         <dl class="facts card batch-check">
           {#each summary as row (row.name)}
             <dt>{row.name}</dt>
             <dd>
-              <span
-                >{row.value}
-                {#if row.field}{@render tag(row.field)}{/if}</span
+              <span>
+                {row.value}
+                {#if row.field}{@render tag(row.field)}{/if}
+              </span>
+              <button
+                class="link-button"
+                aria-label={i18n.t(i18n.m.work.startBatch.summary.changeSr, {
+                  field: i18n.inSentence(row.name),
+                })}
+                onclick={() => change(row.stage)}
               >
-              <button class="link-button" onclick={() => change(row.stage)}
-                >Change<span class="visually-hidden">
-                  {row.name.toLowerCase()}</span
-                ></button
-              >
+                {i18n.m.common.change}
+              </button>
             </dd>
           {/each}
         </dl>
         {#if !whereFromDone}
           <p class="problem" role="alert">
-            "Where from?" isn't finished: bought-in plants need their supplier,
-            and every batch its country of origin.
+            {i18n.m.work.startBatch.whereFromIncompleteError}
           </p>
         {/if}
         {#if costProblem}
           <p class="problem" role="alert">
-            The cost on "Where from?" isn't an amount in pounds and pence.
-            Please change it to one, such as 2.99, or leave it empty.
+            {i18n.m.work.startBatch.costInvalidError}
           </p>
         {/if}
         {#if showSeedPassport}
@@ -2246,27 +4187,61 @@
             registration={suppliers.find(
               (supplier) => supplier.id === supplierId,
             )?.passportRegistrationNumber ?? ""}
-            receivedOn={linkedReceivedOn ?? startedOn}
-            sownOn={startedOn}
+            receivedOn={linkedReceivedOn ?? (startedOn || isoDay(new Date()))}
+            sownOn={startedOn || isoDay(new Date())}
             hasSupplier={!!supplierId}
             disabled={busy}
+            kind={source === "BoughtIn" ? "BoughtIn" : "SeedLot"}
+            {originCountry}
           />
         {/if}
-        <button
-          disabled={busy ||
-            passportIncomplete ||
+        {#if startBlockedReason}
+          <p class="muted">{startBlockedReason}</p>
+        {/if}
+        <FormFooter
+          primaryLabel={!alreadySaved?.sameBatch
+            ? i18n.m.work.startBatch.startBatchButton
+            : ""}
+          saving={busy}
+          primaryDisabled={passportIncomplete ||
             !whereFromDone ||
             costProblem ||
             !picked ||
             !sowingReady}
-          onclick={start}>Start batch</button
-        >
+          onPrimary={start}
+          secondaryLabel={i18n.m.common.back}
+          onSecondary={back}
+          cancelLabel={i18n.m.common.cancel}
+          {onCancel}
+          {problem}
+          sticky={!embedded}
+        />
       {/if}
     </div>
   {/key}
 </ActionFrame>
 
 <style>
+  .draft-banner {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.65rem 0.9rem;
+    padding: 0.75rem 0.95rem;
+    font-size: 0.92rem;
+  }
+
+  .draft-banner-copy {
+    flex: 1 1 15rem;
+    min-width: 0;
+  }
+
+  .draft-banner-copy p {
+    margin: 0;
+  }
+
   .origin-banner {
     flex-direction: row;
     flex-wrap: wrap;
@@ -2312,6 +4287,7 @@
 
   .origin-row {
     display: flex;
+    flex: none;
     align-items: center;
     justify-content: space-between;
     gap: 0.7rem;
@@ -2340,11 +4316,27 @@
     min-width: 0;
   }
 
+  /* The variety is often at the end of the name, and it's what people choose by, so it's never cut short. */
   .origin-row-body strong,
   .origin-row-sub {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+
+  @container page (max-width: 30rem) {
+    .origin-row {
+      flex-wrap: wrap;
+      gap: 0.4rem 0.7rem;
+    }
+
+    .origin-row-body {
+      flex-basis: 60%;
+    }
+
+    /* Beneath the name, in line with it when there's a picture. */
+    .origin-row-meta {
+      margin-left: auto;
+    }
   }
 
   .origin-row-sub {

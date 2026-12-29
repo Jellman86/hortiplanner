@@ -69,6 +69,7 @@ const makeSeedStock = (
   isClosed: false,
   balanceConfirmed: false,
   ownSavedSeed: false,
+  setAside: false,
   ...overrides,
 });
 
@@ -115,6 +116,7 @@ describe("lifecycleBench helpers", () => {
             vat: 2,
             batchCount: 0,
             isPlants: true,
+            inConsumables: false,
             notForNursery: false,
             kind: "Plants",
             seedStockId: null,
@@ -134,6 +136,7 @@ describe("lifecycleBench helpers", () => {
             vat: 3,
             batchCount: 1,
             isPlants: true,
+            inConsumables: false,
             notForNursery: false,
             kind: "Plants",
             seedStockId: null,
@@ -146,6 +149,7 @@ describe("lifecycleBench helpers", () => {
             vat: 5,
             batchCount: 0,
             isPlants: false,
+            inConsumables: false,
             notForNursery: false,
             kind: "Sundries",
             seedStockId: null,
@@ -165,6 +169,7 @@ describe("lifecycleBench helpers", () => {
             vat: 4,
             batchCount: "0",
             isPlants: true,
+            inConsumables: false,
             notForNursery: false,
             kind: "Plants",
             seedStockId: null,
@@ -177,6 +182,7 @@ describe("lifecycleBench helpers", () => {
             vat: 0,
             batchCount: 0,
             isPlants: false,
+            inConsumables: false,
             notForNursery: false,
             kind: "Seed",
             seedStockId: "stock-active",
@@ -189,6 +195,7 @@ describe("lifecycleBench helpers", () => {
             vat: 0,
             batchCount: 1,
             isPlants: false,
+            inConsumables: false,
             notForNursery: false,
             kind: "Seed",
             seedStockId: "stock-finished",
@@ -201,6 +208,7 @@ describe("lifecycleBench helpers", () => {
             vat: 0,
             batchCount: 0,
             isPlants: false,
+            inConsumables: false,
             notForNursery: false,
             kind: "Seed",
             seedStockId: null,
@@ -249,6 +257,7 @@ describe("lifecycleBench helpers", () => {
             vat: 3.6,
             batchCount: 0,
             isPlants: true,
+            inConsumables: false,
             notForNursery: false,
             kind: "Plants",
             seedStockId: null,
@@ -269,6 +278,7 @@ describe("lifecycleBench helpers", () => {
             vat: 4.4,
             batchCount: 0,
             isPlants: true,
+            inConsumables: false,
             notForNursery: false,
             kind: "Plants",
             seedStockId: null,
@@ -356,6 +366,12 @@ describe("lifecycleBench helpers", () => {
     expect(cleanInvoiceDescriptionForPlantSearch("Lavender plugs")).toBe(
       "Lavender",
     );
+    expect(
+      cleanInvoiceDescriptionForPlantSearch("Cosmos Sonata White, 100 seeds"),
+    ).toBe("Cosmos Sonata White");
+    expect(cleanInvoiceDescriptionForPlantSearch("Rosemary - 9cm")).toBe(
+      "Rosemary",
+    );
     expect(cleanInvoiceDescriptionForPlantSearch("'Hidcote' 9cm")).toBe(
       "Hidcote",
     );
@@ -386,6 +402,7 @@ describe("lifecycleBench helpers", () => {
             vat: 4,
             batchCount: 0,
             isPlants: true,
+            inConsumables: false,
             notForNursery: false,
             kind: "Plants",
             seedStockId: null,

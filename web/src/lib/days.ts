@@ -1,4 +1,5 @@
 import { dayLabel } from "./dates";
+import { formatLongDay, formatMonthYear, i18n } from "./i18n";
 
 /** A calendar day as the browser's date inputs and the API write it, in local time: 2026-11-12. */
 export function isoDay(date: Date): string {
@@ -24,20 +25,16 @@ export function addMonths(day: string, months: number): string {
 
 /** "November 2026". */
 export function monthName(day: string): string {
-  return parse(day).toLocaleDateString("en-GB", {
-    month: "long",
-    year: "numeric",
-  });
+  const [year, month] = day.split("-").map(Number);
+  if (!year || !month) {
+    return day;
+  }
+  return formatMonthYear(year, month - 1, i18n.locale);
 }
 
 /** "Thursday 12 November 2026", for a screen reader. */
 export function longDay(day: string): string {
-  return parse(day).toLocaleDateString("en-GB", {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  });
+  return formatLongDay(day, i18n.locale);
 }
 
 /** The days of a month in weeks starting on Monday, with blanks before the 1st. */
@@ -63,11 +60,26 @@ export function dayWords(day: string, now = new Date()): string {
   const today = isoDay(now);
 
   if (day === today) {
-    return "Today";
+    return i18n.m.common.dates.today;
   }
 
   if (day === addDays(today, -1)) {
-    return "Yesterday";
+    return i18n.m.common.dates.yesterday;
+  }
+
+  return dayLabel(day, now);
+}
+
+/** "today", "yesterday" or "Tue 10 Nov", lowercase for embedding inside a sentence. */
+export function dayWordsLower(day: string, now = new Date()): string {
+  const today = isoDay(now);
+
+  if (day === today) {
+    return i18n.m.common.dates.todayLower;
+  }
+
+  if (day === addDays(today, -1)) {
+    return i18n.m.common.dates.yesterdayLower;
   }
 
   return dayLabel(day, now);
@@ -75,10 +87,17 @@ export function dayWords(day: string, now = new Date()): string {
 
 /** "today", "yesterday" or "on Tue 10 Nov", to follow a word such as "Sown". */
 export function onDay(day: string, now = new Date()): string {
-  const words = dayWords(day, now);
-  return words === "Today" || words === "Yesterday"
-    ? words.toLowerCase()
-    : `on ${words}`;
+  const today = isoDay(now);
+
+  if (day === today) {
+    return i18n.m.common.dates.todayLower;
+  }
+
+  if (day === addDays(today, -1)) {
+    return i18n.m.common.dates.yesterdayLower;
+  }
+
+  return i18n.t(i18n.m.common.dates.onDay, { day: dayLabel(day, now) });
 }
 
 /**

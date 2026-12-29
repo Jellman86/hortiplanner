@@ -40,7 +40,7 @@ public sealed class WorkApiTests(PostgresFixture database)
         return new Scene(nursery, plant, small, large, bench1, bench2);
     }
 
-    private static object StartBody(Scene scene, Guid eventId, string source = "SeedLot", int quantity = 40, Guid? supplierId = null) => new
+    private static object StartBody(Scene scene, Guid eventId, string source = "SeedLot", int quantity = 40, Guid? supplierId = null, string containerKind = "Tray") => new
     {
         eventId,
         occurredAt = Now,
@@ -49,14 +49,14 @@ public sealed class WorkApiTests(PostgresFixture database)
         source,
         supplierId,
         originCountry = "gb",
-        containerKind = "Tray",
+        containerKind,
         locationId = scene.Bench1,
         potSizeId = scene.SmallPot,
     };
 
-    private static async Task<StartedBatch> StartAsync(Scene scene, int quantity = 40)
+    private static async Task<StartedBatch> StartAsync(Scene scene, int quantity = 40, string containerKind = "Tray")
     {
-        using var response = await PostAsync(scene.Staff, "/api/batches", StartBody(scene, Guid.NewGuid(), quantity: quantity));
+        using var response = await PostAsync(scene.Staff, "/api/batches", StartBody(scene, Guid.NewGuid(), quantity: quantity, containerKind: containerKind));
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         return (await response.Content.ReadFromJsonAsync<StartedBatch>(Cancellation))!;
     }
@@ -90,7 +90,7 @@ public sealed class WorkApiTests(PostgresFixture database)
     {
         await using var scene = await CreateSceneAsync();
 
-        var batch = await StartAsync(scene);
+        var batch = await StartAsync(scene, containerKind: "PotGroup");
 
         var scanned = await ScanAsync(scene, batch.LabelCode);
         Assert.Equal(batch.ContainerId, scanned.GetProperty("id").GetGuid());
@@ -265,6 +265,233 @@ public sealed class WorkApiTests(PostgresFixture database)
         containerKind = "PotGroup",
         potSizeId = scene.LargePot,
     };
+
+    [Fact]
+    public async Task Starting_or_pricking_out_into_a_tray_never_saves_a_pot_size()
+    {
+        await using var scene = await CreateSceneAsync();
+        var started = Json(await PostForTextAsync(scene.Staff, "/api/batches", new
+        {
+            eventId = Guid.NewGuid(),
+            occurredAt = Now.AddDays(-5),
+            plantId = scene.Plant,
+            quantity = 84,
+            source = "SeedLot",
+            originCountry = "GB",
+            containerKind = "Tray",
+            locationId = scene.Bench1,
+            potSizeId = scene.LargePot,
+        }));
+        var sownTray = await ScanAsync(scene, started.GetProperty("labelCode").GetString()!);
+        Assert.Equal(JsonValueKind.Null, sownTray.GetProperty("potSizeId").ValueKind);
+        Assert.Equal(JsonValueKind.Null, sownTray.GetProperty("potSizeName").ValueKind);
+
+        var pricked = Json(await PostForTextAsync(scene.Staff, $"/api/containers/{started.GetProperty("containerId").GetGuid()}/transfer", new
+        {
+            eventId = Guid.NewGuid(),
+            occurredAt = Now,
+            type = "PrickedOut",
+            batchId = started.GetProperty("batchId").GetGuid(),
+            quantity = 67,
+            containerKind = "Tray",
+            potSizeId = scene.LargePot,
+            trays = 1.5m,
+            cellsPerTray = 60,
+        }));
+        var moduleTray = await ScanAsync(scene, pricked.GetProperty("labelCode").GetString()!);
+        Assert.Equal(JsonValueKind.Null, moduleTray.GetProperty("potSizeId").ValueKind);
+        Assert.Equal(JsonValueKind.Null, moduleTray.GetProperty("potSizeName").ValueKind);
+    }
+
+    [Fact]
+    public async Task Legacy_tray_with_a_saved_pot_size_hides_it_from_active_reads_while_keeping_history()
+    {
+        await using var scene = await CreateSceneAsync();
+        var batch = await StartAsync(scene, 100);
+        Guid legacyTrayId;
+        await using (var scope = scene.Nursery.App.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<HortiplannerDbContext>();
+            var tray = new Container { LabelCode = "C998801", Kind = ContainerKind.Tray, Trays = 1m, CellsPerTray = 40, CellsUsed = 40 };
+            db.Containers.Add(tray);
+            var legacyPrick = new Event
+            {
+                Id = Guid.NewGuid(),
+                Type = EventType.PrickedOut,
+                OccurredAt = Now.AddHours(-2),
+                RecordedBy = scene.Nursery.StaffId,
+                ContainerId = tray.Id,
+                LocationId = scene.Bench1,
+                PotSizeId = scene.LargePot,
+            };
+            legacyPrick.Lines.Add(new EventLine { ContainerId = batch.ContainerId, BatchId = batch.BatchId, QuantityChange = -40 });
+            legacyPrick.Lines.Add(new EventLine { ContainerId = tray.Id, BatchId = batch.BatchId, QuantityChange = 40 });
+            db.Events.Add(legacyPrick);
+            await db.SaveChangesAsync(Cancellation);
+            legacyTrayId = tray.Id;
+        }
+
+        // Current container reads (by label, active offline cache, production) must not expose a pot size on a Tray.
+        var scanned = await ScanAsync(scene, "C998801");
+        Assert.Equal(JsonValueKind.Null, scanned.GetProperty("potSizeId").ValueKind);
+        Assert.Equal(JsonValueKind.Null, scanned.GetProperty("potSizeName").ValueKind);
+
+        var active = (await scene.Staff.GetFromJsonAsync<JsonElement>(Route("/api/containers/active"), Cancellation))
+            .EnumerateArray().Single(c => string.Equals(c.GetProperty("labelCode").GetString(), "C998801", StringComparison.Ordinal));
+        Assert.Equal(JsonValueKind.Null, active.GetProperty("potSizeId").ValueKind);
+        Assert.Equal(JsonValueKind.Null, active.GetProperty("potSizeName").ValueKind);
+
+        var production = (await scene.Staff.GetFromJsonAsync<JsonElement>(Route("/api/production"), Cancellation))
+            .EnumerateArray().Single(r => string.Equals(r.GetProperty("labelCode").GetString(), "C998801", StringComparison.Ordinal));
+        Assert.Equal(JsonValueKind.Null, production.GetProperty("potSizeName").ValueKind);
+
+        // History and stored DB records stay untouched.
+        var history = (await scene.Staff.GetFromJsonAsync<JsonElement>(Route($"/api/containers/{legacyTrayId}/history"), Cancellation)).EnumerateArray().ToList();
+        Assert.Contains(history, e => string.Equals(e.GetProperty("potSizeName").GetString(), "2L", StringComparison.Ordinal));
+
+        // Non-tray containers (PotGroup) still report their pot size as normal.
+        var potted = Json(await PostForTextAsync(scene.Staff, $"/api/containers/{legacyTrayId}/transfer", TransferBody(scene, batch with { ContainerId = legacyTrayId }, Guid.NewGuid(), 10)));
+        var potGroup = await ScanAsync(scene, potted.GetProperty("labelCode").GetString()!);
+        Assert.Equal(scene.LargePot, potGroup.GetProperty("potSizeId").GetGuid());
+        Assert.Equal("2L", potGroup.GetProperty("potSizeName").GetString());
+    }
+
+    [Fact]
+    public async Task Work_refused_before_a_later_count_returns_BelowZeroBeforeCount_for_losses_corrections_and_undo()
+    {
+        await using var scene = await CreateSceneAsync();
+        var mon = Now.AddDays(-2);
+        var tue09 = Now.AddHours(-26);
+        var tue10 = Now.AddHours(-25);
+        var tue11 = Now.AddHours(-24);
+
+        var started = Json(await PostForTextAsync(scene.Staff, "/api/batches", new
+        {
+            eventId = Guid.NewGuid(),
+            occurredAt = mon,
+            plantId = scene.Plant,
+            quantity = 100,
+            source = "SeedLot",
+            originCountry = "GB",
+            containerKind = "Tray",
+            locationId = scene.Bench1,
+        }));
+        var trayId = started.GetProperty("containerId").GetGuid();
+        var batchId = started.GetProperty("batchId").GetGuid();
+
+        Assert.Equal(HttpStatusCode.Created, await PostStatusAsync(scene.Staff, $"/api/containers/{trayId}/sold", new { eventId = Guid.NewGuid(), occurredAt = tue10, batchId, quantity = 80, priceEach = 2.00m }));
+        Assert.Equal(HttpStatusCode.Created, await PostStatusAsync(scene.Staff, $"/api/containers/{trayId}/count", new { eventId = Guid.NewGuid(), occurredAt = tue11, batchId, counted = 100 }));
+
+        // Forgotten loss of 30 dated Tuesday 09:00 dips below zero at Tuesday 10:00 while tray shows 100 today.
+        using var lateLoss = await PostAsync(scene.Staff, $"/api/containers/{trayId}/losses", new { eventId = Guid.NewGuid(), occurredAt = tue09, batchId, quantity = 30, reason = "Pest" });
+        Assert.Equal("BelowZeroBeforeCount", await ProblemAsync(lateLoss));
+
+        // Real shortage now still returns BelowZero.
+        using var nowLoss = await PostAsync(scene.Staff, $"/api/containers/{trayId}/losses", new { eventId = Guid.NewGuid(), occurredAt = Now, batchId, quantity = 110, reason = "Pest" });
+        Assert.Equal("BelowZero", await ProblemAsync(nowLoss));
+
+        // Correction increasing an earlier loss so it dips below zero before the later count returns BelowZeroBeforeCount.
+        var smallLossId = Guid.NewGuid();
+        Assert.Equal(HttpStatusCode.Created, await PostStatusAsync(scene.Staff, $"/api/containers/{trayId}/losses", new { eventId = smallLossId, occurredAt = tue09, batchId, quantity = 10, reason = "Pest" }));
+        using var badCorrection = await CorrectAsync(scene, smallLossId, quantity: 30);
+        Assert.Equal("BelowZeroBeforeCount", await ProblemAsync(badCorrection));
+
+        // Undo of an earlier upward count before a sale and later count also returns BelowZeroBeforeCount.
+        var started2 = Json(await PostForTextAsync(scene.Staff, "/api/batches", new
+        {
+            eventId = Guid.NewGuid(),
+            occurredAt = Now.AddDays(-5),
+            plantId = scene.Plant,
+            quantity = 100,
+            source = "SeedLot",
+            originCountry = "GB",
+            containerKind = "Tray",
+            locationId = scene.Bench1,
+        }));
+        var tray2 = started2.GetProperty("containerId").GetGuid();
+        var batch2 = started2.GetProperty("batchId").GetGuid();
+        var count150 = Guid.NewGuid();
+        Assert.Equal(HttpStatusCode.Created, await PostStatusAsync(scene.Staff, $"/api/containers/{tray2}/count", new { eventId = count150, occurredAt = Now.AddDays(-4), batchId = batch2, counted = 150 }));
+        Assert.Equal(HttpStatusCode.Created, await PostStatusAsync(scene.Staff, $"/api/containers/{tray2}/sold", new { eventId = Guid.NewGuid(), occurredAt = Now.AddDays(-3), batchId = batch2, quantity = 120, priceEach = 2.00m }));
+        Assert.Equal(HttpStatusCode.Created, await PostStatusAsync(scene.Staff, $"/api/containers/{tray2}/count", new { eventId = Guid.NewGuid(), occurredAt = Now.AddDays(-2), batchId = batch2, counted = 30 }));
+        using var badUndo = await CorrectAsync(scene, count150);
+        Assert.Equal("BelowZeroBeforeCount", await ProblemAsync(badUndo));
+    }
+
+    [Fact]
+    public async Task Undoing_germinated_with_count_before_later_count_returns_BelowZeroBeforeCount()
+    {
+        await using var scene = await CreateSceneAsync();
+        var sown = Json(await PostForTextAsync(scene.Staff, "/api/batches", new
+        {
+            eventId = Guid.NewGuid(),
+            occurredAt = Now.AddDays(-5),
+            plantId = scene.Plant,
+            quantity = 0,
+            source = "SeedLot",
+            sownAs = "Unknown",
+            originCountry = "GB",
+            containerKind = "Tray",
+            locationId = scene.Bench1,
+        }));
+        var (tray, batch, label) = (sown.GetProperty("containerId").GetGuid(), sown.GetProperty("batchId").GetGuid(), sown.GetProperty("labelCode").GetString()!);
+        var germEventId = Guid.NewGuid();
+        Assert.Equal(HttpStatusCode.Created, await PostStatusAsync(scene.Staff, $"/api/containers/{tray}/germinated", new
+        {
+            eventId = germEventId,
+            occurredAt = Now.AddDays(-4),
+            batchId = batch,
+            countEventId = Guid.NewGuid(),
+            counted = 150,
+            rough = false,
+        }));
+        Assert.Equal(HttpStatusCode.Created, await PostStatusAsync(scene.Staff, $"/api/containers/{tray}/sold", new { eventId = Guid.NewGuid(), occurredAt = Now.AddDays(-3), batchId = batch, quantity = 120, priceEach = 2.00m }));
+        Assert.Equal(HttpStatusCode.Created, await PostStatusAsync(scene.Staff, $"/api/containers/{tray}/count", new { eventId = Guid.NewGuid(), occurredAt = Now.AddDays(-2), batchId = batch, counted = 30 }));
+
+        using var undoGerm = await CorrectAsync(scene, germEventId);
+        Assert.Equal("BelowZeroBeforeCount", await ProblemAsync(undoGerm));
+        Assert.Equal(30, await QuantityAsync(scene, label));
+    }
+
+    [Fact]
+    public async Task Multi_size_transfer_before_later_count_returns_BelowZeroBeforeCount()
+    {
+        await using var scene = await CreateSceneAsync();
+        var sown = Json(await PostForTextAsync(scene.Staff, "/api/batches", new
+        {
+            eventId = Guid.NewGuid(),
+            occurredAt = Now.AddDays(-5),
+            plantId = scene.Plant,
+            quantity = 100,
+            source = "SeedLot",
+            originCountry = "GB",
+            containerKind = "Tray",
+            locationId = scene.Bench1,
+        }));
+        var (tray, batch, label) = (sown.GetProperty("containerId").GetGuid(), sown.GetProperty("batchId").GetGuid(), sown.GetProperty("labelCode").GetString()!);
+        Assert.Equal(HttpStatusCode.Created, await PostStatusAsync(scene.Staff, $"/api/containers/{tray}/sold", new { eventId = Guid.NewGuid(), occurredAt = Now.AddDays(-3), batchId = batch, quantity = 60, priceEach = 2.00m }));
+        Assert.Equal(HttpStatusCode.Created, await PostStatusAsync(scene.Staff, $"/api/containers/{tray}/count", new { eventId = Guid.NewGuid(), occurredAt = Now.AddDays(-2), batchId = batch, counted = 40 }));
+
+        using var multiTransfer = await PostAsync(scene.Staff, $"/api/containers/{tray}/transfer", new
+        {
+            eventId = Guid.NewGuid(),
+            occurredAt = Now.AddDays(-4),
+            type = "PrickedOut",
+            batchId = batch,
+            quantity = 30,
+            containerKind = "Tray",
+            locationId = scene.Bench2,
+            trays = 1m,
+            cellsPerTray = 40,
+            otherSizes = new object[] { new { eventId = Guid.NewGuid(), quantity = 30, trays = 1m, cellsPerTray = 40 } },
+        });
+        Assert.Equal("BelowZeroBeforeCount", await ProblemAsync(multiTransfer));
+        Assert.Equal(40, await QuantityAsync(scene, label));
+        var prodRows = (await scene.Staff.GetFromJsonAsync<JsonElement>(Route("/api/production"), Cancellation)).EnumerateArray()
+            .Where(row => row.GetProperty("batchId").GetGuid() == batch)
+            .ToList();
+        Assert.Single(prodRows);
+    }
 
     [Fact]
     public async Task Potting_on_part_of_a_tray_makes_a_new_labelled_container_in_the_same_batch()
@@ -518,7 +745,7 @@ public sealed class WorkApiTests(PostgresFixture database)
     public async Task The_active_list_gives_a_device_what_it_needs_to_work_with_no_signal()
     {
         await using var scene = await CreateSceneAsync();
-        var kept = await StartAsync(scene, 10);
+        var kept = await StartAsync(scene, 10, containerKind: "PotGroup");
         var emptied = await StartAsync(scene, 5);
         await LoseAsync(scene, kept, 4);
         await LoseAsync(scene, emptied, 5);

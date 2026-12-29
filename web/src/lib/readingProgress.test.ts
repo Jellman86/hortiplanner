@@ -36,7 +36,7 @@ describe("reading progress", () => {
       "You stopped reading the invoice, so nothing was filled in.",
     );
     expect(stageSentence({ stage: "Failed", percent: null })).toBe(
-      "That invoice couldn't be read, so please type the purchase in.",
+      "That invoice couldn't be read, so please type the invoice in.",
     );
     expect(
       stageSentence({
@@ -45,17 +45,17 @@ describe("reading progress", () => {
         reason: "OcrUnavailable",
       }),
     ).toBe(
-      "Photos and scans can't be read just now. You can still use a digital PDF invoice, or type the purchase in.",
+      "Photos and scans can't be read just now. You can still use a digital PDF invoice, or type the invoice in.",
     );
     expect(
       stageSentence({ stage: "Failed", percent: null, reason: "Unsupported" }),
     ).toBe(
-      "That file isn't a PDF or a photo that can be read. Please choose a PDF, or a JPEG, PNG or WebP photo, or type the purchase in.",
+      "That file isn't a PDF or a photo that can be read. Please choose a PDF, or a JPEG, PNG or WebP photo, or type the invoice in.",
     );
     expect(
       stageSentence({ stage: "Failed", percent: null, reason: "TooLarge" }),
     ).toBe(
-      "That file is bigger than 10 MB. Please choose a smaller one or type the purchase in.",
+      "That file is bigger than 10 MB. Please choose a smaller one or type the invoice in.",
     );
     expect(
       stageSentence({ stage: "Failed", percent: null, reason: "AiNotSetUp" }),

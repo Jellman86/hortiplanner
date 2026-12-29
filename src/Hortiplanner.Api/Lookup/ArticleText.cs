@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using Hortiplanner.Api.Operations;
 
 namespace Hortiplanner.Api.Lookup;
 
@@ -8,7 +9,7 @@ namespace Hortiplanner.Api.Lookup;
 /// </summary>
 internal static partial class ArticleText
 {
-    private const int MatchTimeout = 500;
+    private const int MatchTimeout = TextPattern.TimeLimit;
     private const int MostDescription = 900;
     private const int MostGrowing = 2500;
     private const int OpeningLength = 800;

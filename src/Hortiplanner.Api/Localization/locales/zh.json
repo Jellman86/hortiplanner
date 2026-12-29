@@ -1,0 +1,854 @@
+{
+  "list.two": "{a}和{b}",
+  "list.three": "{a}、{b}和{c}",
+  "list.more": "{a}、{b}及{rest}",
+  "list.andSeparator": "和",
+  "age.justNow": "刚刚",
+  "age.minutesAgo": {
+    "other": "{count} 分钟前"
+  },
+  "age.hoursAgo": {
+    "other": "{count} 小时前"
+  },
+  "age.daysAgo": {
+    "other": "{count} 天前"
+  },
+  "units.packet": {
+    "other": "袋"
+  },
+  "units.seed": {
+    "other": "粒"
+  },
+  "units.grams": "g",
+  "units.pot": "盆",
+  "common.staff": "员工",
+  "common.tray": "托盘",
+  "common.noPlaceRecorded": "未记录位置",
+  "work.seedOnly": "托盘不能放置在种子库或种子盒中。请选择其他位置。",
+  "work.plantHealthHold": "这些植物正处于植物检疫隔离中。请保持隔离，并在移动、销售或施药前联系 APHA。",
+  "work.notForSaleSold": "这些植物已标记为展示、留种或个人自用，因此不能记录为已售。",
+  "work.notForSaleReady": "这些植物已标记为展示、留种或个人自用，因此不能标记为可售。",
+  "trayLayout.halfSeedTray": "半盘育苗盘",
+  "trayLayout.halfModuleTray": "半盘 {cells} 孔穴盘",
+  "trayLayout.seedTrays": {
+    "other": "{amount} 盘育苗盘"
+  },
+  "trayLayout.moduleTrays": {
+    "other": "{amount} 盘 {cells} 孔穴盘"
+  },
+  "trayLayout.inLayout": "装于 {trays}",
+  "trayLayout.inLayoutCells": "装于 {trays} 穴",
+  "trayLayout.cellsUsedIn": {
+    "other": "{trays} 中已用 {used} 穴"
+  },
+  "alerts.backupsStopped.title": "数据备份可能已停止",
+  "alerts.backupsStopped.why": "在修复前，苗圃记录不受备份保护。",
+  "alerts.backupsNeverHeard.title": "Hortiplanner 从未收到备份回报",
+  "alerts.backupsNeverHeard.why": "请检查苗圃记录是否正在正常备份。",
+  "alerts.jobsLate.title": {
+    "other": "{count} 项作业已逾期"
+  },
+  "alerts.jobsLate.why": {
+    "other": "已逾期超过 {days} 天，尚未勾选完成。"
+  },
+  "alerts.jobsDue.title": {
+    "other": "{count} 项作业已到期"
+  },
+  "alerts.jobsDue.why": {
+    "other": "已在“记录作业”列出，完成后即可勾选。"
+  },
+  "alerts.plantHealthHold.title": {
+    "other": "{count} 个托盘正处于植物检疫隔离中"
+  },
+  "alerts.plantHealthHold.why": "请将隔离植物单独存放，移动或销售前先查看植物健康登记簿。",
+  "alerts.cropHealthCheckDue.title": {
+    "other": "{count} 个托盘需要植物健康检查"
+  },
+  "alerts.cropHealthCheckDue.why": "请检查{places}。这些托盘中有植物在过去 {days} 天内没有做过植物健康检查。",
+  "alerts.operatorMissingBoth.title": "缺少您的植物健康登记号和续期日期",
+  "alerts.operatorMissingBoth.why": "签发植物护照之前，请在“设置”的“苗圃资料”中添加植物健康登记号和授权续期日期。",
+  "alerts.operatorMissingReg.title": "缺少您的植物健康登记号",
+  "alerts.operatorMissingReg.why": "请在“设置”的“苗圃资料”中添加植物健康登记号，以便在 UK Plant Passports 上打印 B 部分。",
+  "alerts.operatorMissingRenewal.title": "缺少授权续期日期",
+  "alerts.operatorMissingRenewal.why": "请在“设置”的“苗圃资料”中记录植物护照签发授权的续期时间。",
+  "alerts.authorisation.title": "植物健康授权需要续期",
+  "alerts.authorisation.whyOverdue": "原定到期日为 {day}。续期完成后，请在“苗圃资料”中更新下次续期日期。",
+  "alerts.authorisation.whyToday": "今天到期。续期完成后，请在“苗圃资料”中更新下次日期。",
+  "alerts.authorisation.whySoon": {
+    "other": "到期日为 {day}，还剩 {count} 天。请预约检查，续期完成后在“苗圃资料”中更新下次日期。"
+  },
+  "alerts.batchesNoCost.title": {
+    "other": "{count} 个批次尚未填写成本"
+  },
+  "alerts.batchesNoCost.why": {
+    "other": "尚未录入种子或幼苗成本，无法核算盈亏。可补充成本，或标明成本未知。"
+  },
+  "alerts.invoicesOverdue.title": {
+    "other": "{count} 张发票已逾期"
+  },
+  "alerts.invoicesOverdue.why": {
+    "other": "尚未标记为已付款。最早一张的到期日为 {day}。"
+  },
+  "alerts.notCountedLong.title": {
+    "other": "{count} 个幼苗托盘已超过三周未清点"
+  },
+  "alerts.notCountedLong.why": "系统知道播了什么，但还不知道出了多少苗。移栽时或有空时清点一下，可让统计保持准确。",
+  "alerts.readyTooLong.title": {
+    "other": "{count} 个托盘已可售超过四周"
+  },
+  "alerts.readyTooLong.why": {
+    "other": "已标记可售超过四周，可能需要安排销售、换更大花盆或复核定价。"
+  },
+  "alerts.seedSowBy.title": {
+    "other": "{count} 袋种子临近或已过建议播种期限"
+  },
+  "alerts.seedSowBy.whyExpired": "种子库中有些种子已过播种期限。请检查是否仍值得播种，或标记为丢弃。",
+  "alerts.seedSowBy.whySoon": "种子库中有些种子将在 30 天内到达播种期限。请打开种子库，看看接下来该播种什么。",
+  "alerts.seedPassportMissing.bothTitle": {
+    "other": "{count} 个外购批次与种子批次缺少收到的植物护照"
+  },
+  "alerts.seedPassportMissing.bothWhy": "这些外购植物和管制种子尚未记录收到的英国植物护照。",
+  "alerts.seedPassportMissing.boughtInTitle": {
+    "other": "{count} 个外购批次缺少收到的植物护照"
+  },
+  "alerts.seedPassportMissing.boughtInWhy": "外购用于种植的植物需要记录收到的英国植物护照。",
+  "alerts.seedPassportMissing.seedTitle": {
+    "other": "{count} 个种子批次缺少收到的植物护照"
+  },
+  "alerts.seedPassportMissing.seedWhy": "这些种子属于 GB 植物护照管制名录，但尚未记录收到的护照。",
+  "alerts.batchProvenanceGap.title": {
+    "other": "{count} 个有效批次缺少供应商资料或发票关联"
+  },
+  "alerts.batchProvenanceGap.why": "植物健康规定要求记录植物的供应商和原产国；关联供应商发票或种子袋有助于核算成本和保持记录整齐。",
+  "alerts.batchProvenanceGap.whyPlain": "请填写植物的供应商和来源国，以便出现问题时追溯。关联供应商发票或种子袋还会补上成本。",
+  "alerts.botanicalNamesMissing.title": {
+    "other": "{count} 种在培植物需要完整植物学名"
+  },
+  "alerts.botanicalNamesMissing.why": "UK Plant Passport 的 Part A 需要属名加种加词（或属名后接 sp.）。请打开“待补全信息”自动补全。",
+  "alerts.xylellaChecksMissing.title": {
+    "other": "{count} 种植物尚未标记是否为 Xylella 寄主"
+  },
+  "alerts.xylellaChecksMissing.whyGrowing": "签发 UK Plant Passports 之前，请标记每种植物是否可能携带 Xylella fastidiosa，包括正在种植的植物。",
+  "alerts.xylellaChecksMissing.whyCatalogue": "请提前标记目录中每种植物是否可能携带 Xylella fastidiosa。",
+  "alerts.seedDetailsMissing.unmatchedTitle": {
+    "other": "{count} 袋已播种子需要核对资料"
+  },
+  "alerts.seedDetailsMissing.balanceTitle": {
+    "other": "{count} 袋种子需要核对剩余量"
+  },
+  "alerts.seedDetailsMissing.unmatchedWhy": {
+    "other": "部分已播种子袋需要核对剩余量或匹配植物。请打开“待补全信息”一并更新。"
+  },
+  "alerts.seedDetailsMissing.balanceWhy": {
+    "other": "播种时未计量用量，请打开“待补全信息”确认剩余种子量。"
+  },
+  "alerts.climate.sensorInPlace": "{place}的{sensor}",
+  "alerts.climate.otherPlace": {
+    "other": "另外 {count} 处位置"
+  },
+  "alerts.climate.otherSensor": {
+    "other": "另外 {count} 个传感器"
+  },
+  "alerts.climate.frostTitleOne": "{place}有霜冻风险",
+  "alerts.climate.frostTitleMany": {
+    "other": "{count} 处位置有霜冻风险"
+  },
+  "alerts.climate.frostWhyOne": "{place}当前温度 {temp}（记录于{age}）。请检查加温设备与保温无纺布。",
+  "alerts.climate.frostWhyMany": "{places}已降至 2 °C 或以下，最低为{coldest}的 {temp}（记录于{age}）。请检查加温设备与保温无纺布。",
+  "alerts.climate.hotTitleOne": "{place}高温预警",
+  "alerts.climate.hotTitleMany": {
+    "other": "{count} 处位置高温预警"
+  },
+  "alerts.climate.hotWhyOne": "{place}已达 {temp}（记录于{age}）。请检查通风与浇水。",
+  "alerts.climate.hotWhyMany": "{places}已达 38 °C 或以上，最高为{hottest}的 {temp}（记录于{age}）。请检查通风与浇水。",
+  "alerts.climate.staleTitle": {
+    "other": "{count} 个温湿度传感器未上报数据"
+  },
+  "alerts.climate.staleWhyOne": "{sensor}上次上报读数在{age}。请检查电源和网络连接。",
+  "alerts.climate.staleWhyMany": "{sensors}已超过 {hours} 小时未上报读数，最早失联的是{oldest}（{age}）。请检查电源和连接。",
+  "passportOrigin.raisedHere": "这些植物在此由种子或扦插育成，因此产自大不列颠。",
+  "passportOrigin.boughtInGb": "这些植物购自大不列颠境内。",
+  "passportOrigin.uncheckedOverYear": "此植物尚未标记是否为 Xylella 寄主，因此按寄主处理。它在这里已超过一年，现视为在大不列颠种植。",
+  "passportOrigin.uncheckedUnderYear": "此植物尚未标记是否为 Xylella 寄主，因此按寄主处理。在这里满一年后才能写 GB，在此之前仍为{country}。",
+  "passportOrigin.xylellaOverYear": "此 Xylella 寄主在此已超过一年，因此现视为在大不列颠种植。",
+  "passportOrigin.xylellaUnderYear": "Xylella 寄主需在此满一年后方可标注 GB，此前保持 {country}。",
+  "passportOrigin.planeOverYear": "悬铃木（Ceratocystis platani 寄主）在此已超过一年，因此现视为在大不列颠种植。",
+  "passportOrigin.planeUnderYear": "悬铃木（Ceratocystis platani 寄主）需在此满一年后方可标注 GB，此前保持 {country}。",
+  "passportOrigin.pottedOnHere": "这些植物已在此换盆或移栽，因此在大不列颠继续培育。",
+  "passportOrigin.underCoverConfirmed": "已确认在设施保护下连续旺盛生长至少两周，因此在大不列颠继续培育。",
+  "passportOrigin.underCoverConfirm": "未确认在有遮盖处连续至少两周的活跃生长，因此仍为{country}。",
+  "passportOrigin.outsideConfirmed": "已确认在露地连续旺盛生长至少四周，因此在大不列颠继续培育。",
+  "passportOrigin.outsideConfirm": "未确认在户外连续至少四周的活跃生长，因此仍为{country}。",
+  "passportOrigin.notGrownOn": "尚未在此继续培育，因此保持 {country}。",
+  "passportDraft.partAMissing": "Part A 需要包含属名和种加词（或属名后接 sp.）的植物学名。请在“植物”中补充。",
+  "passportDraft.partDMissing": "Part D 需要有效的两位 ISO 国家代码。请更正该批次的原产国。",
+  "passportDraft.partBMissing": "尚未设置用于 Part B 的苗圃植物健康注册号。负责人可在“设置”的“苗圃资料”中添加。",
+  "passportDraft.partBMissingOwner": "尚未设置用于 Part B 的植物健康注册号。请在“设置”的“苗圃资料”中添加。",
+  "passportDraft.notCounted": "请先清点这些植物，因为护照需要注明涵盖株数。",
+  "passportDraft.noneInTray": "该托盘中没有这些植物。",
+  "passportDraft.authorisationMissing": "尚未记录植物健康授权续期日期。明确后请在“设置”的“苗圃资料”中添加。",
+  "passportDraft.authorisationExpired": "您的植物健康授权续期日期已于 {day} 过期。请在 eDomero 核实是否仍有效并更新“设置”的“苗圃资料”，或在下方确认今天仍然有效。",
+  "readiness.operator.title": "经营者注册",
+  "readiness.operator.failBoth": "尚未记录您的植物健康登记号和授权续期日期。",
+  "readiness.operator.failReg": "尚未记录您的植物健康登记号。",
+  "readiness.operator.failExpired": "您的植物健康授权续期日期已于 {day} 过期。",
+  "readiness.operator.warnDue": "已注册经营者 {partB}，授权续期将于 {day} 到期。",
+  "readiness.operator.warnMissingDate": "已注册经营者 {partB}，但尚未记录授权续期日期。",
+  "readiness.operator.pass": "您告诉我们，经营者 {partB} 的授权有效期至 {day}。",
+  "readiness.operator.itemRegMissingLabel": "缺少植物健康登记号",
+  "readiness.operator.itemRegMissingDetail": "请在“设置”的“苗圃资料”中添加植物健康登记号。",
+  "readiness.operator.itemDateMissingLabel": "缺少授权续期日期",
+  "readiness.operator.itemDateMissingDetail": "请在“设置”的“苗圃资料”中记录植物护照签发授权的续期时间。",
+  "readiness.operator.itemOverdueLabel": "授权续期已逾期",
+  "readiness.operator.itemOverdueDetail": "原定续期日为 {day}。请预约检查并在续期后更新日期。",
+  "readiness.operator.itemDueSoonLabel": "授权即将到期续期",
+  "readiness.operator.itemDueTodayDetail": "您的植物健康授权今天续期，完成后请更新下次续期日期。",
+  "readiness.operator.itemDueDaysDetail": {
+    "other": "您的植物健康授权将于 {day} 续期，还剩 {count} 天。"
+  },
+  "readiness.health.title": "植物健康检查",
+  "readiness.health.passEmpty": "苗圃中没有在用托盘。",
+  "readiness.health.passAll": "所有使用中托盘里的植物近期都做过植物健康检查。",
+  "readiness.health.dueDetail": "请检查此托盘中的植物。有些在过去 {days} 天内没有在这里做过植物健康检查。",
+  "readiness.health.dueSummary": {
+    "other": "{count} 个托盘需要植物健康检查。"
+  },
+  "readiness.health.heldItemLabel": "托盘 {code}",
+  "readiness.health.heldItemDetail": "处于植物检疫隔离中。请保持隔离并在移动、销售或施药前联系 APHA。",
+  "readiness.health.heldSummary": {
+    "other": "目前有 {count} 个托盘处于植物检疫隔离中。"
+  },
+  "readiness.xylella.title": "Xylella 寄主标记",
+  "readiness.xylella.hostNote": {
+    "other": " 当前共有 {count} 种已确认的 Xylella 寄主在培（{names}）。"
+  },
+  "readiness.xylella.andMore": "{names}等",
+  "readiness.xylella.itemGrowing": "正在托盘中种植，尚未标记是否为 Xylella 寄主。",
+  "readiness.xylella.itemCatalogue": "在植物目录中，尚未标记是否为 Xylella 寄主。",
+  "readiness.xylella.summaryGrowing": {
+    "other": "{count} 种植物尚未标记是否为 Xylella 寄主，包括正在种植的植物。{hostNote}"
+  },
+  "readiness.xylella.summaryCatalogue": {
+    "other": "目录中有 {count} 种植物尚未标记是否为 Xylella 寄主。{hostNote}"
+  },
+  "readiness.xylella.passItemDetail": "已标记为 Xylella 寄主，目前正在种植。请准备好移动核查和满一年的停留记录。",
+  "readiness.xylella.passSummary": "每种在种植物都已标记是否为 Xylella 寄主。{hostNote}",
+  "readiness.botanical.title": "在培批次的植物学名",
+  "readiness.botanical.itemMissing": "缺少植物学名。请在“植物”中补充属名和种加词，以便签发 UK Plant Passports。",
+  "readiness.botanical.itemOneWord": "植物学名“{name}”只有一个词。请在“植物”中补充种加词或“sp.”。",
+  "readiness.botanical.failSummary": {
+    "other": "{count} 个活跃批次需要完整植物学名（属名与种加词）以供 UK Plant Passport Part A 使用。"
+  },
+  "readiness.botanical.passSummary": "所有活跃在培批次均具备完整的植物学名，可用于 UK Plant Passport Part A。",
+  "readiness.passports.title": "收到的植物护照",
+  "readiness.passports.reviewNote": {
+    "other": " 另有 {count} 个种子批次需核查以确认护照规则。"
+  },
+  "readiness.passports.boughtInCount": {
+    "other": "{count} 个外购批次"
+  },
+  "readiness.passports.regulatedSeedCount": {
+    "other": "{count} 个管制种子批次"
+  },
+  "readiness.passports.failBoth": "{boughtIn}与{seed}缺少收到的植物护照。{reviewNote}",
+  "readiness.passports.failBoughtIn": {
+    "other": "{count} 个外购植物批次缺少收到的植物护照。{reviewNote}"
+  },
+  "readiness.passports.failSeed": {
+    "other": "{count} 个管制种子批次缺少收到的植物护照。{reviewNote}"
+  },
+  "readiness.passports.warnUnmatched": {
+    "other": "{count} 袋种子需关联植物以确认是否需要收到的植物护照。"
+  },
+  "readiness.passports.warnReview": {
+    "other": "{count} 个种子批次需核对植物资料以确认是否需要收到的植物护照。"
+  },
+  "readiness.passports.passSummary": "所有购入的植物批次和受管制的种子批号都有有效的收到的植物护照或植物检疫证书。",
+  "readiness.passports.seedItemWithSupplier": "播种或移动前，需要来自 {supplier} 的 GB 植物护照。",
+  "readiness.passports.seedItemBare": "播种或移动前，需要收到的 GB 植物护照。",
+  "readiness.passports.reviewRegulatedHint": "疑似管制类作物。请在“种子库”中将其关联到植物，以确认是否需要收到的护照。",
+  "readiness.passports.reviewUnmatched": "尚未关联植物。请在“种子库”中匹配以确认植物护照规则。",
+  "readiness.passports.reviewBroadBean": "请确认该蚕豆种子是否用于蔬菜播种并需要收到的植物护照。",
+  "readiness.passports.reviewBotanical": "请在植物资料中补充完整学名（含种加词），以确认所购种子是否需要收到的护照。",
+  "readiness.provenance.title": "批次的供应商和原产国",
+  "readiness.provenance.passEmpty": "没有种植中的批次缺少供应商或原产国资料。",
+  "readiness.provenance.failSummary": {
+    "other": "{count} 个种植中的批次缺少供应商、原产国或发票资料。"
+  },
+  "readiness.provenance.passAll": "所有活跃在培批次的供应商、来源和发票关联均已完整。",
+  "readiness.provenance.reasonMissingSupplier": "缺少供应商",
+  "readiness.provenance.reasonNoSeedOrInvoice": "未关联种子批号或供应商发票",
+  "readiness.provenance.reasonMissingInvoice": "缺少供应商发票关联",
+  "readiness.provenance.reasonMissingOrigin": "缺少原产国",
+  "readiness.provenance.contextSupplier": "供应商：{supplier}",
+  "readiness.provenance.contextLot": "批号：{lot}",
+  "readiness.provenance.itemDetail": "{reasons}{context}。请在“生产”中关联。",
+  "readiness.receipts.title": "供应商发票的收据",
+  "readiness.receipts.itemWithRef": "采购于 {day}（发票 {reference}），未附收据 PDF 或照片。",
+  "readiness.receipts.itemBare": "采购于 {day}，未附收据 PDF 或照片。",
+  "readiness.receipts.warnSummary": {
+    "other": "{count} 张供应商发票未附收据 PDF 或照片。"
+  },
+  "readiness.receipts.passSummary": "所有使用中的供应商发票都附有收据 PDF 或照片。",
+  "readiness.seedBalances.title": "种子库余量核查",
+  "readiness.seedBalances.itemDetail": "播种时未记录用量，剩余量（最多 {amount} {unit}）需要确认。",
+  "readiness.seedBalances.warnSummary": {
+    "other": "{count} 个种子批次在未计量播种后余量不确定。"
+  },
+  "readiness.seedBalances.passSummary": "种子库中所有活跃种子批次的剩余量均清晰明确。",
+  "timeline.input.stage": "使用耗材",
+  "timeline.input.amountEstimated": "约 {amount} {unit}",
+  "timeline.input.amountExact": "{amount} {unit}",
+  "timeline.input.amountUnknown": "数量未知",
+  "timeline.batchCode": "批次 {code}",
+  "timeline.batchesCodes": "批次 {codes}",
+  "timeline.containerCode": "容器 {label}",
+  "timeline.gap.stage": "待补全信息",
+  "timeline.gap.delta": "缺少关联",
+  "timeline.gap.missingPlant": "此种子袋尚未匹配到植物",
+  "timeline.gap.missingOrigin": "植物护照缺少原产国",
+  "timeline.gap.missingInvoice": "尚未关联供应商发票",
+  "timeline.gap.missingOther": "尚未关联供应商发票或种子袋",
+  "timeline.gap.detailSeedInvoice": "请关联供应商发票或种子袋，或确认这是没有发票的自留或剩余种子。",
+  "timeline.gap.detailBoughtInInvoice": "请将此购入批次与供应商发票关联，让来源和成本保持完整。",
+  "timeline.gap.detailOther": "请注明来源，让您的植物护照记录保持完整。",
+  "timeline.purchase.stage": "供应商发票",
+  "timeline.purchase.deltaLinked": "已关联发票",
+  "timeline.purchase.detailWithCosts": "发票 {reference} · 税前 {net} + VAT {vat}",
+  "timeline.purchase.referenceFallback": "已记录",
+  "timeline.purchase.detailNoCosts": "已记录关联的供应商发票",
+  "timeline.purchase.headlineBare": "凭供应商发票购入",
+  "timeline.purchase.headlineFrom": "购自 {supplier}",
+  "timeline.seedStock.stage": "种子库",
+  "timeline.seedStock.ownSavedBare": "自留种子",
+  "timeline.seedStock.ownSavedFrom": "采自批次 {code} 的自留种子",
+  "timeline.seedStock.storedIn": "存放于 {place}",
+  "timeline.seedStock.lot": "批号 {reference}",
+  "timeline.seedStock.sowBy": "建议播种期限 {monthYear}",
+  "timeline.seedStock.seedsPerPacket": {
+    "other": "每袋 {count} 粒种子"
+  },
+  "timeline.seedStock.headlineOwnSaved": "录入 {amount} {unit} 自留种子",
+  "timeline.seedStock.headlineBought": "已向种子库添加 {amount} {unit}",
+  "timeline.seedStock.deltaDiscarded": "已丢弃",
+  "timeline.seedStock.deltaFinished": "已用尽",
+  "timeline.seedStock.deltaCheckPacket": "核对种子袋",
+  "timeline.seedStock.deltaCheckBalance": "核对余量",
+  "timeline.seedStock.deltaLeft": "剩余 {amount} {unit}",
+  "timeline.seedAdj.stage": "种子调整",
+  "timeline.seedAdj.finishLot": "种子批次已标记用尽",
+  "timeline.seedAdj.finishPacket": "种子袋已标记用尽",
+  "timeline.seedAdj.discard": "剩余种子已丢弃",
+  "timeline.seedAdj.confirm": "已确认剩余种子量",
+  "timeline.seedAdj.adjust": "已调整种子库存余量",
+  "timeline.seedAdj.amountWithUnit": "{amount} {unit}",
+  "timeline.event.uncountedRest": "来源托盘其余部分未清点",
+  "timeline.event.alreadyGrowingStage": "已在种植",
+  "timeline.event.startDateUnknown": "开始日期不明",
+  "timeline.event.alreadyGrowingSeedHeadline": {
+    "other": "已将 {count} 株播种培育的在种植物放入 {target}"
+  },
+  "timeline.event.alreadyGrowingBoughtHeadline": {
+    "other": "已将 {count} 株购入的在种植物放入 {target}"
+  },
+  "timeline.event.alreadyGrowingCuttingsHeadline": {
+    "other": "已将 {count} 株扦插培育的在种植物放入 {target}"
+  },
+  "timeline.event.alreadyGrowingHeadline": {
+    "other": "已将 {count} 株在种植物放入 {target}"
+  },
+  "timeline.event.arrivedStage": "入库",
+  "timeline.event.arrivedHeadline": {
+    "other": "{target} 收到 {count} 株植物"
+  },
+  "timeline.event.arrivedDelta": {
+    "other": "+{count} 株"
+  },
+  "timeline.event.cuttingsStage": "扦插",
+  "timeline.event.cuttingsHeadline": {
+    "other": "已扦插 {count} 根插条到 {target}"
+  },
+  "timeline.event.cuttingsDelta": {
+    "other": "+{count} 根插条"
+  },
+  "timeline.event.germinatedStage": "发芽",
+  "timeline.event.germinatedHeadlineQty": {
+    "other": "发芽：{count} 株幼苗"
+  },
+  "timeline.event.germinatedHeadlineBare": "记录 {target} 发芽",
+  "timeline.event.germinatedDelta": "{qty} 株已发芽",
+  "timeline.event.prickedOutStage": "移栽",
+  "timeline.event.prickedOutHeadlineQty": {
+    "other": "已移栽 {count} 株幼苗"
+  },
+  "timeline.event.prickedOutHeadlineBare": "移栽 {target}",
+  "timeline.event.movedDelta": "移动 {qty} 株",
+  "timeline.event.pottedOnStage": "已换盆",
+  "timeline.event.pottedOnHeadlineInto": "换盆至 {potSize}",
+  "timeline.event.pottedOnHeadlineBare": "已换盆",
+  "timeline.event.pottedOnDelta": "换盆 {qty} 株",
+  "timeline.event.movedStage": "移动",
+  "timeline.event.movedHeadlineTo": "将 {target} 移至 {location}",
+  "timeline.event.movedHeadlineBare": "移动 {target}",
+  "timeline.event.containerFallback": "容器",
+  "timeline.event.lossStage": "损耗",
+  "timeline.event.lossHeadlineQty": {
+    "other": "已记录损失 {count} 株"
+  },
+  "timeline.event.lossHeadlineBare": "在 {target} 记录损耗",
+  "timeline.event.lossDelta": "-{qty} 株损耗",
+  "timeline.event.lossReasonDetail": "原因：{reason}",
+  "timeline.event.splitStage": "拆分",
+  "timeline.event.splitHeadlineQty": {
+    "other": "已从 {target} 分出 {count} 株"
+  },
+  "timeline.event.splitHeadlineBare": "拆分容器 {target}",
+  "timeline.event.creditStage": "贷记单",
+  "timeline.event.creditHeadline": {
+    "other": "{count} 株经贷记退回库存"
+  },
+  "timeline.event.creditDelta": "+{qty} 株退回",
+  "timeline.event.soldStage": "售出",
+  "timeline.event.soldHeadline": {
+    "other": "已售出 {count} 株"
+  },
+  "timeline.event.soldDelta": "-{qty} 株售出",
+  "timeline.event.countedStage": "清点",
+  "timeline.event.roughCountHeadline": "调整估算数量（{delta}）",
+  "timeline.event.roughCountDeltaZero": "估算",
+  "timeline.event.stockCountHeadline": "调整库存清点数（{delta}）",
+  "timeline.event.stockCountDeltaZero": "已核对",
+  "timeline.event.treatedStage": "植保施肥",
+  "timeline.event.treatedHeadlineBare": "对 {target} 进行处理",
+  "timeline.event.treatedHeadlineWith": "用 {product} 处理 {target}",
+  "timeline.event.treatedArea": "区域：{area}",
+  "timeline.inspector.whoAndOn": "检查员指示（{who}，{on}）",
+  "timeline.inspector.who": "检查员指示（{who}）",
+  "timeline.inspector.on": "检查员指示（{on}）",
+  "timeline.inspector.bare": "检查员指示",
+  "timeline.inspector.whoAndOnNote": "检查员指示（{who}，{on}）：{note}",
+  "timeline.inspector.whoNote": "检查员指示（{who}）：{note}",
+  "timeline.inspector.onNote": "检查员指示（{on}）：{note}",
+  "timeline.inspector.bareNote": "检查员指示：{note}",
+  "timeline.event.healthHoldStage": "检疫隔离",
+  "timeline.event.healthHoldHeadline": "{target} 疑似病虫害",
+  "timeline.event.healthHoldDelta": "已隔离",
+  "timeline.event.healthClearedStage": "解除隔离",
+  "timeline.event.healthClearedHeadline": "解除 {target} 的植物检疫隔离",
+  "timeline.event.healthClearedDelta": "已解除",
+  "timeline.event.healthCheckStage": "健康检查",
+  "timeline.event.healthClearHeadline": "{target} 植物健康检查正常",
+  "timeline.event.healthClearDelta": "正常",
+  "timeline.event.healthMinorHeadline": "{target} 发现轻微植物健康问题",
+  "timeline.event.healthMinorDelta": "轻微问题",
+  "timeline.event.healthBareHeadline": "{target} 植物健康检查",
+  "timeline.event.readyStage": "可售",
+  "timeline.event.readyHeadline": "将 {target} 标记为可售",
+  "timeline.event.noteStage": "备注",
+  "timeline.event.noteHeadline": "在 {target} 记录备注",
+  "timeline.event.workStage": "作业",
+  "timeline.event.workHeadline": "更新 {target}",
+  "timeline.lossReason.FailedToGerminate": "未发芽",
+  "timeline.lossReason.DampingOff": "猝倒病",
+  "timeline.lossReason.Pest": "虫害",
+  "timeline.lossReason.Disease": "病害",
+  "timeline.lossReason.Frost": "霜冻",
+  "timeline.lossReason.Other": "其他",
+  "timeline.sown.stage": "播种",
+  "timeline.sown.headline": "播种至 {target}",
+  "timeline.sown.deltaSeeds": {
+    "other": "{count} 粒"
+  },
+  "timeline.sown.deltaAboutSeeds": {
+    "other": "约 {count} 粒种子"
+  },
+  "timeline.sown.deltaGrams": "{amount} g",
+  "timeline.sown.wholePackets": {
+    "other": "{count} 整袋"
+  },
+  "timeline.sown.wholePacket": "整袋",
+  "timeline.sown.halfPacket": "半袋",
+  "timeline.sown.partPacket": "部分一袋",
+  "timeline.sown.packetSays": "包装标注：{text}",
+  "timeline.cost.stage": "成本",
+  "timeline.cost.beforeVat": "不含 VAT",
+  "timeline.cost.withVat": "含 VAT",
+  "timeline.cost.recorded": "已记录{kind}成本",
+  "timeline.cost.detail": "批次 {code} · {vatLabel} {amount}",
+  "timeline.seedOrigin.stage": "种子来源",
+  "timeline.seedOrigin.ownSeed": "已确认为自留或余留种子",
+  "timeline.seedOrigin.noInvoice": "记录时无供应商发票",
+  "timeline.seedOrigin.costUnknown": "成本未知",
+  "timeline.seedOrigin.detailFree": "批次 {code} · 记录时无供应商发票",
+  "timeline.seedOrigin.detailUnknown": "批次 {code} · 不计入成本和利润统计",
+  "timeline.passport.issuedHeadlineTo": {
+    "other": "已为发往 {recipient} 的 {count} 株植物签发护照"
+  },
+  "timeline.passport.issuedHeadlineBare": {
+    "other": "已为 {count} 株植物签发护照"
+  },
+  "timeline.passport.voidedStage": "UK Plant Passport（未使用）",
+  "timeline.passport.voidedHeadlineTo": {
+    "other": "护照已标为未使用（{count} 株，{recipient}）"
+  },
+  "timeline.passport.voidedHeadlineBare": {
+    "other": "护照已标为未使用（{count} 株）"
+  },
+  "timeline.passport.voidedDetailDated": "{day} 标记为未使用：{reason} · A 部分 {partA} · 原产国 {partD}",
+  "timeline.passport.voidedDetailBare": "已标记为未使用：{reason} · A 部分 {partA} · 原产国 {partD}",
+  "timeline.passport.issuedDetail": "Part A {partA} · 原产国 {partD}",
+  "timeline.passport.receivedStage": "供应商护照",
+  "timeline.passport.receivedHeadline": "已收到 {partA} 的护照",
+  "timeline.passport.receivedDetailLot": "批号 {partC} · {status}",
+  "inputs.alreadyLinkedPotSizes": "此物品已关联到花盆规格。",
+  "inputs.alreadyAddedConsumables": "此物品已添加到耗材。",
+  "inputs.alreadyInStock": "此物品已有库存。请刷新供应商发票进行核对。",
+  "inputs.stockCountChanged": "库存数量已改变。添加这些花盆之前请先核对。",
+  "inputs.potCountTooHigh": "请检查花盆数量，或为此规格输入新的清点数。",
+  "inputs.nameInUse": "该名称已被使用。请加上供应商或日期来区分两批。",
+  "inputs.requestConflict": "这些内容已用不同的答案发送过。",
+  "seedStock.linkedToPurchaseOwnSaved": "已关联供应商发票的种子袋不能标记为自留种子。",
+  "seedStock.provenanceCycle": "请选择不是由此种子袋或其播种批次培育出来的母批次。",
+  "seedStock.syncRequiresPackets": "只有按袋计数的种子才能更新供应商发票上的数量。",
+  "seedStock.syncWholePackets": "关联发票上的数量必须是整袋。",
+  "seedStock.notLinkedToActivePurchase": "此种子袋未关联有效的供应商发票。",
+  "seedStock.linkedPurchaseVoided": "关联的供应商发票已作废或被替换。",
+  "seedStock.setAsideCost": "此种子的供应商发票行被更改、作废或标记为非苗圃用途时，已从库存中移除，因此无法设置成本。",
+  "seedStock.notForNursery": "此物品标记为非苗圃用途，因此其种子不会进入种子库。",
+  "seedStock.setAsideLink": "供应商发票行被更改、作废或标记为非苗圃用途时，这些种子已移出库存，因此无法关联供应商发票。",
+  "seedStock.ownSavedLink": "自留种子不能关联供应商发票。",
+  "timeline.ledger.startedWith": "初始库存 {amount} {unit}",
+  "timeline.ledger.usageUnmeasured": "用量未计量",
+  "timeline.ledger.packetSingle": "第 {index} / {total} 袋",
+  "timeline.ledger.packetRange": "第 {from} 至 {to} 袋（共 {total} 袋）",
+  "timeline.ledger.packetFraction": "已用 {used} / {total} 袋",
+  "timeline.ledger.usedUp": "剩余 0（已用尽）",
+  "assistant.lengthCutSuffix": "\n\n（由于模型回复长度上限，回答被截断。如需剩余内容，请让我继续。）",
+  "assistant.lengthLimitFallback": "模型在完成回答前达到了长度上限。请尝试提问更简短或范围更小的问题。",
+  "assistant.emptyAnswerFallback": "没有收到回答，请重试。",
+  "assistant.tooManyTurnsFallback": "该问题需要的查库步骤超出单次提问限制。请尝试缩小提问范围。",
+  "assistant.screenNames": "Record work = 记录作业； Production = 生产； Seed store = 种子库； Plants = 植物； Places = 区域与位置； Selling = 销售； Buying = 采购； Plant passports = 植物护照； Money and figures = 财务与统计； Jobs = 作业计划； Trays & bulk work = 托盘与批量操作； Trace a batch = 追溯批次； Pot sizes = 花盆规格； Consumables = 耗材； Mother plants = 母株； Climate = 温湿度； Trade invoices = 销售发票； Customers = 客户； Supplier invoices = 供应商发票； Suppliers = 供应商； Where we stand = 目前情况； Plant health register = 植物健康登记簿； Consignments = 发货单； Treatments list = 施药施肥列表； Money = 财务账本； Figures = 经营统计； Costs to fill in = 待补成本； My account = 我的账号； Your data and privacy = 您的数据与隐私； About Hortiplanner = 关于 Hortiplanner； Nursery details = 苗圃资料； Email & alerts = 邮件与提醒； Features = 功能开关； Map = 平面图； AI assistant = AI 助手； Sensors = 传感器； API access = API 访问； Data and backups = 数据与备份； Printers = 打印机； Label rolls = 标签卷； Labels = 标签模板； Staff = 员工； Signing in = 登录方式； Shared devices = 共用设备； New = 新建； More = 更多； Needs a look = 待处理； Settings = 设置； Ask Hortiplanner = 询问 Hortiplanner； Edit batch = 编辑批次",
+  "labels.stockTooSmall": "标签纸太小，放不下此护照。请选择更大的标签。",
+  "list.andMore": {
+    "other": "{names} 及另外 {count} 项"
+  },
+  "list.andMorePlaces": {
+    "other": "{names}和另外 {count} 处"
+  },
+  "standing.declarations.pestPlan.title": "疑似病虫害的书面应对计划",
+  "standing.declarations.pestPlan.detail": "怀疑出现须申报的病虫害时，由谁联系 APHA（0300 1000 313），以及如何隔离受影响的植物。",
+  "standing.declarations.contactPerson.title": "指定的植物健康联系人",
+  "standing.declarations.contactPerson.detail": "由谁负责植物健康，并与 APHA 检查员联系。",
+  "standing.declarations.staffTraining.title": "员工植物健康培训",
+  "standing.declarations.staffTraining.detail": "每位接触植物的人都知道要留意哪些病虫害，以及发现可疑情况时该怎么做。",
+  "standing.declarations.criticalPoints.title": "病虫害可能进入的关键环节",
+  "standing.declarations.criticalPoints.detail": "已检查病虫害可能进入苗圃的环节，例如购入的穴盘苗、种子到货和发货苗床。",
+  "standing.declarations.registrationUpdated.title": "每年核对 APHA 登记资料（4 月 30 日）",
+  "standing.declarations.registrationUpdated.detail": "已向 APHA 确认本年度的经营者登记资料、场地和植物种类。",
+  "standing.received.asked": "您已在 {day} 向供应商索取。",
+  "standing.unplacedTrays": "未放置的托盘",
+  "common.unknownTray": "未知托盘",
+  "standing.hold.tray": "{tray} 处于植物检疫隔离中。",
+  "standing.hold.trayInPlace": "{place} 的 {tray} 处于植物检疫隔离中。",
+  "standing.hold.trayAndRelated": {
+    "other": "{tray}（及 {count} 个相关托盘）处于植物检疫隔离中。"
+  },
+  "standing.hold.trayInPlaceAndRelated": {
+    "other": "{place} 的 {tray}（及 {count} 个相关托盘）处于植物检疫隔离中。"
+  },
+  "standing.hold.aphaContacted": "已在 {day} 联系 APHA。",
+  "standing.hold.contactApha": "请隔离这些植物，并致电 0300 1000 313 联系 APHA。",
+  "standing.hold.why": "怀疑出现须申报的病虫害时，必须先隔离植物并报告 APHA，之后才能移动或出售（第 2016/2031 号条例，第 14 条）。",
+  "standing.hold.action": "打开隔离步骤",
+  "standing.registration.whyOrHomeGardeners": "每家签发英国植物护照的企业都必须在 APHA 登记为专业经营者。如果您只当面卖给家庭园艺爱好者，请在“苗圃资料”中注明（第 2016/2031 号条例，第 65 条第 3 款 a 项）。",
+  "standing.registration.why": "每家签发英国植物护照的企业都必须在 APHA 登记为专业经营者。",
+  "standing.registration.missing": "尚未记录您的植物健康登记号。",
+  "standing.registration.add": "在“苗圃资料”中添加",
+  "standing.registration.unconfirmed": "您尚未确认 APHA 已授权您签发英国植物护照。",
+  "standing.registration.unconfirmedWhy": "登记为经营者与获得 APHA 授权签发英国植物护照是两回事。",
+  "standing.registration.confirm": "在“苗圃资料”中确认",
+  "standing.registration.question": "APHA 是否已授权您签发英国植物护照？",
+  "standing.registration.questionWhy": "您以前签发过护照，因此可以继续签发。请确认您的 APHA 授权情况，让记录完整。",
+  "standing.registration.answer": "在“苗圃资料”中回答",
+  "standing.registration.overdue": "您的 APHA 植物护照授权续期日已过（{day}）。",
+  "standing.registration.overdueWhy": "签发英国植物护照的授权每年都要向 APHA 续期。",
+  "standing.registration.update": "在苗圃资料中更新",
+  "standing.consignment.wentYesterday.unnamed": {
+    "other": "昨天有 {count} 株植物在没有植物护照的情况下发往 {recipient}。"
+  },
+  "standing.consignment.wentYesterday.oneKind": {
+    "other": "昨天有{plant} {count} 株在没有植物护照的情况下发往 {recipient}。"
+  },
+  "standing.consignment.wentYesterday.severalKinds": {
+    "other": "昨天有 {count} 株植物（{plant}及另外 {more} 种）在没有植物护照的情况下发往 {recipient}。"
+  },
+  "standing.consignment.wentOn.unnamed": {
+    "other": "{day} 有 {count} 株植物在没有植物护照的情况下发往 {recipient}。"
+  },
+  "standing.consignment.wentOn.oneKind": {
+    "other": "{day} 有{plant} {count} 株在没有植物护照的情况下发往 {recipient}。"
+  },
+  "standing.consignment.wentOn.severalKinds": {
+    "other": "{day} 有 {count} 株植物（{plant}及另外 {more} 种）在没有植物护照的情况下发往 {recipient}。"
+  },
+  "standing.consignment.goToday.unnamed": {
+    "other": "今天有 {count} 株植物发往 {recipient}，发货前仍需植物护照。"
+  },
+  "standing.consignment.goToday.oneKind": {
+    "other": "今天有{plant} {count} 株发往 {recipient}，发货前仍需植物护照。"
+  },
+  "standing.consignment.goToday.severalKinds": {
+    "other": "今天有 {count} 株植物（{plant}及另外 {more} 种）发往 {recipient}，发货前仍需植物护照。"
+  },
+  "standing.consignment.why": "受管制植物发往企业、按网络、电话或信函订单发出，或运到 10 英里（16 公里）以外的另一处场地之前，必须附上英国植物护照（第 2016/2031 号条例第 88 条）。",
+  "standing.consignment.seeWhatToDo": "查看该怎么做",
+  "standing.consignment.open": "打开发货单",
+  "standing.received.plantsFrom": "来自 {supplier} 的{plants}没有随附植物护照。",
+  "standing.received.plants": "{plants}没有随附植物护照。",
+  "standing.received.seedFrom": "来自 {supplier} 的{plant}种子没有随附植物护照。",
+  "standing.received.seed": "{plant}种子没有随附植物护照。",
+  "standing.received.plantsWhy": "购入的种植用植物需要收到英国植物护照（直接进口的需要植物检疫证书），并保存三年（第 2016/2031 号条例，第 69 条）。",
+  "standing.received.seedWhy": "受管制的种子（如番茄、辣椒、洋葱、韭葱、豌豆、菜豆和一年生向日葵）需要收到英国植物护照，并保存三年（第 2016/2031 号条例，第 69 条）。",
+  "standing.received.recordOrAsk": "记录护照或询问供应商",
+  "standing.received.recordOrAskAgain": "记录护照或再次询问",
+  "standing.received.openPacket": "打开种子袋",
+  "standing.botanical.needed": {
+    "other": "{count} 种正在种植的植物需要完整的植物学名，用于英国植物护照（{names}）。"
+  },
+  "standing.xylella.unmarked": {
+    "other": "{count} 种正在种植的植物尚未标记是否为 Xylella 寄主（{names}）。"
+  },
+  "standing.botanical.why": "英国植物护照的 A 部分必须写明植物学名（属名和种加词，或属名后加 sp.）。",
+  "standing.botanical.add": "补充植物学名",
+  "standing.xylella.why": "高风险的 Xylella fastidiosa 寄主必须在大不列颠停留满一年，才能在英国植物护照上以 GB 为原产国。",
+  "standing.xylella.mark": "标记 Xylella 寄主",
+  "standing.provenance.missing.supplierAndOrigin": "{plant}（{batch}）缺少植物健康追溯所需的供应商和原产国。",
+  "standing.provenance.missing.supplier": "{plant}（{batch}）缺少植物健康追溯所需的供应商。",
+  "standing.provenance.missing.origin": "{plant}（{batch}）缺少植物健康追溯所需的原产国。",
+  "standing.provenance.missingSeveral": {
+    "other": "{count} 个种植中的批次缺少供应商或原产国资料（包括{plant}，{batch}）。"
+  },
+  "standing.provenance.why": "植物健康规定要求将种植用植物的供应商和原产国记录保存三年（第 2016/2031 号条例，第 69 条）。",
+  "standing.provenance.add": "补充缺少的资料",
+  "standing.comingUp.checkRegistration": "向 APHA 核对登记信息",
+  "standing.comingUp.checkRegistrationDetail": "请在每年 4 月 30 日前向 APHA 确认经营者联系方式、场地和植物种类。",
+  "standing.comingUp.renew": "为植物护照授权续期",
+  "standing.comingUp.renewDetail": "请及早预约每年的 APHA 授权续期检查。",
+  "standing.comingUp.recordRenewal": "记录授权续期日期",
+  "standing.comingUp.recordRenewalDetail": "请在“设置”的“苗圃资料”中添加续期日期，以便 Hortiplanner 提前提醒您。",
+  "standing.comingUp.ownerJob": "负责人提醒事项。",
+  "standing.exempt.sentence": "您说明只当面卖给家庭园艺爱好者，因此不需要 APHA 登记编号，除非开始卖给企业，或通过网络、电话或信函销售，或把植物运到 10 英里（16 公里）以外。",
+  "standing.exempt.why": "根据第 2016/2031 号条例第 65（3）（a） 条，只当面卖给家庭园艺爱好者的苗圃无需登记为专业经营者。在开始卖给企业，或通过网络、电话或信函销售，或把植物运到 10 英里（16 公里）以外之前，请向 APHA 登记并更新“苗圃资料”。",
+  "standing.checks.due": {
+    "other": "{count} 个托盘在过去 {days} 天内没有做过植物健康检查（{places}）。"
+  },
+  "standing.checks.why": "每 14 天检查一次托盘是苗圃的计划辅助，有助于及早发现害虫；法律要求在签发植物护照前进行检查。",
+  "standing.checks.action": "检查植物健康",
+  "standing.receipts.missing": {
+    "other": "{count} 张供应商发票未附收据 PDF 或照片。"
+  },
+  "standing.receipts.why": "附上供应商收据，可将成本和税务记录放在一起。",
+  "standing.receipts.open": "打开采购",
+  "standing.seedBalances.unconfirmed": {
+    "other": "{count} 个已播种的种子袋需要确认余量。"
+  },
+  "standing.seedBalances.why": "确认已开封种子袋的余量，可让种子库和批次成本保持准确。",
+  "standing.seedBalances.check": "检查种子袋",
+  "standing.catalogueXylella.unmarked": {
+    "other": "您目录中有 {count} 种植物（目前未种植）尚未标记是否为 Xylella 寄主。"
+  },
+  "standing.catalogueXylella.why": "提前标记目录中的植物，播种或购入时可省去核对。",
+  "standing.catalogueXylella.mark": "标记目录中的植物",
+  "readiness.operator.failUnconfirmed": "您尚未确认 APHA 授权签发英国植物护照。",
+  "readiness.operator.why": "每家签发英国植物护照的苗圃都必须在 APHA 登记并获得授权。",
+  "readiness.operator.renewalWhy": "植物护照授权每年都要向 APHA 续期。",
+  "readiness.operator.itemUnconfirmedLabel": "APHA 护照授权尚未确认",
+  "readiness.operator.itemUnconfirmedDetail": "登记为经营者与获得授权签发英国植物护照是两回事。请在“设置”的“苗圃资料”中确认您的授权。",
+  "readiness.consignments.why": "受管制植物发往企业、按网络、电话或信函订单发出，或运到 10 英里（16 公里）以外的另一处场地之前，必须附上英国植物护照。",
+  "readiness.consignments.title": "发货的植物护照",
+  "readiness.consignments.passSummary": "今天或之前每张需要护照的发货单都已有护照，或已记录后续处理。",
+  "readiness.consignments.itemToday": "今天发货，植物离开前仍需植物护照。",
+  "readiness.consignments.itemLabel": "发往 {recipient} 的发货单 {number}",
+  "readiness.consignments.itemWent": "已在 {day} 发货，但没有植物护照。请联系植物检疫检查员，并记录所做的处理。",
+  "readiness.consignments.itemReference": "发货单 {number}",
+  "readiness.consignments.failSummary": {
+    "other": "{count} 张发货单缺少英国植物护照。"
+  },
+  "readiness.holds.why": "怀疑出现须申报的病虫害时，必须先隔离植物并报告 APHA，之后才能移动或出售。",
+  "readiness.holds.title": "植物检疫隔离",
+  "readiness.holds.passSummary": "目前没有植物检疫隔离。",
+  "readiness.health.why": "每 14 天检查一次托盘是苗圃的计划辅助，有助于及早发现病虫害；法律要求在签发植物护照前进行检查。",
+  "readiness.xylella.why": "高风险的 Xylella fastidiosa 寄主必须在大不列颠停留满一年，才能在护照上以 GB 为原产国。",
+  "readiness.botanical.why": "英国植物护照的 A 部分必须写明植物学名。",
+  "readiness.passports.why": "购入的种植用植物和受管制的种子需要收到英国植物护照（直接进口的需要植物检疫证书），并保存三年。",
+  "readiness.passports.reviewWhy": "请确认每批购入的种子是哪种植物，以便 Hortiplanner 检查是否需要收到护照。",
+  "readiness.passports.passWhy": "购入的种植用植物和受管制的种子需要收到英国植物护照，并保存三年。",
+  "readiness.provenance.whyAndInvoices": "植物健康规定要求将种植用植物的供应商和原产国记录保存三年。关联供应商发票有助于核算成本。",
+  "readiness.provenance.why": "植物健康规定要求将种植用植物的供应商和原产国记录保存三年。",
+  "readiness.provenance.invoiceWhy": "已记录供应商；将每个批次与供应商发票关联，有助于核算成本和追溯。",
+  "readiness.provenance.warnSummary": {
+    "other": "{count} 个种植中的批次已记录供应商，但尚未关联供应商发票。"
+  },
+  "readiness.passports.boughtInNeededFrom": "购入的植物需要收到 {supplier} 的 GB 植物护照。",
+  "readiness.passports.boughtInNeeded": "购入的植物需要收到 GB 植物护照。",
+  "readiness.passports.boughtInRecord": "请在“待补全信息”中或在批次上记录。",
+  "readiness.passports.askedSupplier": "已在 {day} 向供应商索取。",
+  "alerts.consignmentPassports.title": {
+    "other": "{count} 张发货单缺少植物护照"
+  },
+  "alerts.consignmentPassports.whyWent": "发往 {recipient} 的发货单 {number} 已在 {day} 发出，但没有植物护照。请打开“发货单”查看该怎么做。",
+  "alerts.consignmentPassports.whyToday": "发往 {recipient} 的发货单 {number} 今天发出，植物离开前仍需植物护照。",
+  "alerts.consignmentPassports.whySeveral": "包括发往 {recipient} 的发货单 {number}（{day}）。请打开“发货单”，签发今天需要的护照，或记录对以往缺漏的处理。",
+  "alerts.operatorUnconfirmed.title": "确认 APHA 签发植物护照的授权",
+  "alerts.operatorUnconfirmed.why": "登记为经营者与获得授权签发英国植物护照是两回事。请在“设置”的“苗圃资料”中确认您的授权。",
+  "resolve.wholePacket": "整袋",
+  "resolve.halfPacket": "半袋",
+  "resolve.partPacket": "部分袋",
+  "resolve.boughtInPlants": "购入的植物（{batch}）",
+  "resolve.aboutSeeds": {
+    "other": "约 {count} 粒种子"
+  },
+  "passportDraft.receivedMissing": "这些植物没有记录供应商的护照。转发之前请先向供应商索取。",
+  "passportDraft.oakWarning": "干围 8 厘米及以上的栎树（Quercus）运往大不列颠大部分地区时，需要带病虫害代码 THAUPR 的 PFA 类英国植物护照。Hortiplanner 只打印普通的英国植物护照，不打印 PFA 护照。",
+  "passportDraft.unconfirmed": "您尚未确认 APHA 授权您签发英国植物护照。签发前，请在“设置”的“苗圃资料”中确认。",
+  "holdDetails.passport": "植物护照（{batch}）",
+  "holdDetails.consignment": "发货单 {number}",
+  "holdDetails.noPassport": "没有植物护照",
+  "holdDetails.somePassport": "部分植物没有植物护照",
+  "holdDetails.invoice": "发票 {number}",
+  "holdDetails.invoiceCredited": "发票 {number}（已贷记）",
+  "consignments.tradeSale": "运往其他企业的植物需要英国植物护照。",
+  "consignments.distanceSale": "通过网络、电话或信函售出的植物需要英国植物护照，即使由您亲自送到家庭园艺爱好者手中也一样。",
+  "consignments.overTenMiles": "在自有场地之间运输超过 10 英里（16 公里），或运往其他登记经营者的植物，需要英国植物护照。",
+  "consignments.withinTenMiles": "同一登记下、相距 10 英里（16 公里）以内的自有场地之间运输不需要护照。",
+  "consignments.inPerson": "当面卖给家庭园艺爱好者的植物不需要护照。园林公司、园丁、商店、市政机构或慈善机构均算企业，即使自行取货。",
+  "consignments.tooLate": "这些植物已在 {day} 发出。植物护照必须随植物同行，因此现在无法补做。请联系植物检疫检查员，询问该怎么办。",
+  "consignments.otherRecipient": {
+    "other": "发票 {invoices} 的付款方是 {customers}，而不是 {recipient}。如果这不是代为送货给第三方，请核对收货方。"
+  },
+  "consignments.neverSent": "这些植物已标记为从未发出，因此不需要植物护照。",
+  "consignments.alreadyHasPassport": "此包裹已有护照。",
+  "consignments.heldByOne": "发货单 {number} 凭有效护照占用了这些托盘中的植物。如果从未发出，请将该护照标为未使用。",
+  "consignments.heldBySeveral": "发货单 {numbers} 凭有效护照占用了这些托盘中的植物。",
+  "consignments.tooFewPlants": "托盘中的植物少于发货单所需的数量。",
+  "consignments.invoiceCancelled": "此包裹中植物的一张发票已取消。",
+  "consignments.batchDetailsMissing": "其中一个批次缺少资料。",
+  "buying.keepAsSundries": "已关联到耗材或花盆规格的物品须保留为苗圃杂项。",
+  "buying.markedItemInUse": "有批次或已播种的种子来自标记为非苗圃用途的物品。只有不属于苗圃库存的物品才能这样标记。",
+  "buying.alreadySown": {
+    "other": "您已播种 {count} 袋“{item}”。"
+  },
+  "buying.needsAtLeast": {
+    "other": "此采购至少需要 {count} 袋。"
+  },
+  "buying.suppliesInUse": "此供应商发票包含库存中的用品。作废之前，请先在“耗材”中停用它们。",
+  "buying.potsLinked": "作废之前，请先移除此供应商发票上的花盆关联。",
+  "buying.batchStarted": "已有批次从此发票开始，因此不能作废。如果发票有误，请更改发票，或标记非苗圃用途的物品。",
+  "buying.seedSown": "此发票上的种子已播种，因此不能作废。如果发票有误，请更改发票，或标记非苗圃用途的物品。",
+  "buying.seedHeld": "此发票上的种子仍在种子库中，而发票的其他副本上没有相同的库存。请改为标记非苗圃用途的物品，或在发票有误时更改发票。",
+  "buying.itemPotsLinked": "搁置此物品之前，请先移除花盆关联。",
+  "buying.itemInConsumables": "此物品已关联到耗材，因此算作苗圃库存。",
+  "buying.itemBatchStarted": "已有批次从此物品开始，因此它属于苗圃库存，不能标记为非苗圃用途。",
+  "buying.itemSeedSown": "此物品的种子已播种，因此它属于苗圃库存，不能标记为非苗圃用途。",
+  "selling.nurseryDetailsMissing": "开具增值税发票前，请在“设置”的“苗圃资料”中填写苗圃名称、地址和增值税号。",
+  "selling.nurseryNameMissing": "开具发票前，请在“设置”的“苗圃资料”中填写苗圃名称和地址。",
+  "selling.notForSale": "所选批次中有用于展示、留种或个人自用的，因此不能添加到销售发票。",
+  "labels.passportNotUsed": "此植物护照已在 {day} 标为未使用，无法打印。如果这些植物仍要发出，请签发新的植物护照。",
+  "labels.packagePassportNotUsed": "此包裹护照已在 {day} 标为未使用，无法打印。如果包裹仍要发出，请打开发货单签发新的植物护照。",
+  "work.batchHasSales": "此批次已有销售记录，因此不能改为展示、留种或个人自用。",
+  "work.batchHasPassports": "此批次已签发 UK Plant Passports，因此不能改为展示、留种或个人自用。",
+  "work.batchIsReady": "此批次有一个托盘目前标记为可售。更改用途之前，请先撤销该步骤。",
+  "figures.ownSeedAndCuttings": "自留种子和插条",
+  "figures.notKnown": "未知",
+  "passwords.empty": "请输入密码。",
+  "passwords.ownerTooShort": "负责人的密码至少需要 12 个字符。",
+  "passwords.tooShort": "密码至少需要 8 个字符。",
+  "passwords.tooCommon": "这个密码太容易被猜到。请选择不那么常见的，例如三个日常词语。",
+  "passwords.yourName": "请不要用您的姓名作为密码。",
+  "passwords.nurseryName": "请不要用苗圃名称作为密码。",
+  "passwords.notAccepted": "这个密码未被接受。请另选一个。",
+  "accounts.teamNotMade": "无法创建苗圃团队账号。",
+  "features.off": "已关闭",
+  "features.offDetail": "Hortiplanner 的这个部分已关闭。负责人可以在“设置”的“功能开关”中开启。",
+  "assistant.someoneWhoLeft": "已离职人员",
+  "assistant.someone": "某人",
+  "assistant.openRouterUnreachable": "无法连接 OpenRouter",
+  "email.settingsWrong": "这些邮件设置似乎不正确。",
+  "email.passwordAgain": "更改邮件服务器、用户名或关闭加密时，请重新输入 SMTP 密码，或清除已保存的密码。",
+  "email.hostTooLong": "SMTP 服务器名称过长。",
+  "email.portRange": "SMTP 端口必须在 1 到 65535 之间。",
+  "email.security": "SMTP 安全方式请选择 StartTls、SslOnConnect 或 None。",
+  "email.usernameTooLong": "SMTP 用户名过长。",
+  "email.senderNameTooLong": "发件人名称不能超过 120 个字符。",
+  "email.frequency": "摘要频率请选择“每天”或“每周”。",
+  "email.senderAddress": "请输入有效的发件人邮箱地址。",
+  "email.digestNeedsRecipient": "开启定时摘要之前，请至少添加一个收件人邮箱地址。",
+  "email.digestListTooLong": "摘要收件人列表过长。",
+  "email.testAddress": "请为测试邮件输入有效的邮箱地址。",
+  "email.testFailed": "无法发送测试邮件。",
+  "email.checkRecipients": "请检查邮件收件人资料。",
+  "email.checklistFailed": "无法发送检查清单邮件。",
+  "email.needsRecipient": "请至少添加一个收件人邮箱地址。",
+  "email.noteTooLong": "个人留言须少于 1,000 个字符。",
+  "email.recipientNameTooLong": "收件人姓名须少于 120 个字符。",
+  "email.digestRecipientFirst": "请先至少添加一个摘要收件人邮箱地址。",
+  "email.digestFailed": "无法发送提醒摘要。",
+  "email.notSetUp": "尚未设置发送邮件。请在“设置”的“邮件与提醒”中添加邮件服务器资料。",
+  "email.digestAddressesWrong": "这些摘要邮箱地址似乎不正确：{addresses}。",
+  "email.addressesWrong": "这些邮箱地址似乎不正确：{addresses}。",
+  "email.digestMost": {
+    "other": "摘要收件人邮箱地址最多 {count} 个。"
+  },
+  "email.sendMost": {
+    "other": "每次最多发送到 {count} 个邮箱地址。"
+  },
+  "emailFailure.turnedOff": "此服务器已关闭邮件发送。",
+  "emailFailure.notSetUp": "尚未设置发送邮件。",
+  "emailFailure.noRecipient": "至少需要一个收件人邮箱地址。",
+  "emailFailure.signIn": "邮件服务器拒绝了用户名或密码。",
+  "emailFailure.secureConnection": "无法与邮件服务器建立安全连接。请检查端口和安全设置。",
+  "emailFailure.unexpectedReply": "邮件服务器返回了意外的回复。请检查服务器地址、端口和安全设置。",
+  "emailFailure.unreachable": "无法连接邮件服务器。请检查服务器地址和端口。",
+  "emailFailure.tooSlow": "邮件服务器响应时间过长。请检查服务器地址、端口和防火墙。",
+  "emailFailure.other": "无法通过邮件服务器发送邮件。请检查邮件设置后重试。",
+  "emailFailure.rejected": "邮件服务器拒绝了这封邮件（{code}）。请检查发件人地址和收件人资料。",
+  "askAbout.photoOfTray": "托盘 {tray} 的照片",
+  "askAbout.photoOfPlant": "植物照片",
+  "askAbout.photo": "{name}的照片",
+  "askAbout.tray": "托盘 {tray}",
+  "askAbout.batch": "批次 {batch}",
+  "import.tooLong": {
+    "other": "{column}超过 {count} 个字符。"
+  },
+  "import.empty": "{column}为空。",
+  "import.yesNo": "{column}应填写“yes”或“no”，而不是“{value}”。",
+  "import.wholeNumber": "{column}应为 {least} 到 {most} 之间的整数，而不是“{value}”。",
+  "import.vatRate": "{column}应填写“standard”、“reduced”或“zero”，而不是“{value}”。",
+  "import.earlierRow": "{name}在前面的行中已出现过。",
+  "labels.sheet": {
+    "other": "每张 {count} 个，{width} × {height} 毫米（同 {like}）"
+  },
+  "import.columns.commonName": "通用名",
+  "import.columns.variety": "品种",
+  "import.columns.botanicalName": "植物学名",
+  "import.columns.category": "类别",
+  "import.columns.position": "适宜位置",
+  "import.columns.watering": "浇水",
+  "import.columns.hardiness": "耐寒性",
+  "import.columns.xylellaHost": "Xylella 寄主",
+  "import.columns.protectedVariety": "受保护品种",
+  "import.columns.vatBand": "增值税率",
+  "import.columns.name": "名称",
+  "import.columns.contactName": "联系人",
+  "import.columns.phone": "电话",
+  "import.columns.email": "邮箱",
+  "import.columns.address": "地址",
+  "import.columns.accountReference": "客户编号",
+  "import.columns.supplies": "供应内容",
+  "import.columns.typicalLeadTimeDays": "交货周期（天）",
+  "import.columns.passportRegistrationNumber": "护照登记",
+  "import.columns.otherRegistrations": "其他登记",
+  "import.columns.notes": "备注",
+  "import.columns.vatNumber": "增值税号",
+  "receivedPassports.confirmCopied": "请勾选方框，确认这些信息抄自供应商的植物护照标签。"
+}

@@ -13,6 +13,7 @@
   import { assistant, dollars, type AskSource } from "../lib/assistant.svelte";
   import { isOn } from "../lib/features.svelte";
   import { helpCopy } from "../lib/helpCopy";
+  import { i18n } from "../lib/i18n";
   import AskComposer from "./ask/AskComposer.svelte";
   import AskLines from "./ask/AskLines.svelte";
   import AskSubjectNote from "./ask/AskSubjectNote.svelte";
@@ -99,41 +100,23 @@
 <!-- What goes to the model, and what Hortiplanner keeps: on a desk in the side panel, on a phone behind a button. -->
 {#snippet privacy()}
   <p class="muted">
-    Your question goes to the model the owner chose through OpenRouter, asking
-    for providers that keep nothing. With it go the name of the screen you asked
-    from, any filters and search words on that screen, plants, places, trays,
-    seed store, lifecycles, mother plants, work, losses, treatments, climate,
-    plant health checks, notes as they were typed, and the photos you add or ask
-    about. {assistant.canAskBusinessData
-      ? "For this owner session, financial sharing is turned on, so Money ledgers, purchases, trade invoice summaries, batch costs, supplier contact details and issued passports can also go with your question. Staff names, map coordinates, and customer emails, phone numbers or postal addresses are never sent."
-      : `It is never sent customers, money, purchases, invoices, batch costs, where places are on the map, or who recorded the work. ${helpCopy.ask.buyingPrivacy}`}{saving
-      ? " When you carry on a conversation, its earlier questions and answers go too, and if you mention something from before, Ask Hortiplanner can look through your own earlier conversations for it."
-      : ""}
+    {`${i18n.m.ask.privacyBase} ${
+      assistant.canAskBusinessData
+        ? i18n.m.ask.privacyBusinessOn
+        : `${i18n.m.ask.privacyBusinessOff} ${helpCopy.ask.buyingPrivacy}`
+    }${saving ? ` ${i18n.m.ask.privacyCarryOn}` : ""}`}
   </p>
   {#if saving}
     <p class="muted">
-      Hortiplanner keeps your conversations so you can come back to them. Only
-      you can open them: nobody else who uses Hortiplanner can, the owner
-      included. They are stored with the nursery's information and are in its
-      backups, so whoever looks after the server could reach them, and it's best
-      not to put anything private in a question. Photos you send aren't kept.
-      You can keep up to 100 conversations. After that, starting a new one
-      removes the one you added to longest ago. A conversation goes when you
-      delete it, or a year after you last added to it. The owner sees what your
-      questions cost and when you asked, but never what you asked.
+      {i18n.m.ask.privacySaved}
     </p>
   {:else}
     <p class="muted">
-      Hortiplanner's server keeps what each question cost, who asked and when,
-      but not what was asked. Your conversations aren't kept here, because other
-      people can sign in this way on this device.
+      {i18n.m.ask.privacyNotSaved}
     </p>
   {/if}
   <p class="muted">
-    When you read a seed packet in New batch, only that photo is sent to the
-    model, with nothing from your records. It isn't kept in your conversations.
-    Hortiplanner keeps it with the batch unless you untick "Keep this photo with
-    the batch".
+    {i18n.m.ask.privacyPacketPhoto}
   </p>
 {/snippet}
 
@@ -143,24 +126,22 @@
     {#if compact}
       <p class="ask-spend" role="status">
         <Coins size={16} aria-hidden="true" />
-        <span
-          >Your questions have cost <strong
-            >{dollars(assistant.spentThisMonth)}</strong
-          > this month, and the nursery pays for them.</span
-        >
+        <span>
+          {#each i18n.parts( i18n.m.ask.spendCompact, { month: dollars(assistant.spentThisMonth) } ) as part, index (index)}{#if part.key}<strong>
+                {part.text}
+              </strong>{:else}{part.text}{/if}{/each}
+        </span>
       </p>
     {:else}
       <div class="card stack tight ask-spend-card">
-        <h2 class="form-heading">What your questions cost</h2>
+        <h2 class="form-heading">{i18n.m.ask.spendHeading}</h2>
         <p>
-          They have cost <strong>{dollars(assistant.spentThisMonth)}</strong>
-          this month and <strong>{dollars(assistant.spentInAll ?? 0)}</strong> in
-          all.
+          {#each i18n.parts( i18n.m.ask.spendFull, { month: dollars(assistant.spentThisMonth), total: dollars(assistant.spentInAll ?? 0) } ) as part, index (index)}{#if part.key}<strong>
+                {part.text}
+              </strong>{:else}{part.text}{/if}{/each}
         </p>
         <p class="muted">
-          The nursery pays for every question, and the owner can see this total
-          too. Photos, long conversations and questions that need a lot looked
-          up cost more.
+          {i18n.m.ask.spendNote}
         </p>
       </div>
     {/if}
@@ -174,8 +155,10 @@
         {#if canOpenSource(openers, source)}
           <button
             class="pill-button"
-            onclick={() => openSource(openers, source)}>{source.label}</button
+            onclick={() => openSource(openers, source)}
           >
+            {source.label}
+          </button>
         {:else}
           <span class="pill">{source.label}</span>
         {/if}
@@ -186,10 +169,11 @@
 
 <main class="ask">
   <div class="ask-layout">
-    <section class="ask-conversation" aria-label="Conversation">
+    <section class="ask-conversation" aria-label={i18n.m.ask.conversationAria}>
       <div class="title-row">
         <h1 tabindex="-1">
-          <Sparkles size={26} aria-hidden="true" /> Ask Hortiplanner
+          <Sparkles size={26} aria-hidden="true" />
+          {i18n.m.ask.heading}
         </h1>
         {#if saving}
           <div class="row">
@@ -198,8 +182,10 @@
                 class="link-button"
                 onclick={startAgain}
                 disabled={session.busy}
-                ><Plus size={16} aria-hidden="true" />New conversation</button
               >
+                <Plus size={16} aria-hidden="true" />{i18n.m.ask
+                  .newConversation}
+              </button>
             {/if}
             {#if !showingList}
               <button
@@ -208,14 +194,16 @@
                   showingList = true;
                   void session.loadList();
                 }}
-                ><History size={16} aria-hidden="true" />Your conversations</button
               >
+                <History size={16} aria-hidden="true" />{i18n.m.ask
+                  .yourConversations}
+              </button>
             {/if}
           </div>
         {:else if session.lines.length > 0}
-          <button class="link-button" onclick={startAgain}
-            ><RotateCcw size={16} aria-hidden="true" />Start again</button
-          >
+          <button class="link-button" onclick={startAgain}>
+            <RotateCcw size={16} aria-hidden="true" />{i18n.m.ask.startAgain}
+          </button>
         {/if}
       </div>
       {#if assistant.spentThisMonth !== null}
@@ -226,8 +214,9 @@
           class="link-button"
           aria-expanded={showingPrivacy}
           onclick={() => (showingPrivacy = !showingPrivacy)}
-          ><Info size={16} aria-hidden="true" />What is sent and what is kept</button
         >
+          <Info size={16} aria-hidden="true" />{i18n.m.ask.whatIsSentAndKept}
+        </button>
         {#if showingPrivacy}
           <div class="card stack tight" bind:this={privacyCard}>
             {@render privacy()}
@@ -238,10 +227,11 @@
       {#if saving && showingList}
         <section class="stack" aria-labelledby="your-conversations">
           <div class="title-row">
-            <h2 id="your-conversations">Your conversations</h2>
-            <button class="link-button" onclick={() => (showingList = false)}
-              ><ArrowLeft size={16} aria-hidden="true" />Back to asking</button
-            >
+            <h2 id="your-conversations">{i18n.m.ask.yourConversations}</h2>
+            <button class="link-button" onclick={() => (showingList = false)}>
+              <ArrowLeft size={16} aria-hidden="true" />{i18n.m.ask
+                .backToAsking}
+            </button>
           </div>
           <AskConversations
             conversations={session.conversations}
@@ -256,16 +246,18 @@
         {#if session.conversationId}
           {#if renaming}
             <form class="row ask-rename" onsubmit={saveTitle}>
-              <label class="grow"
-                >Name of this conversation
+              <label class="grow">
+                {i18n.m.ask.renameLabel}
                 <input bind:value={newTitle} maxlength="80" required />
               </label>
-              <button type="submit">Save the name</button>
+              <button type="submit">{i18n.m.ask.saveName}</button>
               <button
                 type="button"
                 class="secondary"
-                onclick={() => (renaming = false)}>Cancel</button
+                onclick={() => (renaming = false)}
               >
+                {i18n.m.common.cancel}
+              </button>
             </form>
           {:else}
             <div class="row ask-title">
@@ -275,8 +267,10 @@
                 onclick={() => {
                   newTitle = session.title;
                   renaming = true;
-                }}><Pencil size={16} aria-hidden="true" />Rename</button
+                }}
               >
+                <Pencil size={16} aria-hidden="true" />{i18n.m.ask.rename}
+              </button>
               <button
                 class="link-button danger-link"
                 onclick={async () => {
@@ -285,8 +279,10 @@
                   }
                 }}
                 disabled={session.busy}
-                ><Trash2 size={16} aria-hidden="true" />Delete this conversation</button
               >
+                <Trash2 size={16} aria-hidden="true" />{i18n.m.ask
+                  .deleteConversation}
+              </button>
             </div>
           {/if}
         {/if}
@@ -296,19 +292,18 @@
 
         {#if session.lines.length === 0}
           <p class="muted">
-            Ask about plants, or about the nursery's own trays, losses,
-            treatments{isOn("Climate") ? ", climate" : ""} and jobs. It reads the
-            records but never changes them, and it can be wrong, so check before acting
-            on it.
+            {isOn("Climate")
+              ? i18n.m.ask.introWithClimate
+              : i18n.m.ask.introWithoutClimate}
           </p>
         {/if}
         <AskSubjectNote {me} {session} {openers} />
         {#if session.lines.length === 0}
           <div class="ask-suggestions mobile-only">
             {#each suggestions as suggestion (suggestion)}
-              <button class="secondary" onclick={() => session.ask(suggestion)}
-                >{suggestion}</button
-              >
+              <button class="secondary" onclick={() => session.ask(suggestion)}>
+                {suggestion}
+              </button>
             {/each}
           </div>
         {/if}
@@ -338,7 +333,7 @@
     <aside class="ask-side desktop-only">
       {#if saving}
         <div class="card stack tight ask-conversations-card">
-          <h2 class="form-heading">Your conversations</h2>
+          <h2 class="form-heading">{i18n.m.ask.yourConversations}</h2>
           <AskConversations
             conversations={session.conversations}
             current={session.conversationId}
@@ -352,21 +347,23 @@
       {@render spend(false)}
       {#if seen.length > 0}
         <div class="card stack tight">
-          <h2 class="form-heading">What it looked at</h2>
+          <h2 class="form-heading">{i18n.m.ask.whatItLookedAt}</h2>
           {@render sourceList(seen)}
         </div>
       {/if}
       <div class="card stack tight">
-        <h2 class="form-heading">Try asking</h2>
+        <h2 class="form-heading">{i18n.m.ask.tryAsking}</h2>
         {#each suggestions as suggestion (suggestion)}
           <button
             class="link-button ask-suggestion"
-            onclick={() => session.ask(suggestion)}>{suggestion}</button
+            onclick={() => session.ask(suggestion)}
           >
+            {suggestion}
+          </button>
         {/each}
       </div>
       <div class="card stack tight">
-        <h2 class="form-heading">What is sent and what is kept</h2>
+        <h2 class="form-heading">{i18n.m.ask.whatIsSentAndKept}</h2>
         {@render privacy()}
       </div>
     </aside>

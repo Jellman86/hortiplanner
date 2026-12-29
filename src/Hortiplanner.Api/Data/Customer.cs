@@ -7,6 +7,7 @@ internal sealed class Customer : IAudited, IArchivable
 {
     public Guid Id { get; init; } = Guid.CreateVersion7();
 
+    [PersonalData]
     public required string Name { get; set; }
 
     [PersonalData]

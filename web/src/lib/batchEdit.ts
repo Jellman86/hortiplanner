@@ -1,5 +1,7 @@
 import { batchPurposeLabel } from "./batchPurpose";
 import { originCountries } from "./countries";
+import { dayLabel } from "./dates";
+import { i18n } from "./i18n";
 import { sowByWords } from "./sowBy";
 import {
   seedOnly,
@@ -7,7 +9,6 @@ import {
   type PacketShare,
   type SownMeasure,
 } from "./sowing";
-import { dayLabel } from "./dates";
 import type { Schemas } from "./types";
 import { plantName } from "./work";
 
@@ -39,9 +40,15 @@ export const startWords = (form: BatchForm) =>
     : String(form.quantity);
 
 export const sourceWords: Record<Schemas["BatchSource"], string> = {
-  SeedLot: "Seed",
-  BoughtIn: "Bought in",
-  Cuttings: "Cuttings",
+  get SeedLot() {
+    return i18n.m.work.editBatch.sources.SeedLot;
+  },
+  get BoughtIn() {
+    return i18n.m.work.editBatch.sources.BoughtIn;
+  },
+  get Cuttings() {
+    return i18n.m.work.editBatch.sources.Cuttings;
+  },
 };
 
 /** What an edit changes, in words, so it can be checked before it's saved. */
@@ -51,6 +58,7 @@ export function batchChanges(
   plants: Pick<Schemas["PlantResponse"], "id" | "commonName" | "variety">[],
   suppliers: Pick<Schemas["SupplierResponse"], "id" | "name">[],
 ): { name: string; before: string; after: string }[] {
+  const m = i18n.m.work.editBatch.changes;
   const plant = (id: string) => {
     const found = plants.find((item) => item.id === id);
     return found ? plantName(found.commonName, found.variety) : "";
@@ -70,62 +78,66 @@ export function batchChanges(
     form.source === "Cuttings" ? "" : text(form.sourceReference);
   const mother = (form: BatchForm) =>
     form.source === "Cuttings" ? text(form.motherPlant) : "";
-  const day = (value: string) => (value ? dayLabel(value) : "");
+  const day = (value: string) => (value ? dayLabel(value) : m.notKnown);
 
   return [
     {
-      name: "Plant",
+      name: m.plant,
       before: plant(before.plantId),
       after: plant(after.plantId),
     },
     {
-      name: "Source",
+      name: m.source,
       before: sourceWords[before.source],
       after: sourceWords[after.source],
     },
     {
-      name: "Started",
+      name: m.started,
       before: day(before.startedOn),
       after: day(after.startedOn),
     },
     {
-      name: "How many",
+      name: m.howMany,
       before: startWords(before),
       after: startWords(after),
     },
-    { name: "Supplier", before: supplier(before), after: supplier(after) },
     {
-      name: "Lot or reference",
+      name: m.supplier,
+      before: supplier(before),
+      after: supplier(after),
+    },
+    {
+      name: m.lotOrReference,
       before: text(before.sourceReference),
       after: reference(after),
     },
     {
-      name: "Mother plant",
+      name: m.motherPlant,
       before: text(before.motherPlant),
       after: mother(after),
     },
     {
-      name: "Seed sown",
+      name: m.seedSown,
       before: sowingWords(before),
       after: after.source === "SeedLot" ? sowingWords(after) : "",
     },
     {
-      name: "Sow by",
+      name: m.sowBy,
       before: sowByWords(before.sowBy),
       after: after.source === "SeedLot" ? sowByWords(after.sowBy) : "",
     },
     {
-      name: "Country of origin",
+      name: m.originCountry,
       before: country(before.originCountry),
       after: country(after.originCountry),
     },
     {
-      name: "Seed used",
+      name: m.seedUsed,
       before: text(before.seedStockUsed ?? ""),
       after: text(after.seedStockUsed ?? ""),
     },
     {
-      name: "Purpose",
+      name: m.purpose,
       before: batchPurposeLabel(before.purpose),
       after: batchPurposeLabel(after.purpose),
     },

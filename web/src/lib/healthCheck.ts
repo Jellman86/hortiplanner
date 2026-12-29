@@ -1,5 +1,6 @@
 import type { BenchChoice } from "./benchHealth";
 import { listWords } from "./familyTree";
+import { i18n } from "./i18n";
 import { nestLocations } from "./locations";
 import { byContainer, withEverythingInside, type Place } from "./places";
 import type { ProductionRow } from "./production";
@@ -32,6 +33,27 @@ export function checkablePlaces(
       return { place, depth, trays: trays.size };
     })
     .filter((item) => item.trays > 0);
+}
+
+/** The places with trays due a check, matched by their full name, as that's how the list of due places gives them. */
+export function duePlaces(
+  options: CheckablePlace[],
+  due: { name: string; trayCount: number | string }[],
+): CheckablePlace[] {
+  const waiting = new Map(
+    due.map((item) => [item.name.toLowerCase(), Number(item.trayCount)]),
+  );
+  return options
+    .filter(({ place }) =>
+      waiting.has((place.path ?? place.name).toLowerCase()),
+    )
+    .map((option) => ({
+      ...option,
+      depth: 0,
+      trays:
+        waiting.get((option.place.path ?? option.place.name).toLowerCase()) ??
+        option.trays,
+    }));
 }
 
 /** The ticked place that already takes in this one, so ticking it again would add nothing. */
@@ -104,6 +126,7 @@ function inSentence(note: string): string {
 
 /** What was found, with the trays that share a note named together: "aphids on C2 and C3; scorch on C4". */
 function whatWasFound(checks: { labelCode: string; findings: string }[]) {
+  const m = i18n.m.work.healthCheck;
   const byNote = new Map<string, string[]>();
 
   for (const check of checks) {
@@ -114,8 +137,8 @@ function whatWasFound(checks: { labelCode: string; findings: string }[]) {
   return [...byNote]
     .map(([note, labels]) =>
       labels.length > 3
-        ? `${note} on ${labels.length} trays`
-        : `${note} on ${listWords(labels)}`,
+        ? i18n.plural(m.findingOnTraysCount, labels.length, { note })
+        : i18n.t(m.findingOnLabels, { note, labels: listWords(labels) }),
     )
     .join("; ");
 }
@@ -124,24 +147,30 @@ function whatWasFound(checks: { labelCode: string; findings: string }[]) {
 export function checkSummary(
   checks: { labelCode: string; outcome: BenchChoice; findings: string }[],
 ): string {
-  const count = `${checks.length} ${checks.length === 1 ? "tray" : "trays"} checked`;
+  const m = i18n.m.work.healthCheck;
   const clear = checks.filter((check) => check.outcome === "Clear").length;
   const minor = checks.filter((check) => check.outcome === "MinorProblem");
   const suspected = checks.filter((check) => check.outcome === "Suspected");
 
   if (clear === checks.length) {
-    return `${count}: ${checks.length === 1 ? "no concerns" : "all with no concerns"}.`;
+    return i18n.plural(m.summaryAllClear, checks.length);
   }
 
   const parts = [
-    clear > 0 ? `${clear} with no concerns` : "",
+    clear > 0 ? i18n.t(m.summaryClearPart, { count: clear }) : "",
     minor.length > 0
-      ? `${minor.length} minor ${minor.length === 1 ? "problem" : "problems"} (${whatWasFound(minor)})`
+      ? i18n.plural(m.summaryMinorPart, minor.length, {
+          details: whatWasFound(minor),
+        })
       : "",
     suspected.length > 0
-      ? `${suspected.length} suspected notifiable ${suspected.length === 1 ? "pest or disease" : "pests or diseases"} (${whatWasFound(suspected)})`
+      ? i18n.plural(m.summarySuspectedPart, suspected.length, {
+          details: whatWasFound(suspected),
+        })
       : "",
   ].filter(Boolean);
 
-  return `${count}: ${listWords(parts)}.`;
+  return i18n.plural(m.summaryWithFindings, checks.length, {
+    findings: listWords(parts),
+  });
 }

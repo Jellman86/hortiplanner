@@ -22,7 +22,7 @@
   --primary-hover: #1a3220;
   --on-primary: #faf8f2;
   --line: #e2ddd0;
-  --border: #9a9f8c;
+  --border: #7f8571;
   --problem: #a3261b;
   --problem-hover: #831d14;
   --on-problem: #ffffff;
@@ -52,8 +52,17 @@
   --sidebar-line: rgb(255 255 255 / 12%);
   --sidebar-active: #f5f2e9;
   --sidebar-active-text: #16261a;
+  --logo-square: #23402a;
   --paper: #ffffff;
   --paper-edge: 0 0 0 1px rgb(24 38 28 / 15%), 0 6px 18px rgb(24 38 28 / 14%);
+  --packet-paper: #ece2cb;
+  --packet-flap: #ddd0b2;
+  --packet-border: #c8b895;
+  --packet-crease: #b4a179;
+  --packet-ink: #2f2818;
+  --packet-muted: #554a32;
+  --packet-mat: #ebe5d6;
+  --packet-shadow: 0 2px 5px rgb(24 38 28 / 16%), 0 1px 1px rgb(24 38 28 / 10%);
   --shadow: 0 1px 2px rgb(24 38 28 / 6%), 0 2px 6px rgb(24 38 28 / 4%);
   --shadow-lift: 0 2px 6px rgb(24 38 28 / 9%), 0 6px 16px rgb(24 38 28 / 6%);
   --target: 4rem;
@@ -70,8 +79,54 @@
     -apple-system,
     "Segoe UI",
     sans-serif;
-  font-size: 20px;
+  font-size: 125%;
   line-height: 1.45;
+}
+
+/* Script-appropriate font stacks so Japanese, Simplified Chinese, Russian, Polish and Vietnamese
+   render with clean native glyphs without changing layout sizing. */
+:root:lang(ja) {
+  --heading:
+    "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", Georgia, serif;
+  font-family:
+    "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic", "Meiryo",
+    "Noto Sans JP", system-ui, sans-serif;
+}
+
+:root:lang(zh-Hans),
+:root:lang(zh) {
+  --heading:
+    "Songti SC", "STSong", "Noto Serif SC", "PingFang SC", "Microsoft YaHei",
+    serif;
+  font-family:
+    "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC",
+    system-ui, sans-serif;
+}
+
+:root:lang(ru) {
+  --heading: Georgia, "Times New Roman", "Noto Serif", serif;
+  font-family:
+    system-ui,
+    -apple-system,
+    "Segoe UI",
+    "Roboto",
+    "Noto Sans",
+    sans-serif;
+}
+
+:root:lang(vi) {
+  --heading: Georgia, "Times New Roman", "Noto Serif", serif;
+  font-family:
+    system-ui,
+    -apple-system,
+    "Segoe UI",
+    "Roboto",
+    "Noto Sans",
+    sans-serif;
+}
+
+:root:lang(pl) {
+  --heading: "Palatino Linotype", Palatino, Georgia, "Noto Serif", serif;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -93,7 +148,7 @@
     --primary-hover: #b2daa5;
     --on-primary: #112014;
     --line: #2d4032;
-    --border: #5f7564;
+    --border: #6e8574;
     --problem: #ff9d8f;
     --problem-hover: #ffb6ab;
     --on-problem: #3b0b06;
@@ -123,8 +178,17 @@
     --sidebar-line: rgb(255 255 255 / 11%);
     --sidebar-active: #273e2d;
     --sidebar-active-text: #f3f6ec;
+    --logo-square: transparent;
     --paper: #ffffff;
     --paper-edge: 0 0 0 1px rgb(0 0 0 / 42%), 0 6px 18px rgb(0 0 0 / 38%);
+    --packet-paper: #2b251b;
+    --packet-flap: #362e21;
+    --packet-border: #544935;
+    --packet-crease: #6e6047;
+    --packet-ink: #f1e7d2;
+    --packet-muted: #c6b89d;
+    --packet-mat: #131e16;
+    --packet-shadow: 0 3px 8px rgb(0 0 0 / 45%), 0 1px 2px rgb(0 0 0 / 30%);
     --shadow: 0 1px 2px rgb(0 0 0 / 35%), 0 2px 6px rgb(0 0 0 / 22%);
     --shadow-lift: 0 3px 10px rgb(0 0 0 / 45%);
   }
@@ -148,7 +212,7 @@
   --primary-hover: #b2daa5;
   --on-primary: #112014;
   --line: #2d4032;
-  --border: #5f7564;
+  --border: #6e8574;
   --problem: #ff9d8f;
   --problem-hover: #ffb6ab;
   --on-problem: #3b0b06;
@@ -178,8 +242,17 @@
   --sidebar-line: rgb(255 255 255 / 11%);
   --sidebar-active: #273e2d;
   --sidebar-active-text: #f3f6ec;
+  --logo-square: transparent;
   --paper: #ffffff;
   --paper-edge: 0 0 0 1px rgb(0 0 0 / 42%), 0 6px 18px rgb(0 0 0 / 38%);
+  --packet-paper: #2b251b;
+  --packet-flap: #362e21;
+  --packet-border: #544935;
+  --packet-crease: #6e6047;
+  --packet-ink: #f1e7d2;
+  --packet-muted: #c6b89d;
+  --packet-mat: #131e16;
+  --packet-shadow: 0 3px 8px rgb(0 0 0 / 45%), 0 1px 2px rgb(0 0 0 / 30%);
   --shadow: 0 1px 2px rgb(0 0 0 / 35%), 0 2px 6px rgb(0 0 0 / 22%);
   --shadow-lift: 0 3px 10px rgb(0 0 0 / 45%);
 }

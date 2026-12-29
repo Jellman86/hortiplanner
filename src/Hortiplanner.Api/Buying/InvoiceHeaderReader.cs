@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
+using Hortiplanner.Api.Operations;
 
 namespace Hortiplanner.Api.Buying;
 
@@ -9,7 +10,7 @@ namespace Hortiplanner.Api.Buying;
 /// </summary>
 internal static partial class InvoiceHeaderReader
 {
-    private const int MatchTimeout = 500;
+    private const int MatchTimeout = TextPattern.TimeLimit;
     private const int RowsBelow = 3;
     private const int NoLabel = 4;
 

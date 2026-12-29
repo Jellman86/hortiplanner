@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using Hortiplanner.Api.Data;
+using Hortiplanner.Api.Operations;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hortiplanner.Api.Lookup;
@@ -85,7 +86,10 @@ internal sealed partial class SpeciesMatcher(IServiceScopeFactory scopes, IConfi
                 {
                     var speciesId = matches[0];
                     await db.Plants.Where(p => p.ArchivedAt == null && p.SpeciesId == null && p.BotanicalName == name)
-                        .ExecuteUpdateAsync(set => set.SetProperty(p => p.SpeciesId, speciesId), token);
+                        .ExecuteUpdateAsync(
+                            set => set.SetProperty(p => p.SpeciesId, speciesId)
+                                .SetProperty(p => p.HideSpeciesPhoto, false),
+                            token);
                 }
 
                 if (matches.Count != 0)
@@ -96,10 +100,10 @@ internal sealed partial class SpeciesMatcher(IServiceScopeFactory scopes, IConfi
         }
     }
 
-    [GeneratedRegex(@"^(?<base>[a-z-]+(?= sp\.$)|[a-z-]+ [a-z-]+(?= (?:subsp|ssp|var|f|forma|form|subspecies|variety)\.? [a-z-]+$))", RegexOptions.CultureInvariant, 100)]
+    [GeneratedRegex(@"^(?<base>[a-z-]+(?= sp\.$)|[a-z-]+ [a-z-]+(?= (?:subsp|ssp|var|f|forma|form|subspecies|variety)\.? [a-z-]+$))", RegexOptions.CultureInvariant, TextPattern.TimeLimit)]
     private static partial Regex Fallback();
 
-    [GeneratedRegex(@"^[a-z-]+(?: (?:sp\.|[a-z-]+(?: (?:subsp|ssp|var|f|forma|form|subspecies|variety)\.? [a-z-]+)?))?$", RegexOptions.CultureInvariant, 100)]
+    [GeneratedRegex(@"^[a-z-]+(?: (?:sp\.|[a-z-]+(?: (?:subsp|ssp|var|f|forma|form|subspecies|variety)\.? [a-z-]+)?))?$", RegexOptions.CultureInvariant, TextPattern.TimeLimit)]
     private static partial Regex BotanicalTerms();
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Matching species stopped: {Kind}")]

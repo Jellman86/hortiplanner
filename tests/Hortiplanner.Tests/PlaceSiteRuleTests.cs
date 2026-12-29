@@ -215,6 +215,7 @@ public sealed class PlaceSiteRuleTests(PostgresFixture database)
         // Sold out, the bench becomes a site, then the sale is credited: refused, and no credit note is made.
         var sold = await AddPlaceAsync(nursery.Owner, "Sold bench", site);
         var (batch, tray) = await StartTrayAsync(nursery.Owner, sold);
+        await NameNurseryAsync(nursery.Owner);
         var customer = Json(await PostForTextAsync(nursery.Owner, "/api/customers", new { name = "Hilltop", address = "1 High Street", email = "buyer@example.com", phone = "", vatNumber = "" })).GetProperty("id").GetGuid();
         var invoice = Json(await PostForTextAsync(nursery.Owner, "/api/invoices", new
         {

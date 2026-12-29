@@ -24,6 +24,7 @@ internal static class LifecycleModels
         SeedStock,
         SeedAdjustment,
         WorkEvent,
+        Input,
         BatchCost,
         Sale,
         PassportIssued,
@@ -90,7 +91,7 @@ internal static class LifecycleModels
         decimal? UnitCost,
         IReadOnlyList<string> TraceabilityCodes,
         IReadOnlyList<string> ContainerLabels,
-        DateTimeOffset StartedAt,
+        DateTimeOffset? StartedAt,
         DateTimeOffset LatestActivityAt,
         bool SeedRemainingUncertain = false,
         bool NeedsSeedPassport = false,
@@ -100,7 +101,8 @@ internal static class LifecycleModels
         Guid? ParentBatchId = null,
         string? ParentBatchCode = null,
         IReadOnlyList<LifecyclePlace>? Places = null,
-        bool OnPlantHealthHold = false);
+        bool OnPlantHealthHold = false,
+        bool StartDateUnknown = false);
 
     /// <summary>A place where some of a crop's trays are now, with its photo and map position when it has them.</summary>
     internal sealed record LifecyclePlace(Guid LocationId, string Name, string Path, int Trays, TimelineLocationMedia? Media);
@@ -127,7 +129,7 @@ internal static class LifecycleModels
         Guid PlantId,
         string PlantName,
         BatchSource Source,
-        DateTimeOffset StartedAt,
+        DateTimeOffset? StartedAt,
         decimal? SeedStockUsed,
         string OriginCountry,
         string? SourceReference,
@@ -143,7 +145,8 @@ internal static class LifecycleModels
         PacketShare? PacketShare = null,
         string? PacketSays = null,
         int? SownQuantity = null,
-        BatchPurpose Purpose = BatchPurpose.ForSale);
+        BatchPurpose Purpose = BatchPurpose.ForSale,
+        bool StartDateUnknown = false);
 
     internal sealed record LifecycleTimelineItem(
         string Id,
@@ -175,7 +178,8 @@ internal static class LifecycleModels
         Guid? PurchaseId = null,
         Guid? ReceiptId = null,
         TimelineLocationMedia? LocationMedia = null,
-        SeedStockAdjustmentKind? AdjustmentKind = null);
+        SeedStockAdjustmentKind? AdjustmentKind = null,
+        Guid? InputUseId = null);
 
     internal sealed record LifecycleDetail(
         LifecycleSummary Summary,
@@ -213,5 +217,5 @@ internal static class LifecycleModels
 
     internal sealed record PurchaseInfo(Guid LineId, Guid PurchaseId, DateOnly PurchasedOn, string? Reference, decimal NetCost, decimal Vat, bool IsVoided, IReadOnlyList<string> AllReferences, Guid? FirstReceiptId = null, int? Quantity = null);
 
-    internal sealed record BatchEventSummary(int Germinated, int Lost, int Sold, DateTimeOffset? FirstAt, DateTimeOffset? LatestAt, int SownQuantity = 0);
+    internal sealed record BatchEventSummary(int Germinated, int Lost, int Sold, DateTimeOffset? FirstAt, DateTimeOffset? LatestAt, int SownQuantity = 0, bool StartDateUnknown = false);
 }

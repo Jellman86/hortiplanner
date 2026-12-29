@@ -1,3 +1,4 @@
+import { i18n } from "./i18n";
 import type { Schemas } from "./types";
 
 export type Alert = Schemas["Alert"];
@@ -15,6 +16,7 @@ export type AlertIconKey =
   | "pound-sterling"
   | "receipt"
   | "package"
+  | "thermometer"
   | "bell";
 
 export interface AlertVisualMeta {
@@ -26,18 +28,51 @@ export interface AlertVisualMeta {
 
 /** Human-readable screen names used on Record work banners and fallback alert buttons. */
 export const placeNames: Record<string, string> = {
-  record: "Record work",
-  data: "Data and backups",
-  nursery: "Nursery details",
-  register: "Plant health register",
-  plants: "Plants",
-  invoices: "Invoices",
-  production: "Production",
-  "seed-stock": "Seed store",
-  jobs: "Jobs",
-  costs: "Costs to fill in",
-  resolve: "Missing details",
+  get record() {
+    return i18n.m.home.needs.placeNames.record;
+  },
+  get data() {
+    return i18n.m.home.needs.placeNames.data;
+  },
+  get nursery() {
+    return i18n.m.home.needs.placeNames.nursery;
+  },
+  get register() {
+    return i18n.m.home.needs.placeNames.register;
+  },
+  get consignments() {
+    return i18n.m.nav.pages.consignments;
+  },
+  get plants() {
+    return i18n.m.home.needs.placeNames.plants;
+  },
+  get climate() {
+    return i18n.m.home.needs.placeNames.climate;
+  },
+  get invoices() {
+    return i18n.m.home.needs.placeNames.invoices;
+  },
+  get production() {
+    return i18n.m.home.needs.placeNames.production;
+  },
+  get "seed-stock"() {
+    return i18n.m.home.needs.placeNames["seed-stock"];
+  },
+  get jobs() {
+    return i18n.m.home.needs.placeNames.jobs;
+  },
+  get costs() {
+    return i18n.m.home.needs.placeNames.costs;
+  },
+  get resolve() {
+    return i18n.m.home.needs.placeNames.resolve;
+  },
 };
+
+/** Where an alert's action button takes you. Crop health checks open the check wizard directly. */
+export function alertDestination(alert: Alert): string {
+  return alert.kind === "CropHealthCheckDue" ? "health-check" : alert.where;
+}
 
 /** The card's visual level: rose for a problem, warm amber when a date is coming or gone, calm linen for tidying up. */
 export function levelClass(alert: Alert): string {
@@ -51,138 +86,158 @@ export function levelClass(alert: Alert): string {
 /** Semantic icon, domain kicker, task-specific button text and urgency grouping for one alert. */
 export function alertMeta(alert: Alert): AlertVisualMeta {
   const urgent = alert.level === "Problem" || alert.level === "Soon";
+  const k = i18n.m.home.needs.kickers;
+  const a = i18n.m.home.needs.actions;
   switch (alert.kind) {
     case "Refused":
       return {
         icon: "triangle-alert",
-        kicker: "Sync issue",
-        actionLabel: "Review unsaved work",
+        kicker: k.syncIssue,
+        actionLabel: a.reviewUnsaved,
         urgent,
       };
     case "BackupsStopped":
       return {
         icon: "database-backup",
-        kicker: "Backups",
-        actionLabel: "Check backups",
+        kicker: k.backups,
+        actionLabel: a.checkBackups,
         urgent,
       };
     case "PlantHealthHold":
       return {
         icon: "triangle-alert",
-        kicker: "Plant health",
-        actionLabel: "View held trays",
+        kicker: k.plantHealth,
+        actionLabel: a.viewHeldTrays,
+        urgent,
+      };
+    case "ConsignmentPassportMissing":
+      return {
+        icon: "scroll-text",
+        kicker: k.plantHealth,
+        actionLabel: a.openConsignments,
         urgent,
       };
     case "OperatorRegistrationMissing":
       return {
         icon: alert.level === "Problem" ? "stamp" : "calendar-clock",
-        kicker: "Plant health",
-        actionLabel: "Update nursery details",
+        kicker: k.plantHealth,
+        actionLabel: a.updateNurseryDetails,
         urgent,
       };
     case "Authorisation":
       return {
         icon: "calendar-clock",
-        kicker: "Plant health",
-        actionLabel: "Update renewal date",
+        kicker: k.plantHealth,
+        actionLabel: a.updateRenewalDate,
         urgent,
       };
     case "CropHealthCheckDue":
       return {
         icon: "clipboard-check",
-        kicker: "Plant health",
-        actionLabel: "Check plant health",
+        kicker: k.plantHealth,
+        actionLabel: a.checkPlantHealth,
         urgent,
       };
     case "SeedPassportMissing":
       return {
         icon: "scroll-text",
-        kicker: "Passports",
-        actionLabel: "Record passports",
+        kicker: k.passports,
+        actionLabel: a.recordPassports,
         urgent,
       };
     case "BotanicalNamesMissing":
       return {
         icon: "sprout",
-        kicker: "Passports",
-        actionLabel: "Add botanical names",
+        kicker: k.passports,
+        actionLabel: a.addBotanicalNames,
         urgent,
       };
     case "XylellaChecksMissing":
       return {
         icon: "bug",
-        kicker: "Plant health",
-        actionLabel: "Check Xylella hosts",
+        kicker: k.plantHealth,
+        actionLabel: a.checkXylella,
         urgent,
       };
     case "SeedSowBy":
       return {
         icon: "calendar-clock",
-        kicker: "Seed store",
-        actionLabel: "Check seed store",
+        kicker: k.seedStore,
+        actionLabel: a.checkSeedStore,
         urgent,
       };
     case "JobsLate":
       return {
         icon: "calendar-clock",
-        kicker: "Jobs",
-        actionLabel: "View late jobs",
+        kicker: k.jobs,
+        actionLabel: a.viewLateJobs,
         urgent,
       };
     case "JobsDue":
       return {
         icon: "clipboard-check",
-        kicker: "Jobs",
-        actionLabel: "Open Record work",
+        kicker: k.jobs,
+        actionLabel: a.openRecordWork,
         urgent,
       };
     case "BatchProvenanceGap":
       return {
         icon: "link-2",
-        kicker: "Traceability",
-        actionLabel: "Link seed lots and invoices",
+        kicker: k.traceability,
+        actionLabel: a.linkSeedAndInvoices,
         urgent,
       };
     case "BatchesNoCost":
       return {
         icon: "pound-sterling",
-        kicker: "Costs",
-        actionLabel: "Fill in costs",
+        kicker: k.costs,
+        actionLabel: a.fillInCosts,
         urgent,
       };
     case "InvoicesOverdue":
       return {
         icon: "receipt",
-        kicker: "Invoices",
-        actionLabel: "View overdue invoices",
+        kicker: k.invoices,
+        actionLabel: a.viewOverdueInvoices,
         urgent,
       };
     case "NotCountedLong":
       return {
         icon: "sprout",
-        kicker: "Production",
-        actionLabel: "Count seedlings",
+        kicker: k.production,
+        actionLabel: a.countSeedlings,
         urgent,
       };
     case "ReadyTooLong":
       return {
         icon: "package",
-        kicker: "Production",
-        actionLabel: "Review ready trays",
+        kicker: k.production,
+        actionLabel: a.reviewReadyTrays,
         urgent,
       };
     case "SeedDetailsMissing":
       return {
         icon: "package",
-        kicker: "Seed store",
-        actionLabel: "Check seed packets",
+        kicker: k.seedStore,
+        actionLabel: a.checkSeedPackets,
+        urgent,
+      };
+    case "ClimateFrost":
+    case "ClimateHot":
+    case "ClimateStale":
+      return {
+        icon: "thermometer",
+        kicker: k.climate,
+        actionLabel: a.openClimate,
         urgent,
       };
     default:
       return {
         icon: "bell",
-        kicker: "Other",
-        actionLabel: `Go to ${placeNames[alert.where] ?? alert.where}`,
+        kicker: k.other,
+        actionLabel: i18n.t(i18n.m.home.jobsDue.goTo, {
+          place: placeNames[alert.where] ?? alert.where,
+        }),
         urgent,
       };
   }
@@ -198,22 +253,37 @@ export function forRecordWork(alerts: Alert[]): Alert[] {
   );
 }
 
+/**
+ * Something for the owner to fill in once, or renew before long, rather than a risk to the plants today. It waits
+ * below the day's jobs. A renewal date that has already passed is a risk, so that one stays at the top.
+ */
+export const isSetupNotice = (alert: Alert) =>
+  alert.kind === "OperatorRegistrationMissing" ||
+  (alert.kind === "Authorisation" && alert.level !== "Problem");
+
+/** Whether an alert belongs above the day's jobs: a hold, frost, or anything else that can't wait. */
+export const isUrgent = (alert: Alert) =>
+  !isSetupNotice(alert) &&
+  (alert.level === "Problem" ||
+    (alert.level === "Soon" &&
+      (alert.kind.startsWith("Climate") ||
+        alert.kind === "PlantHealthHold" ||
+        alert.kind === "OperatorRegistrationMissing" ||
+        alert.kind === "Authorisation" ||
+        alert.kind === "CropHealthCheckDue" ||
+        alert.kind === "XylellaChecksMissing")));
+
 /** Work recorded on this device that the server refused, as an item of its own, first in the list. */
 export function withRefused(alerts: Alert[], refused: number): Alert[] {
   if (refused === 0) {
     return alerts;
   }
 
-  const one = refused === 1;
   return [
     {
       kind: "Refused",
-      title: one
-        ? "1 thing you recorded couldn't be saved"
-        : `${refused} things you recorded couldn't be saved`,
-      why: one
-        ? "It's still on this device. You can try it again, or forget it, from Record work."
-        : "They're still on this device. You can try each one again, or forget it, from Record work.",
+      title: i18n.plural(i18n.m.home.needs.refusedTitle, refused),
+      why: i18n.plural(i18n.m.home.needs.refusedWhy, refused),
       where: "record",
       count: refused,
       level: "Problem",
@@ -224,11 +294,7 @@ export function withRefused(alerts: Alert[], refused: number): Alert[] {
 
 /** The bell's name, which carries the number, so the badge itself isn't read out. */
 export function bellName(count: number): string {
-  return count === 0
-    ? "Needs a look, nothing just now"
-    : count === 1
-      ? "Needs a look, 1 thing"
-      : `Needs a look, ${count} things`;
+  return i18n.plural(i18n.m.home.needs.bellName, count);
 }
 
 /** The number on the bell: nothing at nought, and "9+" above nine (the bell's name still gives the true number). */
@@ -252,6 +318,9 @@ export function announcement(
   const added = after.filter((alert) => !known.has(alert.kind));
 
   return added.length === 1
-    ? `Something new needs a look: ${added[0].title}.`
-    : `${added.length || after.length - before.length} more things need a look.`;
+    ? i18n.t(i18n.m.home.needs.announcementOne, { title: added[0].title })
+    : i18n.plural(
+        i18n.m.home.needs.announcementMany,
+        added.length || after.length - before.length,
+      );
 }

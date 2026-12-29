@@ -1,6 +1,8 @@
 using System.Security.Claims;
 using System.Text.Json;
 using Hortiplanner.Api.Data;
+using Hortiplanner.Api.Localization;
+using Hortiplanner.Api.Passports;
 using Hortiplanner.Api.Settings;
 using Microsoft.EntityFrameworkCore;
 
@@ -32,24 +34,32 @@ internal static partial class WorkEndpoints
         : request.Quantity is not null ? TypedResults.BadRequest()
         : null;
 
-    private static async Task<IResult> RecordSaleAsync(Guid id, SaleRequest request, ClaimsPrincipal user, HortiplannerDbContext db, EventStore store, DeviceClock device, TimeProvider clock, CancellationToken cancellationToken)
+    private static async Task<IResult> RecordSaleAsync(Guid id, SaleRequest request, HttpContext http, ClaimsPrincipal user, HortiplannerDbContext db, EventStore store, DeviceClock device, TimeProvider clock, CancellationToken cancellationToken)
     {
+        var lang = AppLanguage.Resolve(http);
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         await store.LockRequestAsync(request.EventId, cancellationToken);
-        await store.LockAsync([id], cancellationToken);
         if (await store.MatchRequestAsync(request.EventId, UserId(user), cancellationToken) is { } repeated)
         {
             return repeated == AppendResult.AlreadyStored ? TypedResults.Ok(new WorkRecorded(request.EventId)) : Refused("IdInUse");
         }
+
+        await PlantHealth.LockAsync(db, cancellationToken);
+        await store.LockAsync([id], cancellationToken);
 
         if (!IsValidQuantity(request.Quantity) || request.PriceEach is < 0 or > MostPriceEach || (request.PriceEach is { } price && decimal.Round(price, 2) != price))
         {
             return TypedResults.BadRequest();
         }
 
+        if (await PlantHealth.IsTrayHeldAsync(id, [request.BatchId], db, store, cancellationToken))
+        {
+            return Refused("PlantHealthHold", ServerText.Get(lang, "work.plantHealthHold"));
+        }
+
         if (await db.Batches.AsNoTracking().AnyAsync(batch => batch.Id == request.BatchId && batch.Purpose != BatchPurpose.ForSale, cancellationToken))
         {
-            return Refused("NotForSale", "These plants are marked for display, seed saving or personal use, so they cannot be recorded as sold.");
+            return Refused("NotForSale", ServerText.Get(lang, "work.notForSaleSold"));
         }
 
         // Nobody knows how many are in a tray not counted yet, so it's counted before a sale is taken from it.
@@ -62,7 +72,7 @@ internal static partial class WorkEndpoints
         var vatRate = await SaleVatRateAsync(request.BatchId, Costs.CostEndpoints.OnServerClock(request.OccurredAt, device, clock), db, clock, cancellationToken);
         var work = NewEvent(request.EventId, EventType.Sold, request.OccurredAt, user, id, details: new { sale = "tray", priceEach = request.PriceEach, vatRate });
         AddLine(work, id, request.BatchId, -request.Quantity);
-        var result = await StoreSimpleAsync(store, work, cancellationToken);
+        var result = await StoreSimpleAsync(store, work, cancellationToken, lang);
 
         if (result is IStatusCodeHttpResult { StatusCode: StatusCodes.Status200OK or StatusCodes.Status201Created })
         {

@@ -3,6 +3,7 @@ using System.Security.Claims;
 using System.Text.Json;
 using Hortiplanner.Api.Catalogue;
 using Hortiplanner.Api.Data;
+using Hortiplanner.Api.Localization;
 using Hortiplanner.Api.Production;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
@@ -66,6 +67,41 @@ internal static class PurchaseCorrections
         return await SaveCorrectionAsync(old, request, newId, person, fingerprint, batches, stockState, db, transaction, cancellationToken);
     }
 
+    private static async Task<bool> MoveSuppliesAsync(Purchase old, Purchase corrected, Dictionary<Guid, Guid> moved,
+        HortiplannerDbContext db, CancellationToken token)
+    {
+        foreach (var line in old.Lines.Where(l => l.StockPotSizeId != null))
+        {
+            if (!moved.TryGetValue(line.Id, out var replacement)
+                || corrected.Lines.FirstOrDefault(l => l.Id == replacement) is not { NotForNursery: false, Kind: PurchaseLineKind.Sundries } target)
+            {
+                return false;
+            }
+
+            target.StockPotSizeId = line.StockPotSizeId;
+            target.PotsReceived = line.PotsReceived;
+            target.PotCountId = line.PotCountId;
+            line.StockPotSizeId = null;
+            line.PotsReceived = null;
+            line.PotCountId = null;
+        }
+
+        var ids = old.Lines.Select(l => l.Id).ToArray();
+        var supplies = await db.Consumables.Where(c => c.PurchaseLineId != null && ids.Contains(c.PurchaseLineId.Value)).ToListAsync(token);
+        foreach (var supply in supplies)
+        {
+            if (!moved.TryGetValue(supply.PurchaseLineId!.Value, out var replacement)
+                || !corrected.Lines.Any(l => l.Id == replacement && !l.NotForNursery && l.Kind == PurchaseLineKind.Sundries))
+            {
+                return false;
+            }
+
+            supply.PurchaseLineId = replacement;
+        }
+
+        return true;
+    }
+
     private static async Task<IResult> SaveCorrectionAsync(
         Purchase old,
         CorrectionRequest request,
@@ -82,6 +118,11 @@ internal static class PurchaseCorrections
         var (corrected, moved, requestsByLine) = Corrected(request, old, newId, person, fingerprint);
         MarkReplaced(old, person, now);
         db.Purchases.Add(corrected);
+        if (!await MoveSuppliesAsync(old, corrected, moved, db, cancellationToken))
+        {
+            return TypedResults.Conflict(new PurchaseRefused("LineInUse", ServerText.Say("buying.keepAsSundries")));
+        }
+
         MoveBatches(batches, moved, person, db);
         var directBatchLines = batches.Select(batch => batch.PurchaseLineId!.Value).ToHashSet();
         await MoveSeedStockAsync(old, corrected, stockState, moved, requestsByLine, directBatchLines, now, person, db, cancellationToken);
@@ -134,6 +175,7 @@ internal static class PurchaseCorrections
         var batches = await db.Batches
             .Where(batch => batch.PurchaseLineId != null && oldLineIds.Contains(batch.PurchaseLineId.Value))
             .ToListAsync(cancellationToken);
+        await MoveSuppliesAsync(old, corrected, moved, db, cancellationToken);
         MoveBatches(batches, moved, person, db);
 
         foreach (var stock in allPurchaseStock.Where(stock => stock.PurchaseLineId is { } oldLineId && moved.ContainsKey(oldLineId)))
@@ -316,7 +358,7 @@ internal static class PurchaseCorrections
             .Concat(stockState.Linked.Where(stock => stockState.Consumed.Contains(stock.Id) && stock.PurchaseLineId != null).Select(stock => stock.PurchaseLineId!.Value))
             .ToHashSet();
         return request.Lines.Any(line => line.NotForNursery && line.ReplacesLineId is { } lineId && inUse.Contains(lineId))
-            ? new PurchaseRefused(PurchaseLineUse.LineInUse, "A batch or sown seed came from an item marked as not for the nursery. Only items that aren't nursery stock can be marked.")
+            ? new PurchaseRefused(PurchaseLineUse.LineInUse, ServerText.Say("buying.markedItemInUse"))
             : null;
     }
 
@@ -365,11 +407,11 @@ internal static class PurchaseCorrections
 
     private static string BuildBelowUsedMessage(string description, decimal minimumAllowed)
     {
-        var minWhole = (int)Math.Ceiling(minimumAllowed);
-        var usedLabel = minimumAllowed.ToString("0.###", CultureInfo.InvariantCulture);
-        var packetWord = minimumAllowed == 1m ? "packet" : "packets";
-        var minPacketWord = minWhole == 1 ? "packet" : "packets";
-        return $"You have already sown {usedLabel} {packetWord} from \"{description}\", so this purchase needs at least {minWhole} {minPacketWord}.";
+        var lang = AppLanguage.Current;
+        return ServerText.Sentences(
+            lang,
+            ServerText.PluralDecimal(lang, "buying.alreadySown", minimumAllowed, "0.###", ("item", description)),
+            ServerText.Plural(lang, "buying.needsAtLeast", (int)Math.Ceiling(minimumAllowed)));
     }
 
     private static async Task MoveSeedStockAsync(
@@ -406,6 +448,7 @@ internal static class PurchaseCorrections
             else
             {
                 stock.FinancialVoidedAt ??= now;
+                stock.SetAsideAt ??= now;
             }
         }
 

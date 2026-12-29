@@ -31,6 +31,47 @@ internal sealed class LabelPrinter(IConfiguration configuration)
             asPicture ? 1 : copies,
             cancellationToken);
 
+    /// <summary>Renders a calibration and alignment ruler label at the printer's native DPI.</summary>
+    public async Task<byte[]> RenderAlignmentGridAsync(int widthMm, int heightMm, int dotsPerInch, object gridInfo, CancellationToken cancellationToken)
+    {
+        var directory = Directory.CreateTempSubdirectory("hortiplanner-align-");
+        try
+        {
+            var template = Path.Join(directory.FullName, "align.typ");
+            await File.WriteAllTextAsync(template, await ReadTemplateAsync("AlignmentGrid", cancellationToken), cancellationToken);
+            await File.WriteAllTextAsync(Path.Join(directory.FullName, "data.json"), JsonSerializer.Serialize(gridInfo), cancellationToken);
+
+            var file = Path.Join(directory.FullName, "align.png");
+            await RunTypstAsync(new Output("png", widthMm, heightMm, dotsPerInch), directory.FullName, template, file, cancellationToken);
+            return await File.ReadAllBytesAsync(file, cancellationToken);
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    /// <summary>Renders one stepped darkness-sweep calibration label with a rub-test bar and QR code.</summary>
+    public async Task<byte[]> RenderDarknessSweepAsync(int widthMm, int heightMm, int dotsPerInch, object info, string qrText, CancellationToken cancellationToken)
+    {
+        var directory = Directory.CreateTempSubdirectory("hortiplanner-darkness-");
+        try
+        {
+            var template = Path.Join(directory.FullName, "darkness.typ");
+            await File.WriteAllTextAsync(template, await ReadTemplateAsync("DarknessSweep", cancellationToken), cancellationToken);
+            await File.WriteAllTextAsync(Path.Join(directory.FullName, "data.json"), JsonSerializer.Serialize(info), cancellationToken);
+            await File.WriteAllTextAsync(Path.Join(directory.FullName, "qr.svg"), Qr(qrText).Svg, cancellationToken);
+
+            var file = Path.Join(directory.FullName, "darkness.png");
+            await RunTypstAsync(new Output("png", widthMm, heightMm, dotsPerInch), directory.FullName, template, file, cancellationToken);
+            return await File.ReadAllBytesAsync(file, cancellationToken);
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
     /// <summary>
     /// Labels laid out on A4 sticker sheets for an ordinary printer: each is drawn by its own design at the size of
     /// one sticker, then placed on the sheet's grid, starting at any sticker so part-used sheets can be finished.
@@ -42,30 +83,9 @@ internal sealed class LabelPrinter(IConfiguration configuration)
 
         try
         {
-            var drawn = new byte[jobs.Count][];
-            var size = new Output("svg", sheet.WidthMm, sheet.HeightMm, null);
-
-            var unique = Enumerable.Range(0, jobs.Count).GroupBy(index => JsonSerializer.Serialize(jobs[index]), StringComparer.Ordinal);
-            // Identical labels share one render, including when they fill several sheets.
-            await Parallel.ForEachAsync(
-                unique,
-                new ParallelOptions { MaxDegreeOfParallelism = 4, CancellationToken = cancellationToken },
-                async (group, token) =>
-                {
-                    var label = await RenderAsync(jobs[group.First()], size, 1, token);
-                    foreach (var index in group)
-                    {
-                        drawn[index] = label;
-                    }
-                });
-
-            for (var index = 0; index < drawn.Length; index++)
-            {
-                await File.WriteAllBytesAsync(Path.Join(directory.FullName, $"label-{index}.svg"), drawn[index], cancellationToken);
-            }
-
+            var files = await RenderSheetLabelsAsync(jobs, new Output("svg", sheet.WidthMm, sheet.HeightMm, null), directory.FullName, cancellationToken);
             var pages = LabelSheets.Lay(sheet, jobs.Count, startAt)
-                .Select(page => page.Select(cell => new { x = cell.X, y = cell.Y, w = sheet.WidthMm, h = sheet.HeightMm, file = $"label-{cell.Index}.svg" }))
+                .Select(page => page.Select(cell => new { x = cell.X, y = cell.Y, w = sheet.WidthMm, h = sheet.HeightMm, file = files[cell.Index] }))
                 .ToList();
 
             var template = Path.Join(directory.FullName, "sheet.typ");
@@ -74,7 +94,7 @@ internal sealed class LabelPrinter(IConfiguration configuration)
 
             var output = Path.Join(directory.FullName, asPicture ? "sheet.png" : "sheet.pdf");
             var page = asPicture
-                ? new Output("png", LabelSheets.PageWidthMm, LabelSheets.PageHeightMm, 72, FirstPageOnly: true)
+                ? new Output("png", LabelSheets.PageWidthMm, LabelSheets.PageHeightMm, 72, Pages: "1")
                 : new Output("pdf", LabelSheets.PageWidthMm, LabelSheets.PageHeightMm, null);
             await RunTypstAsync(page, directory.FullName, template, output, cancellationToken);
             return await File.ReadAllBytesAsync(output, cancellationToken);
@@ -85,6 +105,141 @@ internal sealed class LabelPrinter(IConfiguration configuration)
         }
     }
 
+    private async Task<string[]> RenderSheetLabelsAsync(
+        IReadOnlyList<LabelJob> jobs,
+        Output size,
+        string sheetDirectory,
+        CancellationToken cancellationToken)
+    {
+        var files = new string[jobs.Count];
+        // Identical labels share one render, including when they fill several sheets.
+        var uniqueGroups = Enumerable.Range(0, jobs.Count)
+            .GroupBy(index => JsonSerializer.Serialize(jobs[index]), StringComparer.Ordinal)
+            .Select((group, uniqueIndex) => (UniqueIndex: uniqueIndex, Job: jobs[group.First()], Slots: group.ToList()))
+            .ToList();
+
+        foreach (var batch in uniqueGroups
+            .Where(entry => SupportsBatchSvg(entry.Job.Kind))
+            .GroupBy(entry => (entry.Job.Kind, ContextKey: JsonSerializer.Serialize(entry.Job.Context))))
+        {
+            var items = batch.ToList();
+            var rendered = await RenderBatchSvgsAsync(items[0].Job.Kind, items[0].Job.Context, items.ConvertAll(entry => entry.Job), size, cancellationToken);
+            for (var i = 0; i < items.Count; i++)
+            {
+                var fileName = $"unique-{items[i].UniqueIndex}.svg";
+                await File.WriteAllBytesAsync(Path.Join(sheetDirectory, fileName), rendered[i], cancellationToken);
+                foreach (var slot in items[i].Slots)
+                {
+                    files[slot] = fileName;
+                }
+            }
+        }
+
+        var singleGroups = uniqueGroups.Where(entry => !SupportsBatchSvg(entry.Job.Kind)).ToList();
+        if (singleGroups.Count > 0)
+        {
+            await Parallel.ForEachAsync(
+                singleGroups,
+                new ParallelOptions { MaxDegreeOfParallelism = 4, CancellationToken = cancellationToken },
+                async (entry, token) =>
+                {
+                    var label = await RenderAsync(entry.Job, size, 1, token);
+                    var fileName = $"unique-{entry.UniqueIndex}.svg";
+                    await File.WriteAllBytesAsync(Path.Join(sheetDirectory, fileName), label, token);
+                    foreach (var slot in entry.Slots)
+                    {
+                        files[slot] = fileName;
+                    }
+                });
+        }
+
+        return files;
+    }
+
+    private static bool SupportsBatchSvg(LabelKind kind) =>
+        kind is LabelKind.ContainerLabel or LabelKind.PlaceLabel or LabelKind.PlantLabel;
+
+    /// <summary>Renders all unique labels of one kind in a single Typst invocation, one SVG page per label.</summary>
+    private async Task<byte[][]> RenderBatchSvgsAsync(
+        LabelKind kind,
+        LabelContext context,
+        List<LabelJob> jobs,
+        Output output,
+        CancellationToken cancellationToken)
+    {
+        var directory = Directory.CreateTempSubdirectory("hortiplanner-labels-");
+
+        try
+        {
+            var template = Path.Join(directory.FullName, "label.typ");
+            var logo = await WriteLogoAsync(directory.FullName, context, cancellationToken);
+            var items = await WriteBatchItemsAsync(directory.FullName, jobs, cancellationToken);
+            var payload = BuildBatchPayload(items, context, logo);
+
+            await File.WriteAllTextAsync(template, await ReadTemplateAsync(kind.ToString(), cancellationToken), cancellationToken);
+            await File.WriteAllTextAsync(Path.Join(directory.FullName, $"{Shared}.typ"), await ReadTemplateAsync(Shared, cancellationToken), cancellationToken);
+            await File.WriteAllTextAsync(Path.Join(directory.FullName, "data.json"), JsonSerializer.Serialize(payload), cancellationToken);
+
+            await RunTypstAsync(output, directory.FullName, template, Path.Join(directory.FullName, "label-{p}.svg"), cancellationToken);
+
+            var result = new byte[jobs.Count][];
+            for (var index = 0; index < jobs.Count; index++)
+            {
+                result[index] = await File.ReadAllBytesAsync(Path.Join(directory.FullName, $"label-{index + 1}.svg"), cancellationToken);
+            }
+
+            return result;
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    private static async Task<List<object>> WriteBatchItemsAsync(string directory, List<LabelJob> jobs, CancellationToken cancellationToken)
+    {
+        var items = new List<object>(jobs.Count);
+        for (var index = 0; index < jobs.Count; index++)
+        {
+            var qrFile = string.Empty;
+            var qrModules = 0;
+            if (jobs[index].QrText is { } qrText)
+            {
+                var qr = Qr(qrText);
+                qrFile = $"qr-{index}.svg";
+                qrModules = qr.Modules;
+                await File.WriteAllTextAsync(Path.Join(directory, qrFile), qr.Svg, cancellationToken);
+            }
+
+            items.Add(new { item = jobs[index].Data, qrFile, qrModules });
+        }
+
+        return items;
+    }
+
+    private static object BuildBatchPayload(List<object> items, LabelContext context, string logo) => new
+    {
+        items,
+        copies = 1,
+        nursery = context.NurseryName ?? string.Empty,
+        logo,
+        qrModules = 0,
+        style = new
+        {
+            layout = context.Style.Layout.ToString(),
+            showLogo = context.Style.ShowLogo && logo.Length > 0,
+            showNurseryName = context.Style.ShowNurseryName && !string.IsNullOrWhiteSpace(context.NurseryName),
+            showBotanical = context.Style.ShowBotanical,
+            showPrice = context.Style.ShowPrice,
+            showCare = context.Style.ShowCare,
+            safeLeft = context.Style.UnprintableLeftMm,
+            safeRight = context.Style.UnprintableRightMm,
+            safeTop = context.Style.UnprintableTopMm,
+            safeBottom = context.Style.UnprintableBottomMm,
+            fieldOrder = context.Style.FieldOrder,
+        },
+    };
+
     private async Task<byte[]> RenderAsync(LabelJob job, Output output, int copies, CancellationToken cancellationToken)
     {
         var (kind, data, qrText, context) = job;
@@ -93,7 +248,6 @@ internal sealed class LabelPrinter(IConfiguration configuration)
         try
         {
             var template = Path.Join(directory.FullName, "label.typ");
-            var file = Path.Join(directory.FullName, $"label.{output.Format}");
             var asPicture = !output.IsPdf;
             var logo = await WriteLogoAsync(directory.FullName, context, cancellationToken);
             var style = context.Style;
@@ -114,6 +268,11 @@ internal sealed class LabelPrinter(IConfiguration configuration)
                     showBotanical = style.ShowBotanical,
                     showPrice = style.ShowPrice,
                     showCare = style.ShowCare,
+                    safeLeft = style.UnprintableLeftMm,
+                    safeRight = style.UnprintableRightMm,
+                    safeTop = style.UnprintableTopMm,
+                    safeBottom = style.UnprintableBottomMm,
+                    fieldOrder = kind is LabelKind.PlantPassport or LabelKind.PackagePassport ? null : style.FieldOrder,
                 },
             };
 
@@ -126,13 +285,33 @@ internal sealed class LabelPrinter(IConfiguration configuration)
                 await File.WriteAllTextAsync(Path.Join(directory.FullName, "qr.svg"), qr.Value.Svg, cancellationToken);
             }
 
-            await RunTypstAsync(output, directory.FullName, template, file, cancellationToken);
+            var file = await RenderLabelAsync(kind, output, directory.FullName, template, cancellationToken);
             return await File.ReadAllBytesAsync(file, cancellationToken);
         }
         finally
         {
             directory.Delete(recursive: true);
         }
+    }
+
+    private async Task<string> RenderLabelAsync(LabelKind kind, Output output, string root, string template, CancellationToken cancellationToken)
+    {
+        if (kind == LabelKind.PackagePassport && string.Equals(output.Format, "png", StringComparison.Ordinal))
+        {
+            // A direct job can carry one bitmap. Render at most two pages to detect overflow
+            // at the actual label size before sending anything to the printer.
+            await RunTypstAsync(output with { Pages = "1-2" }, root, template, Path.Join(root, "label-{p}.png"), cancellationToken);
+            if (File.Exists(Path.Join(root, "label-2.png")))
+            {
+                throw new MultiPagePassportException();
+            }
+
+            return Path.Join(root, "label-1.png");
+        }
+
+        var file = Path.Join(root, $"label.{output.Format}");
+        await RunTypstAsync(output, root, template, file, cancellationToken);
+        return file;
     }
 
     /// <summary>
@@ -191,6 +370,7 @@ internal sealed class LabelPrinter(IConfiguration configuration)
     {
         var width = size.WidthMm.ToString(CultureInfo.InvariantCulture);
         var height = size.HeightMm.ToString(CultureInfo.InvariantCulture);
+        var dpi = (size.PixelsPerInch ?? 300).ToString(CultureInfo.InvariantCulture);
 
         var start = new ProcessStartInfo(configuration["Typst:Path"] ?? "typst")
         {
@@ -206,9 +386,10 @@ internal sealed class LabelPrinter(IConfiguration configuration)
             "--ignore-system-fonts",
             "--input", $"width={width}",
             "--input", $"height={height}",
+            "--input", $"dpi={dpi}",
             .. size.IsPdf ? Array.Empty<string>() : ["--format", size.Format],
             .. size.PixelsPerInch is { } ppi ? ["--ppi", ppi.ToString(CultureInfo.InvariantCulture)] : Array.Empty<string>(),
-            .. size.FirstPageOnly ? ["--pages", "1"] : Array.Empty<string>(),
+            .. size.Pages is { } pages ? ["--pages", pages] : Array.Empty<string>(),
             template,
             output,
         ];
@@ -248,7 +429,7 @@ internal sealed class LabelPrinter(IConfiguration configuration)
     }
 
     /// <summary>What Typst makes: a PDF, a PNG at so many pixels an inch, or an SVG; and at what size.</summary>
-    private sealed record Output(string Format, decimal WidthMm, decimal HeightMm, int? PixelsPerInch, bool FirstPageOnly = false)
+    private sealed record Output(string Format, decimal WidthMm, decimal HeightMm, int? PixelsPerInch, string? Pages = null)
     {
         public bool IsPdf => string.Equals(Format, "pdf", StringComparison.Ordinal);
     }

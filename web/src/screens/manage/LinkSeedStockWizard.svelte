@@ -6,9 +6,13 @@
   import { onMount, tick } from "svelte";
   import { api } from "../../api/client";
   import { dayLabel } from "../../lib/dates";
+  import { i18n } from "../../lib/i18n";
   import type { SeedStockItem } from "../../lib/seedStock";
+  import { onStepChange } from "../../lib/steps";
   import { attempt, type Schemas } from "../../lib/types";
+  import { createWizardHistory } from "../../lib/wizardHistory";
   import { money } from "../../lib/work";
+  import LoadError from "../LoadError.svelte";
   import WizardSteps from "../WizardSteps.svelte";
 
   type WizardStep = 1 | 2 | 3;
@@ -23,12 +27,22 @@
     onCancel: () => void;
   } = $props();
 
-  const steps = ["Pick purchase", "Pick seed line", "Check and link"] as const;
+  const steps = $derived([
+    i18n.m.production.seedStock.linkWizard.steps.pickInvoice,
+    i18n.m.production.seedStock.linkWizard.steps.pickLine,
+    i18n.m.production.seedStock.linkWizard.steps.checkAndLink,
+  ] as const);
 
   let step = $state<WizardStep>(1);
+  const wizardHistory = createWizardHistory<WizardStep>({
+    stepKey: "linkSeedStep",
+    trailKey: "linkSeedTrail",
+    initialStep: 1,
+  });
   let stepHeading = $state<HTMLHeadingElement>();
   let opener: HTMLElement | null = null;
   let loading = $state(true);
+  let loadFailed = $state(false);
   let busy = $state(false);
   let problem = $state("");
 
@@ -71,27 +85,47 @@
     stepHeading?.focus({ preventScroll: true });
   }
 
+  async function loadPurchases() {
+    loading = true;
+    loadFailed = false;
+    problem = "";
+    try {
+      const { data, response } = await api.GET("/api/purchases");
+      if (response.ok && data) {
+        purchases = data;
+      } else {
+        purchases = [];
+        loadFailed = true;
+      }
+    } catch {
+      purchases = [];
+      loadFailed = true;
+    } finally {
+      loading = false;
+      void focusHeading();
+    }
+  }
+
   onMount(() => {
     opener =
       typeof document !== "undefined"
         ? (document.activeElement as HTMLElement | null)
         : null;
-    return attempt(
-      async () => {
-        loading = true;
-        try {
-          const { data } = await api.GET("/api/purchases");
-          purchases = data ?? [];
-        } finally {
-          loading = false;
-          void focusHeading();
-        }
-      },
-      (message) => (problem = message),
-    );
+    wizardHistory.start(1, false);
+    const stop = onStepChange(() => {
+      const kept = wizardHistory.readStep(1);
+      if (kept >= 1 && kept <= 3 && kept !== step) {
+        step = kept;
+        problem = "";
+        void focusHeading();
+      }
+    });
+    void loadPurchases();
+    return stop;
   });
 
   function cancelWizard() {
+    wizardHistory.clear();
     onCancel();
     if (opener?.isConnected) {
       opener.focus();
@@ -100,9 +134,10 @@
 
   function nextStep() {
     problem = "";
+    const w = i18n.m.production.seedStock.linkWizard;
     if (step === 1) {
       if (!selectedPurchase) {
-        problem = "Please choose a purchase before continuing.";
+        problem = w.chooseInvoiceError;
         void focusHeading();
         return;
       }
@@ -112,17 +147,19 @@
         selectedLineId = "";
       }
       step = 2;
+      wizardHistory.push(2);
       void focusHeading();
       return;
     }
 
     if (step === 2) {
       if (!selectedLine) {
-        problem = "Please choose the matching seed line before continuing.";
+        problem = w.chooseLineError;
         void focusHeading();
         return;
       }
       step = 3;
+      wizardHistory.push(3);
       void focusHeading();
     }
   }
@@ -130,7 +167,11 @@
   function prevStep() {
     problem = "";
     if (step > 1) {
-      step = (step - 1) as WizardStep;
+      const target = (step - 1) as WizardStep;
+      const mode = wizardHistory.back(target);
+      if (mode !== "history") {
+        step = target;
+      }
       void focusHeading();
     }
   }
@@ -138,23 +179,30 @@
   function goToStep(target: number) {
     if (target < step) {
       problem = "";
-      step = target as WizardStep;
+      const next = target as WizardStep;
+      const mode = wizardHistory.jumpTo(next, step);
+      if (mode !== "history") {
+        step = next;
+      }
       void focusHeading();
     }
   }
 
   const refusalMessage = (code?: string | null): string => {
+    const r = i18n.m.production.seedStock.linkWizard.refusals;
     switch (code) {
       case "AlreadyLinked":
-        return "This seed stock entry is already linked to a purchase.";
+        return r.AlreadyLinked;
+      case "SeedStockSetAside":
+        return r.SeedStockSetAside;
       case "LineAlreadyUsed":
-        return "That invoice line's own seed stock has already been sown or adjusted, so it can't be merged.";
+        return r.LineAlreadyUsed;
       case "LineHasDirectBatches":
-        return "That invoice line already has batches linked directly to it.";
+        return r.LineHasDirectBatches;
       case "PurchaseLineUnavailable":
-        return "That purchase line is no longer active.";
+        return r.PurchaseLineUnavailable;
       default:
-        return "This seed stock couldn't be linked just now. Please try again.";
+        return r.generic;
     }
   };
 
@@ -177,8 +225,8 @@
           if (response.ok) {
             onLinked(
               data?.replacedPlaceholder
-                ? "This seed stock is now linked to the invoice, and the unused duplicate entry was merged."
-                : "This seed stock is now linked to the purchase invoice.",
+                ? i18n.m.production.seedStock.linkWizard.linkedMergedNotice
+                : i18n.m.production.seedStock.linkWizard.linkedNotice,
             );
             return;
           }
@@ -195,17 +243,20 @@
     );
 </script>
 
-<section class="card stack link-wizard" aria-label="Link seed stock to invoice">
+<section
+  class="card stack link-wizard"
+  aria-label={i18n.m.production.seedStock.linkWizard.sectionLabel}
+>
   <div class="wizard-header">
     <div>
       <h2 class="wizard-title">
         <Link2 size={18} aria-hidden="true" />
-        Link to a supplier invoice
+        {i18n.m.production.seedStock.linkWizard.title}
       </h2>
       <p class="muted">
-        {stockItem.description} · Connect this seed stock to its invoice line so it
-        inherits the purchase cost, supplier and retained invoice without affecting
-        trays already sown from it.
+        {i18n.t(i18n.m.production.seedStock.linkWizard.subtitle, {
+          description: stockItem.description,
+        })}
       </p>
     </div>
     <button
@@ -215,14 +266,14 @@
       onclick={cancelWizard}
     >
       <ArrowLeft size={16} aria-hidden="true" />
-      Cancel
+      {i18n.m.common.cancel}
     </button>
   </div>
 
   <WizardSteps
     {steps}
     current={step}
-    label="Link seed stock steps"
+    label={i18n.m.production.seedStock.linkWizard.stepsLabel}
     {busy}
     onSelect={goToStep}
   />
@@ -232,26 +283,33 @@
   {/if}
 
   {#if loading}
-    <p class="muted">Loading purchases…</p>
+    <p class="muted">
+      {i18n.m.production.seedStock.linkWizard.loadingInvoices}
+    </p>
+  {:else if loadFailed}
+    <LoadError
+      message={i18n.m.production.seedStock.linkWizard.loadInvoicesFailed}
+      onRetry={() => void loadPurchases()}
+    />
   {:else}
     {#key step}
       <div class="stack wizard-step">
         {#if step === 1}
           <h3 class="wizard-step-title" tabindex="-1" bind:this={stepHeading}>
-            Choose the supplier purchase
+            {i18n.m.production.seedStock.linkWizard.step1Heading}
           </h3>
           <label>
-            Filter purchases
+            {i18n.m.production.seedStock.linkWizard.filterInvoicesLabel}
             <input
               type="search"
               bind:value={query}
-              placeholder="Search by supplier, reference or seed name"
+              placeholder={i18n.m.production.seedStock.linkWizard
+                .filterInvoicesPlaceholder}
             />
           </label>
           {#if eligiblePurchases.length === 0}
             <p class="muted">
-              No purchases with seed lines were found. Record the supplier
-              invoice under Purchases first.
+              {i18n.m.production.seedStock.linkWizard.noEligibleInvoices}
             </p>
           {:else}
             <div class="pick-list stack tight">
@@ -272,8 +330,10 @@
                       {purchase.reference ? ` · ${purchase.reference}` : ""}
                     </strong>
                     <span class="muted">
-                      {dayLabel(purchase.purchasedOn)} · {seedCount} seed
-                      {seedCount === 1 ? "line" : "lines"}
+                      {dayLabel(purchase.purchasedOn)} · {i18n.plural(
+                        i18n.m.production.seedStock.linkWizard.seedLinesCount,
+                        seedCount,
+                      )}
                     </span>
                   </span>
                   {#if selectedPurchaseId === purchase.id}
@@ -285,7 +345,7 @@
           {/if}
         {:else if step === 2}
           <h3 class="wizard-step-title" tabindex="-1" bind:this={stepHeading}>
-            Choose the matching seed line
+            {i18n.m.production.seedStock.linkWizard.step2Heading}
           </h3>
           <div class="pick-list stack tight">
             {#each seedLines as line (line.id)}
@@ -299,13 +359,25 @@
                 <span class="pick-main">
                   <strong>{line.description}</strong>
                   <span class="muted">
-                    {line.quantity ? `Qty ${line.quantity} · ` : ""}
-                    {money(Number(line.netCost))} net
-                    {Number(line.vat) > 0
-                      ? ` + ${money(Number(line.vat))} VAT`
-                      : " (0% VAT)"}
-                    {line.seedStockId
-                      ? " · Will merge unused duplicate stock if untouched"
+                    {line.quantity
+                      ? i18n.t(
+                          i18n.m.production.seedStock.linkWizard.qtyPrefix,
+                          { qty: line.quantity },
+                        )
+                      : ""}{Number(line.vat) > 0
+                      ? i18n.t(
+                          i18n.m.production.seedStock.linkWizard.netPlusVat,
+                          {
+                            net: money(Number(line.netCost)),
+                            vat: money(Number(line.vat)),
+                          },
+                        )
+                      : i18n.t(
+                          i18n.m.production.seedStock.linkWizard.netZeroVat,
+                          { net: money(Number(line.netCost)) },
+                        )}{line.seedStockId
+                      ? i18n.m.production.seedStock.linkWizard
+                          .willMergeDuplicate
                       : ""}
                   </span>
                 </span>
@@ -317,16 +389,18 @@
           </div>
         {:else}
           <h3 class="wizard-step-title" tabindex="-1" bind:this={stepHeading}>
-            Check before linking
+            {i18n.m.production.seedStock.linkWizard.step3Heading}
           </h3>
           <dl class="facts">
             <div>
-              <dt>Seed stock</dt>
+              <dt>{i18n.m.production.seedStock.linkWizard.factSeedPacket}</dt>
               <dd>{stockItem.description}</dd>
             </div>
             {#if selectedPurchase}
               <div>
-                <dt>Purchase</dt>
+                <dt>
+                  {i18n.m.production.seedStock.linkWizard.factSupplierInvoice}
+                </dt>
                 <dd>
                   {selectedPurchase.supplierName} · {dayLabel(
                     selectedPurchase.purchasedOn,
@@ -339,11 +413,15 @@
             {/if}
             {#if selectedLine}
               <div>
-                <dt>Seed line</dt>
+                <dt>{i18n.m.production.seedStock.linkWizard.factSeedLine}</dt>
                 <dd>
-                  {selectedLine.description} ({money(
-                    Number(selectedLine.netCost),
-                  )} net)
+                  {i18n.t(
+                    i18n.m.production.seedStock.linkWizard.seedLineSummary,
+                    {
+                      description: selectedLine.description,
+                      net: money(Number(selectedLine.netCost)),
+                    },
+                  )}
                 </dd>
               </div>
             {/if}
@@ -351,8 +429,7 @@
           <label class="checkbox-row">
             <input type="checkbox" bind:checked={fillMissingDetails} />
             <span>
-              Fill in blank supplier and invoice reference fields on this seed
-              stock entry from the purchase.
+              {i18n.m.production.seedStock.linkWizard.fillMissingCheckbox}
             </span>
           </label>
         {/if}
@@ -368,18 +445,20 @@
           onclick={prevStep}
         >
           <ArrowLeft size={16} aria-hidden="true" />
-          Back
+          {i18n.m.common.back}
         </button>
       {/if}
       {#if step < 3}
         <button type="button" disabled={busy} onclick={nextStep}>
-          Continue
+          {i18n.m.common.continue}
           <ArrowRight size={16} aria-hidden="true" />
         </button>
       {:else}
         <button type="button" disabled={busy} onclick={submitLink}>
           <Link2 size={16} aria-hidden="true" />
-          {busy ? "Linking…" : "Link to this invoice"}
+          {busy
+            ? i18n.m.production.seedStock.linkWizard.linking
+            : i18n.m.production.seedStock.linkWizard.linkToThisInvoice}
         </button>
       {/if}
     </div>

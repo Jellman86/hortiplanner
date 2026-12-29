@@ -79,6 +79,10 @@ internal static class PlantCardEndpoints
             .Join(users.Users, note => note.AddedBy, user => user.Id, (note, user) => new PlantNoteResponse(note.Id, note.Text, user.UserName!, note.CreatedAt))
             .ToListAsync(cancellationToken);
 
+        var hasSpeciesPhoto = species?.PhotoUrl is not null;
+        var usingSpeciesPhoto = !hasOwnPhoto && !plant.HideSpeciesPhoto && hasSpeciesPhoto;
+        var speciesPhotoHidden = !hasOwnPhoto && plant.HideSpeciesPhoto && hasSpeciesPhoto;
+
         return TypedResults.Ok(new PlantCardResponse(
             plant.Id,
             plant.CommonName,
@@ -91,8 +95,8 @@ internal static class PlantCardEndpoints
             plant.XylellaHost,
             plant.ProtectedVariety,
             plant.ArchivedAt != null,
-            hasOwnPhoto || species?.PhotoUrl is not null,
-            hasOwnPhoto ? null : species?.PhotoCredit,
+            hasOwnPhoto || usingSpeciesPhoto,
+            usingSpeciesPhoto ? species?.PhotoCredit : null,
             species is not null,
             details?.Family,
             details?.NativeToUk,
@@ -100,7 +104,9 @@ internal static class PlantCardEndpoints
             Article(details?.GrowingText, details),
             notes,
             unavailable,
-            species?.Rank));
+            species?.Rank,
+            usingSpeciesPhoto,
+            speciesPhotoHidden));
     }
 
     private static async Task<IResult> AddNoteAsync(
@@ -148,6 +154,11 @@ internal static class PlantCardEndpoints
 
         var resolvedBotanical = SpeciesEndpoints.BotanicalNameFor(species);
         var speciesRank = !string.Equals(species.Rank, "genus", StringComparison.OrdinalIgnoreCase);
+
+        if (plant.SpeciesId != species.Id)
+        {
+            plant.HideSpeciesPhoto = false;
+        }
 
         plant.SpeciesId = species.Id;
         if (string.IsNullOrWhiteSpace(plant.BotanicalName)
@@ -209,5 +220,7 @@ internal static class PlantCardEndpoints
         Credited? Growing,
         IReadOnlyList<PlantNoteResponse> Notes,
         bool LookupUnavailable,
-        string? SpeciesRank = null);
+        string? SpeciesRank = null,
+        bool UsingSpeciesPhoto = false,
+        bool SpeciesPhotoHidden = false);
 }

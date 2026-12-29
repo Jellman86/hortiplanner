@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
+using Hortiplanner.Api.Operations;
 
 namespace Hortiplanner.Api.Buying;
 
@@ -10,7 +11,7 @@ namespace Hortiplanner.Api.Buying;
 /// </summary>
 internal static partial class InvoiceReader
 {
-    private const int MatchTimeout = 500;
+    private const int MatchTimeout = TextPattern.TimeLimit;
     private const int MostLines = 200;
 
     /// <summary>Reads the invoice. <paramref name="ownName"/> is the nursery's name, so it's never taken as the supplier.</summary>

@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { expectAccessible } from "./accessibility";
 import { expect, test } from "./fixtures";
 
@@ -128,16 +128,16 @@ test("the owner shows an inspector the plant health register on a phone", async 
   await expect(
     page.getByRole("heading", { name: "Plant health register" }),
   ).toBeVisible();
-  await expect(page.getByText("Authorised to issue passports")).toBeVisible();
+  await expect(page.getByText("Authorisation recorded")).toBeVisible();
   await expect(button(page, "Update in Nursery details")).toBeVisible();
   await expect(
     page.getByText(
-      "Croft View Nursery is registered as a plant health professional operator with the number 123456.",
+      "You told us Croft View Nursery is registered as a plant health professional operator with the number 123456.",
     ),
   ).toBeVisible();
   await expect(
     page.getByText(
-      "Its authorisation to issue plant passports renews on 1 April 2027.",
+      "You told us its authorisation to issue plant passports renews on 1 April 2027.",
     ),
   ).toBeVisible();
   await expect(
@@ -162,6 +162,8 @@ test("the owner shows an inspector the plant health register on a phone", async 
   await expectAccessible(page, "Plant health register");
 
   // Other dates, with nothing in them, say so in sentences and offer a link to Consignments.
+  await expect(page.getByLabel("From")).toBeHidden();
+  await button(page, "Choose other dates").click();
   await page.getByLabel("From").fill("2020-01-01");
   await button(page, "Show these dates").click();
   await expect(
@@ -176,6 +178,43 @@ test("the owner shows an inspector the plant health register on a phone", async 
   ).toHaveCount(0);
 });
 
+// An inspector standing in the tunnel asks to see the passports: the toolbar and counts fit the first phone screen.
+test("the first phone screen gets straight on with the register toolbar and counts", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await standIn(page, []);
+  await page.goto("/");
+  await button(page, "More").click();
+  await button(page, "Plant health register").click();
+  const counts = page.locator(".register-kpi");
+  await expect(counts).toHaveCount(3);
+
+  const nav = (await page.locator(".bottom-nav").boundingBox())!;
+  const expectOnScreen = async (locator: Locator) => {
+    const box = (await locator.boundingBox())!;
+    expect(box.y + box.height).toBeLessThan(nav.y);
+  };
+  await expectOnScreen(button(page, "Print the register"));
+  await expectOnScreen(button(page, "Trace a batch"));
+  await expectOnScreen(button(page, "Treatments list"));
+  await expectOnScreen(counts.last());
+  // Print sits in the top header; Trace and Treatments share a line cleanly below, each one line tall.
+  const print = (await button(page, "Print the register").boundingBox())!;
+  const trace = (await button(page, "Trace a batch").boundingBox())!;
+  const treatments = (await button(page, "Treatments list").boundingBox())!;
+  expect(print.height).toBeLessThan(60);
+  expect(Math.abs(trace.y - treatments.y)).toBeLessThanOrEqual(2);
+  expect(trace.height).toBeLessThan(60);
+
+  await expectAccessible(page, "Plant health register first phone screen");
+
+  await button(page, "Trace a batch").click();
+  await expect(
+    page.getByRole("heading", { name: "Trace a batch" }),
+  ).toBeVisible();
+});
+
 test("on a desk the register is three tables, and a batch opens its trace", async ({
   page,
 }) => {
@@ -186,6 +225,10 @@ test("on a desk the register is three tables, and a batch opens its trace", asyn
   await page
     .getByRole("navigation", { name: "Main" })
     .getByRole("button", { name: "Plant passports" })
+    .click();
+  await page
+    .getByRole("navigation", { name: "Plant passports" })
+    .getByRole("button", { name: "Plant health register" })
     .click();
 
   await expect(

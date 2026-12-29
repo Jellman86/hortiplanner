@@ -1,9 +1,12 @@
 import { catalogueNet, changeRate, plantRate, vatChoices } from "./invoices";
 import { describe, expect, it } from "vitest";
 import {
+  comesOffTrays,
   creditedSentence,
   invoiceNumber,
+  lineToSend,
   missingFromInvoices,
+  rateBreakdown,
   standing,
   totals,
   type DraftLine,
@@ -52,6 +55,15 @@ describe("invoice totals", () => {
     const empty = { ...line(1, 2), unitPrice: null as unknown as number };
     expect(totals([empty, line(1, 2)]).total).toBe(2);
   });
+
+  it("breaks down every rate including zero-rated goods", () => {
+    expect(
+      rateBreakdown([line(10, 2.5, 20), line(12, 1.25, 0), line(6, 1.5, 0)]),
+    ).toEqual([
+      { rate: 20, net: 25, vat: 5 },
+      { rate: 0, net: 24, vat: 0 },
+    ]);
+  });
 });
 
 describe("invoice standing", () => {
@@ -70,7 +82,7 @@ describe("invoice standing", () => {
 
   it("says when it's overdue", () => {
     expect(standing(base, "2026-11-10")).toBe("Overdue");
-    expect(standing(base, "2026-10-15")).toBe("Owed");
+    expect(standing(base, "2026-10-15")).toBe("Not paid");
     expect(standing({ ...base, paidOn: "2026-10-20" }, "2026-11-10")).toBe(
       "Paid",
     );
@@ -169,5 +181,53 @@ describe("what Nursery details doesn't have yet", () => {
     ).toBe(
       "The nursery's name, address and VAT number aren't filled in yet. An invoice has to show them, and an issued invoice can't be changed, so please add them first.",
     );
+  });
+});
+
+describe("the trays an invoice takes plants from", () => {
+  const labels: Record<string, string> = { t1: "C000001", t2: "C000002" };
+  const labelOf = (id: string) => labels[id];
+  const from = (quantity: number, containerId: string): DraftLine => ({
+    ...line(quantity, 3),
+    plantId: "plant",
+    containerId,
+    batchId: "batch",
+  });
+
+  it("names one tray and counts what comes off it", () => {
+    expect(comesOffTrays([from(1, "t1")], labelOf)).toBe(
+      "1 plant will come off tray C000001.",
+    );
+    expect(comesOffTrays([from(6, "t1"), from(4, "t1")], labelOf)).toBe(
+      "10 plants will come off tray C000001.",
+    );
+  });
+
+  it("names every tray when there's more than one", () => {
+    expect(comesOffTrays([from(6, "t1"), from(4, "t2")], labelOf)).toBe(
+      "10 plants will come off trays C000001 and C000002.",
+    );
+  });
+
+  it("says so when a plant line leaves every tray alone, and nothing for other lines", () => {
+    const untouched = { ...line(6, 3), plantId: "plant", noTray: true };
+    expect(comesOffTrays([untouched], labelOf)).toBe(
+      "No plants will come off your trays.",
+    );
+    expect(comesOffTrays([line(1, 20)], labelOf)).toBe("");
+  });
+
+  it("keeps the form's own notes out of what's sent", () => {
+    expect(
+      Object.keys(lineToSend({ ...from(6, "t1"), noTray: false })).sort(),
+    ).toEqual([
+      "batchId",
+      "containerId",
+      "description",
+      "plantId",
+      "quantity",
+      "unitPrice",
+      "vatRate",
+    ]);
   });
 });

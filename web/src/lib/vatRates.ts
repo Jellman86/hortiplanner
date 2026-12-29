@@ -1,4 +1,5 @@
 import { addDays } from "./days";
+import { formatPlainDay, i18n } from "./i18n";
 
 export interface RateChange {
   band: string;
@@ -97,11 +98,7 @@ export function ratesOn(
 
 /** A day as "1 April 2027". */
 export function plainDay(day: string): string {
-  return new Date(`${day}T12:00:00`).toLocaleDateString("en-GB", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  });
+  return formatPlainDay(day, i18n.locale);
 }
 
 /**
@@ -113,20 +110,32 @@ export function rateHistory(changes: RateChange[]): string[] {
     .map((change, index) => ({ change, index }))
     .filter(({ change }) => change.setBy)
     .map(({ change, index }) => {
-      const band = change.band === "Standard" ? "standard" : "reduced";
+      const copy =
+        i18n.m.buying.vatRates[
+          change.band === "Standard" ? "standard" : "reduced"
+        ];
       const before = changes
         .slice(0, index)
         .filter((earlier) => earlier.band === change.band)
         .at(-1);
-      const to = Number(change.percent);
+      const values = {
+        who: change.setBy,
+        to: Number(change.percent),
+        day: plainDay(change.from),
+      };
 
       if (!before) {
-        return `${change.setBy} set the ${band} rate to ${to}% on ${plainDay(change.from)}.`;
+        return i18n.t(copy.set, values);
       }
 
+      const from = Number(before.percent);
       return before.from === change.from
-        ? `${change.setBy} changed the ${band} rate again on ${plainDay(change.from)}, from ${Number(before.percent)}% to ${to}%.`
-        : `The ${band} rate was ${Number(before.percent)}% until ${plainDay(addDays(change.from, -1))}. ${change.setBy} changed it to ${to}% on ${plainDay(change.from)}.`;
+        ? i18n.t(copy.again, { ...values, from })
+        : i18n.t(copy.changed, {
+            ...values,
+            from,
+            until: plainDay(addDays(change.from, -1)),
+          });
     })
     .reverse();
 }

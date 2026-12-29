@@ -14,7 +14,8 @@
     entrySentence,
     madeSentence,
     materialSentence,
-    materialWord,
+    costSubject,
+    whatItCost,
     moneyProblem,
     otherSentence,
     perPlantSentences,
@@ -32,6 +33,7 @@
   import type { Schemas } from "../../lib/types";
   import { money, plantName } from "../../lib/work";
   import LinkBatchWizard from "./LinkBatchWizard.svelte";
+  import { i18n } from "../../lib/i18n";
 
   // The owner's view of what a batch cost, from its tray. Every figure is shown twice, with VAT and before VAT,
   // the one that counts first.
@@ -44,7 +46,7 @@
   }: {
     line: Schemas["ContainerLine"];
     embedded?: boolean;
-    /** Opens Settings, Pot sizes, where the cost of potting is set. */
+    /** Opens Seed store, Pot sizes, where the cost of potting is set. */
     onPotSizes?: () => void;
     /** Opens Purchases, where a purchase's cost comes from, while Purchases is on. */
     onPurchases?: () => void;
@@ -75,7 +77,7 @@
   let formHeading = $state<HTMLHeadingElement>();
   let costHeading = $state<HTMLHeadingElement>();
 
-  const what = $derived(costing ? materialWord(costing.source) : "seed");
+  const what = $derived(costing ? costSubject(costing.source) : "seed");
   const withFirst = $derived(costing?.counts !== "BeforeVat");
   const replaced = $derived(
     costing?.history.filter((entry) => entry.replaced) ?? [],
@@ -83,13 +85,16 @@
 
   async function load() {
     try {
-      const { data } = await api.GET("/api/batches/{id}/costing", {
+      const { data, response } = await api.GET("/api/batches/{id}/costing", {
         params: { path: { id: line.batchId } },
       });
-      costing = data ?? null;
-      problem = data ? "" : "The costs couldn't be fetched just now.";
+      costing = response.ok ? (data ?? null) : null;
+      problem =
+        response.ok && data
+          ? ""
+          : i18n.m.money.batchCosting.theCostsCouldntBeFetchedJust;
     } catch {
-      problem = "Costs and takings will show when there's a signal.";
+      problem = i18n.m.money.batchCosting.costsAndTakingsWillShowWhen;
     }
   }
 
@@ -146,8 +151,8 @@
       if (!response.ok) {
         const stale = response.status === 409;
         problem = stale
-          ? "Someone changed that cost in the meantime. Here is how it stands now."
-          : "That cost couldn't be saved. Please check it and try again.";
+          ? i18n.m.money.batchCosting.someoneChangedThatCostInThe
+          : i18n.m.money.batchCosting.thatCostCouldntBeSavedPlease;
 
         if (stale) {
           form = null;
@@ -165,12 +170,11 @@
         ? typeof done === "string"
           ? done
           : done(costing)
-        : "Saved.";
+        : i18n.m.money.batchCosting.saved;
       await tick();
       costHeading?.focus();
     } catch {
-      problem =
-        "This device can't reach Hortiplanner. Please check the connection and try again.";
+      problem = i18n.m.common.offline;
     } finally {
       busy = false;
     }
@@ -187,7 +191,7 @@
     const paid = nothing ? 0 : readMoney(amount);
 
     if (paid === null || (form?.kind === "other" && paid === 0)) {
-      formProblem = moneyProblem;
+      formProblem = moneyProblem();
       return;
     }
 
@@ -204,7 +208,9 @@
           replacesId: entry?.id ?? null,
           ...saidVat(entry),
         },
-        entry ? "The cost is changed." : "The cost is added.",
+        entry
+          ? i18n.m.money.batchCosting.theCostIsChanged
+          : i18n.m.money.batchCosting.theCostIsAdded,
       );
       return;
     }
@@ -217,7 +223,7 @@
         replacesId: entry?.id ?? null,
         ...(paid === 0 ? {} : saidVat(entry)),
       },
-      "The cost is saved.",
+      i18n.m.money.batchCosting.theCostIsSaved,
     );
   }
 
@@ -245,7 +251,9 @@
           entry.kind === "Other"
             ? after.others.find((other) => other.replacesId === entry.id)
             : after.material.entry;
-        return now?.cost ? madeSentence(now.cost) : "The VAT is saved.";
+        return now?.cost
+          ? madeSentence(now.cost)
+          : i18n.m.money.batchCosting.theVatIsSaved;
       },
     );
   }
@@ -253,7 +261,7 @@
   function notKnown() {
     void send(
       { kind: "Material", answer: "NotKnown" },
-      `You've said nobody knows what the ${what} cost.`,
+      i18n.m.money.costs.saidNobodyKnows[what],
       crypto.randomUUID(),
     );
   }
@@ -261,12 +269,15 @@
   function remove(entry: CostEntry) {
     if (
       confirm(
-        `Remove ${money(Number(entry.amountPaid))} for ${entry.note}? It stays in the list of earlier answers.`,
+        i18n.t(i18n.m.money.batchCosting.removeForItStaysInThe, {
+          amountPaid: money(Number(entry.amountPaid)),
+          note: entry.note,
+        }),
       )
     ) {
       void send(
         { kind: "Other", answer: "Removed", replacesId: entry.id },
-        "The cost is removed.",
+        i18n.m.money.batchCosting.theCostIsRemoved,
         crypto.randomUUID(),
       );
     }
@@ -275,11 +286,11 @@
 
 {#snippet amounts(cost: MoneyPair)}
   {#each pair(cost) as figure, index (index)}
-    <td class="cost-amount" class:counts={index === 0}
-      >{#if index === 0}<strong>{money(figure)}</strong>{:else}{money(
+    <td class="cost-amount" class:counts={index === 0}>
+      {#if index === 0}<strong>{money(figure)}</strong>{:else}{money(
           figure,
-        )}{/if}</td
-    >
+        )}{/if}
+    </td>
   {/each}
 {/snippet}
 
@@ -293,21 +304,28 @@
           entry.kind === "Other"
             ? { kind: "other", entry }
             : { kind: "material", entry },
-        )}><Pencil size={16} aria-hidden="true" /> Change the cost</button
+        )}
     >
+      <Pencil size={16} aria-hidden="true" />
+      {i18n.m.money.batchCosting.changeTheCost}
+    </button>
     <button
       type="button"
       class="secondary"
       onclick={() => open({ kind: "vat", entry })}
-      ><Percent size={16} aria-hidden="true" /> Change the VAT</button
     >
+      <Percent size={16} aria-hidden="true" />
+      {i18n.m.money.batchCosting.changeTheVat}
+    </button>
     {#if entry.kind === "Other"}
       <button
         type="button"
         class="secondary destructive"
         onclick={() => remove(entry)}
-        ><Trash2 size={16} aria-hidden="true" /> Remove</button
       >
+        <Trash2 size={16} aria-hidden="true" />
+        {i18n.m.common.remove}
+      </button>
     {/if}
   </div>
 {/snippet}
@@ -323,12 +341,18 @@
   class={embedded ? "stack tray-tab-form" : "costing"}
 >
   {#if embedded}
-    <h2 class="tray-tab-heading">Costs and takings</h2>
+    <h2 class="tray-tab-heading">
+      {i18n.m.money.batchCosting.costsAndTakings}
+    </h2>
   {:else}
-    <h1>Costs and takings</h1>
+    <h1>{i18n.m.money.batchCosting.costsAndTakings}</h1>
   {/if}
   <p class="action-for">
-    <strong>Batch {line.traceabilityCode}</strong>
+    <strong>
+      {i18n.t(i18n.m.money.batchCosting.batch, {
+        traceabilityCode: line.traceabilityCode,
+      })}
+    </strong>
     {plantName(line.commonName, line.variety)}
   </p>
 
@@ -359,7 +383,7 @@
         tabindex="-1"
         bind:this={costHeading}
       >
-        What it cost
+        {i18n.m.money.batchCosting.whatItCost}
       </h2>
       <p class="muted">{countsSentence(costing.vatRegistered)}</p>
 
@@ -370,57 +394,67 @@
             <button
               type="button"
               onclick={() => open({ kind: "material", entry: null })}
-              ><Plus size={16} aria-hidden="true" /> Add what it cost</button
             >
+              <Plus size={16} aria-hidden="true" />
+              {i18n.m.money.batchCosting.addWhatItCost}
+            </button>
             <button
               type="button"
               class="secondary"
               disabled={busy}
               onclick={notKnown}
-              ><CircleHelp size={16} aria-hidden="true" /> I don't know what it cost</button
             >
+              <CircleHelp size={16} aria-hidden="true" />
+              {i18n.m.money.batchCosting.iDontKnowWhatItCost}
+            </button>
           </div>
         </div>
       {/if}
 
       <table class="cost-table">
-        <caption class="visually-hidden"
-          >What batch {costing.traceabilityCode} cost</caption
-        >
+        <caption class="visually-hidden">
+          {i18n.t(i18n.m.money.batchCosting.whatBatchCost, {
+            traceabilityCode: costing.traceabilityCode,
+          })}
+        </caption>
         <thead>
           <tr>
-            <th scope="col">What</th>
+            <th scope="col">{i18n.m.money.batchCosting.what}</th>
             <!-- Which column counts is said in words, not left to bold type. -->
             {#if withFirst}
-              <th scope="col" class="counts"
-                >With VAT<span class="visually-hidden"
-                  >, the figures that count</span
-                ></th
-              >
-              <th scope="col">Before VAT</th>
+              <th scope="col" class="counts">
+                {#each i18n.parts( i18n.m.money.batchCosting.withVat, { theFiguresThatCount: i18n.m.money.batchCosting.theFiguresThatCount } ) as part, index (index)}{#if part.key === "theFiguresThatCount"}<span
+                      class="visually-hidden"
+                    >
+                      {part.text}
+                    </span>{:else}{part.text}{/if}{/each}
+              </th>
+              <th scope="col">{i18n.m.money.batchCosting.beforeVat}</th>
             {:else}
-              <th scope="col" class="counts"
-                >Before VAT<span class="visually-hidden"
-                  >, the figures that count</span
-                ></th
-              >
-              <th scope="col">With VAT</th>
+              <th scope="col" class="counts">
+                {#each i18n.parts( i18n.m.money.batchCosting.beforeVat2, { theFiguresThatCount: i18n.m.money.batchCosting.theFiguresThatCount } ) as part, index (index)}{#if part.key === "theFiguresThatCount"}<span
+                      class="visually-hidden"
+                    >
+                      {part.text}
+                    </span>{:else}{part.text}{/if}{/each}
+              </th>
+              <th scope="col">{i18n.m.money.batchCosting.withVat2}</th>
             {/if}
           </tr>
         </thead>
         <tbody>
           <tr>
-            <th scope="row" id="cost-material"
-              >{rowName(null, costing.source)}</th
-            >
+            <th scope="row" id="cost-material">
+              {rowName(null, costing.source)}
+            </th>
             {#if material.cost}
               {@render amounts(material.cost)}
             {:else}
-              <td colspan="2"
-                >{material.state === "NotKnown"
-                  ? "Not known"
-                  : "No answer yet"}</td
-              >
+              <td colspan="2">
+                {material.state === "NotKnown"
+                  ? i18n.m.money.batchCosting.notKnown
+                  : i18n.m.money.batchCosting.noAnswerYet}
+              </td>
             {/if}
           </tr>
           {#if material.state !== "NoAnswer"}
@@ -441,8 +475,10 @@
                       type="button"
                       class="secondary"
                       onclick={onPurchases}
-                      ><ArrowRight size={16} aria-hidden="true" /> Go to Purchases</button
                     >
+                      <ArrowRight size={16} aria-hidden="true" />
+                      {i18n.m.money.batchCosting.goToSupplierInvoices}
+                    </button>
                   {:else if material.state === "Free" || material.state === "NotKnown"}
                     <div class="row">
                       <button
@@ -450,8 +486,10 @@
                         class="secondary"
                         onclick={() =>
                           open({ kind: "material", entry: material.entry })}
-                        ><Pencil size={16} aria-hidden="true" /> Change the cost</button
                       >
+                        <Pencil size={16} aria-hidden="true" />
+                        {i18n.m.money.batchCosting.changeTheCost}
+                      </button>
                       {#if costing.source !== "Cuttings" && !costing.seedStockId && !costing.purchaseLineId}
                         <button
                           type="button"
@@ -461,8 +499,8 @@
                             linkingSource = true;
                           }}
                         >
-                          <Link2 size={16} aria-hidden="true" /> Link to seed stock
-                          or invoice
+                          <Link2 size={16} aria-hidden="true" />
+                          {i18n.m.money.costsToFillIn.sayWhereItCameFrom}
                         </button>
                       {/if}
                     </div>
@@ -478,8 +516,8 @@
                         linkingSource = true;
                       }}
                     >
-                      <Link2 size={16} aria-hidden="true" /> Link to seed stock or
-                      invoice
+                      <Link2 size={16} aria-hidden="true" />
+                      {i18n.m.money.costsToFillIn.sayWhereItCameFrom}
                     </button>
                   </div>
                 {/if}
@@ -496,19 +534,22 @@
                     linkingSource = true;
                   }}
                 >
-                  <Link2 size={16} aria-hidden="true" /> Link to seed stock or invoice
+                  <Link2 size={16} aria-hidden="true" />
+                  {i18n.m.money.costsToFillIn.sayWhereItCameFrom}
                 </button>
               </td>
             </tr>
           {/if}
           {#if costing.pots}
             <tr>
-              <th scope="row" id="cost-pots">Pots and compost</th>
+              <th scope="row" id="cost-pots">
+                {i18n.m.money.batchCosting.potsAndCompost}
+              </th>
               {#if costing.pots.lines.length > 0}
                 {@render amounts(costing.pots.cost)}
               {:else}
                 <!-- Nothing could be charged, which isn't the same as nothing. -->
-                <td colspan="2">Not counted</td>
+                <td colspan="2">{i18n.m.money.batchCosting.notCounted}</td>
               {/if}
             </tr>
             <tr class="cost-said">
@@ -517,18 +558,19 @@
                   <p>{sentence}</p>
                 {/each}
                 {#if costing.pots.withoutAllowance.length > 0 && onPotSizes}
-                  <button type="button" class="secondary" onclick={onPotSizes}
-                    ><ArrowRight size={16} aria-hidden="true" /> Go to Pot sizes</button
-                  >
+                  <button type="button" class="secondary" onclick={onPotSizes}>
+                    <ArrowRight size={16} aria-hidden="true" />
+                    {i18n.m.money.batchCosting.goToPotSizes}
+                  </button>
                 {/if}
               </td>
             </tr>
           {/if}
           {#each costing.others as entry (entry.id)}
             <tr>
-              <th scope="row" id="cost-{entry.id}"
-                >{rowName(entry, costing.source)}</th
-              >
+              <th scope="row" id="cost-{entry.id}">
+                {rowName(entry, costing.source)}
+              </th>
               {#if entry.cost}{@render amounts(entry.cost)}{/if}
             </tr>
             <tr class="cost-said">
@@ -540,7 +582,7 @@
           {/each}
           {#if costing.total}
             <tr class="cost-total">
-              <th scope="row">Altogether</th>
+              <th scope="row">{i18n.m.money.batchCosting.altogether}</th>
               {@render amounts(costing.total)}
             </tr>
           {/if}
@@ -552,8 +594,10 @@
           type="button"
           class="secondary"
           onclick={() => open({ kind: "other", entry: null })}
-          ><Plus size={16} aria-hidden="true" /> Add another cost</button
         >
+          <Plus size={16} aria-hidden="true" />
+          {i18n.m.money.batchCosting.addAnotherCost}
+        </button>
       {/if}
     </section>
 
@@ -561,114 +605,124 @@
       {@const entry = form.entry}
       <form class="form-card stack" onsubmit={saveVat}>
         <h2 class="form-heading" tabindex="-1" bind:this={formHeading}>
-          Change the VAT
+          {i18n.m.money.batchCosting.changeTheVat}
         </h2>
         <fieldset class="stack tight">
-          <legend>How much VAT was in this cost?</legend>
-          <label class="tick"
-            ><input
+          <legend>{i18n.m.money.batchCosting.howMuchVatWasInThis}</legend>
+          <label class="tick">
+            <input
               type="radio"
               name="vat-band"
               value="Standard"
               bind:group={band}
             />
-            The standard rate, {Number(costing.standardRate)}%</label
-          >
-          <label class="tick"
-            ><input
+            {i18n.t(i18n.m.money.batchCosting.theStandardRate, {
+              standardRate: Number(costing.standardRate),
+            })}
+          </label>
+          <label class="tick">
+            <input
               type="radio"
               name="vat-band"
               value="Reduced"
               bind:group={band}
             />
-            The reduced rate, {Number(costing.reducedRate)}%</label
-          >
-          <label class="tick"
-            ><input
+            {i18n.t(i18n.m.money.batchCosting.theReducedRate, {
+              reducedRate: Number(costing.reducedRate),
+            })}
+          </label>
+          <label class="tick">
+            <input
               type="radio"
               name="vat-band"
               value="Zero"
               bind:group={band}
-            /> None. A seller who isn't registered for VAT doesn't charge any.</label
-          >
+            />
+            {i18n.m.money.batchCosting.noneASellerWhoIsntRegistered}
+          </label>
         </fieldset>
         {#if band !== "Zero"}
           <fieldset class="stack tight">
-            <legend
-              >Is {money(Number(entry.amountPaid))} the price with the VAT in it?</legend
-            >
-            <label class="tick"
-              ><input
+            <legend>
+              {i18n.t(i18n.m.money.batchCosting.isThePriceWithTheVat, {
+                amountPaid: money(Number(entry.amountPaid)),
+              })}
+            </legend>
+            <label class="tick">
+              <input
                 type="radio"
                 name="vat-included"
                 value={true}
                 bind:group={includesVat}
-              /> Yes, it's what was paid.</label
-            >
-            <label class="tick"
-              ><input
+              />
+              {i18n.m.money.batchCosting.yesItsWhatWasPaid}
+            </label>
+            <label class="tick">
+              <input
                 type="radio"
                 name="vat-included"
                 value={false}
                 bind:group={includesVat}
-              /> No, it's the price before VAT.</label
-            >
+              />
+              {i18n.m.money.batchCosting.noItsThePriceBeforeVat}
+            </label>
           </fieldset>
         {/if}
         <div class="form-actions">
-          <button type="submit" disabled={busy}
-            ><Check size={18} aria-hidden="true" /> Save the VAT</button
-          >
-          <button type="button" class="secondary" onclick={close}>Cancel</button
-          >
+          <button type="submit" disabled={busy}>
+            <Check size={18} aria-hidden="true" />
+            {i18n.m.money.batchCosting.saveTheVat}
+          </button>
+          <button type="button" class="secondary" onclick={close}>
+            {i18n.m.common.cancel}
+          </button>
         </div>
       </form>
     {:else if form}
       <form class="form-card stack" onsubmit={saveAmount}>
         <h2 class="form-heading" tabindex="-1" bind:this={formHeading}>
           {form.kind === "material"
-            ? `What the ${what} cost`
+            ? whatItCost(costing.source)
             : form.entry
-              ? "Change this cost"
-              : "Add another cost"}
+              ? i18n.m.money.batchCosting.changeThisCost
+              : i18n.m.money.batchCosting.addAnotherCost}
         </h2>
         {#if form.kind === "other"}
-          <label
-            >What was it? <input
-              bind:value={note}
-              maxlength="200"
-              required
-            /></label
-          >
+          <label>
+            {i18n.m.money.batchCosting.whatWasIt}
+            <input bind:value={note} maxlength="200" required />
+          </label>
         {/if}
-        <label
-          >What did it cost, with VAT? (£) <input
+        <label>
+          {i18n.m.money.batchCosting.whatDidItCostWithVat}
+          <input
             bind:value={amount}
             inputmode="decimal"
             autocomplete="off"
             disabled={nothing}
             aria-invalid={formProblem ? "true" : undefined}
             aria-describedby={formProblem ? "cost-amount-problem" : undefined}
-          /></label
-        >
+          />
+        </label>
         {@render amountProblem()}
         {#if form.kind === "material"}
-          <label class="tick"
-            ><input type="checkbox" bind:checked={nothing} />
+          <label class="tick">
+            <input type="checkbox" bind:checked={nothing} />
             {costing.source === "BoughtIn"
-              ? "They cost nothing, because they were a gift."
-              : "It cost nothing, because it was our own seed or a gift."}</label
-          >
+              ? i18n.m.money.batchCosting.theyCostNothingBecauseTheyWere
+              : i18n.m.money.batchCosting.itCostNothingBecauseItWas}
+          </label>
         {/if}
         <div class="form-actions">
-          <button type="submit" disabled={busy}
-            ><Check size={18} aria-hidden="true" />
+          <button type="submit" disabled={busy}>
+            <Check size={18} aria-hidden="true" />
             {form.kind === "other" && !form.entry
-              ? "Add this cost"
-              : "Save the cost"}</button
-          >
-          <button type="button" class="secondary" onclick={close}>Cancel</button
-          >
+              ? i18n.m.money.batchCosting.addThisCost
+              : i18n.m.money.batchCosting.saveTheCost}
+          </button>
+          <button type="button" class="secondary" onclick={close}>
+            {i18n.m.common.cancel}
+          </button>
         </div>
       </form>
     {/if}
@@ -677,7 +731,7 @@
     {#if perPlant.length > 0}
       <section class="stack tight" aria-labelledby="per-plant-heading">
         <h2 id="per-plant-heading" class="form-heading">
-          What each plant has cost
+          {i18n.m.money.batchCosting.whatEachPlantHasCost}
         </h2>
         {#each perPlant as sentence, index (index)}
           <p>{sentence}</p>
@@ -686,7 +740,9 @@
     {/if}
 
     <section class="stack tight" aria-labelledby="taken-heading">
-      <h2 id="taken-heading" class="form-heading">What it has taken</h2>
+      <h2 id="taken-heading" class="form-heading">
+        {i18n.m.money.batchCosting.whatItHasTaken}
+      </h2>
       {#each takingsSentences(costing) as sentence, index (index)}
         <p>{sentence}</p>
       {/each}
@@ -697,13 +753,15 @@
 
     {#if replaced.length > 0}
       <section class="stack tight" aria-labelledby="earlier-heading">
-        <h2 id="earlier-heading" class="form-heading">Earlier answers</h2>
+        <h2 id="earlier-heading" class="form-heading">
+          {i18n.m.money.batchCosting.earlierAnswers}
+        </h2>
         <ul class="plain-list stack tight">
           {#each replaced as entry (entry.id)}
-            {@const parts = replacedParts(entry, costing.history)}
             <li class="muted">
-              {parts.lead}{#if parts.struck}<s>{parts.struck}</s
-                >{/if}{parts.rest}
+              {#each replacedParts(entry, costing.history) as part, index (index)}{#if part.struck}<s>
+                    {part.text}
+                  </s>{:else}{part.text}{/if}{/each}
             </li>
           {/each}
         </ul>
@@ -711,13 +769,11 @@
     {/if}
 
     <p class="muted">
-      The costs are what went into the plants: the {what}, pots and compost, and
-      anything else added here. The takings are what the plants were sold for.
-      Wages, heating and rent are left out.
+      {i18n.m.money.costs.whatWentIn[what]}
     </p>
   {/if}
 
   {#if !embedded}
-    <button class="back" onclick={onBack}>Back</button>
+    <button class="back" onclick={onBack}>{i18n.m.common.back}</button>
   {/if}
 </svelte:element>

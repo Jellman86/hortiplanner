@@ -533,7 +533,7 @@ for (const viewport of [
 
     await page.getByRole("button", { name: "Check seed packets" }).click();
     await expect(
-      page.getByRole("heading", { name: "Resolve missing details" }),
+      page.getByRole("heading", { name: "Missing details" }),
     ).toBeVisible();
     await expect(page.getByRole("button", { name: "All (5)" })).toBeVisible();
     await expect(
@@ -543,7 +543,9 @@ for (const viewport of [
 
     expect(
       await page.evaluate(
-        () => document.documentElement.scrollWidth <= innerWidth,
+        () =>
+          document.documentElement.scrollWidth <=
+          document.documentElement.clientWidth,
       ),
     ).toBe(true);
 
@@ -607,11 +609,11 @@ for (const viewport of [
 
     await expect(
       page.getByText(
-        "Everything is filled in. There are no missing details to resolve just now.",
+        "Everything is filled in. There are no missing details just now.",
       ),
     ).toBeVisible();
     await expect(
-      page.getByRole("heading", { name: "Resolve missing details" }),
+      page.getByRole("heading", { name: "Missing details" }),
     ).toBeFocused();
 
     expect(state.confirmBalanceCalls).toMatchObject([
@@ -655,22 +657,22 @@ test("staff see only bench categories in Missing details without cost or passpor
     .click();
 
   await expect(
-    page.getByRole("heading", { name: "Resolve missing details" }),
+    page.getByRole("heading", { name: "Missing details" }),
   ).toBeVisible();
   await expect(page.getByRole("button", { name: "All (4)" })).toBeVisible();
   await expect(page.getByRole("button", { name: /Batch costs/ })).toHaveCount(
     0,
   );
   await expect(page.getByRole("button", { name: /Passports/ })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: /Batch links/ })).toHaveCount(
-    0,
-  );
+  await expect(page.getByRole("button", { name: /Where from/ })).toHaveCount(0);
   await expect(page.getByLabel(/What the seed cost/)).toHaveCount(0);
   await expectAccessible(page, "Missing details staff view");
 
   expect(
     await page.evaluate(
-      () => document.documentElement.scrollWidth <= innerWidth,
+      () =>
+        document.documentElement.scrollWidth <=
+        document.documentElement.clientWidth,
     ),
   ).toBe(true);
 });
@@ -717,7 +719,9 @@ test("bulk confirms single-packet uncertain sowings as empty without overflowing
 
   expect(
     await page.evaluate(
-      () => document.documentElement.scrollWidth <= innerWidth,
+      () =>
+        document.documentElement.scrollWidth <=
+        document.documentElement.clientWidth,
     ),
   ).toBe(true);
 });
@@ -862,13 +866,15 @@ test("owner auto-fills botanical names and bulk-confirms non-high-risk Xylella c
   await page.getByRole("button", { name: "Yes, Xylella host" }).click();
   await expect(
     page.getByText(
-      "Everything is filled in. There are no missing details to resolve just now.",
+      "Everything is filled in. There are no missing details just now.",
     ),
   ).toBeVisible();
 
   expect(
     await page.evaluate(
-      () => document.documentElement.scrollWidth <= innerWidth,
+      () =>
+        document.documentElement.scrollWidth <=
+        document.documentElement.clientWidth,
     ),
   ).toBe(true);
 });

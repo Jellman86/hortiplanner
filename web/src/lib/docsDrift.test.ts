@@ -47,8 +47,12 @@ describe("documentation alignment", () => {
       "Manage -> Selling -> Trade invoices",
       "Passports -> Consignments",
       "Passports -> Register",
-      "Selling -> Trade invoices",
+      "Selling -> Invoices",
+      "Buying -> Purchases",
       "Selling -> Cash takings",
+      // Now each printer's Adjust and test page, and Label rolls.
+      "Test bench",
+      "Label stock rolls",
     ];
 
     for (const stale of stalePaths) {
@@ -57,6 +61,20 @@ describe("documentation alignment", () => {
         `Stale navigation path "${stale}" found in docs/`,
       ).toBe(false);
     }
+  });
+
+  it("documents the exact staff welcome button label", () => {
+    const spec = Object.entries(docFiles).find(([path]) =>
+      path.endsWith("/docs/spec.md"),
+    )?.[1];
+    const dailyWork = Object.entries(docFiles).find(([path]) =>
+      path.endsWith("/docs/usage/daily-work.md"),
+    )?.[1];
+
+    expect(spec).toContain("**Got it, close this**");
+    expect(dailyWork).toContain("**Got it, close this**");
+    expect(spec).not.toContain("**Got it**");
+    expect(dailyWork).not.toContain("**Got it**");
   });
 
   it("contains zero em dashes across docs and assistant source", () => {
@@ -72,5 +90,15 @@ describe("documentation alignment", () => {
         false,
       );
     }
+  });
+
+  it("documents name-only sign-in in the configuration ten-minute check and current security headers", () => {
+    const configDoc = Object.entries(docFiles).find(([path]) =>
+      path.endsWith("/docs/setup/configuration.md"),
+    )?.[1];
+
+    expect(configDoc).toContain("changing someone to sign in by name only");
+    expect(configDoc).toContain("strict-origin-when-cross-origin");
+    expect(configDoc).toContain("SAMEORIGIN");
   });
 });

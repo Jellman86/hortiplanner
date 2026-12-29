@@ -202,7 +202,8 @@ public sealed class PhotoTests(PostgresFixture database)
         await AllowNameOnlyAsync(owner);
         var staffId = Json(await PostForTextAsync(owner, "/api/staff", new { name = "Jo Reed", nameOnly = true })).GetProperty("id").GetGuid();
         using var staff = Client(app);
-        await PostStatusAsync(staff, "/api/account/sign-in/name", new { userId = staffId });
+        await RecogniseAsync(staff, key);
+        Assert.Equal(HttpStatusCode.NoContent, await PostStatusAsync(staff, "/api/account/sign-in/name", new { userId = staffId }));
 
         using var refused = await staff.DeleteAsync(Route($"/api/catalogue-photos/{photoId}"), Cancellation);
         Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);

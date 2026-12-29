@@ -1,0 +1,82 @@
+export const common = {
+  appName: "Hortiplanner",
+  loading: "Wczytywanie…",
+  back: "Wstecz",
+  cancel: "Anuluj",
+  close: "Zamknij",
+  save: "Zapisz",
+  saving: "Zapisywanie…",
+  done: "Gotowe",
+  change: "Zmień",
+  remove: "Usuń",
+  undo: "Cofnij",
+  tryAgain: "Spróbuj ponownie",
+  add: "Dodaj",
+  edit: "Edytuj",
+  delete: "Usuń",
+  search: "Szukaj",
+  clear: "Wyczyść",
+  next: "Dalej",
+  continue: "Dalej",
+  yes: "Tak",
+  no: "Nie",
+  more: "Więcej",
+  optional: "Opcjonalnie",
+  find: "Szukaj",
+  findPlaceholder: "Szukaj…",
+  sortBy: "Sortuj według",
+  filters: "Filtry",
+  filtersCount: "Filtry ({count})",
+  items: "elementy",
+  showingOf: "Pokazano {shown} z {total} ({noun}).",
+  showMore: "Pokaż jeszcze {count}",
+  showAll: "Pokaż wszystkie ({total})",
+  savedWork: "Zapisana praca",
+  offline:
+    "To urządzenie nie może połączyć się z Hortiplanner. Sprawdź połączenie i spróbuj ponownie.",
+  serverProblem:
+    "Hortiplanner nie mógł teraz tego wczytać. Spróbuj ponownie za chwilę.",
+  mayBeOutOfDate: "{base} Widoczne dane mogą być nieaktualne.",
+  lazy: {
+    staleChunk: "Hortiplanner został zaktualizowany. Otwórz go ponownie.",
+    screenUnavailable: "Nie udało się teraz otworzyć tego ekranu.",
+    fetchingUpdate: "Pobieranie nowej wersji…",
+    reopenFailed:
+      "Nie udało się pobrać nowej wersji. Sprawdź zasięg i spróbuj ponownie.",
+    reopenApp: "Otwórz ponownie Hortiplannera",
+    screenNeedsConnection:
+      "Ten ekran wymaga połączenia. Sprawdź zasięg i spróbuj ponownie.",
+  },
+  appUpdate: {
+    ready:
+      "Nowa wersja Hortiplannera jest gotowa. Zapisz swoją pracę przed odświeżeniem.",
+    waitingWork:
+      "To, co już czeka na tym urządzeniu, zostanie zachowane po odświeżeniu.",
+    pendingPhotos: {
+      one: "1 zdjęcie wciąż czeka na zapisanie. Zapisz je przed odświeżeniem, bo przepadnie.",
+      few: "{count} zdjęcia wciąż czekają na zapisanie. Zapisz je przed odświeżeniem, bo przepadną.",
+      many: "{count} zdjęć wciąż czeka na zapisanie. Zapisz je przed odświeżeniem, bo przepadną.",
+      other:
+        "{count} zdjęć wciąż czeka na zapisanie. Zapisz je przed odświeżeniem, bo przepadną.",
+    },
+  },
+  language: {
+    heading: "Język",
+    label: "Język",
+    hint: "Wybierz język aplikacji Hortiplanner na tym urządzeniu. Nazwy wpisane przez szkółkę, notatki oraz drukowane dokumenty urzędowe pozostają bez zmian.",
+    switching: "Wczytywanie języka…",
+    loadFailed:
+      "Nie udało się teraz wczytać tego języka. Sprawdź połączenie i spróbuj ponownie.",
+  },
+  dates: {
+    today: "Dzisiaj",
+    yesterday: "Wczoraj",
+    todayLower: "dzisiaj",
+    yesterdayLower: "wczoraj",
+    todayAt: "dzisiaj o {time}",
+    yesterdayAt: "wczoraj o {time}",
+    dayAt: "{day} o {time}",
+    onDay: "{day}",
+  },
+  someone: "Ktoś",
+} as const;

@@ -1,17 +1,22 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Schemas } from "./types";
 import {
   canUndo,
+  consumeCertainlyNotSent,
   describeRecent,
   formatSpeciesBotanical,
+  groupRecentActions,
   hasFullBotanicalName,
   money,
   outcomeProblem,
   percent,
   placeLabel,
   plantName,
+  recentInBrief,
   repeatOf,
   retainIdentity,
+  undoProblem,
+  submit,
   work,
   workPlaces,
   shortCredit,
@@ -28,6 +33,7 @@ const line: Schemas["RecentLine"] = {
   sourceReference: "LOT-1",
   supplierId: "s1",
   originCountry: "GB",
+  purpose: "ForSale",
 };
 
 const action = (
@@ -201,9 +207,39 @@ describe("repeatOf", () => {
       originCountry: "GB",
       containerKind: "Tray",
       locationId: "l1",
-      potSizeId: "z1",
+      potSizeId: null,
     });
     expect(repeat?.body.eventId).not.toBe("e1");
+    expect(repeatOf(action({ containerKind: "PotGroup" }))?.body).toMatchObject(
+      {
+        containerKind: "PotGroup",
+        potSizeId: "z1",
+      },
+    );
+  });
+
+  it("starts it for the same purpose", () => {
+    for (const purpose of [
+      "ForSale",
+      "DisplayOrSeedSaving",
+      "PersonalUse",
+    ] as const) {
+      const repeat = repeatOf(action({ lines: [{ ...line, purpose }] }));
+
+      expect(repeat?.body).toMatchObject({ purpose });
+    }
+  });
+
+  it("takes the seed from the same packet again, and leaves it out when there wasn't one", () => {
+    const fromPacket = repeatOf(
+      action({ lines: [{ ...line, seedStockId: "seed-1" }] }),
+    );
+    expect(fromPacket?.body).toMatchObject({
+      seedStockId: "seed-1",
+      quantity: 40,
+      leaveSeedStockUnmeasured: false,
+    });
+    expect(repeatOf(action({}))?.body).not.toHaveProperty("seedStockId");
   });
 
   it("fills the same trays again", () => {
@@ -292,6 +328,47 @@ describe("outcomeProblem", () => {
   it("explains a count that would go below zero", () => {
     expect(outcomeProblem({ kind: "refused", problem: "BelowZero" })).toContain(
       "aren't that many",
+    );
+  });
+
+  it("says to undo the count first when plants have been counted since", () => {
+    const refused = { kind: "refused", problem: "CountedSince" } as const;
+    for (const message of [outcomeProblem(refused), undoProblem(refused)]) {
+      expect(message).toContain("can't be undone yet");
+      expect(message).toContain("undo that count");
+      expect(message).not.toContain("already been corrected");
+      expect(message).not.toContain("—");
+    }
+  });
+
+  it("explains earlier work refused before a later stock count", () => {
+    const message = outcomeProblem({
+      kind: "refused",
+      problem: "BelowZeroBeforeCount",
+    });
+    expect(message).toContain("earlier time");
+    expect(message).toContain("stock count");
+    expect(message).not.toContain("aren't that many here");
+    expect(message).not.toContain("—");
+
+    const correction = outcomeProblem(
+      { kind: "refused", problem: "BelowZeroBeforeCount" },
+      "/api/events/e1/correct",
+    );
+    expect(correction).toContain("stock count");
+    expect(correction).toContain("history");
+    expect(correction).not.toContain("—");
+
+    const undo = undoProblem({
+      kind: "refused",
+      problem: "BelowZeroBeforeCount",
+    });
+    expect(undo).toContain("can't be undone");
+    expect(undo).toContain("stock count");
+    expect(undo).not.toContain("—");
+
+    expect(undoProblem({ kind: "refused", problem: "BelowZero" })).toBe(
+      "This can't be undone, because later work depends on it.",
     );
   });
 
@@ -416,5 +493,115 @@ describe("plants moved out of a tray nobody has counted", () => {
 
     expect(moved("PrickedOut", 0)).toMatch(/^Pricked out 12 /);
     expect(moved("PottedOn", 0)).toMatch(/^Potted on 12 /);
+  });
+});
+
+describe("recent work in brief", () => {
+  const sown = action({ id: "sown" });
+  const moved = action({ id: "moved", type: "Moved", lines: [] });
+
+  it("is the last thing done, when that can be done again", () => {
+    expect(recentInBrief([sown, moved]).map(({ id }) => id)).toEqual(["sown"]);
+  });
+
+  it("adds the last thing that can be repeated when the latest can't", () => {
+    expect(
+      recentInBrief([moved, sown, action({ id: "older" })]).map(({ id }) => id),
+    ).toEqual(["moved", "sown"]);
+  });
+
+  it("copes with nothing recorded, and nothing to repeat", () => {
+    expect(recentInBrief([])).toEqual([]);
+    expect(recentInBrief([moved])).toEqual([moved]);
+  });
+});
+
+describe("submit time limit (SW-02, UD-04)", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it("aborts a hanging save and reports unreachable so it stays queued", async () => {
+    vi.useFakeTimers();
+    let aborted = false;
+    vi.stubGlobal(
+      "fetch",
+      (_url: string, init?: RequestInit) =>
+        new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener("abort", () => {
+            aborted = true;
+            reject(new DOMException("Aborted", "AbortError"));
+          });
+        }),
+    );
+
+    const item = work.lose("c1", {
+      batchId: "b1",
+      quantity: 1,
+      reason: "DampingOff",
+    });
+    const pending = submit(item, "alex");
+
+    await vi.advanceTimersByTimeAsync(15_500);
+
+    expect(aborted).toBe(true);
+    expect(await pending).toEqual({ kind: "unreachable" });
+  });
+
+  it("distinguishes HTTP 500 server errors from 502/503/504 restarts (SW-13)", async () => {
+    const item = work.lose("c1", {
+      batchId: "b1",
+      quantity: 1,
+      reason: "Pest",
+    });
+
+    vi.stubGlobal("fetch", async () => ({ ok: false, status: 500 }));
+    expect(await submit(item, "alex")).toEqual({ kind: "serverError" });
+
+    for (const status of [502, 503, 504]) {
+      vi.stubGlobal("fetch", async () => ({ ok: false, status }));
+      expect(await submit(item, "alex")).toEqual({ kind: "unreachable" });
+      expect(consumeCertainlyNotSent(item.body.eventId)).toBe(false);
+    }
+
+    vi.stubGlobal("fetch", async () => ({ ok: false, status: 401 }));
+    vi.stubGlobal("window", new EventTarget());
+    expect(await submit(item, "alex")).toEqual({ kind: "signedOut" });
+    expect(consumeCertainlyNotSent(item.body.eventId)).toBe(true);
+  });
+});
+
+describe("groupRecentActions (U19)", () => {
+  it("collapses consecutive bulk treatments and moves into one card", () => {
+    const treat = (id: string, label: string, offsetSec: number) =>
+      ({
+        id,
+        type: "Treated",
+        occurredAt: new Date(
+          Date.parse("2026-04-10T10:00:00Z") + offsetSec * 1000,
+        ).toISOString(),
+        containerId: `c-${id}`,
+        labelCode: label,
+        containerKind: "Tray",
+        locationId: null,
+        locationName: null,
+        potSizeId: null,
+        potSizeName: null,
+        details: { product: "Neem oil", dose: "5ml/L", area: "Greenhouse 1" },
+        lines: [],
+        recordedBy: "Sam",
+      }) as unknown as Schemas["RecentAction"];
+
+    const entries = groupRecentActions([
+      treat("e1", "C000001", 0),
+      treat("e2", "C000002", 2),
+      treat("e3", "C000003", 4),
+    ]);
+    expect(entries).toHaveLength(1);
+    expect(entries[0]).toMatchObject({
+      kind: "group",
+      summary: "Treated 3 trays with Neem oil",
+    });
   });
 });

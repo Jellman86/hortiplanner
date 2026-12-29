@@ -1,52 +1,66 @@
 <script lang="ts">
   import ArrowRight from "@lucide/svelte/icons/arrow-right";
+  import CalendarRange from "@lucide/svelte/icons/calendar-range";
   import ClipboardCheck from "@lucide/svelte/icons/clipboard-check";
   import Download from "@lucide/svelte/icons/download";
   import Inbox from "@lucide/svelte/icons/inbox";
   import Printer from "@lucide/svelte/icons/printer";
+  import Route from "@lucide/svelte/icons/route";
   import RefreshCw from "@lucide/svelte/icons/refresh-cw";
   import Send from "@lucide/svelte/icons/send";
   import Settings from "@lucide/svelte/icons/settings";
   import ShieldCheck from "@lucide/svelte/icons/shield-check";
+  import SprayCan from "@lucide/svelte/icons/spray-can";
   import ShieldExclamationPoint from "@lucide/svelte/icons/shield-exclamation-point";
   import { onMount } from "svelte";
   import { api } from "../../api/client";
+  import { expectLoaded } from "../../lib/loadState";
+  import { createLoader } from "../../lib/loader.svelte";
+  import LoadError from "../LoadError.svelte";
+  import Loading from "../work/Loading.svelte";
   import { dayLabel, momentLabel } from "../../lib/dates";
   import { isoDay } from "../../lib/days";
   import {
-    countWords,
     csvLink,
+    examinationKindLabel,
     operatorAuthorisationState,
     operatorSentences,
+    type OperatorAuthorisationState,
     receivedStatus,
     registerDatePresets,
+    registerLegalColumns as legal,
     spanSentence,
     type Register,
     type RegisterDatePreset,
   } from "../../lib/register";
-  import { attempt } from "../../lib/types";
   import { helpCopy } from "../../lib/helpCopy";
-  import { tooltip } from "../../lib/tooltip.svelte";
   import HelpTip from "../HelpTip.svelte";
   import HubNav from "../HubNav.svelte";
-  import InspectionReadiness from "./InspectionReadiness.svelte";
+  import PageHeader from "../PageHeader.svelte";
+  import { i18n } from "../../lib/i18n";
+  import { dateChangeWords } from "../../lib/consignments";
+  import { certificateChangeWords } from "../../lib/passports";
 
   // The plant health register an inspector asks to see: the nursery's registration, then every passport issued,
   // every passport received and every examination, for a span of days. Owner only, as it names customers.
   let {
     onBack,
     onTrace,
+    onOpenTrace,
+    onOpenTreatments,
     onOpenNurseryDetails,
     onOpenConsignments,
-    onNavigate,
-    onOpenEmailSettings,
+    onStartHealthCheck,
   }: {
     onBack: () => void;
     onTrace: (batchId: string) => void;
+    /** Opens Trace a batch, to look one up. */
+    onOpenTrace?: () => void;
+    /** Opens the three-year Treatments list for inspections. */
+    onOpenTreatments?: () => void;
     onOpenNurseryDetails?: () => void;
     onOpenConsignments?: () => void;
-    onNavigate?: (where: string) => void;
-    onOpenEmailSettings?: () => void;
+    onStartHealthCheck?: () => void;
   } = $props();
 
   const today = new Date();
@@ -58,6 +72,8 @@
   let register = $state<Register | null>(null);
   let problem = $state("");
   let busy = $state(false);
+  // On a phone the two date boxes wait behind a button, as one of the usual spans is nearly always enough.
+  let choosingDates = $state(false);
 
   const authState = $derived(
     register ? operatorAuthorisationState(register.operator, todayIso) : null,
@@ -68,44 +84,50 @@
       null,
   );
 
-  const load = () =>
-    attempt(
-      async () => {
-        busy = true;
-        try {
-          const { data } = await api.GET("/api/passport-register", {
-            params: { query: { from, to } },
-          });
+  const loader = createLoader(i18n.m.compliance.register.loadError);
 
-          if (data && data.operator) {
-            register = data;
-            problem = "";
-          } else {
-            problem =
-              "The register couldn't be fetched just now. Please try again in a minute.";
+  const load = async (reset = false) => {
+    busy = true;
+    problem = "";
+    if (reset) {
+      register = null;
+    }
+    try {
+      await loader.run(
+        async () => {
+          const data = expectLoaded(
+            await api.GET("/api/passport-register", {
+              params: { query: { from, to } },
+            }),
+            i18n.m.compliance.register.loadError,
+          );
+          if (!data.operator) {
+            throw new Error("missing operator");
           }
-        } finally {
-          busy = false;
-        }
-      },
-      (message) => (problem = message),
-    );
+          register = data;
+        },
+        { reset },
+      );
+    } finally {
+      busy = false;
+    }
+  };
 
-  onMount(load);
+  onMount(() => void load());
 
   function show(event: SubmitEvent) {
     event.preventDefault();
     if (from > to) {
-      problem = "The first day must be on or before the last day.";
+      problem = i18n.m.compliance.register.dateOrderError;
       return;
     }
-    void load();
+    void load(true);
   }
 
   function applyPreset(preset: RegisterDatePreset) {
     from = preset.from;
     to = preset.to;
-    void load();
+    void load(true);
   }
 
   function jumpTo(sectionId: string) {
@@ -116,165 +138,113 @@
 
   const issuedOrigin = (row: Register["issued"][number]) =>
     row.activeGrowthConfirmed === true
-      ? `${row.originRule} Active growth was confirmed.`
+      ? i18n.t(i18n.m.compliance.register.activeGrowthConfirmed, {
+          rule: row.originRule,
+        })
       : row.originRule;
 </script>
 
-<main class="register">
-  <h1>Plant health register</h1>
-  <HubNav page="register" />
-  <p class="muted register-subtitle">
-    This is the nursery's plant health register for APHA inspections. It brings
-    together the plant passports you have issued, the passports you have
-    received and the examinations you have recorded, kept for at least three
-    years.
-  </p>
-
-  {#if register && authState}
-    <section
-      class="card register-operator"
-      class:is-attention={authState.kind === "attention"}
-      aria-label="Operator registration"
-    >
-      <div class="register-operator-head">
-        <div class="register-operator-identity">
-          <span
-            class="register-operator-badge"
-            class:is-authorised={authState.kind === "authorised"}
-            class:is-attention={authState.kind === "attention"}
-            aria-hidden="true"
-          >
-            {#if authState.kind === "authorised"}
-              <ShieldCheck size={22} />
-            {:else}
-              <ShieldExclamationPoint size={22} />
-            {/if}
-          </span>
-          <div class="register-operator-titles">
-            <span class="kicker-with-help">
-              <span class="register-operator-kicker"
-                >APHA professional operator</span
-              >
-              <HelpTip
-                topic="APHA operator registration"
-                text={helpCopy.terms.operatorRegistration}
-              />
-            </span>
-            <strong class="register-operator-number">
-              {register.operator.registrationNumber?.trim() ||
-                "Registration number not recorded"}
-            </strong>
-          </div>
-        </div>
-
-        <div class="register-operator-actions">
-          <span
-            class="register-status-pill"
-            class:is-authorised={authState.kind === "authorised"}
-            class:is-attention={authState.kind === "attention"}
-            use:tooltip={helpCopy.terms.operatorRegistration}
-          >
-            {authState.label}
-          </span>
-          {#if onOpenNurseryDetails}
-            <button
-              type="button"
-              class="link-button no-print"
-              onclick={onOpenNurseryDetails}
-            >
-              <Settings size={16} aria-hidden="true" />
-              Update in Nursery details
-            </button>
+{#snippet operatorCard(shown: Register, state: OperatorAuthorisationState)}
+  <section
+    class="card register-operator"
+    class:is-attention={state.kind === "attention"}
+    aria-label={i18n.m.compliance.register.operatorAria}
+  >
+    <div class="register-operator-head">
+      <div class="register-operator-identity">
+        <span
+          class="register-operator-badge"
+          class:is-authorised={state.kind === "authorised"}
+          class:is-attention={state.kind === "attention"}
+          aria-hidden="true"
+        >
+          {#if state.kind === "authorised"}
+            <ShieldCheck size={22} />
+          {:else}
+            <ShieldExclamationPoint size={22} />
           {/if}
+        </span>
+        <div class="register-operator-titles">
+          <span class="kicker-with-help">
+            <span class="register-operator-kicker">
+              {i18n.m.compliance.register.operatorKicker}
+            </span>
+            <HelpTip
+              topic={i18n.m.compliance.register.operatorHelpTopic}
+              text={helpCopy.terms.operatorRegistration}
+            />
+          </span>
+          <strong class="register-operator-number">
+            {shown.operator.registrationNumber?.trim() ||
+              i18n.m.compliance.register.regNumberNotRecorded}
+          </strong>
         </div>
       </div>
 
-      <div class="register-operator-copy">
-        {#each operatorSentences(register.operator) as sentence (sentence)}
-          <p>{sentence}</p>
-        {/each}
+      <div class="register-operator-actions">
+        <span
+          class="register-status-pill"
+          class:is-authorised={state.kind === "authorised"}
+          class:is-attention={state.kind === "attention"}
+        >
+          {state.label}
+        </span>
+        {#if onOpenNurseryDetails}
+          <button
+            type="button"
+            class="link-button no-print"
+            onclick={onOpenNurseryDetails}
+          >
+            <Settings size={16} aria-hidden="true" />
+            {i18n.m.compliance.whereWeStand.updateInNurseryDetails}
+          </button>
+        {/if}
       </div>
-    </section>
-  {/if}
-
-  <InspectionReadiness
-    onGo={(where) => {
-      if (where === "nursery") {
-        onOpenNurseryDetails?.();
-      } else if (where === "register") {
-        jumpTo("register-section-examinations");
-      } else {
-        onNavigate?.(where);
-      }
-    }}
-    {onOpenEmailSettings}
-  />
-
-  {#if register}
-    <div class="register-summary" role="region" aria-label="Register summary">
-      <button
-        type="button"
-        class="register-kpi"
-        use:tooltip={helpCopy.terms.issuedPassports}
-        onclick={() => jumpTo("register-section-issued")}
-      >
-        <span class="register-kpi-label">
-          <Send size={17} aria-hidden="true" />
-          Passports issued
-        </span>
-        <strong class="register-kpi-value">{register.issued.length}</strong>
-        <span class="register-kpi-note"
-          >{countWords(register.issued.length, "passport", "passports")} in these
-          dates</span
-        >
-      </button>
-
-      <button
-        type="button"
-        class="register-kpi"
-        use:tooltip={helpCopy.terms.receivedPassports}
-        onclick={() => jumpTo("register-section-received")}
-      >
-        <span class="register-kpi-label">
-          <Inbox size={17} aria-hidden="true" />
-          Passports received
-        </span>
-        <strong class="register-kpi-value">{register.received.length}</strong>
-        <span class="register-kpi-note"
-          >{countWords(register.received.length, "passport", "passports")} in these
-          dates</span
-        >
-      </button>
-
-      <button
-        type="button"
-        class="register-kpi"
-        use:tooltip={helpCopy.terms.examinations}
-        onclick={() => jumpTo("register-section-examinations")}
-      >
-        <span class="register-kpi-label">
-          <ClipboardCheck size={17} aria-hidden="true" />
-          Examinations
-        </span>
-        <strong class="register-kpi-value"
-          >{register.examinations.length}</strong
-        >
-        <span class="register-kpi-note"
-          >{countWords(
-            register.examinations.length,
-            "examination",
-            "examinations",
-          )} in these dates</span
-        >
-      </button>
     </div>
+
+    <div class="register-operator-copy">
+      {#each operatorSentences(shown.operator) as sentence (sentence)}
+        <p>{sentence}</p>
+      {/each}
+    </div>
+  </section>
+{/snippet}
+
+<main class="page-wide register">
+  <PageHeader
+    title={i18n.m.compliance.whereWeStand.plantHealthRegister}
+    helpTopic={i18n.m.compliance.register.helpTopic}
+    helpText={i18n.m.compliance.register.helpText}
+    actionLabel={onStartHealthCheck
+      ? i18n.m.compliance.inspection.startHealthCheck
+      : ""}
+    actionIcon="none"
+    onAction={onStartHealthCheck}
+  >
+    {#snippet extra()}
+      <button type="button" class="secondary" onclick={() => window.print()}>
+        <Printer size={16} aria-hidden="true" />
+        <span>
+          {i18n.m.compliance.register.printShort}
+          <span class="wide-label">
+            {i18n.m.compliance.register.printWideSuffix}
+          </span>
+        </span>
+      </button>
+    {/snippet}
+  </PageHeader>
+  <HubNav page="register" />
+
+  <!-- A missing or overdue registration comes first. One in good order can wait beneath the figures. -->
+  {#if register && authState?.kind === "attention"}
+    {@render operatorCard(register, authState)}
   {/if}
 
   <div class="card register-toolbar no-print">
     <div
       class="chips register-presets"
       role="group"
-      aria-label="Quick date ranges"
+      aria-label={i18n.m.compliance.register.quickDateRangesAria}
     >
       {#each presets as preset (preset.key)}
         <button
@@ -288,30 +258,137 @@
       {/each}
     </div>
 
-    <form class="register-span" onsubmit={show}>
-      <label class="register-date-field"
-        >From <input type="date" bind:value={from} max={to} required /></label
+    <div class="register-tools">
+      {#if onOpenTrace}
+        <button type="button" class="secondary" onclick={onOpenTrace}>
+          <Route size={16} aria-hidden="true" />
+          {i18n.m.compliance.register.traceBatch}
+        </button>
+      {/if}
+      {#if onOpenTreatments}
+        <button type="button" class="secondary" onclick={onOpenTreatments}>
+          <SprayCan size={16} aria-hidden="true" />
+          {i18n.m.compliance.register.treatmentsList}
+        </button>
+      {/if}
+      <button
+        type="button"
+        class="secondary register-dates-toggle"
+        aria-expanded={choosingDates}
+        aria-controls="register-dates"
+        onclick={() => (choosingDates = !choosingDates)}
       >
-      <label class="register-date-field"
-        >To <input type="date" bind:value={to} min={from} required /></label
-      >
+        <CalendarRange size={16} aria-hidden="true" />
+        {choosingDates
+          ? i18n.m.compliance.register.hideDates
+          : i18n.m.compliance.register.chooseOtherDates}
+      </button>
+    </div>
+
+    <form
+      id="register-dates"
+      class="register-span"
+      class:open={choosingDates}
+      onsubmit={show}
+    >
+      <label class="register-date-field">
+        {i18n.m.compliance.register.from}
+        <input type="date" bind:value={from} max={to} required />
+      </label>
+      <label class="register-date-field">
+        {i18n.m.compliance.register.to}
+        <input type="date" bind:value={to} min={from} required />
+      </label>
       <div class="register-span-actions">
-        <button type="submit" class="secondary" disabled={busy}
-          ><RefreshCw size={16} aria-hidden="true" /> Show these dates</button
-        >
-        <button type="button" class="secondary" onclick={() => window.print()}
-          ><Printer size={16} aria-hidden="true" /> Print the register</button
-        >
+        <button type="submit" class="secondary" disabled={busy}>
+          <RefreshCw size={16} aria-hidden="true" />
+          {i18n.m.compliance.register.showDates}
+        </button>
       </div>
     </form>
   </div>
 
   {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
 
+  {#if loader.loading && !register}
+    <Loading text={i18n.m.compliance.register.loading} />
+  {:else if loader.failed}
+    <LoadError message={loader.problem} onRetry={() => void load(true)} />
+  {:else if register}
+    {#if loader.reloadFailed}
+      <LoadError message={loader.problem} onRetry={() => void load()} />
+    {/if}
+    <div
+      class="register-summary"
+      role="region"
+      aria-label={i18n.m.compliance.register.summaryAria}
+    >
+      <button
+        type="button"
+        class="register-kpi"
+        onclick={() => jumpTo("register-section-issued")}
+      >
+        <span class="register-kpi-label">
+          <Send size={17} aria-hidden="true" />
+          {i18n.m.compliance.register.passportsIssued}
+        </span>
+        <strong class="register-kpi-value">{register.issued.length}</strong>
+        <span class="register-kpi-note">
+          {i18n.plural(
+            i18n.m.compliance.register.counts.passportsInDates,
+            register.issued.length,
+          )}
+        </span>
+      </button>
+
+      <button
+        type="button"
+        class="register-kpi"
+        onclick={() => jumpTo("register-section-received")}
+      >
+        <span class="register-kpi-label">
+          <Inbox size={17} aria-hidden="true" />
+          {i18n.m.compliance.register.passportsReceived}
+        </span>
+        <strong class="register-kpi-value">{register.received.length}</strong>
+        <span class="register-kpi-note">
+          {i18n.plural(
+            i18n.m.compliance.register.counts.passportsInDates,
+            register.received.length,
+          )}
+        </span>
+      </button>
+
+      <button
+        type="button"
+        class="register-kpi"
+        onclick={() => jumpTo("register-section-examinations")}
+      >
+        <span class="register-kpi-label">
+          <ClipboardCheck size={17} aria-hidden="true" />
+          {i18n.m.compliance.register.examinations}
+        </span>
+        <strong class="register-kpi-value">
+          {register.examinations.length}
+        </strong>
+        <span class="register-kpi-note">
+          {i18n.plural(
+            i18n.m.compliance.register.counts.examinationsInDates,
+            register.examinations.length,
+          )}
+        </span>
+      </button>
+    </div>
+  {/if}
+
   {#if register}
     <p class="muted register-intro">
       {spanSentence(register.from, register.to)}
     </p>
+
+    {#if authState?.kind === "authorised"}
+      {@render operatorCard(register, authState)}
+    {/if}
 
     <section
       id="register-section-issued"
@@ -321,12 +398,17 @@
       <div class="register-heading">
         <div class="register-heading-title">
           <Send size={18} aria-hidden="true" class="register-section-icon" />
-          <h2 id="register-issued">Passports issued</h2>
-          <span class="register-count-pill"
-            >{countWords(register.issued.length, "passport", "passports")}</span
-          >
+          <h2 id="register-issued">
+            {i18n.m.compliance.register.passportsIssued}
+          </h2>
+          <span class="register-count-pill">
+            {i18n.plural(
+              i18n.m.compliance.register.counts.passports,
+              register.issued.length,
+            )}
+          </span>
           <HelpTip
-            topic="issued plant passports"
+            topic={i18n.m.compliance.register.issuedHelpTopic}
             text={helpCopy.terms.issuedPassports}
           />
         </div>
@@ -335,19 +417,20 @@
             class="small-button no-print"
             href={csvLink("issued", register.from, register.to)}
             download
-            ><Download size={16} aria-hidden="true" /> Download as a spreadsheet (CSV)</a
           >
+            <Download size={16} aria-hidden="true" />
+            {i18n.m.compliance.register.downloadCsv}
+          </a>
         {/if}
       </div>
 
       {#if register.issued.length === 0}
         <div class="register-empty">
           <p class="register-empty-title">
-            No passports were issued in these dates.
+            {i18n.m.compliance.register.noIssuedTitle}
           </p>
           <p class="muted">
-            When you issue a plant passport for a consignment package, it will
-            appear here automatically.
+            {i18n.m.compliance.register.noIssuedBody}
           </p>
           {#if onOpenConsignments}
             <button
@@ -356,7 +439,7 @@
               onclick={onOpenConsignments}
             >
               <ArrowRight size={16} aria-hidden="true" />
-              Open consignments
+              {i18n.m.compliance.register.openConsignments}
             </button>
           {/if}
         </div>
@@ -364,93 +447,173 @@
         <div class="narrow-only stack">
           {#each register.issued as row (row.id)}
             <div class="register-row-card">
-              <strong
-                >{dayLabel(row.issuedOn)}: {row.quantity} to {row.issuedTo}</strong
-              >
+              <strong>
+                {i18n.t(i18n.m.compliance.register.issuedCardHead, {
+                  day: dayLabel(row.issuedOn),
+                  qty: row.quantity,
+                  to: row.issuedTo,
+                })}
+                {#if row.voidedOn}<span class="badge">
+                    {i18n.m.compliance.register.notUsedBadge}
+                  </span>{/if}
+              </strong>
+              {#if row.voidedOn}
+                <span class="muted">
+                  {row.voidedBy
+                    ? i18n.t(i18n.m.compliance.register.markedNotUsedBy, {
+                        day: dayLabel(row.voidedOn),
+                        by: row.voidedBy,
+                        reason: row.voidReason,
+                      })
+                    : i18n.t(i18n.m.compliance.register.markedNotUsedPlain, {
+                        day: dayLabel(row.voidedOn),
+                        reason: row.voidReason,
+                      })}
+                </span>
+              {/if}
+              <span class="muted">
+                {i18n.t(i18n.m.compliance.register.sentDay, {
+                  day: dayLabel(row.sentOn ?? row.issuedOn),
+                })}
+              </span>
+              {#each row.sentOnChanges as change (change.changedAt)}
+                <span class="muted">{dateChangeWords(change)}</span>
+              {/each}
               <span>{row.plantName}, {row.partA}</span>
-              <span class="muted"
-                >B {row.partB} · C {row.partC} · D {row.partD}</span
-              >
-              {#if row.consignmentNumber}<span class="muted"
-                  >Consignment {row.consignmentNumber}, package {row.packageNumber}</span
-                >{/if}
+              <span class="muted">
+                B {row.partB} · C {row.partC} · D {row.partD}
+              </span>
+              {#if row.consignmentNumber}<span class="muted">
+                  {i18n.t(i18n.m.compliance.register.consignmentPackage, {
+                    consignment: row.consignmentNumber,
+                    pack: row.packageNumber,
+                  })}
+                </span>{/if}
               <span class="muted">{issuedOrigin(row)}</span>
-              {#if row.examinedAt}<span class="muted"
-                  >Examined {momentLabel(row.examinedAt)} by {row.examinedBy}: {row.findings}</span
-                >{/if}
-              {#if row.boughtFrom}<span class="muted"
-                  >Bought from {row.boughtFrom}{row.supplierPassportCodes
-                    ? `, passport ${row.supplierPassportCodes}`
-                    : ""}</span
-                >{/if}
+              {#if row.examinedAt}<span class="muted">
+                  {i18n.t(i18n.m.compliance.register.examinedBy, {
+                    at: momentLabel(row.examinedAt),
+                    by: row.examinedBy,
+                    findings: row.findings,
+                  })}
+                </span>{/if}
+              {#if row.boughtFrom}<span class="muted">
+                  {row.supplierPassportCodes
+                    ? i18n.t(i18n.m.compliance.register.boughtFromWithCodes, {
+                        supplier: row.boughtFrom,
+                        codes: row.supplierPassportCodes,
+                      })
+                    : i18n.t(i18n.m.compliance.register.boughtFromPlain, {
+                        supplier: row.boughtFrom,
+                      })}
+                </span>{/if}
               {#if row.batchId}
                 <button
                   class="link-button"
                   onclick={() => onTrace(row.batchId!)}
-                  >Trace batch {row.batchCode}</button
                 >
+                  {i18n.t(i18n.m.compliance.register.traceBatchCode, {
+                    code: row.batchCode,
+                  })}
+                </button>
               {:else}
-                <span class="muted">Held in seed stock</span>
+                <span class="muted">
+                  {i18n.m.compliance.register.inSeedStore}
+                </span>
               {/if}
             </div>
           {/each}
         </div>
         <div class="wide-only table-wrap">
           <table class="data-table register-table">
-            <caption class="visually-hidden">Passports issued</caption>
+            <caption class="visually-hidden">{legal.issued.caption}</caption>
             <thead>
               <tr>
-                <th scope="col">Issued</th>
-                <th scope="col">To</th>
-                <th scope="col" class="numeric">Quantity</th>
-                <th scope="col">Plant and Part A</th>
-                <th scope="col">B · C · D</th>
-                <th scope="col">Examined</th>
-                <th scope="col">Bought from</th>
-                <th scope="col">Batch</th>
+                <th scope="col">{legal.issued.issued}</th>
+                <th scope="col">{legal.issued.sent}</th>
+                <th scope="col">{legal.issued.to}</th>
+                <th scope="col" class="numeric">{legal.issued.quantity}</th>
+                <th scope="col">{legal.issued.plantAndPartA}</th>
+                <th scope="col">{legal.issued.partsBcd}</th>
+                <th scope="col">{legal.issued.examined}</th>
+                <th scope="col">{legal.issued.boughtFrom}</th>
+                <th scope="col">{legal.issued.batch}</th>
               </tr>
             </thead>
             <tbody>
               {#each register.issued as row (row.id)}
                 <tr>
                   <td class="nowrap">{dayLabel(row.issuedOn)}</td>
-                  <td
-                    >{row.issuedTo}{#if row.consignmentNumber}<span
+                  <td>
+                    <span class="nowrap">
+                      {dayLabel(row.sentOn ?? row.issuedOn)}
+                    </span>{#each row.sentOnChanges as change (change.changedAt)}<span
                         class="muted cell-note"
-                        >Consignment {row.consignmentNumber}, package {row.packageNumber}</span
-                      >{/if}</td
-                  >
+                      >
+                        {dateChangeWords(change)}
+                      </span>{/each}
+                  </td>
+                  <td>
+                    {row.issuedTo}{#if row.voidedOn}
+                      <span class="badge">
+                        {i18n.m.compliance.register.notUsedBadge}
+                      </span>
+                      <span class="muted cell-note">
+                        {i18n.t(i18n.m.compliance.register.notUsedShort, {
+                          day: dayLabel(row.voidedOn),
+                          reason: row.voidReason,
+                        })}
+                      </span>
+                    {/if}{#if row.consignmentNumber}<span
+                        class="muted cell-note"
+                      >
+                        {i18n.t(i18n.m.compliance.register.consignmentPackage, {
+                          consignment: row.consignmentNumber,
+                          pack: row.packageNumber,
+                        })}
+                      </span>{/if}
+                  </td>
                   <td class="numeric">{row.quantity}</td>
-                  <td
-                    >{row.plantName}<span class="muted cell-note"
-                      ><em>{row.partA}</em></span
-                    ></td
-                  >
-                  <td
-                    >{row.partB} · {row.partC} · {row.partD}<span
-                      class="muted cell-note">{issuedOrigin(row)}</span
-                    ></td
-                  >
-                  <td
-                    >{#if row.examinedAt}{momentLabel(row.examinedAt)}, {row.examinedBy}<span
-                        class="muted cell-note">{row.findings}</span
-                      >{/if}</td
-                  >
-                  <td
-                    >{row.boughtFrom ?? ""}{#if row.supplierPassportCodes}<span
+                  <td>
+                    {row.plantName}<span class="muted cell-note">
+                      <em>{row.partA}</em>
+                    </span>
+                  </td>
+                  <td>
+                    {row.partB} · {row.partC} · {row.partD}<span
+                      class="muted cell-note"
+                    >
+                      {issuedOrigin(row)}
+                    </span>
+                  </td>
+                  <td>
+                    {#if row.examinedAt}{momentLabel(row.examinedAt)}, {row.examinedBy}<span
                         class="muted cell-note"
-                        >Passport {row.supplierPassportCodes}</span
-                      >{/if}</td
-                  >
+                      >
+                        {row.findings}
+                      </span>{/if}
+                  </td>
+                  <td>
+                    {row.boughtFrom ?? ""}{#if row.supplierPassportCodes}<span
+                        class="muted cell-note"
+                      >
+                        {i18n.t(i18n.m.compliance.register.passportCodes, {
+                          codes: row.supplierPassportCodes,
+                        })}
+                      </span>{/if}
+                  </td>
                   <td>
                     {#if row.batchId}
                       <button
                         class="link-button"
                         onclick={() => onTrace(row.batchId!)}
-                        >{row.batchCode}</button
                       >
+                        {row.batchCode}
+                      </button>
                     {:else}
-                      <span class="muted">Seed stock</span>
+                      <span class="muted">
+                        {i18n.m.compliance.register.seedStore}
+                      </span>
                     {/if}
                   </td>
                 </tr>
@@ -469,118 +632,258 @@
       <div class="register-heading">
         <div class="register-heading-title">
           <Inbox size={18} aria-hidden="true" class="register-section-icon" />
-          <h2 id="register-received">Passports received</h2>
-          <span class="register-count-pill"
-            >{countWords(
+          <h2 id="register-received">
+            {i18n.m.compliance.register.passportsReceived}
+          </h2>
+          <span class="register-count-pill">
+            {i18n.plural(
+              i18n.m.compliance.register.counts.passports,
               register.received.length,
-              "passport",
-              "passports",
-            )}</span
-          >
+            )}
+          </span>
           <HelpTip
-            topic="received plant passports"
+            topic={i18n.m.compliance.register.receivedHelpTopic}
             text={helpCopy.terms.receivedPassports}
           />
         </div>
-        {#if register.received.length > 0}
+        {#if register.received.length > 0 || (register.phytosanitaryCertificates?.length ?? 0) > 0}
           <a
             class="small-button no-print"
             href={csvLink("received", register.from, register.to)}
             download
-            ><Download size={16} aria-hidden="true" /> Download as a spreadsheet (CSV)</a
           >
+            <Download size={16} aria-hidden="true" />
+            {i18n.m.compliance.register.downloadCsv}
+          </a>
         {/if}
       </div>
 
       {#if register.received.length === 0}
         <div class="register-empty">
           <p class="register-empty-title">
-            No passports were received in these dates.
+            {i18n.m.compliance.register.noReceivedTitle}
           </p>
           <p class="muted">
-            Record a supplier's plant passport on a tray or in Seed store when
-            bought-in plants or regulated seed arrive.
+            {i18n.m.compliance.register.noReceivedBody}
           </p>
         </div>
       {:else}
         <div class="narrow-only stack">
           {#each register.received as row (row.id)}
             <div class="register-row-card">
-              <strong>{dayLabel(row.receivedOn)}: from {row.supplier}</strong>
+              <strong>
+                {i18n.t(i18n.m.compliance.register.receivedCardHead, {
+                  day: dayLabel(row.receivedOn),
+                  supplier: row.supplier,
+                })}
+              </strong>
               <span>{row.plantName}, {row.partA}</span>
-              <span class="muted"
-                >B {row.partB}{row.partC ? ` · C ${row.partC}` : ""} · D {row.partD}{row.partE
+              <span class="muted">
+                B {row.partB}{row.partC ? ` · C ${row.partC}` : ""} · D {row.partD}{row.partE
                   ? ` · E ${row.partE}`
-                  : ""}</span
-              >
-              <span class="muted"
-                >{receivedStatus(row.status)}. Recorded by {row.recordedBy}.</span
-              >
+                  : ""}
+              </span>
+              <span class="muted">
+                {i18n.t(i18n.m.compliance.register.receivedStatusBy, {
+                  status: receivedStatus(row.status),
+                  by: row.recordedBy,
+                })}
+              </span>
               {#if row.batchId}
                 <button
                   class="link-button"
                   onclick={() => onTrace(row.batchId!)}
-                  >Trace batch {row.batchCode}</button
                 >
+                  {i18n.t(i18n.m.compliance.register.traceBatchCode, {
+                    code: row.batchCode,
+                  })}
+                </button>
               {:else}
-                <span class="muted">Held in seed stock</span>
+                <span class="muted">
+                  {i18n.m.compliance.register.inSeedStore}
+                </span>
               {/if}
             </div>
           {/each}
         </div>
         <div class="wide-only table-wrap">
           <table class="data-table register-table">
-            <caption class="visually-hidden">Passports received</caption>
+            <caption class="visually-hidden">{legal.received.caption}</caption>
             <thead>
               <tr>
-                <th scope="col">Received</th>
-                <th scope="col">Supplier</th>
-                <th scope="col">Plant and Part A</th>
-                <th scope="col">B · C · D · E</th>
-                <th scope="col">Status</th>
-                <th scope="col">Batch</th>
+                <th scope="col">{legal.received.received}</th>
+                <th scope="col">{legal.received.supplier}</th>
+                <th scope="col">{legal.received.plantAndPartA}</th>
+                <th scope="col">{legal.received.partsBcde}</th>
+                <th scope="col">{legal.received.howItStands}</th>
+                <th scope="col">{legal.received.batch}</th>
               </tr>
             </thead>
             <tbody>
               {#each register.received as row (row.id)}
                 <tr>
                   <td class="nowrap">{dayLabel(row.receivedOn)}</td>
-                  <td
-                    >{row.supplier}{#if row.supplierRegistration}<span
+                  <td>
+                    {row.supplier}{#if row.supplierRegistration}<span
                         class="muted cell-note"
-                        >Registration {row.supplierRegistration}</span
-                      >{/if}</td
-                  >
-                  <td
-                    >{row.plantName}<span class="muted cell-note"
-                      ><em>{row.partA}</em></span
-                    ></td
-                  >
-                  <td
-                    >{row.partB} · {row.partC ?? "none"} · {row.partD}{row.partE
+                      >
+                        {i18n.t(i18n.m.compliance.register.registrationNumber, {
+                          number: row.supplierRegistration,
+                        })}
+                      </span>{/if}
+                  </td>
+                  <td>
+                    {row.plantName}<span class="muted cell-note">
+                      <em>{row.partA}</em>
+                    </span>
+                  </td>
+                  <td>
+                    {row.partB} · {row.partC ?? "none"} · {row.partD}{row.partE
                       ? ` · ${row.partE}`
-                      : ""}</td
-                  >
-                  <td
-                    >{receivedStatus(row.status)}<span class="muted cell-note"
-                      >Recorded by {row.recordedBy}</span
-                    ></td
-                  >
+                      : ""}
+                  </td>
+                  <td>
+                    {receivedStatus(row.status)}<span class="muted cell-note">
+                      {i18n.t(i18n.m.compliance.register.recordedBy, {
+                        by: row.recordedBy,
+                      })}
+                    </span>
+                  </td>
                   <td>
                     {#if row.batchId}
                       <button
                         class="link-button"
                         onclick={() => onTrace(row.batchId!)}
-                        >{row.batchCode}</button
                       >
+                        {row.batchCode}
+                      </button>
                     {:else}
-                      <span class="muted">Seed stock</span>
+                      <span class="muted">
+                        {i18n.m.compliance.register.seedStore}
+                      </span>
                     {/if}
                   </td>
                 </tr>
               {/each}
             </tbody>
           </table>
+        </div>
+      {/if}
+
+      {#if (register.phytosanitaryCertificates?.length ?? 0) > 0}
+        {@const certs = register.phytosanitaryCertificates ?? []}
+        <div class="stack tight" style="margin-top: 1rem">
+          <div class="register-heading-title">
+            <h3>{i18n.m.compliance.register.phytoHeading}</h3>
+            <span class="register-count-pill">
+              {i18n.plural(
+                i18n.m.compliance.register.counts.certificates,
+                certs.length,
+              )}
+            </span>
+          </div>
+          <p class="muted">
+            {i18n.m.compliance.register.phytoNote}
+          </p>
+          <div class="narrow-only stack">
+            {#each certs as cert (cert.certificateNumber + cert.certificateDate + cert.batchCode)}
+              <div class="register-row-card">
+                <strong>
+                  {i18n.t(i18n.m.compliance.register.phytoCardHead, {
+                    day: dayLabel(cert.certificateDate),
+                    number: cert.certificateNumber,
+                  })}
+                </strong>
+                <span>{cert.plantName}</span>
+                <span class="muted">
+                  {cert.supplier
+                    ? i18n.t(i18n.m.compliance.register.phytoFromOrigin, {
+                        supplier: cert.supplier,
+                        origin: cert.originCountry,
+                      })
+                    : i18n.t(i18n.m.compliance.register.phytoOrigin, {
+                        origin: cert.originCountry,
+                      })}
+                </span>
+                {#if cert.batchId}
+                  <button
+                    class="link-button"
+                    onclick={() => onTrace(cert.batchId!)}
+                  >
+                    {i18n.t(i18n.m.compliance.register.traceBatchCode, {
+                      code: cert.batchCode,
+                    })}
+                  </button>
+                {:else}
+                  <span class="muted">{cert.batchCode}</span>
+                {/if}
+              </div>
+            {/each}
+          </div>
+          <div class="wide-only table-wrap">
+            <table class="data-table register-table">
+              <caption class="visually-hidden">{legal.phyto.caption}</caption>
+              <thead>
+                <tr>
+                  <th scope="col">{legal.phyto.certificateDate}</th>
+                  <th scope="col">{legal.phyto.certificateNumber}</th>
+                  <th scope="col">{legal.phyto.supplier}</th>
+                  <th scope="col">{legal.phyto.plant}</th>
+                  <th scope="col">{legal.phyto.origin}</th>
+                  <th scope="col">{legal.phyto.batch}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {#each certs as cert (cert.certificateNumber + cert.certificateDate + cert.batchCode)}
+                  <tr>
+                    <td class="nowrap">{dayLabel(cert.certificateDate)}</td>
+                    <td>{cert.certificateNumber}</td>
+                    <td>{cert.supplier ?? ""}</td>
+                    <td>{cert.plantName}</td>
+                    <td>{cert.originCountry}</td>
+                    <td>
+                      {#if cert.batchId}
+                        <button
+                          class="link-button"
+                          onclick={() => onTrace(cert.batchId!)}
+                        >
+                          {cert.batchCode}
+                        </button>
+                      {:else}
+                        <span class="muted">{cert.batchCode}</span>
+                      {/if}
+                    </td>
+                  </tr>
+                {/each}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      {/if}
+
+      {#if register.certificateChanges?.length}
+        <div class="stack tight" style="margin-top: 1rem">
+          <h3>{i18n.m.compliance.passports.certificate.changesHeading}</h3>
+          <ul class="plain-list">
+            {#each register.certificateChanges as change (change.changedAt)}
+              <li class="certificate-change">
+                <span>
+                  <strong>{change.plantName}</strong>
+                  {certificateChangeWords(change)}
+                </span>
+                {#if change.batchId}
+                  <button
+                    class="link-button"
+                    onclick={() => onTrace(change.batchId!)}
+                  >
+                    {i18n.t(i18n.m.compliance.register.traceBatchCode, {
+                      code: change.batchCode,
+                    })}
+                  </button>
+                {/if}
+              </li>
+            {/each}
+          </ul>
         </div>
       {/if}
     </section>
@@ -597,14 +900,15 @@
             aria-hidden="true"
             class="register-section-icon"
           />
-          <h2 id="register-examinations">Examinations</h2>
-          <span class="register-count-pill"
-            >{countWords(
+          <h2 id="register-examinations">
+            {i18n.m.compliance.register.examinations}
+          </h2>
+          <span class="register-count-pill">
+            {i18n.plural(
+              i18n.m.compliance.register.counts.examinations,
               register.examinations.length,
-              "examination",
-              "examinations",
-            )}</span
-          >
+            )}
+          </span>
           <HelpTip topic="examinations" text={helpCopy.terms.examinations} />
         </div>
         {#if register.examinations.length > 0}
@@ -612,15 +916,17 @@
             class="small-button no-print"
             href={csvLink("examinations", register.from, register.to)}
             download
-            ><Download size={16} aria-hidden="true" /> Download as a spreadsheet (CSV)</a
           >
+            <Download size={16} aria-hidden="true" />
+            {i18n.m.compliance.register.downloadCsv}
+          </a>
         {/if}
       </div>
 
       <div class="register-holds-bar no-print">
-        <span class="muted">Plant health holds</span>
+        <span class="muted">{i18n.m.compliance.register.holdsLabel}</span>
         <HelpTip
-          topic="plant health holds"
+          topic={i18n.m.compliance.register.holdsHelpTopic}
           text={helpCopy.terms.plantHealthHolds}
         />
       </div>
@@ -628,44 +934,63 @@
       {#if register.examinations.length === 0}
         <div class="register-empty">
           <p class="register-empty-title">
-            No examinations were recorded in these dates.
+            {i18n.m.compliance.register.noExamsTitle}
           </p>
           <p class="muted">
-            You can record routine checks and pre-passport examinations on any
-            tray's page.
+            {i18n.m.compliance.register.noExamsBody}
           </p>
+          {#if onStartHealthCheck}
+            <div class="no-print">
+              <button
+                type="button"
+                class="secondary"
+                onclick={onStartHealthCheck}
+              >
+                <ClipboardCheck size={16} aria-hidden="true" />
+                {i18n.m.compliance.inspection.startHealthCheck}
+              </button>
+            </div>
+          {/if}
         </div>
       {:else}
         <div class="narrow-only stack">
           {#each register.examinations as row (row.id)}
             <div class="register-row-card">
-              <strong
-                >{momentLabel(row.examinedAt)}{row.trayCode
-                  ? `, tray ${row.trayCode}`
-                  : ""}</strong
-              >
+              <strong>
+                {row.trayCode
+                  ? i18n.t(i18n.m.compliance.register.examCardHeadTray, {
+                      at: momentLabel(row.examinedAt),
+                      code: row.trayCode,
+                    })
+                  : `${momentLabel(row.examinedAt)}`}
+              </strong>
               <span>{row.findings}</span>
-              <span class="muted"
-                >By {row.examinedBy}{row.forPassport
-                  ? ", before issuing a passport"
-                  : ""}.{row.batchCodes.length > 0
-                  ? ` Batches in the tray: ${row.batchCodes.join(", ")}.`
-                  : ""}</span
-              >
+              <span class="muted">
+                {i18n.t(i18n.m.compliance.register.by, {
+                  examinedBy: row.examinedBy,
+                })} · {row.batchCodes.length > 0
+                  ? i18n.t(i18n.m.compliance.register.batchesInTheTray, {
+                      kind: examinationKindLabel(row.kind, row.forPassport),
+                      batchCodes: row.batchCodes.join(", "),
+                    })
+                  : `${examinationKindLabel(row.kind, row.forPassport)}.`}
+              </span>
             </div>
           {/each}
         </div>
         <div class="wide-only table-wrap">
           <table class="data-table register-table">
-            <caption class="visually-hidden">Examinations</caption>
+            <caption class="visually-hidden">
+              {legal.examinations.caption}
+            </caption>
             <thead>
               <tr>
-                <th scope="col">Examined</th>
-                <th scope="col">Tray</th>
-                <th scope="col">Batches in the tray</th>
-                <th scope="col">By</th>
-                <th scope="col">Findings</th>
-                <th scope="col">Why</th>
+                <th scope="col">{legal.examinations.examined}</th>
+                <th scope="col">{legal.examinations.tray}</th>
+                <th scope="col">{legal.examinations.batchesInTray}</th>
+                <th scope="col">{legal.examinations.by}</th>
+                <th scope="col">{legal.examinations.findings}</th>
+                <th scope="col">{legal.examinations.why}</th>
               </tr>
             </thead>
             <tbody>
@@ -676,11 +1001,9 @@
                   <td>{row.batchCodes.join(", ")}</td>
                   <td>{row.examinedBy}</td>
                   <td>{row.findings}</td>
-                  <td
-                    >{row.forPassport
-                      ? "Before issuing a passport"
-                      : "A routine check"}</td
-                  >
+                  <td>
+                    {examinationKindLabel(row.kind, row.forPassport)}
+                  </td>
                 </tr>
               {/each}
             </tbody>
@@ -690,13 +1013,22 @@
     </section>
   {/if}
 
-  <button class="back mobile-only no-print" onclick={onBack}>Back</button>
+  <button class="back mobile-only no-print" onclick={onBack}>
+    {i18n.m.common.back}
+  </button>
 </main>
 
 <style>
-  .register-subtitle {
-    max-width: 50rem;
-    margin: 0 0 1.1rem;
+  .certificate-change {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+  }
+
+  .certificate-change > span {
+    flex: 1 1 20rem;
   }
 
   .register-operator {
@@ -930,6 +1262,16 @@
     align-items: center;
   }
 
+  .register-tools {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.55rem;
+  }
+
+  .register-dates-toggle {
+    display: none;
+  }
+
   .register-presets :global(button) {
     min-height: 2.5rem;
     padding: 0.3rem 0.78rem;
@@ -969,13 +1311,72 @@
   }
 
   @media (max-width: 639.98px) {
+    main.register {
+      gap: 0.5rem;
+    }
+
+    /* A little smaller where the letters are wide, so its ? stays beside it, and just as tall as the title on the next tab. */
+    .register :global(.page-header h1) {
+      font-size: min(1.7rem, 7vw);
+      line-height: 2.04rem;
+    }
+
+    main.register
+      > :global(:is(.hub-nav, .hub-nav-shell, .readiness-panel, .card)),
+    .register-summary {
+      margin-block: 0;
+    }
+
     .register-operator,
     .register-section {
-      padding: 0.95rem 0.9rem;
+      padding: 0.75rem 0.85rem;
     }
 
     .register-date-field {
       max-width: none;
+    }
+
+    .register-toolbar {
+      gap: 0.45rem;
+      padding: 0.6rem 0.7rem;
+    }
+
+    /* The spans share the width, so all three stay on one line. */
+    .register-presets {
+      display: grid;
+      grid-template-columns: repeat(3, auto);
+      gap: 0.4rem;
+    }
+
+    .register-presets :global(button) {
+      min-height: 2.6rem;
+      padding-inline: 0.4rem;
+    }
+
+    /* Trace and Treatments share a line whatever the letters' width, with the dates beneath. */
+    .register-tools {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.45rem;
+    }
+
+    .register-tools > button {
+      width: 100%;
+      min-width: 0;
+      min-height: 2.75rem;
+      gap: 0.35rem;
+      padding: 0.35rem 0.4rem;
+      font-size: 0.86rem;
+      line-height: 1.25;
+    }
+
+    .register-dates-toggle {
+      display: inline-flex;
+      grid-column: 1 / -1;
+    }
+
+    .register-span:not(.open) {
+      display: none;
     }
 
     .register-span-actions {
@@ -995,9 +1396,11 @@
 
   .register-section {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.9rem;
     margin-top: 1.1rem;
     padding: 1.15rem 1.2rem;
+    min-width: 0;
   }
 
   .register-heading {
@@ -1008,6 +1411,7 @@
     gap: 0.6rem 0.9rem;
     padding-bottom: 0.75rem;
     border-bottom: 1px solid var(--line);
+    min-width: 0;
   }
 
   .register-heading-title {
@@ -1015,6 +1419,7 @@
     flex-wrap: wrap;
     align-items: center;
     gap: 0.45rem 0.65rem;
+    min-width: 0;
   }
 
   .register-heading :global(.register-section-icon) {
@@ -1024,6 +1429,8 @@
 
   .register-heading h2 {
     margin: 0;
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
 
   .register-count-pill {
@@ -1041,12 +1448,15 @@
 
   .register-empty {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     justify-items: start;
     gap: 0.35rem;
     padding: 0.85rem 1rem;
     border: 1px solid var(--line);
     border-radius: var(--radius);
     background: var(--surface-subtle);
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
 
   .register-empty p {
@@ -1077,8 +1487,62 @@
     vertical-align: top;
   }
 
+  /* On a phone's screen the figures sit side by side and what the page is for gives way to what's on it. */
+  @media screen and (max-width: 639.98px) {
+    .register-operator {
+      gap: 0.6rem;
+    }
+
+    .register-operator.is-attention .register-operator-copy,
+    .register-operator.is-attention .register-operator-badge {
+      display: none;
+    }
+
+    .register-summary {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 0.5rem;
+    }
+
+    .register-kpi {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 0.12rem;
+      padding: 0.5rem 0.6rem;
+    }
+
+    .register-kpi-value {
+      font-size: 1.45rem;
+      line-height: 1.1;
+    }
+
+    .register-kpi-label {
+      font-size: 0.8rem;
+      line-height: 1.25;
+      overflow-wrap: anywhere;
+    }
+
+    .register-kpi-label :global(svg),
+    .register-kpi-note {
+      display: none;
+    }
+  }
+
+  /* Room for "Examinations" on one line on a narrow phone. */
+  @media screen and (max-width: 379.98px) {
+    .register-kpi {
+      padding-inline: 0.5rem;
+    }
+
+    .register-kpi-label {
+      font-size: 0.74rem;
+    }
+  }
+
   @media print {
     .register :global(.hub-nav),
+    .register :global(.hub-nav-shell),
     .register :global(.narrow-only) {
       display: none !important;
     }
@@ -1113,6 +1577,17 @@
 
     .register-section {
       break-inside: auto;
+    }
+  }
+
+  @media (max-width: 899.98px) {
+    .wide-label {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
     }
   }
 </style>

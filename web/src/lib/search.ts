@@ -6,23 +6,34 @@ import Printer from "@lucide/svelte/icons/printer";
 import ScanLine from "@lucide/svelte/icons/scan-line";
 import Settings from "@lucide/svelte/icons/settings";
 import Sparkles from "@lucide/svelte/icons/sparkles";
+import SprayCan from "@lucide/svelte/icons/spray-can";
+import { shortDayLabel } from "./dates";
+import { i18n } from "./i18n";
+import { invoiceNumber } from "./invoices";
 import { kindLabel } from "./places";
+import { plantCategoryWord } from "./plantCreation";
 import { stageLabel } from "./production";
 import { hubs, shown, type HubPage } from "./sections";
+import { formatSeedRemainingCompact, isActiveSeedStock } from "./seedStock";
 import { settingsGroups, type SettingsPage } from "./settings";
 import type { Schemas } from "./types";
-import { plantName } from "./work";
+import { money, plantName } from "./work";
 
-// Search from the bar along the top, on a phone or a desk: trays, batches, plants, places, and the pages and everyday actions
-// this person can reach, all from what Hortiplanner already shows them. Nothing new is fetched for it, so it can't
-// show anyone something they couldn't already open; the server decides what each list holds.
+// Search from the bar along the top, on a phone or a desk: trays, batches, plants, seed stock, places, business records
+// and the pages and everyday actions this person can reach. The server decides what each list holds, so it can't show
+// anyone something they couldn't already open.
 
 type Container = Schemas["ContainerResponse"];
 type Plant = Schemas["PlantResponse"];
 type Place = Schemas["LocationResponse"];
+type SeedStock = Schemas["SeedStockResponse"];
+type Supplier = Schemas["SupplierResponse"];
+type Purchase = Schemas["PurchaseResponse"];
+type Customer = Schemas["CustomerResponse"];
+type Invoice = Schemas["InvoiceSummary"];
 
 export type SearchAction =
-  "home" | "start" | "moveMany" | "labelSheets" | "needs" | "ask";
+  "home" | "start" | "treat" | "moveMany" | "labelSheets" | "needs" | "ask";
 
 /** Where a result goes. */
 export type SearchTarget =
@@ -32,13 +43,28 @@ export type SearchTarget =
   | { kind: "plant"; id: string }
   | { kind: "place"; id: string }
   | { kind: "batch"; batchId: string }
+  | { kind: "seedStock"; id: string }
+  | { kind: "supplier"; id: string }
+  | { kind: "purchase"; id: string }
+  | { kind: "customer"; id: string }
+  | { kind: "invoice"; id: string }
   | { kind: "page"; page: HubPage }
   /** A page of Settings, or Settings itself. */
   | { kind: "settings"; page: SettingsPage | null }
   | { kind: "action"; action: SearchAction };
 
 export type GroupName =
-  "label" | "trays" | "batches" | "plants" | "places" | "pages";
+  | "label"
+  | "trays"
+  | "batches"
+  | "plants"
+  | "seedStock"
+  | "places"
+  | "suppliers"
+  | "purchases"
+  | "customers"
+  | "invoices"
+  | "pages";
 
 export type SearchResult = {
   /** Unique across every group, for the list and for keeping the chosen row when the results change. */
@@ -69,20 +95,53 @@ export type SearchSources = {
   containers: Container[];
   plants: Plant[];
   places: Place[];
+  seedStock?: SeedStock[];
+  suppliers?: Supplier[];
+  purchases?: Purchase[];
+  customers?: Customer[];
+  invoices?: Invoice[];
 };
 
 export type SearchContext = {
   isOwner: boolean;
   canAsk: boolean;
+  isPhone?: boolean;
 };
 
 const headings: Record<GroupName, string> = {
-  label: "Label",
-  trays: "Trays",
-  batches: "Batches",
-  plants: "Plants",
-  places: "Places",
-  pages: "Pages",
+  get label() {
+    return i18n.m.ask.search.headings.label;
+  },
+  get trays() {
+    return i18n.m.ask.search.headings.trays;
+  },
+  get batches() {
+    return i18n.m.ask.search.headings.batches;
+  },
+  get plants() {
+    return i18n.m.ask.search.headings.plants;
+  },
+  get seedStock() {
+    return i18n.m.ask.search.headings.seedStock;
+  },
+  get places() {
+    return i18n.m.ask.search.headings.places;
+  },
+  get suppliers() {
+    return i18n.m.ask.search.headings.suppliers;
+  },
+  get purchases() {
+    return i18n.m.ask.search.headings.purchases;
+  },
+  get customers() {
+    return i18n.m.ask.search.headings.customers;
+  },
+  get invoices() {
+    return i18n.m.ask.search.headings.invoices;
+  },
+  get pages() {
+    return i18n.m.ask.search.headings.pages;
+  },
 };
 
 // The order groups take when their best matches are equally good.
@@ -92,7 +151,12 @@ const order: GroupName[] = [
   "plants",
   "trays",
   "batches",
+  "seedStock",
   "places",
+  "suppliers",
+  "purchases",
+  "customers",
+  "invoices",
   "pages",
 ];
 
@@ -154,6 +218,17 @@ type Fields = {
   other?: string[];
 };
 
+/** Normalises short tray inputs like "15", "c15" or "tray 15" into a full label code like "C000015". */
+export function normalizeTrayCode(input: string): string | null {
+  const trimmed = input.trim();
+  const match = /^(?:tray\s+)?c?\s*(\d+)$/iu.exec(trimmed);
+  if (!match) return null;
+  const digits = match[1];
+  const value = Number(digits);
+  if (!Number.isInteger(value) || value < 1) return null;
+  return `C${digits.padStart(6, "0")}`;
+}
+
 /** How well a query matches, or 0 for not at all. Higher is better. */
 export function scoreOf(query: string, fields: Fields): number {
   // Compared word by word, so punctuation such as a variety's quotation marks doesn't get in the way.
@@ -168,6 +243,8 @@ export function scoreOf(query: string, fields: Fields): number {
   const typedNumber = /^\d+$/u.test(typedCode) ? Number(typedCode) : null;
   // A letter and a number, such as "c12", finds the code with that letter and number: C000012.
   const lettered = /^([a-z])(\d+)$/u.exec(typedCode);
+  // "tray 15" or "tray c15" finds C000015.
+  const traySpoken = /^tray\s+c?\s*(\d+)$/iu.exec(typed);
   let best = 0;
 
   for (const code of fields.codes ?? []) {
@@ -185,6 +262,12 @@ export function scoreOf(query: string, fields: Fields): number {
       lettered &&
       each.startsWith(lettered[1]) &&
       numberIn(code) === Number(lettered[2])
+    ) {
+      best = Math.max(best, 660);
+    } else if (
+      traySpoken &&
+      each.startsWith("c") &&
+      numberIn(code) === Number(traySpoken[1])
     ) {
       best = Math.max(best, 660);
     }
@@ -281,22 +364,21 @@ export function highlight(
   return parts;
 }
 
-const traysWord = (count: number) =>
-  count === 1 ? "1 tray" : `${count} trays`;
-
 const containerKind = (kind: Container["kind"]) =>
-  kind === "PotGroup"
-    ? "Pots"
-    : kind === "BenchLot"
-      ? "Bench lot"
-      : kind === "GardenBed"
-        ? "Garden bed"
-        : "Tray";
+  i18n.m.ask.search.resultDetails.containerKind[kind] ??
+  i18n.m.ask.search.resultDetails.containerKind.Tray;
+
+const emptyContainerLabel = (kind: Container["kind"]) =>
+  i18n.m.ask.search.resultDetails.emptyContainer[kind] ??
+  i18n.m.ask.search.resultDetails.emptyContainer.Tray;
 
 const listOf = (names: string[]) =>
   names.length <= 1
     ? (names[0] ?? "")
-    : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
+    : i18n.t(i18n.m.ask.search.resultDetails.listPair, {
+        first: names.slice(0, -1).join(", "),
+        last: names.at(-1) ?? "",
+      });
 
 function trayResults(query: string, containers: Container[]): SearchResult[] {
   return containers.flatMap((container): SearchResult[] => {
@@ -311,13 +393,16 @@ function trayResults(query: string, containers: Container[]): SearchResult[] {
     const batchCodes = [
       ...new Set(container.contents.map((line) => line.traceabilityCode)),
     ];
-    const title =
-      listOf(names) || `Empty ${containerKind(container.kind).toLowerCase()}`;
+    const title = listOf(names) || emptyContainerLabel(container.kind);
+    const botanicals = container.contents
+      .map((line) => line.botanicalName ?? "")
+      .filter(Boolean);
     // Its own code counts for more than its batches', so "12" puts C000012 above the tray of batch B000012.
     const own = scoreOf(query, {
       codes: [container.labelCode],
       name: title,
       other: [
+        ...botanicals,
         container.locationName ?? "",
         container.potSizeName ?? "",
         container.stage ? stageLabel(container.stage) : "",
@@ -343,12 +428,18 @@ function trayResults(query: string, containers: Container[]): SearchResult[] {
         title,
         detail: [
           container.kind === "Tray" ? null : containerKind(container.kind),
-          container.locationName ?? "No place recorded",
+          container.locationName ??
+            i18n.m.ask.search.resultDetails.noPlaceRecorded,
           container.stage ? stageLabel(container.stage) : null,
         ]
           .filter(Boolean)
           .join(" · "),
-        why: fromBatch > own ? `From batch ${byBatch.code}` : undefined,
+        why:
+          fromBatch > own
+            ? i18n.t(i18n.m.ask.search.resultDetails.fromBatch, {
+                code: byBatch.code,
+              })
+            : undefined,
         code: container.labelCode,
         target: { kind: "tray", label: container.labelCode },
         score,
@@ -386,7 +477,10 @@ function batchResults(query: string, containers: Container[]): SearchResult[] {
             key: `batch:${batchId}`,
             group: "batches",
             title: batch.name,
-            detail: `It's in ${traysWord(batch.trays)} now, and this opens its trace report.`,
+            detail: i18n.plural(
+              i18n.m.ask.search.resultDetails.batchDetail,
+              batch.trays,
+            ),
             code: batch.code,
             target: { kind: "batch", batchId },
             score,
@@ -416,7 +510,11 @@ function plantResults(
       const title = plantName(plant.commonName, plant.variety);
       const score = scoreOf(query, {
         name: title,
-        other: [plant.botanicalName ?? "", plant.category ?? ""],
+        other: [
+          plant.botanicalName ?? "",
+          plant.category ?? "",
+          plantCategoryWord(plant.category ?? ""),
+        ],
       });
 
       if (score === 0) {
@@ -432,18 +530,22 @@ function plantResults(
           title,
           detail: [
             plant.botanicalName,
-            trays > 0 ? `Growing in ${traysWord(trays)}` : "None growing now",
+            trays > 0
+              ? i18n.plural(i18n.m.ask.search.resultDetails.growingIn, trays)
+              : i18n.m.ask.search.resultDetails.noneGrowingNow,
           ]
             .filter(Boolean)
             .join(" · "),
           why:
             plant.category &&
             wordsIn(query).some((word) =>
-              wordsIn(plant.category ?? "").some((each) =>
-                each.startsWith(word),
-              ),
+              wordsIn(
+                `${plant.category} ${plantCategoryWord(plant.category ?? "")}`,
+              ).some((each) => each.startsWith(word)),
             )
-              ? `Listed under ${plant.category}`
+              ? i18n.t(i18n.m.ask.search.resultDetails.listedUnder, {
+                  category: plantCategoryWord(plant.category),
+                })
               : undefined,
           target: { kind: "plant", id: plant.id },
           score,
@@ -473,7 +575,10 @@ function placeResults(query: string, places: Place[]): SearchResult[] {
               group: "places",
               title: place.name,
               detail: within
-                ? `${kindLabel(place.kind)} in ${within}`
+                ? i18n.t(i18n.m.ask.search.resultDetails.placeIn, {
+                    kind: kindLabel(place.kind),
+                    within,
+                  })
                 : kindLabel(place.kind),
               code: place.labelCode,
               target: { kind: "place", id: place.id },
@@ -482,6 +587,224 @@ function placeResults(query: string, places: Place[]): SearchResult[] {
           ]
         : [];
     });
+}
+
+function seedStockResults(query: string, items: SeedStock[]): SearchResult[] {
+  return items.flatMap((item): SearchResult[] => {
+    const title = item.plantName?.trim() || item.description;
+    const raw = scoreOf(query, {
+      codes: item.sourceReference ? [item.sourceReference] : undefined,
+      name: title,
+      other: [
+        item.plantName?.trim() ? item.description : "",
+        item.botanicalName ?? "",
+        item.supplierName ?? "",
+        item.sourceReference ?? "",
+        item.locationPath ?? "",
+        item.locationName ?? "",
+      ],
+    });
+
+    if (raw === 0) {
+      return [];
+    }
+
+    // Active lots always rank ahead of finished or discarded ones when both match.
+    const active = isActiveSeedStock(item) && !item.isClosed;
+    const score = active ? raw : Math.max(1, Math.round(raw * 0.05));
+    const remaining = formatSeedRemainingCompact(
+      item.remainingAmount,
+      item.unit,
+      item.remainingUncertain,
+      item.status,
+    );
+    const box = item.locationPath || item.locationName;
+
+    return [
+      {
+        key: `seedStock:${item.id}`,
+        group: "seedStock",
+        title,
+        detail: [remaining, item.supplierName, box].filter(Boolean).join(" · "),
+        code: item.sourceReference || undefined,
+        target: { kind: "seedStock", id: item.id },
+        score,
+      },
+    ];
+  });
+}
+
+function supplierResults(query: string, suppliers: Supplier[]): SearchResult[] {
+  return suppliers
+    .filter((supplier) => !supplier.archived)
+    .flatMap((supplier): SearchResult[] => {
+      const registration = supplier.passportRegistrationNumber?.trim() || "";
+      const score = scoreOf(query, {
+        codes: registration ? [registration] : undefined,
+        name: supplier.name,
+        other: [
+          supplier.contactName ?? "",
+          registration,
+          supplier.otherRegistrations ?? "",
+          supplier.accountReference ?? "",
+          supplier.supplies ?? "",
+        ],
+      });
+
+      if (score === 0) {
+        return [];
+      }
+
+      const detail =
+        [
+          supplier.contactName,
+          supplier.supplies,
+          registration
+            ? i18n.t(i18n.m.ask.search.resultDetails.registration, {
+                registration,
+              })
+            : null,
+        ]
+          .filter(Boolean)
+          .join(" · ") || i18n.m.ask.search.resultDetails.supplier;
+
+      return [
+        {
+          key: `supplier:${supplier.id}`,
+          group: "suppliers",
+          title: supplier.name,
+          detail,
+          target: { kind: "supplier", id: supplier.id },
+          score,
+        },
+      ];
+    });
+}
+
+function purchaseResults(query: string, purchases: Purchase[]): SearchResult[] {
+  return purchases
+    .filter((purchase) => !purchase.voided)
+    .flatMap((purchase): SearchResult[] => {
+      const reference = purchase.reference?.trim() || "";
+      const dateLabel = shortDayLabel(purchase.purchasedOn);
+      const paidLabel = purchase.paidOn ? shortDayLabel(purchase.paidOn) : "";
+      const score = scoreOf(query, {
+        codes: reference ? [reference] : undefined,
+        name: purchase.supplierName,
+        other: [
+          reference,
+          purchase.purchasedOn,
+          dateLabel,
+          purchase.paidOn ?? "",
+          paidLabel,
+        ],
+      });
+
+      if (score === 0) {
+        return [];
+      }
+
+      const total = Number(purchase.netTotal) + Number(purchase.vatTotal);
+      const detail = [
+        dateLabel,
+        Number.isFinite(total) && total > 0 ? money(total) : null,
+        purchase.paidOn
+          ? i18n.m.ask.search.resultDetails.paid
+          : i18n.m.ask.search.resultDetails.unpaid,
+      ]
+        .filter(Boolean)
+        .join(" · ");
+
+      return [
+        {
+          key: `purchase:${purchase.id}`,
+          group: "purchases",
+          title: purchase.supplierName,
+          detail,
+          code: reference || undefined,
+          target: { kind: "purchase", id: purchase.id },
+          score,
+        },
+      ];
+    });
+}
+
+function customerResults(query: string, customers: Customer[]): SearchResult[] {
+  return customers
+    .filter((customer) => !customer.archived)
+    .flatMap((customer): SearchResult[] => {
+      const score = scoreOf(query, {
+        name: customer.name,
+        other: [
+          customer.email ?? "",
+          customer.phone ?? "",
+          customer.phone ? customer.phone.replace(/\s+/gu, "") : "",
+        ],
+      });
+
+      if (score === 0) {
+        return [];
+      }
+
+      return [
+        {
+          key: `customer:${customer.id}`,
+          group: "customers",
+          title: customer.name,
+          detail:
+            [customer.email, customer.phone].filter(Boolean).join(" · ") ||
+            i18n.m.ask.search.resultDetails.customer,
+          target: { kind: "customer", id: customer.id },
+          score,
+        },
+      ];
+    });
+}
+
+function invoiceResults(query: string, invoices: Invoice[]): SearchResult[] {
+  return invoices.flatMap((invoice): SearchResult[] => {
+    const num = invoiceNumber(invoice.number);
+    const kindText =
+      invoice.kind === "CreditNote"
+        ? i18n.m.ask.search.resultDetails.creditNote
+        : i18n.m.ask.search.resultDetails.invoice;
+    const score = scoreOf(query, {
+      codes: [num],
+      name: invoice.customerName,
+      other: [kindText, num, String(invoice.number)],
+    });
+
+    if (score === 0) {
+      return [];
+    }
+
+    const detail = [
+      kindText,
+      shortDayLabel(invoice.issuedOn),
+      money(Number(invoice.total)),
+      invoice.credited
+        ? i18n.m.ask.search.resultDetails.cancelled
+        : invoice.paidOn
+          ? i18n.m.ask.search.resultDetails.paid
+          : invoice.kind === "CreditNote"
+            ? null
+            : i18n.m.ask.search.resultDetails.unpaid,
+    ]
+      .filter(Boolean)
+      .join(" · ");
+
+    return [
+      {
+        key: `invoice:${invoice.id}`,
+        group: "invoices",
+        title: invoice.customerName,
+        detail,
+        code: num,
+        target: { kind: "invoice", id: invoice.id },
+        score,
+      },
+    ];
+  });
 }
 
 type Destination = {
@@ -495,44 +818,49 @@ type Destination = {
 };
 
 // Everyday words for pages, so "sales" finds Invoices and "temperature" finds Climate.
-const pageWords: Partial<Record<HubPage | SettingsPage, string>> = {
-  lifecycles:
-    "production lifecycles growing stock trays stages ready provenance seeds",
-  production: "trays bulk work growing stock stages ready choose several",
-  "seed-stock": "seed stock store packets grams lots",
-  trace: "traceability report history batch",
-  register:
-    "plant health register apha passports issued received examinations inspection",
-  plants: "catalogue species varieties",
-  mothers: "cuttings stock plants",
-  places: "locations greenhouses benches polytunnels map",
-  climate: "temperature humidity sensors weather",
-  jobs: "rota watering feeding spraying tasks",
-  invoices: "sales selling bills credit notes",
-  customers: "buyers clients",
-  consignments: "passports dispatch deliveries",
-  purchases: "buying receipts orders",
-  suppliers: "seed companies vendors",
-  money: "takings income spending accounts",
-  figures: "statistics survival reports charts",
-  costs: "missing costs prices",
-  account:
-    "profile password passkey picture tune me sign out appearance dark light theme",
-  nursery: "name address logo vat registration authorisation",
-  email: "smtp mail alerts digest checklist inspection",
-  features: "switches turn on off",
-  map: "satellite picture key esri",
-  potSizes: "pots containers sizes",
-  assistant: "ai openrouter model",
-  apiAccess: "api token mcp agent bearer key",
-  sensors: "thermometers climate",
-  printers: "label printer",
-  labels: "label designs sizes",
-  staff: "people team invite",
-  signingIn: "sign in login oidc authentik",
-  stations: "bench tablets pin",
-  data: "backups export import example data starting afresh",
-  about: "version licence",
+const pageWords = (page: HubPage | SettingsPage): string | undefined => {
+  const words: Partial<Record<HubPage | SettingsPage, string>> = {
+    lifecycles: i18n.m.ask.search.pageWords.lifecycles,
+    production: i18n.m.ask.search.pageWords.production,
+    "seed-stock": i18n.m.ask.search.pageWords.seedStock,
+    trace: i18n.m.ask.search.pageWords.trace,
+    "where-we-stand": i18n.m.ask.search.pageWords.whereWeStand,
+    register: i18n.m.ask.search.pageWords.register,
+    treatments: i18n.m.ask.search.pageWords.treatments,
+    plants: i18n.m.ask.search.pageWords.plants,
+    mothers: i18n.m.ask.search.pageWords.mothers,
+    places: i18n.m.ask.search.pageWords.places,
+    climate: i18n.m.ask.search.pageWords.climate,
+    jobs: i18n.m.ask.search.pageWords.jobs,
+    invoices: i18n.m.ask.search.pageWords.invoices,
+    customers: i18n.m.ask.search.pageWords.customers,
+    consignments: i18n.m.ask.search.pageWords.consignments,
+    purchases: i18n.m.ask.search.pageWords.purchases,
+    suppliers: i18n.m.ask.search.pageWords.suppliers,
+    money: i18n.m.ask.search.pageWords.money,
+    figures: i18n.m.ask.search.pageWords.figures,
+    costs: i18n.m.ask.search.pageWords.costs,
+    account: i18n.m.ask.search.pageWords.account,
+    privacy: i18n.m.ask.search.pageWords.privacy,
+    nursery: i18n.m.ask.search.pageWords.nursery,
+    email: i18n.m.ask.search.pageWords.email,
+    features: i18n.m.ask.search.pageWords.features,
+    map: i18n.m.ask.search.pageWords.map,
+    potSizes: i18n.m.ask.search.pageWords.potSizes,
+    consumables: i18n.m.ask.search.pageWords.consumables,
+    assistant: i18n.m.ask.search.pageWords.assistant,
+    apiAccess: i18n.m.ask.search.pageWords.apiAccess,
+    sensors: i18n.m.ask.search.pageWords.sensors,
+    printers: i18n.m.ask.search.pageWords.printers,
+    labelRolls: i18n.m.ask.search.pageWords.labelRolls,
+    labels: i18n.m.ask.search.pageWords.labels,
+    staff: i18n.m.ask.search.pageWords.staff,
+    signingIn: i18n.m.ask.search.pageWords.signingIn,
+    stations: i18n.m.ask.search.pageWords.stations,
+    data: i18n.m.ask.search.pageWords.data,
+    about: i18n.m.ask.search.pageWords.about,
+  };
+  return words[page];
 };
 
 function destinations(context: SearchContext): Destination[] {
@@ -540,41 +868,49 @@ function destinations(context: SearchContext): Destination[] {
     {
       key: "action:home",
       icon: ScanLine,
-      title: "Record work",
-      detail: "Scan a label, find a tray, or see what was recorded lately.",
-      words: "home scan record",
+      title: i18n.m.ask.search.actions.recordWorkTitle,
+      detail: i18n.m.ask.search.actions.recordWorkDetail,
+      words: i18n.m.ask.search.actionWords.home,
       target: { kind: "action", action: "home" },
     },
     {
       key: "action:start",
       icon: Plus,
-      title: "Start a new batch",
-      detail: "Sow seed, take cuttings or bring plants in.",
-      words: "new batch sow seed cuttings bought",
+      title: i18n.m.ask.search.actions.startBatchTitle,
+      detail: i18n.m.ask.search.actions.startBatchDetail,
+      words: i18n.m.ask.search.actionWords.start,
       target: { kind: "action", action: "start" },
+    },
+    {
+      key: "action:treat",
+      icon: SprayCan,
+      title: i18n.m.ask.search.actions.treatTitle,
+      detail: i18n.m.ask.search.actions.treatDetail,
+      words: i18n.m.ask.search.actionWords.treat,
+      target: { kind: "action", action: "treat" },
     },
     {
       key: "action:moveMany",
       icon: Move,
-      title: "Move several trays",
-      detail: "Move a lot of trays to one place in one go.",
-      words: "move trays",
+      title: i18n.m.ask.search.actions.moveManyTitle,
+      detail: i18n.m.ask.search.actions.moveManyDetail,
+      words: i18n.m.ask.search.actionWords.moveMany,
       target: { kind: "action", action: "moveMany" },
     },
     {
       key: "action:labelSheets",
       icon: Printer,
-      title: "Print labels on A4",
-      detail: "Print labels for trays, places or plants on sticker sheets.",
-      words: "print labels sheets stickers a4",
+      title: i18n.m.ask.search.actions.labelSheetsTitle,
+      detail: i18n.m.ask.search.actions.labelSheetsDetail,
+      words: i18n.m.ask.search.actionWords.labelSheets,
       target: { kind: "action", action: "labelSheets" },
     },
     {
       key: "action:needs",
       icon: Bell,
-      title: "Needs a look",
-      detail: "See what's waiting for someone to deal with it.",
-      words: "bell alerts notifications",
+      title: i18n.m.ask.search.actions.needsTitle,
+      detail: i18n.m.ask.search.actions.needsDetail,
+      words: i18n.m.ask.search.actionWords.needs,
       target: { kind: "action", action: "needs" },
     },
     ...(context.canAsk
@@ -582,9 +918,9 @@ function destinations(context: SearchContext): Destination[] {
           {
             key: "action:ask",
             icon: Sparkles,
-            title: "Ask Hortiplanner",
-            detail: "Ask a question about the nursery and its plants.",
-            words: "assistant ai question chat help",
+            title: i18n.m.ask.heading,
+            detail: i18n.m.ask.search.actions.askDetail,
+            words: i18n.m.ask.search.actionWords.ask,
             target: { kind: "action", action: "ask" },
           } satisfies Destination,
         ]
@@ -597,12 +933,25 @@ function destinations(context: SearchContext): Destination[] {
       .map((item): Destination => ({
         key: `page:${item.page}`,
         title: item.label,
-        detail:
-          hub.label === item.label
-            ? "It's in the sidebar."
-            : `It's under ${hub.label} in the sidebar.`,
+        detail: context.isPhone
+          ? hub.inPhoneBar
+            ? hub.label === item.label
+              ? i18n.m.ask.search.actions.inBottomBar
+              : i18n.t(i18n.m.ask.search.actions.underHubInBottomBar, {
+                  hub: hub.label,
+                })
+            : hub.label === item.label
+              ? i18n.m.ask.search.actions.underMore
+              : i18n.t(i18n.m.ask.search.actions.underMoreThenHub, {
+                  hub: hub.label,
+                })
+          : hub.label === item.label
+            ? i18n.m.ask.search.actions.inSidebar
+            : i18n.t(i18n.m.ask.search.actions.underHubInSidebar, {
+                hub: hub.label,
+              }),
         icon: item.icon,
-        words: pageWords[item.page],
+        words: pageWords(item.page),
         target: { kind: "page", page: item.page },
       })),
   );
@@ -610,19 +959,23 @@ function destinations(context: SearchContext): Destination[] {
   const settings: Destination[] = [
     {
       key: "settings:home",
-      title: "Settings",
-      detail: "It's at the bottom of the sidebar.",
+      title: i18n.m.nav.settings.heading,
+      detail: context.isPhone
+        ? i18n.m.ask.search.actions.inBottomBar
+        : i18n.m.ask.search.actions.settingsDetail,
       icon: Settings,
-      words: "settings preferences setup",
+      words: i18n.m.ask.search.actionWords.settings,
       target: { kind: "settings", page: null },
     },
     ...settingsGroups(context.isOwner).flatMap((group) =>
       group.items.map((item): Destination => ({
         key: `settings:${item.page}`,
         title: item.label,
-        detail: `It's in Settings, under ${group.heading}.`,
+        detail: i18n.t(i18n.m.ask.search.actions.inSettingsUnder, {
+          group: group.heading,
+        }),
         icon: item.icon,
-        words: `settings ${pageWords[item.page] ?? ""}`,
+        words: `${i18n.m.nav.settings.heading} ${pageWords(item.page) ?? ""}`,
         target: { kind: "settings", page: item.page },
       })),
     ),
@@ -662,7 +1015,9 @@ export function suggestions(context: SearchContext): SearchGroup[] {
     return found ? [{ ...found, group: "pages", score: 0 }] : [];
   });
 
-  return [{ name: "pages", heading: "Go to", results, more: 0 }];
+  return [
+    { name: "pages", heading: i18n.m.ask.search.goToHeading, results, more: 0 },
+  ];
 }
 
 const trayCode = /^C\d{4,}$/iu;
@@ -683,7 +1038,12 @@ export function search(
     ...trayResults(query, containers),
     ...(context.isOwner ? batchResults(query, containers) : []),
     ...plantResults(query, sources.plants, containers),
+    ...seedStockResults(query, sources.seedStock ?? []),
     ...placeResults(query, sources.places),
+    ...(context.isOwner ? supplierResults(query, sources.suppliers ?? []) : []),
+    ...(context.isOwner ? purchaseResults(query, sources.purchases ?? []) : []),
+    ...(context.isOwner ? customerResults(query, sources.customers ?? []) : []),
+    ...(context.isOwner ? invoiceResults(query, sources.invoices ?? []) : []),
     ...pageResults(query, context),
   ];
 
@@ -699,10 +1059,10 @@ export function search(
     found.push({
       key: `label:${typed}`,
       group: "label",
-      title: `Open the label ${typed}`,
+      title: i18n.t(i18n.m.ask.search.actions.openLabelTitle, { code: typed }),
       detail: trayCode.test(typed)
-        ? "It isn't one of the trays growing now, but it may be an old one."
-        : "It isn't one of the places in use now, but it may be an old one.",
+        ? i18n.m.ask.search.actions.openOldTrayDetail
+        : i18n.m.ask.search.actions.openOldPlaceDetail,
       target: { kind: "label", code: typed },
       score: 1000,
     });
@@ -718,8 +1078,8 @@ export function search(
       const sorted = results.sort(
         (a, b) =>
           b.score - a.score ||
-          a.title.localeCompare(b.title, "en-GB", { numeric: true }) ||
-          (a.code ?? "").localeCompare(b.code ?? "", "en-GB", {
+          a.title.localeCompare(b.title, i18n.bcp47, { numeric: true }) ||
+          (a.code ?? "").localeCompare(b.code ?? "", i18n.bcp47, {
             numeric: true,
           }),
       );
@@ -739,19 +1099,7 @@ export function search(
 
 /** What's said beneath a group that has more than it shows. */
 export function moreText(group: SearchGroup): string {
-  const kind: Record<GroupName, [string, string]> = {
-    label: ["label", "labels"],
-    trays: ["tray", "trays"],
-    batches: ["batch", "batches"],
-    plants: ["plant", "plants"],
-    places: ["place", "places"],
-    pages: ["page", "pages"],
-  };
-  const [one, several] = kind[group.name];
-
-  return group.more === 1
-    ? `1 more ${one} matches. Type a little more to narrow it down.`
-    : `${group.more} more ${several} match. Type a little more to narrow them down.`;
+  return i18n.plural(i18n.m.ask.search.moreMatch[group.name], group.more);
 }
 
 /** What a screen reader hears once the results change. */
@@ -766,11 +1114,13 @@ export function resultsSaid(groups: SearchGroup[], query: string): string {
   );
   const total = shownCount + groups.reduce((sum, group) => sum + group.more, 0);
 
-  return total === 0
-    ? "Nothing matches that."
-    : total === 1
-      ? "There is 1 match."
-      : total > shownCount
-        ? `There are ${total} matches, and the best ${shownCount} are shown.`
-        : `There are ${total} matches.`;
+  if (total === 0) {
+    return i18n.m.ask.search.resultsSaidNone;
+  }
+
+  return total > shownCount
+    ? i18n.plural(i18n.m.ask.search.resultsSaidPartial, total, {
+        shown: shownCount,
+      })
+    : i18n.plural(i18n.m.ask.search.resultsSaidAll, total);
 }

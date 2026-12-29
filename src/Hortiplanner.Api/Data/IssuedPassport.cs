@@ -50,5 +50,17 @@ internal sealed class IssuedPassport
 
     public string? RequestFingerprint { get; init; }
 
+    /// <summary>True when issued despite a bought-in batch or regulated seed lot lacking a recorded received passport.</summary>
+    public bool MissingReceivedPassportConfirmed { get; init; }
+
+    /// <summary>Set once if the owner marks an issued passport as not used before dispatch. Never deleted or re-voided.</summary>
+    public DateTimeOffset? VoidedAt { get; set; }
+
+    public DateOnly? VoidedOn { get; set; }
+
+    public Guid? VoidedBy { get; set; }
+
+    public string? VoidReason { get; set; }
+
     public DateTimeOffset CreatedAt { get; private set; }
 }

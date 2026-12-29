@@ -1,7 +1,8 @@
 import type { Schemas } from "./types";
+import { i18n } from "./i18n";
 
-export const GROUPED_LINE_WARNING =
-  "This looks like a grouped line rather than a single plant or seed variety. Enter each variety on its own line so Hortiplanner can track sowing, losses and UK Plant Passports properly.";
+export const groupedLineMessage = () =>
+  i18n.m.buying.groupedLineWarning.thisLooksLikeAGroupedLine;
 
 const SEE_DOCUMENT_PATTERN =
   /\b(?:see|as\s+per)\s+(?:the\s+)?(?:receipt|invoice|attached|attachment|list|packing\s+list|delivery\s+note|order)\b/i;
@@ -111,7 +112,7 @@ export function groupedLineWarning(
     SEE_DOCUMENT_PATTERN.test(trimmed) ||
     EXPLICIT_GROUP_PATTERN.test(trimmed)
   ) {
-    return GROUPED_LINE_WARNING;
+    return groupedLineMessage();
   }
 
   const tokens = trimmed
@@ -127,5 +128,5 @@ export function groupedLineWarning(
   const hasGroupCue = tokens.some((token) => GROUP_CUE_WORDS.has(token));
   const allGeneric = tokens.every((token) => GENERIC_WORDS.has(token));
 
-  return hasGroupCue && allGeneric ? GROUPED_LINE_WARNING : null;
+  return hasGroupCue && allGeneric ? groupedLineMessage() : null;
 }

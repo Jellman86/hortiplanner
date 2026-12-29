@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using Hortiplanner.Api.Operations;
 
 namespace Hortiplanner.Api.Passports;
 
@@ -14,7 +15,6 @@ internal static partial class SeedPassportRules
     [
         "capsicum",
         "castanea",
-        "helianthus",
     ];
 
     private static readonly string[] RegulatedSpecies =
@@ -48,6 +48,7 @@ internal static partial class SeedPassportRules
         "allium",
         "brassica",
         "glycine",
+        "helianthus",
         "linum",
         "medicago",
         "phaseolus",
@@ -248,12 +249,12 @@ internal static partial class SeedPassportRules
     [GeneratedRegex(
         @"(?:^|[^a-z0-9])(?:plant\s+passport|ppport|ppp)(?=$|[^a-z])|(?:^|[^a-z0-9])pp[\s.:/-]+(?:a[:.]|gb(?![a-z]))",
         RegexOptions.ExplicitCapture | RegexOptions.CultureInvariant,
-        matchTimeoutMilliseconds: 100)]
+        matchTimeoutMilliseconds: TextPattern.TimeLimit)]
     private static partial Regex ExplicitPassportMarkerPattern();
 
     [GeneratedRegex(
         @"\b(?:sweet[\s-]+peas?|chick[\s-]*peas?)\b",
         RegexOptions.ExplicitCapture | RegexOptions.CultureInvariant,
-        matchTimeoutMilliseconds: 100)]
+        matchTimeoutMilliseconds: TextPattern.TimeLimit)]
     private static partial Regex NonRegulatedPeaPattern();
 }

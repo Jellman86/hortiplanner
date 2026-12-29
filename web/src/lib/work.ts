@@ -1,6 +1,13 @@
 import { sessionEnded } from "../api/client";
+import {
+  currentAcceptLanguage,
+  formatPercent,
+  formatPounds,
+  i18n,
+} from "./i18n";
 import { invoiceNumber } from "./invoices";
 import { trayPlaces } from "./places";
+import { saveTimeoutMs } from "./timeout";
 import { trayLayoutText } from "./trayLayout";
 import type { Schemas } from "./types";
 
@@ -10,6 +17,8 @@ export interface WorkRequest {
   body: { eventId: string; occurredAt: string };
   /** The person who recorded this work, verified against the active session before any write. */
   actor?: string;
+  /** The tray this work affects when the URL does not name a container (such as an undo). */
+  containerId?: string;
 }
 
 export type Outcome =
@@ -20,6 +29,7 @@ export type Outcome =
       /** The labels made for the other sizes of tray, when there was more than one. */
       otherSizes?: { eventId: string; labelCode: string }[];
       batchId?: string;
+      containerId?: string;
       /** Dated before the tray's latest count, which still stands. */
       countedSince?: boolean;
     }
@@ -27,8 +37,10 @@ export type Outcome =
   | { kind: "signedOut" }
   | { kind: "refused"; problem: string }
   | { kind: "rejected" }
+  | { kind: "serverError" }
   | { kind: "unreachable" }
-  | { kind: "storageFailed" };
+  | { kind: "storageFailed" }
+  | { kind: "storageUncertain" };
 
 type Details<T> = Omit<T, "eventId" | "occurredAt">;
 
@@ -70,9 +82,16 @@ const onContainer = (id: string, action: string) =>
 
 export const work = {
   startBatch: (
-    details: Details<Schemas["StartBatchRequest"]>,
+    details: Omit<Details<Schemas["StartBatchRequest"]>, "startDateUnknown"> & {
+      startDateUnknown?: boolean;
+    },
     occurredAt?: string,
-  ) => request("/api/batches", details, occurredAt),
+  ) =>
+    request(
+      "/api/batches",
+      { startDateUnknown: false, ...details },
+      occurredAt,
+    ),
   // Each takes the moment the work was done, when it wasn't just now.
   germinated: (
     id: string,
@@ -118,92 +137,129 @@ export const work = {
     details: Details<Schemas["SaleRequest"]>,
     occurredAt?: string,
   ) => request(onContainer(id, "sold"), details, occurredAt),
-  undo: (eventId: string) =>
-    request(`/api/events/${eventId}/correct`, {
+  undo: (eventId: string, containerId?: string): WorkRequest => ({
+    ...request(`/api/events/${eventId}/correct`, {
       quantity: null,
       locationId: null,
     }),
+    ...(containerId ? { containerId } : {}),
+  }),
 };
 
 const passingTrouble = [408, 425, 429, 502, 503, 504];
 
+/** Events that certainly never left this device (or were stopped by auth/actor checks before running). */
+const certainlyNotSent = new Set<string>();
+
+export function consumeCertainlyNotSent(eventId: string): boolean {
+  return certainlyNotSent.delete(eventId);
+}
+
 export async function submit(
   item: WorkRequest,
   actor?: string,
+  timeoutMs = saveTimeoutMs,
 ): Promise<Outcome> {
   const expectedActor = item.actor ?? actor;
-  let response: Response;
+  const eventId = item.body.eventId;
+  certainlyNotSent.delete(eventId);
+
+  if (typeof navigator !== "undefined" && navigator.onLine === false) {
+    certainlyNotSent.add(eventId);
+    return { kind: "unreachable" };
+  }
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => {
+    controller.abort();
+  }, timeoutMs);
 
   try {
-    response = await fetch(item.url, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        // When this was sent by this device's clock, so a clock that's out can be allowed for.
-        "X-Device-Time": new Date().toISOString(),
-        ...(expectedActor ? { "X-Expected-Actor": expectedActor } : {}),
-      },
-      body: JSON.stringify(item.body),
-    });
-  } catch {
-    return { kind: "unreachable" };
-  }
+    let response: Response;
 
-  if (response.status === 401) {
-    window.dispatchEvent(new Event(sessionEnded));
-    return { kind: "signedOut" };
-  }
-
-  // The server is restarting or busy, as during an update: keep the work and send it later.
-  if (response.status >= 500 || passingTrouble.includes(response.status)) {
-    return { kind: "unreachable" };
-  }
-
-  if (response.ok) {
     try {
-      const result = (await response.json()) as {
-        labelCode?: string;
-        otherSizes?: { eventId: string; labelCode: string }[];
-        batchId?: string;
-        countedSince?: boolean;
-      };
-      return {
-        kind: "stored",
-        eventId: item.body.eventId,
-        labelCode: result.labelCode,
-        otherSizes: result.otherSizes,
-        batchId: result.batchId,
-        countedSince: result.countedSince,
-      };
-    } catch {
-      // Headers arrived, then the connection broke before the body: retry safely with the same eventId.
-      return { kind: "unreachable" };
-    }
-  }
-
-  if (response.status === 409) {
-    let result: { problem?: string };
-    try {
-      result = (await response.json()) as { problem?: string };
+      response = await fetch(item.url, {
+        method: "POST",
+        signal: controller.signal,
+        headers: {
+          "Content-Type": "application/json",
+          "Accept-Language": currentAcceptLanguage(),
+          // When this was sent by this device's clock, so a clock that's out can be allowed for.
+          "X-Device-Time": new Date().toISOString(),
+          ...(expectedActor ? { "X-Expected-Actor": expectedActor } : {}),
+        },
+        body: JSON.stringify(item.body),
+      });
     } catch {
       return { kind: "unreachable" };
     }
 
-    if (result?.problem === "actor_mismatch") {
+    if (response.status === 401) {
+      certainlyNotSent.add(eventId);
       window.dispatchEvent(new Event(sessionEnded));
       return { kind: "signedOut" };
     }
 
-    return { kind: "refused", problem: result?.problem ?? "conflict" };
-  }
+    // The server is restarting or busy, as during an update: keep the work and send it later.
+    if (passingTrouble.includes(response.status)) {
+      return { kind: "unreachable" };
+    }
 
-  return { kind: "rejected" };
+    if (response.status >= 500) {
+      return { kind: "serverError" };
+    }
+
+    if (response.ok) {
+      try {
+        const result = (await response.json()) as {
+          labelCode?: string;
+          otherSizes?: { eventId: string; labelCode: string }[];
+          batchId?: string;
+          containerId?: string;
+          countedSince?: boolean;
+        };
+        return {
+          kind: "stored",
+          eventId: item.body.eventId,
+          labelCode: result.labelCode,
+          otherSizes: result.otherSizes,
+          batchId: result.batchId,
+          containerId: result.containerId,
+          countedSince: result.countedSince,
+        };
+      } catch {
+        // Headers arrived, then the connection broke before the body: retry safely with the same eventId.
+        return { kind: "unreachable" };
+      }
+    }
+
+    if (response.status === 409) {
+      let result: { problem?: string };
+      try {
+        result = (await response.json()) as { problem?: string };
+      } catch {
+        return { kind: "unreachable" };
+      }
+
+      if (result?.problem === "actor_mismatch") {
+        certainlyNotSent.add(eventId);
+        window.dispatchEvent(new Event(sessionEnded));
+        return { kind: "signedOut" };
+      }
+
+      return { kind: "refused", problem: result?.problem ?? "conflict" };
+    }
+
+    return { kind: "rejected" };
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 /** Said after work dated before the tray's latest count, which is left as it stands. */
 export const countedSinceNote = (outcome: Outcome) =>
   outcome.kind === "stored" && outcome.countedSince
-    ? " The tray was counted after then, so its number stays as counted."
+    ? i18n.m.tray.outcomes.countedSinceNote
     : "";
 
 export function isRecorded(
@@ -250,76 +306,93 @@ export function creditReturnWords(
     number === null || number === undefined ? "" : String(number).trim();
   const what = plant ? `${quantity} ${plant}` : `${quantity}`;
   return text
-    ? `Returned ${what} when invoice ${invoiceNumber(text)} was cancelled`
-    : `Returned ${what} when an invoice was cancelled`;
+    ? i18n.t(i18n.m.tray.recent.creditReturnWithNumber, {
+        what,
+        number: invoiceNumber(text),
+      })
+    : i18n.t(i18n.m.tray.recent.creditReturnGeneric, { what });
 }
 
 /** Plain words for an outcome that didn't record anything. */
 export function outcomeProblem(outcome: Outcome, url = ""): string {
+  const o = i18n.m.tray.outcomes;
   switch (outcome.kind) {
     case "stored":
     case "queued":
       return "";
     case "signedOut":
-      return "You've been signed out. Please sign in again.";
+      return o.signedOut;
     case "refused":
       switch (outcome.problem) {
         case "BelowZero":
-          return "There aren't that many here. Check the number, or count the stock.";
+          return o.belowZero;
+        case "BelowZeroBeforeCount":
+          return url.endsWith("/correct")
+            ? o.belowZeroBeforeCountCorrect
+            : o.belowZeroBeforeCount;
         case "NotInContainer":
-          return "That plant isn't in this tray. Please start again from the label.";
+          return o.notInContainer;
         case "IdInUse":
-          return "That got mixed up with something else being recorded. Please record it again.";
+          return o.idInUse;
         case "SoldByInvoice":
-          return "A sale can't be undone here. Cancel it with a credit note, under Invoices.";
+          return o.soldByInvoice;
         case "BeforeStart":
-          return "That day is before this tray was started. Choose a later day.";
+          return o.beforeStart;
         case "SeedOnly":
-          return "That would leave a tray in a seed store or box. Move it to a greenhouse, bench or bed first.";
+          return o.seedOnly;
         case "OnSite":
-          return "That would leave a tray on a site, and trays can't stand on a site. Move it to a greenhouse, bench or bed first.";
+          return o.onSite;
         case "NotCounted":
-          if (url.endsWith("/sold")) {
-            return "This tray hasn't been counted yet, so please count it before recording a sale.";
-          }
-          return "Nobody has counted this tray yet. Open it again and say how many you took and how many are left.";
+          return url.endsWith("/sold") ? o.notCountedSold : o.notCounted;
         case "NowCounted":
-          if (url.endsWith("/transfer")) {
-            return "Someone has counted this tray since. Open it again to transfer from the counted total.";
-          }
-          return "Someone has counted this tray since. Open it again and say how many were lost.";
+          return url.endsWith("/transfer")
+            ? o.nowCountedTransfer
+            : o.nowCounted;
         case "NoLongerSown":
-          return "This tray is no longer in Production at the Sown stage. Open the tray to see what's been recorded.";
+          return o.noLongerSown;
         case "Answered":
-          return "Someone has already said what this batch cost, so yours wasn't saved. The owner can change it if it's wrong.";
+          return o.answered;
+        case "SuppliesUsed":
+          return o.suppliesUsed;
+        case "CountedSince":
+          return o.countedSince;
         case "ExaminedForPassport":
-          return "That examination belongs to a plant passport, so it can't be undone.";
+          return o.examinedForPassport;
         case "SeedStockUnavailable":
-          return "That seed stock is already finished or discarded. Choose another packet or check Seed stock.";
+          return o.seedStockUnavailable;
         case "ExceedsRemainingSeed":
-          return "That seed lot doesn't have enough remaining seed recorded for that sowing. Confirm the balance or record it as unmeasured.";
+          return o.exceedsRemainingSeed;
+        case "PlantHealthHold":
+          return o.plantHealthHold;
         case "NotForSale":
-          if (url.endsWith("/sold")) {
-            return "Display, seed saving and personal use batches cannot be sold. Edit the batch purpose first if you want to offer these plants for sale.";
-          }
-          return "Display, seed saving and personal use batches cannot be marked ready for sale.";
+          return url.endsWith("/sold") ? o.notForSaleSold : o.notForSaleReady;
         default:
-          return "That has already been corrected.";
+          return o.alreadyCorrected;
       }
     case "storageFailed":
-      return "This device could not save the work. Keep this screen open and try again with a connection.";
+      return o.storageFailed;
+    case "storageUncertain":
+      return o.storageUncertain;
+    case "serverError":
+      return o.serverError;
     case "unreachable":
-      return "This device can't reach Hortiplanner. Please check the connection and try again.";
+      return i18n.m.common.offline;
     case "rejected":
-      return "That wasn't accepted. Please check it and try again.";
+      return o.rejected;
   }
 }
 
 /** Plain words for an undo that didn't happen. */
 export function undoProblem(outcome: Outcome): string {
-  return outcome.kind === "refused" && outcome.problem === "BelowZero"
-    ? "This can't be undone, because later work depends on it."
-    : outcomeProblem(outcome);
+  if (outcome.kind === "refused") {
+    if (outcome.problem === "BelowZero") {
+      return i18n.m.tray.outcomes.undoDepends;
+    }
+    if (outcome.problem === "BelowZeroBeforeCount") {
+      return i18n.m.tray.outcomes.undoBelowZeroBeforeCount;
+    }
+  }
+  return outcomeProblem(outcome);
 }
 
 export function plantName(commonName: string, variety?: string | null): string {
@@ -337,7 +410,7 @@ export function plantName(commonName: string, variety?: string | null): string {
 export function percent(rate: number | string | null | undefined): string {
   return rate === null || rate === undefined
     ? "–"
-    : `${Math.round(Number(rate) * 100)}%`;
+    : formatPercent(Number(rate), i18n.locale);
 }
 
 /** What a purchase line already knows about the batch it becomes. */
@@ -391,23 +464,51 @@ export interface BatchPrefill {
   ownSavedSeed?: boolean;
 }
 
-const pounds = new Intl.NumberFormat("en-GB", {
-  style: "currency",
-  currency: "GBP",
-});
-
-/** Pounds and pence, with thousands separated: "£1,024.50". */
+/** Pounds and pence formatted for the active language, always in GBP: "£1,024.50". */
 export function money(value: number): string {
-  return pounds.format(value);
+  return formatPounds(value, i18n.locale);
 }
 
-export const lossReasons: { reason: Schemas["LossReason"]; label: string }[] = [
-  { reason: "FailedToGerminate", label: "Didn't germinate" },
-  { reason: "DampingOff", label: "Damping off" },
-  { reason: "Pest", label: "Pest" },
-  { reason: "Disease", label: "Disease" },
-  { reason: "Frost", label: "Frost" },
-  { reason: "Other", label: "Other" },
+export const lossReasons: {
+  reason: Schemas["LossReason"];
+  readonly label: string;
+}[] = [
+  {
+    reason: "FailedToGerminate",
+    get label() {
+      return i18n.m.tray.lossReasons.FailedToGerminate;
+    },
+  },
+  {
+    reason: "DampingOff",
+    get label() {
+      return i18n.m.tray.lossReasons.DampingOff;
+    },
+  },
+  {
+    reason: "Pest",
+    get label() {
+      return i18n.m.tray.lossReasons.Pest;
+    },
+  },
+  {
+    reason: "Disease",
+    get label() {
+      return i18n.m.tray.lossReasons.Disease;
+    },
+  },
+  {
+    reason: "Frost",
+    get label() {
+      return i18n.m.tray.lossReasons.Frost;
+    },
+  },
+  {
+    reason: "Other",
+    get label() {
+      return i18n.m.tray.lossReasons.Other;
+    },
+  },
 ];
 
 const startTypes = ["Sown", "Received", "CuttingsTaken"];
@@ -429,6 +530,8 @@ export function describeRecent(action: Schemas["RecentAction"]): string {
   const quantity = line ? Math.abs(Number(line.quantityChange)) : 0;
   const where = action.locationName ? `, ${action.locationName}` : "";
   const details = action.details as Record<string, string> | null;
+  const r = i18n.m.tray.recent;
+  const code = action.labelCode ?? "";
 
   const layout = trayLayoutText(
     action.trays == null ? null : Number(action.trays),
@@ -437,63 +540,250 @@ export function describeRecent(action: Schemas["RecentAction"]): string {
   );
   const inTrays = layout ? `. ${layout}.` : "";
 
+  const rawDetails = action.details as {
+    startDateUnknown?: boolean;
+    startingStage?: Schemas["ProductionStage"];
+  } | null;
+
+  if (rawDetails?.startDateUnknown) {
+    switch (action.type) {
+      case "Sown":
+        return i18n.t(r.alreadyGrowingSeed, {
+          quantity,
+          plant,
+          where,
+          inTrays,
+        });
+      case "Received":
+        return i18n.t(r.alreadyGrowingBoughtIn, {
+          quantity,
+          plant,
+          where,
+          inTrays,
+        });
+      case "CuttingsTaken":
+        return i18n.t(r.alreadyGrowingCuttings, {
+          quantity,
+          plant,
+          where,
+          inTrays,
+        });
+      default:
+        return i18n.t(r.alreadyGrowingOther, {
+          quantity,
+          plant,
+          where,
+          inTrays,
+        });
+    }
+  }
+
   switch (action.type) {
     case "Sown":
       return quantity === 0
-        ? `Sowed ${plant}${where}${inTrays}`
-        : `Sowed ${quantity} ${plant}${where}${inTrays}`;
+        ? i18n.t(r.sowedUncounted, { plant, where, inTrays })
+        : i18n.t(r.sowedCounted, { quantity, plant, where, inTrays });
     case "Received":
-      return `Received ${quantity} ${plant}${where}${inTrays}`;
+      return i18n.t(r.received, { quantity, plant, where, inTrays });
     case "CuttingsTaken":
-      return `Took ${quantity} cuttings of ${plant}${where}${inTrays}`;
+      return i18n.t(r.cuttings, { quantity, plant, where, inTrays });
     case "Lost": {
       const all = (action.details as { all?: boolean } | null)?.all;
-      const how = all === true ? "all the" : all === false ? "some" : quantity;
-      return `Lost ${how} ${plant} (${lossLabel(details?.reason)})`;
+      const reason = lossLabel(details?.reason);
+      if (all === true) return i18n.t(r.lostAll, { plant, reason });
+      if (all === false) return i18n.t(r.lostSome, { plant, reason });
+      return i18n.t(r.lostCount, { quantity, plant, reason });
     }
     case "Moved":
-      return `Moved ${action.labelCode}${where}`;
+      return i18n.t(r.moved, { code, where });
     case "PottedOn":
-      return `Potted on ${movedCount(action.details, quantity)} ${plant}${inTrays}`;
+      return i18n.t(r.pottedOn, {
+        quantity: movedCount(action.details, quantity),
+        plant,
+        inTrays,
+      });
     case "PrickedOut":
-      return `Pricked out ${movedCount(action.details, quantity)} ${plant}${inTrays}`;
+      return i18n.t(r.prickedOut, {
+        quantity: movedCount(action.details, quantity),
+        plant,
+        inTrays,
+      });
     case "StockCounted":
-      return `Counted ${action.labelCode}`;
+      return i18n.t(r.counted, { code });
     case "Germinated":
-      return `${action.labelCode} germinated`;
+      return i18n.t(r.germinated, { code });
     case "Ready":
-      return `${action.labelCode} marked ready`;
+      return i18n.t(r.ready, { code });
     case "Treated":
-      return `Treated ${action.labelCode} with ${details?.product}`;
+      return i18n.t(r.treated, { code, product: details?.product ?? "" });
     case "Examined":
       if (details?.plantHealth === "Suspected")
-        return `Put ${action.labelCode} on a plant health hold`;
+        return i18n.t(r.examinedHold, { code });
+      if (details?.plantHealth === "AphaReported")
+        return i18n.t(r.examinedAphaReported, { code });
       if (details?.plantHealth === "Released")
-        return `Released the plant health hold on ${action.labelCode}`;
+        return details.releaseKind === "Mistake"
+          ? i18n.t(r.examinedReleasedMistake, { code })
+          : i18n.t(r.examinedReleased, { code });
       if (details?.plantHealth === "MinorProblem")
-        return `Noted a minor plant health problem on ${action.labelCode}`;
+        return i18n.t(r.examinedMinor, { code });
       return details?.forPassport
-        ? `Examined ${action.labelCode} for a plant passport`
-        : `Examined ${action.labelCode}`;
+        ? i18n.t(r.examinedPassport, { code })
+        : i18n.t(r.examined, { code });
     case "Note":
-      return `Note on ${action.labelCode}`;
+      return i18n.t(r.note, { code });
     case "Sold":
       if (isCreditReturn(line?.quantityChange, details)) {
         return creditReturnWords(quantity, details, plant);
       }
 
       return details?.sale === "tray"
-        ? `Sold ${quantity} ${plant} from ${action.labelCode}`
-        : `Sold ${quantity} ${plant} on an invoice`;
+        ? i18n.t(r.soldTray, { quantity, plant, code })
+        : i18n.t(r.soldInvoice, { quantity, plant });
     default:
       return String(action.type);
   }
+}
+
+/**
+ * Recent work for a phone: the last thing done, to check or undo, and the last thing that can be done again if that's
+ * something else, so repeating it is one tap without scrolling past a list.
+ */
+export function recentInBrief(
+  recent: Schemas["RecentAction"][],
+): Schemas["RecentAction"][] {
+  const latest = recent.slice(0, 1);
+  const repeatable = recent.find((action) => repeatOf(action));
+  return repeatable && repeatable.id !== latest[0].id
+    ? [...latest, repeatable]
+    : latest;
+}
+
+export type RecentEntry =
+  | { kind: "single"; key: string; action: Schemas["RecentAction"] }
+  | {
+      kind: "group";
+      key: string;
+      summary: string;
+      actions: Schemas["RecentAction"][];
+    };
+
+function bulkSignature(action: Schemas["RecentAction"]): string | null {
+  const details = action.details as Record<string, unknown> | null;
+  const who = action.recordedBy ?? "";
+
+  switch (action.type) {
+    case "Treated":
+      return `Treated|${who}|${String(details?.product ?? "")}|${String(details?.dose ?? "")}|${String(details?.area ?? "")}`;
+    case "Moved":
+      return action.locationId ? `Moved|${who}|${action.locationId}` : null;
+    case "Ready":
+      return `Ready|${who}`;
+    case "Germinated":
+      return `Germinated|${who}`;
+    case "Note":
+      return `Note|${who}|${String(details?.note ?? "")}`;
+    case "Lost":
+      return details?.all === true
+        ? `LostAll|${who}|${String(details?.reason ?? "")}`
+        : null;
+    default:
+      return null;
+  }
+}
+
+function bulkGroupSummary(actions: Schemas["RecentAction"][]): string {
+  const count = actions.length;
+  const first = actions[0];
+  const details = first.details as Record<string, unknown> | null;
+  const g = i18n.m.tray.recent.group;
+  switch (first.type) {
+    case "Treated": {
+      const product = String(details?.product ?? "").trim();
+      return product
+        ? i18n.plural(g.treatedWith, count, { product })
+        : i18n.plural(g.treated, count);
+    }
+    case "Moved":
+      return first.locationName
+        ? i18n.plural(g.movedTo, count, { place: first.locationName })
+        : i18n.plural(g.moved, count);
+    case "Ready":
+      return i18n.plural(g.ready, count);
+    case "Germinated":
+      return i18n.plural(g.germinated, count);
+    case "Note":
+      return i18n.plural(g.note, count);
+    case "Lost":
+      return i18n.plural(g.lostAll, count);
+    default:
+      return i18n.plural(g.other, count);
+  }
+}
+
+/**
+ * Groups consecutive bulk actions of the same kind (such as spraying or moving several trays in one go)
+ * so one bulk job takes one card in Recent instead of flooding the list.
+ */
+export function groupRecentActions(
+  actions: Schemas["RecentAction"][],
+): RecentEntry[] {
+  const result: RecentEntry[] = [];
+  const windowMs = 2 * 60 * 1000;
+  let i = 0;
+
+  while (i < actions.length) {
+    const first = actions[i];
+    const sig = bulkSignature(first);
+    if (!sig) {
+      result.push({ kind: "single", key: first.id, action: first });
+      i += 1;
+      continue;
+    }
+
+    const bucket = [first];
+    const firstTime = Date.parse(first.occurredAt);
+    let j = i + 1;
+    while (j < actions.length) {
+      const next = actions[j];
+      const nextTime = Date.parse(next.occurredAt);
+      if (
+        bulkSignature(next) !== sig ||
+        (Number.isFinite(firstTime) &&
+          Number.isFinite(nextTime) &&
+          Math.abs(firstTime - nextTime) > windowMs)
+      ) {
+        break;
+      }
+      bucket.push(next);
+      j += 1;
+    }
+
+    if (bucket.length > 1) {
+      result.push({
+        kind: "group",
+        key: `group:${bucket[0].id}:${bucket.length}`,
+        summary: bulkGroupSummary(bucket),
+        actions: bucket,
+      });
+    } else {
+      result.push({ kind: "single", key: first.id, action: first });
+    }
+    i = j;
+  }
+
+  return result;
 }
 
 /** The same work again, as new work, if it makes sense to repeat with one press. */
 export function repeatOf(action: Schemas["RecentAction"]): WorkRequest | null {
   const line = action.lines[0];
   const details = action.details as Record<string, string> | null;
+
+  const rawDetails = action.details as {
+    startDateUnknown?: boolean;
+    startingStage?: Schemas["ProductionStage"];
+  } | null;
 
   // A sowing nobody counted can't be repeated as a number: New batch asks how much seed went in.
   if (
@@ -512,13 +802,20 @@ export function repeatOf(action: Schemas["RecentAction"]): WorkRequest | null {
       motherPlant: line.motherPlant ?? null,
       motherPlantId: line.motherPlantId ?? null,
       originCountry: line.originCountry,
+      purpose: line.purpose,
       containerKind: action.containerKind,
       locationId: action.locationId,
-      potSizeId: action.potSizeId,
+      potSizeId: action.containerKind === "Tray" ? null : action.potSizeId,
       purchaseLineId: null,
+      // The same number of seeds comes out of the same packet.
+      ...(line.seedStockId ? { seedStockId: line.seedStockId } : {}),
       // Each batch's cost is its own, so doing it again doesn't copy one.
       costNothing: false,
       leaveSeedStockUnmeasured: false,
+      ...(rawDetails?.startingStage
+        ? { startingStage: rawDetails.startingStage }
+        : {}),
+      ...(rawDetails?.startDateUnknown ? { startDateUnknown: true } : {}),
       // The same amount again fills the same trays.
       ...(action.trays != null ? { trays: Number(action.trays) } : {}),
       ...(action.cellsPerTray != null
@@ -602,3 +899,27 @@ export function hasFullBotanicalName(
 /** iNaturalist names the photographer twice when they uploaded it too; once reads better. */
 export const shortCredit = (credit: string) =>
   credit.replace(/, uploaded by .*$/u, "");
+
+const hardinessCodes = [
+  "H1a",
+  "H1b",
+  "H1c",
+  "H2",
+  "H3",
+  "H4",
+  "H5",
+  "H6",
+  "H7",
+] as const;
+
+/** Explains a bare RHS hardiness code like "H7" in plain words, leaving longer notes alone. */
+export function hardinessWords(
+  value: string | null | undefined,
+): string | null {
+  const clean = value?.trim();
+  if (!clean) return null;
+  const code = hardinessCodes.find(
+    (entry) => entry.toLowerCase() === clean.toLowerCase(),
+  );
+  return code ? i18n.m.tray.hardiness[code] : clean;
+}

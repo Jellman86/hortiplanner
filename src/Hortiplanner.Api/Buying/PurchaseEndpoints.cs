@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Hortiplanner.Api.Accounts;
 using Hortiplanner.Api.Catalogue;
 using Hortiplanner.Api.Data;
+using Hortiplanner.Api.Localization;
 using Hortiplanner.Api.Production;
 using Hortiplanner.Api.Settings;
 using Microsoft.EntityFrameworkCore;
@@ -54,6 +55,9 @@ internal static class PurchaseEndpoints
         && line.Quantity is null or > 0;
 
     internal static DateOnly LatestAllowedDate => DateOnly.FromDateTime(DateTime.UtcNow.AddDays(1));
+
+    internal static DateOnly LatestAllowedDateFor(TimeProvider clock) =>
+        DateOnly.FromDateTime(clock.GetLocalNow().DateTime).AddDays(1);
 
     internal static async Task<List<PurchaseResponse>> ListAsync(HortiplannerDbContext db, bool includeVoided = false, Guid? supplierId = null, CancellationToken cancellationToken = default)
     {
@@ -137,13 +141,12 @@ internal static class PurchaseEndpoints
             .Select(purchase => purchase.ReplacesPurchaseId!.Value)
             .ToListAsync(cancellationToken)).ToHashSet();
 
-        var stockByLine = lineIds.Length == 0
-            ? []
-            : await db.SeedStock.AsNoTracking()
+        var (potNames, supplies) = await SupplyLinksAsync(purchases, lineIds, db, cancellationToken);
+        var stockByLine = await db.SeedStock.AsNoTracking()
                 .Where(stock => stock.PurchaseLineId != null && lineIds.Contains(stock.PurchaseLineId.Value))
                 .ToDictionaryAsync(stock => stock.PurchaseLineId!.Value, stock => stock.Id, cancellationToken);
 
-        return purchases.ConvertAll(purchase => ShapePurchase(purchase, supplierNames, supplierLogos, receipts, batchCounts, stockByLine) with
+        return purchases.ConvertAll(purchase => ShapePurchase(purchase, supplierNames, supplierLogos, receipts, batchCounts, stockByLine, supplies, potNames) with
         {
             VoidedAt = purchase.VoidedAt,
             VoidedByName = purchase.VoidedBy is { } voider ? voiderNames.GetValueOrDefault(voider) : null,
@@ -152,13 +155,24 @@ internal static class PurchaseEndpoints
         });
     }
 
+    private static async Task<(Dictionary<Guid, string> PotNames, HashSet<Guid> Supplies)> SupplyLinksAsync(
+        List<Purchase> purchases, Guid[] lineIds, HortiplannerDbContext db, CancellationToken cancellationToken)
+    {
+        var potIds = purchases.SelectMany(p => p.Lines).Select(l => l.StockPotSizeId).OfType<Guid>().Distinct().ToArray();
+        Dictionary<Guid, string> potNames = potIds.Length == 0 ? [] : await db.PotSizes.Where(p => potIds.Contains(p.Id))
+            .ToDictionaryAsync(p => p.Id, p => p.Name, cancellationToken);
+        var supplies = await db.Consumables.Where(c => c.PurchaseLineId != null && lineIds.Contains(c.PurchaseLineId.Value))
+            .Select(c => c.PurchaseLineId!.Value).ToHashSetAsync(cancellationToken);
+        return (potNames, supplies);
+    }
+
     private static PurchaseResponse ShapePurchase(
         Purchase purchase,
         Dictionary<Guid, string> supplierNames,
         HashSet<Guid> supplierLogos,
         ILookup<Guid, ReceiptSummary> receipts,
         Dictionary<Guid, int> batchCounts,
-        Dictionary<Guid, Guid> stockByLine)
+        Dictionary<Guid, Guid> stockByLine, HashSet<Guid> supplies, Dictionary<Guid, string> potNames)
     {
         var purchaseReceipts = receipts[purchase.Id].ToList();
         return new PurchaseResponse(
@@ -182,13 +196,14 @@ internal static class PurchaseEndpoints
                 line.Kind != PurchaseLineKind.Sundries,
                 line.Kind,
                 stockByLine.TryGetValue(line.Id, out var stockId) ? stockId : null,
-                line.NotForNursery)).ToList(),
+                line.NotForNursery, supplies.Contains(line.Id), line.StockPotSizeId, line.PotsReceived,
+                line.StockPotSizeId is { } potId ? potNames.GetValueOrDefault(potId) : null)).ToList(),
             purchaseReceipts.ConvertAll(receipt => receipt.Id),
             supplierLogos.Contains(purchase.SupplierId),
             purchaseReceipts);
     }
 
-    private static async Task<IResult> AddAsync(PurchaseRequest request, ClaimsPrincipal user, HortiplannerDbContext db, EventStore store, CancellationToken cancellationToken)
+    private static async Task<IResult> AddAsync(PurchaseRequest request, ClaimsPrincipal user, HortiplannerDbContext db, EventStore store, TimeProvider clock, CancellationToken cancellationToken)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         var id = request.Id ?? Guid.CreateVersion7();
@@ -199,7 +214,7 @@ internal static class PurchaseEndpoints
             return stored.RecordedBy == person && string.Equals(stored.RequestFingerprint, RequestFingerprint.For(request), StringComparison.Ordinal)
                 ? TypedResults.Ok(new PurchaseCreated(stored.Id)) : TypedResults.Conflict();
         }
-        if (id == Guid.Empty || request.Lines.Count == 0 || !request.Lines.All(IsValid) || request.PurchasedOn > LatestAllowedDate)
+        if (id == Guid.Empty || request.Lines.Count == 0 || !request.Lines.All(IsValid) || request.PurchasedOn > LatestAllowedDateFor(clock))
         {
             return TypedResults.BadRequest();
         }
@@ -325,6 +340,13 @@ internal static class PurchaseEndpoints
             return TypedResults.NoContent();
         }
 
+        var ids = purchase.Lines.Select(l => l.Id).ToArray();
+        var supplies = await db.Consumables.FromSql($"SELECT * FROM consumables WHERE purchase_line_id = ANY({ids}) FOR UPDATE").ToListAsync(cancellationToken);
+        if (supplies.Any(c => !c.Archived))
+        {
+            return TypedResults.Conflict(new PurchaseRefused("LineInUse", ServerText.Say("buying.suppliesInUse")));
+        }
+
         // Serialise voids from this supplier so two copies cannot both turn each other into the last live copy.
         await db.Database.ExecuteSqlAsync(
             $"SELECT pg_advisory_xact_lock(hashtextextended('purchase-void:' || {purchase.SupplierId.ToString()}, 0))", cancellationToken);
@@ -336,6 +358,11 @@ internal static class PurchaseEndpoints
         }
 
         var now = DateTimeOffset.UtcNow;
+        // A restored item must never lead to a cancelled invoice.
+        foreach (var supply in supplies)
+        {
+            supply.PurchaseLineId = null;
+        }
         purchase.VoidedAt = now;
         purchase.VoidedBy = Guid.Parse(user.FindFirstValue(ClaimTypes.NameIdentifier)!);
         purchase.VoidReason = reason;
@@ -361,10 +388,15 @@ internal static class PurchaseEndpoints
         HortiplannerDbContext db,
         CancellationToken cancellationToken)
     {
+        if (purchase.Lines.Any(l => l.StockPotSizeId != null))
+        {
+            return ([], [], new PurchaseRefused("LineInUse", ServerText.Say("buying.potsLinked")));
+        }
+
         var lineIds = purchase.Lines.Select(line => line.Id).ToArray();
         if (await db.Batches.AnyAsync(batch => batch.PurchaseLineId != null && lineIds.Contains(batch.PurchaseLineId.Value), cancellationToken))
         {
-            return ([], [], new PurchaseRefused("BatchesStarted", "A batch was started from this invoice, so it can't be voided. Change the invoice if it's wrong, or mark the items that aren't for the nursery."));
+            return ([], [], new PurchaseRefused("BatchesStarted", ServerText.Say("buying.batchStarted")));
         }
 
         var stockIds = await db.SeedStock.AsNoTracking()
@@ -380,7 +412,7 @@ internal static class PurchaseEndpoints
         var linked = await db.SeedStock.Where(stock => stockIds.Contains(stock.Id)).ToListAsync(cancellationToken);
         if (await db.Batches.AnyAsync(batch => batch.SeedStockId != null && stockIds.Contains(batch.SeedStockId.Value), cancellationToken))
         {
-            return (linked, [], new PurchaseRefused("SeedInUse", "Seed from this invoice has been sown, so it can't be voided. Change the invoice if it's wrong, or mark the items that aren't for the nursery."));
+            return (linked, [], new PurchaseRefused("SeedInUse", ServerText.Say("buying.seedSown")));
         }
 
         var closedIds = (await db.SeedStockAdjustments.AsNoTracking()
@@ -391,7 +423,7 @@ internal static class PurchaseEndpoints
         var open = linked.Where(stock => stock.SetAsideAt is null && !closedIds.Contains(stock.Id)).ToList();
 
         return open.Count > 0 && !await HasLiveCopiesAsync(purchase, open, db, cancellationToken)
-            ? (linked, open, new PurchaseRefused("SeedHeld", "Seed from this invoice is still in the seed store, and there is no matching stock on another copy of the invoice. Mark the items that aren't for the nursery instead, or change the invoice if it's wrong."))
+            ? (linked, open, new PurchaseRefused("SeedHeld", ServerText.Say("buying.seedHeld")))
             : (linked, open, null);
     }
 
@@ -648,7 +680,7 @@ internal static class PurchaseEndpoints
     internal sealed record VoidRequest(string? Reason);
 
     /// <summary>A line as bought. <see cref="IsPlants"/> is kept for older apps: true for seed or plants.</summary>
-    internal sealed record LineResponse(Guid Id, string Description, int? Quantity, decimal NetCost, decimal Vat, int BatchCount, bool IsPlants, PurchaseLineKind Kind, Guid? SeedStockId = null, bool NotForNursery = false);
+    internal sealed record LineResponse(Guid Id, string Description, int? Quantity, decimal NetCost, decimal Vat, int BatchCount, bool IsPlants, PurchaseLineKind Kind, Guid? SeedStockId = null, bool NotForNursery = false, bool InConsumables = false, Guid? StockPotSizeId = null, int? PotsReceived = null, string? StockPotSizeName = null);
 
     internal sealed record ParseSeedLinesRequest(IReadOnlyList<string> Descriptions);
 

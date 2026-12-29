@@ -118,6 +118,23 @@ public sealed class PrinterTests(PostgresFixture database)
     }
 
     [Fact]
+    public async Task A_package_passport_printer_is_configured_separately_and_prints_a_package_sample()
+    {
+        using var dispatch = new PretendPrinter();
+        await using var nursery = await NurseryAsync(database);
+        var printer = await AddPrinterAsync(nursery.Owner, Printer("Dispatch", dispatch.Port, "Zpl", ["PackagePassport"]));
+
+        var received = dispatch.ReceiveAsync();
+        Assert.Equal(HttpStatusCode.NoContent, await PostStatusAsync(nursery.Owner, $"/api/printers/{printer}/test"));
+        var job = Encoding.ASCII.GetString(await received);
+
+        // 100 mm at 300 dots an inch is 1,181 dots wide.
+        Assert.StartsWith("^XA^PW1181^LL", job, StringComparison.Ordinal);
+        Assert.Contains("^GFA,", job, StringComparison.Ordinal);
+        Assert.EndsWith("^PQ1^XZ", job, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task A_printer_that_does_not_answer_is_reported()
     {
         int closedPort;

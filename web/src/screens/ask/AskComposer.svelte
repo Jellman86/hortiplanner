@@ -4,6 +4,7 @@
   import X from "@lucide/svelte/icons/x";
   import { mostPhotos, type AskSession } from "../../lib/askSession.svelte";
   import { assistant } from "../../lib/assistant.svelte";
+  import { i18n } from "../../lib/i18n";
   import { shrinkPhoto } from "../../lib/photo";
 
   // The question box, what the question is about, and photos to send with it.
@@ -63,44 +64,54 @@
         <img
           class="ask-context-photo"
           src={subject.photoUrl}
-          alt="Sent with your question"
+          alt={i18n.m.ask.composer.sentWithQuestionAlt}
         />
       {/if}
-      <span class="pill">About {subject.title}</span>
+      <span class="pill">
+        {i18n.t(i18n.m.ask.aboutPill, { label: subject.title })}
+      </span>
       <button
         type="button"
         class="icon-button"
-        aria-label="Stop asking about {subject.title}"
+        aria-label={i18n.t(i18n.m.ask.composer.stopAskingAboutAria, {
+          title: subject.title,
+        })}
         onclick={() => session.removeSubject()}
-        ><X size={16} aria-hidden="true" /></button
       >
+        <X size={16} aria-hidden="true" />
+      </button>
     </p>
   {/if}
   {#if session.photos.length > 0}
     <div class="ask-photos">
       {#each session.photos as photo, index (index)}
         <span class="ask-photo">
-          <img src={photo} alt="To send with the question" />
+          <img src={photo} alt={i18n.m.ask.composer.toSendAlt} />
           <button
             type="button"
             class="icon-button"
-            aria-label="Remove this photo"
+            aria-label={i18n.m.ask.composer.removePhotoAria}
             onclick={() =>
               (session.photos = session.photos.filter(
                 (_, other) => other !== index,
-              ))}><X size={16} aria-hidden="true" /></button
+              ))}
           >
+            <X size={16} aria-hidden="true" />
+          </button>
         </span>
       {/each}
     </div>
   {/if}
   <div class="ask-input">
     {#if assistant.readsImages && session.photos.length < mostPhotos}
-      <label class="icon-button ask-camera" title="Add a photo">
+      <label
+        class="icon-button ask-camera"
+        title={i18n.m.ask.composer.addPhoto}
+      >
         <Camera size={22} aria-hidden="true" />
         <input
           class="visually-hidden"
-          aria-label="Add a photo"
+          aria-label={i18n.m.ask.composer.addPhoto}
           type="file"
           accept="image/*"
           multiple
@@ -109,15 +120,15 @@
       </label>
     {/if}
     <label class="grow">
-      <span class="visually-hidden">Your question</span>
+      <span class="visually-hidden">{i18n.m.ask.composer.yourQuestion}</span>
       <textarea
         bind:this={box}
         bind:value={session.question}
         rows="2"
         maxlength="4000"
         placeholder={session.photos.length > 0 || session.subject?.photoUrl
-          ? "What would you like to know about the photo?"
-          : "Ask about plants or the nursery…"}
+          ? i18n.m.ask.composer.photoPlaceholder
+          : i18n.m.ask.composer.defaultPlaceholder}
         onkeydown={(event) => {
           // On a desk Enter asks; on a phone it starts a new line, and the button asks.
           if (
@@ -135,7 +146,9 @@
       type="submit"
       class="ask-send"
       disabled={session.busy || !session.question.trim()}
-      aria-label="Ask"><SendHorizontal size={22} aria-hidden="true" /></button
+      aria-label={i18n.m.ask.composer.askButtonAria}
     >
+      <SendHorizontal size={22} aria-hidden="true" />
+    </button>
   </div>
 </form>

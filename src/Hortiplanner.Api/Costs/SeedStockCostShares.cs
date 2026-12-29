@@ -132,12 +132,13 @@ internal static class SeedStockCostShares
     {
         var (netShares, vatShares, hasRemainder, equally) = ComputeCostShares(item, consumers, adjustments, netCost, vatCost);
 
-        var shared = consumers.Length > 1 || hasRemainder;
+        var otherBatches = consumers.Length > 1;
+        var shared = otherBatches || hasRemainder;
         for (var i = 0; i < consumers.Length; i++)
         {
             var money = new MoneyPair(netShares[i] + vatShares[i], netShares[i]);
             shares[consumers[i].BatchId] = purchase is not null
-                ? new StockMaterial(MaterialState.Purchase, money, new PurchaseSource(purchase.PurchaseId, purchase.Supplier, purchase.PurchasedOn, shared, equally, money))
+                ? new StockMaterial(MaterialState.Purchase, money, new PurchaseSource(purchase.PurchaseId, purchase.Supplier, purchase.PurchasedOn, shared, equally, money, OtherBatches: otherBatches, SeedRemaining: hasRemainder))
                 : new StockMaterial(MaterialState.Amount, money, null);
         }
     }

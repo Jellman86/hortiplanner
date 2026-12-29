@@ -83,7 +83,7 @@ internal sealed class ApiTokenAuthenticationHandler(
             return null;
         }
 
-        if (await users.IsLockedOutAsync(user) || !await users.IsInRoleAsync(user, AccountServices.OwnerRole))
+        if (!await users.IsInRoleAsync(user, AccountServices.OwnerRole))
         {
             return null;
         }

@@ -1,6 +1,8 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { api } from "../../api/client";
+  import { i18n } from "../../lib/i18n";
+  import { plantThumbUrl } from "../../lib/photo";
   import type { Schemas } from "../../lib/types";
   import { plantName, type PickedPlant } from "../../lib/work";
   import Loading from "./Loading.svelte";
@@ -14,7 +16,7 @@
   let {
     recent,
     onPick,
-    label = "What are you planting?",
+    label,
     showRecent = true,
     speciesOnly = false,
     initialQuery = "",
@@ -30,6 +32,8 @@
     /** True when rendered inside another form, avoiding nested forms and form submits. */
     embedded?: boolean;
   } = $props();
+
+  const resolvedLabel = $derived(label ?? i18n.m.work.plantSearch.defaultLabel);
 
   const shortestSearch = 3;
 
@@ -62,17 +66,23 @@
 
   async function search(text: string, id: number, signal: AbortSignal) {
     try {
-      const { data } = await api.GET("/api/species/search", {
+      const { data, response } = await api.GET("/api/species/search", {
         params: { query: { q: text } },
         signal,
       });
 
-      if (id === latest && data && !Array.isArray(data)) {
-        own = Array.isArray(data.plants) ? (data.plants as Own[]) : [];
-        species = Array.isArray(data.species)
-          ? (data.species as Schemas["SpeciesResult"][])
-          : [];
-        unavailable = Boolean(data.onlineUnavailable);
+      if (id === latest) {
+        if (response.ok && data && !Array.isArray(data)) {
+          own = Array.isArray(data.plants) ? (data.plants as Own[]) : [];
+          species = Array.isArray(data.species)
+            ? (data.species as Schemas["SpeciesResult"][])
+            : [];
+          unavailable = Boolean(data.onlineUnavailable);
+        } else {
+          own = recent.filter((plant) => matches(plant, text.toLowerCase()));
+          species = [];
+          unavailable = true;
+        }
       }
     } catch {
       // No connection: the plants already on this screen can still be chosen.
@@ -127,7 +137,7 @@
       commonName: plant.commonName,
       variety: plant.variety ?? null,
       botanicalName: plant.botanicalName ?? null,
-      photoUrl: plant.hasPhoto ? `/api/plants/${plant.id}/photo` : null,
+      photoUrl: plant.hasPhoto ? plantThumbUrl(plant.id) : null,
     });
   }
 
@@ -151,7 +161,7 @@
 
   function submitByHand() {
     if (!commonName.trim()) {
-      byHandProblem = "Please enter a common name for this plant.";
+      byHandProblem = i18n.m.work.plantSearch.commonNameRequired;
       return;
     }
     byHandProblem = "";
@@ -189,59 +199,68 @@
         <p class="problem" role="alert">{byHandProblem}</p>
       {/if}
       <label>
-        Common name
+        {i18n.m.work.plantSearch.commonNameLabel}
         <input bind:value={commonName} onkeydown={handleByHandEnter} />
       </label>
       <label>
-        Variety (if there is one)
+        {i18n.m.work.plantSearch.varietyLabel}
         <input bind:value={variety} onkeydown={handleByHandEnter} />
       </label>
       <label>
-        Botanical name (if you know it)
+        {i18n.m.work.plantSearch.botanicalNameLabel}
         <input bind:value={botanicalName} onkeydown={handleByHandEnter} />
       </label>
       <div class="row">
-        <button type="button" onclick={submitByHand}>Add this plant</button>
+        <button type="button" onclick={submitByHand}>
+          {i18n.m.work.plantSearch.addThisPlant}
+        </button>
         <button
           type="button"
           class="secondary"
           onclick={() => {
             byHandProblem = "";
             byHand = false;
-          }}>Search instead</button
+          }}
         >
+          {i18n.m.work.plantSearch.searchInstead}
+        </button>
       </div>
     </div>
   {:else}
     <form class="stack" onsubmit={finishByHand}>
-      <label>Common name <input bind:value={commonName} required /></label>
-      <label>Variety (if there is one) <input bind:value={variety} /></label>
-      <label
-        >Botanical name (if you know it) <input
-          bind:value={botanicalName}
-        /></label
-      >
-      <button type="submit">Next</button>
-      <button type="button" class="secondary" onclick={() => (byHand = false)}
-        >Search instead</button
-      >
+      <label>
+        {i18n.m.work.plantSearch.commonNameLabel}
+        <input bind:value={commonName} required />
+      </label>
+      <label>
+        {i18n.m.work.plantSearch.varietyLabel}
+        <input bind:value={variety} />
+      </label>
+      <label>
+        {i18n.m.work.plantSearch.botanicalNameLabel}
+        <input bind:value={botanicalName} />
+      </label>
+      <button type="submit">{i18n.m.common.next}</button>
+      <button type="button" class="secondary" onclick={() => (byHand = false)}>
+        {i18n.m.work.plantSearch.searchInstead}
+      </button>
     </form>
   {/if}
 {:else}
   <label>
-    {label}
+    {resolvedLabel}
     <input
       type="search"
       bind:value={query}
       oninput={typing}
       onkeydown={blockOuterEnter}
       autocomplete="off"
-      placeholder="Lavender, foxglove…"
+      placeholder={i18n.m.work.plantSearch.placeholder}
     />
   </label>
 
   {#if searching}
-    <Loading text="Searching the plant lists…" />
+    <Loading text={i18n.m.work.plantSearch.searching} />
   {/if}
   {#if searching && shown.length === 0}
     <div class="card-grid" aria-hidden="true">
@@ -257,26 +276,27 @@
     </div>
   {/if}
   {#if unavailable}
-    <p class="muted">
-      We can't reach the online plant lists just now, so only saved plants are
-      shown.
-    </p>
+    <p class="muted">{i18n.m.work.plantSearch.onlineUnavailable}</p>
   {/if}
 
   {#if shown.length > 0}
     {#if embedded}
       <p class="plant-search-group-label">
-        {anyTyped ? "Your plants" : "Recent plants"}
+        {anyTyped
+          ? i18n.m.work.plantSearch.yourPlants
+          : i18n.m.work.plantSearch.recentPlants}
       </p>
     {:else}
-      <h2>{anyTyped ? "Your plants" : "Recent plants"}</h2>
+      <h2>
+        {anyTyped
+          ? i18n.m.work.plantSearch.yourPlants
+          : i18n.m.work.plantSearch.recentPlants}
+      </h2>
     {/if}
     <div class="card-grid appear">
       {#each shown as plant (plant.id)}
         <button type="button" class="plant-card" onclick={() => pickOwn(plant)}>
-          <PlantThumb
-            url={plant.hasPhoto ? `/api/plants/${plant.id}/photo` : null}
-          />
+          <PlantThumb url={plant.hasPhoto ? plantThumbUrl(plant.id) : null} />
           <span class="plant-names">
             <strong>{plantName(plant.commonName, plant.variety)}</strong>
             {#if plant.botanicalName}<em>{plant.botanicalName}</em>{/if}
@@ -288,9 +308,11 @@
 
   {#if species.length > 0}
     {#if embedded}
-      <p class="plant-search-group-label">Other plants</p>
+      <p class="plant-search-group-label">
+        {i18n.m.work.plantSearch.otherPlants}
+      </p>
     {:else}
-      <h2>Other plants</h2>
+      <h2>{i18n.m.work.plantSearch.otherPlants}</h2>
     {/if}
     <div class="card-grid appear">
       {#each species as item (item.id)}
@@ -306,7 +328,9 @@
             <strong>{item.commonName ?? item.scientificName}</strong>
             {#if item.commonName}<em>{item.scientificName}</em>{/if}
             {#if item.rank?.toLowerCase() === "genus"}
-              <span class="species-rank-pill">Genus only</span>
+              <span class="species-rank-pill">
+                {i18n.m.work.plantSearch.genusOnly}
+              </span>
             {/if}
           </span>
         </button>
@@ -316,12 +340,14 @@
 
   {#if typed && !searching}
     {#if shown.length === 0 && species.length === 0}
-      <p class="muted">Nothing found for “{query.trim()}”.</p>
+      <p class="muted">
+        {i18n.t(i18n.m.work.plantSearch.nothingFound, { query: query.trim() })}
+      </p>
     {/if}
     {#if !speciesOnly}
-      <button type="button" class="secondary" onclick={startByHand}
-        >Not listed? Add it by hand</button
-      >
+      <button type="button" class="secondary" onclick={startByHand}>
+        {i18n.m.work.plantSearch.addByHand}
+      </button>
     {/if}
   {/if}
 {/if}

@@ -1,17 +1,60 @@
 <script lang="ts">
-  import { currentAppIconSrc } from "../lib/appIcon.svelte";
+  import { onMount } from "svelte";
+  import AppLogo from "./AppLogo.svelte";
   import { api } from "../api/client";
   import type { Invite } from "../lib/boot";
+  import { readProblemDetail } from "../lib/credentialCheck";
+  import { i18n } from "../lib/i18n";
   import { createPasskey, passkeyProblem } from "../lib/passkey";
+  import LanguagePicker from "./LanguagePicker.svelte";
 
   let { invite, onDone }: { invite: Invite; onDone: () => void } = $props();
 
-  const expired =
-    "This invitation has expired or been used. Ask the owner for a new one.";
+  interface InviteDetails {
+    inviteeName: string;
+    nurseryName: string | null;
+    inviterName: string | null;
+  }
 
+  let details = $state<InviteDetails | null>(null);
+  let inviteExpired = $state(false);
   let password = $state("");
   let problem = $state("");
   let busy = $state(false);
+
+  const intro = $derived.by(() => {
+    const inviter = details?.inviterName?.trim();
+    const nursery = details?.nurseryName?.trim();
+    if (inviter && nursery) {
+      return i18n.t(i18n.m.auth.invite.introInviterNursery, {
+        inviter,
+        nursery,
+      });
+    }
+    if (nursery) {
+      return i18n.t(i18n.m.auth.invite.introNursery, { nursery });
+    }
+    if (inviter) {
+      return i18n.t(i18n.m.auth.invite.introInviter, { inviter });
+    }
+    return i18n.m.auth.invite.introGeneric;
+  });
+
+  onMount(async () => {
+    try {
+      const { data, response } = await api.POST("/api/invites/details", {
+        body: invite,
+      });
+      if (response.ok && data) {
+        details = data;
+      } else if (response.status === 403) {
+        inviteExpired = true;
+        problem = i18n.m.auth.invite.expired;
+      }
+    } catch {
+      // Offline or unreachable: keep the generic welcome text until they submit.
+    }
+  });
 
   async function during(work: () => Promise<void>) {
     busy = true;
@@ -20,8 +63,7 @@
     try {
       await work();
     } catch {
-      problem =
-        "This device can't reach Hortiplanner. Please check the connection and try again.";
+      problem = i18n.m.common.offline;
     } finally {
       busy = false;
     }
@@ -31,7 +73,7 @@
     event.preventDefault();
 
     return during(async () => {
-      const { response } = await api.POST(
+      const { error, response } = await api.POST(
         "/api/invites/complete-with-password",
         { body: { ...invite, password } },
       );
@@ -41,8 +83,8 @@
       } else {
         problem =
           response.status === 403
-            ? expired
-            : "A password must be at least 8 characters.";
+            ? i18n.m.auth.invite.expired
+            : (readProblemDetail(error) ?? i18n.m.auth.invite.passwordTooShort);
       }
     });
   };
@@ -55,7 +97,7 @@
       });
 
       if (!options.response.ok) {
-        problem = expired;
+        problem = i18n.m.auth.invite.expired;
         return;
       }
 
@@ -75,30 +117,34 @@
       if (response.ok) {
         onDone();
       } else {
-        problem = "That didn't finish. Please try again.";
+        problem = i18n.m.auth.invite.didntFinish;
       }
     });
 </script>
 
 <main>
-  <img class="hero-logo" src={currentAppIconSrc()} alt="" />
-  <h1>Welcome to Hortiplanner</h1>
-  <p>Save a passkey on your phone, or choose a password.</p>
+  <LanguagePicker compact />
+  <AppLogo class="hero-logo" size={96} />
+  <h1>{i18n.m.auth.invite.heading}</h1>
+  <p>{intro}</p>
   {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
-  <button onclick={setUpPasskey} disabled={busy}>Set up my passkey</button>
+  <button onclick={setUpPasskey} disabled={busy || inviteExpired}>
+    {i18n.m.auth.invite.setUpPasskeyButton}
+  </button>
 
   <form class="stack" onsubmit={usePassword}>
     <label>
-      Password (at least 8 characters)
+      {i18n.m.auth.invite.passwordLabel}
       <input
         type="password"
         bind:value={password}
         autocomplete="new-password"
+        disabled={inviteExpired}
         required
       />
     </label>
-    <button type="submit" class="secondary" disabled={busy}
-      >Use this password</button
-    >
+    <button type="submit" class="secondary" disabled={busy || inviteExpired}>
+      {i18n.m.auth.invite.usePasswordButton}
+    </button>
   </form>
 </main>
