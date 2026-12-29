@@ -17,6 +17,7 @@
     "docs:screenshots": "node scripts/capture-docs.mjs",
     "i18n:translated": "vitest run src/lib/i18n/translated-from.test.ts --mode i18n-translated --update",
     "make:icons": "node scripts/make-app-icons.mjs",
+    "make:social-preview": "node scripts/make-social-preview.mjs",
     "generate:api": "openapi-typescript src/api/openapi.json --output src/api/schema.d.ts"
   },
   "overrides": {

@@ -278,7 +278,7 @@ You'll see how many trays moved, with an **Undo** button.
 4. Press **Choose several**.
 5. Press each tray you want.
 6. Press **Actions**. On a computer, the buttons are already there.
-7. Choose **Mark ready**, **Move**, **Treated**, **Note**, **Lost** or **Print labels**.
+7. Choose **Germinated**, **Mark ready**, **Move**, **Treated**, **Note**, **Lost** or **Print labels**. **Germinated** only appears when every tray you chose is still sown.
 
 ## Check plants for pests and diseases
 

@@ -4,12 +4,9 @@ This guide takes you from nothing to your first batch, with its label printed.
 
 It has two parts. The first part, steps 1 and 2, puts Hortiplanner on a computer. If you aren't used to servers, ask someone who is to do those two steps for you. The rest is for the nursery's owner.
 
-> [!NOTE]
-> These guides describe the version after `v0.2.0`. That version isn't out yet. If you install `v0.2.0`, some buttons will be missing or have different names. To try the newer version now, use `:dev` instead of `:v0.2.0` in step 1, but don't keep real records in it.
-
 ## What you need
 
-- A computer that stays on, with Docker and Docker Compose on it. A small Linux server or a home storage box (a NAS) is fine. It needs at least 1 GB of memory for Hortiplanner.
+- A 64-bit Intel or AMD computer that stays on, with Docker and Docker Compose on it. A small Linux server or a home storage box (a NAS) is fine, with at least 1 GB of memory for Hortiplanner. The published images won't run on a Raspberry Pi or another ARM computer.
 - About half an hour.
 
 To use it with phones in the greenhouse, you'll also need a web address, such as `nursery.example.com`. You can sort that out later, in [step 6](#6-get-ready-for-real-use).
@@ -43,7 +40,7 @@ services:
         max-file: "3"
 
   app:
-    image: ghcr.io/jellman86/hortiplanner:v0.2.0
+    image: ghcr.io/jellman86/hortiplanner:v0.3.0
     restart: unless-stopped
     depends_on:
       db:

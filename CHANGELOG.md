@@ -4,6 +4,16 @@ All notable changes to Hortiplanner are recorded in this file.
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-29
+
+### Before you update from v0.2.0
+
+- **Take a backup first.** The database updates itself when `v0.3.0` starts, and you can't go back to `v0.2.0` without restoring that backup.
+- **Behind a reverse proxy?** Set `Proxy__TrustedProxies` before you update. It's new since `v0.2.0`. Without it, sign-in limits treat every visitor as the same one.
+- **Plant passports:** if your nursery has already made a plant passport in Hortiplanner, you carry on as before. If it hasn't, open **Settings**, **Nursery details** and say that APHA has authorised you before making your first one.
+- **Trade invoices:** you can't issue an invoice until your nursery's name and address are filled in under **Settings**, **Nursery details**.
+- **App icon:** the ten icons you could choose from in **My account** are gone, so everyone now has the new one. On an iPhone, remove Hortiplanner from your home screen and add it again if you want the new icon there too.
+
 ### Getting started and everyday work
 
 - **Get your nursery ready:** new owners see a card with six short steps, from the nursery's name to printing the first label. New staff see a short welcome instead.
@@ -11,7 +21,8 @@ All notable changes to Hortiplanner are recorded in this file.
 - **A new icon:** a letter H with a seedling growing from it. It replaces the ten pictures you could choose from in **My account**. On dark green bars and dark pages, the H is shown without its green square.
 - **Unfinished batches are kept:** if you leave **Start a batch** part way, your answers are still there when you come back.
 - **Scanning comes first on phones.** If the camera won't start, the screen says why and lets you type the code or search instead.
-- **Search is more forgiving.** It finds botanical names, small spelling mistakes and short tray codes such as `15`.
+- **Search finds more and forgives small mistakes.** It looks through trays, plants, places and **Seed store** packets for everyone, plus suppliers, supplier invoices, customers and trade invoices for the owner. It also finds botanical names, small spelling mistakes and short tray codes such as `15`.
+- **Notes and losses on several trays at once:** in **Trays & bulk work**, you can add a note to several trays together, or record all of them as lost with one confirmation.
 - **Work is safer without a signal.** Everyday tray jobs are saved on the phone first and sent in order. Photos that didn't save can be sent again.
 - **One message covers a lost signal.** It says what's waiting to send, and the numbers on the first screen say when they're from.
 - **Pricking out the next tray is quicker.** It starts with the last module tray size you used and the place the plants are already in.
@@ -27,6 +38,7 @@ All notable changes to Hortiplanner are recorded in this file.
 ### Growing, seed and stock
 
 - **Consumables and pot deliveries:** keep a count of compost, labels and pots, bring them in from supplier invoices, and record what a batch used.
+- **Seed packets are easier to recognise:** a packet with a plant's photo is drawn as a seed packet, and **Seed stock details** puts the picture, what's left and the main buttons at the top.
 - **Plant photos:** change a photo, or hide a wrong one, from under the plant's picture.
 - **Production** opens as a table on wide screens, and shows long lists 50 at a time.
 - **Figures** shows plants sold and plants still growing separately. Survival now takes account of stock counts. Potting costs are no longer added to plants in seed or module trays.
@@ -35,12 +47,13 @@ All notable changes to Hortiplanner are recorded in this file.
 
 - **Clearer names:** **Supplier invoices**, **Trade invoices**, **Seed store** and **Shared devices** replace the older names.
 - **Add a new supplier** without leaving the invoice you're writing. Unfinished supplier invoices are kept.
+- **Search and filter Trade invoices:** find an invoice by number or customer, filter by **Not paid**, **Paid** or **Credited**, and add a new customer without leaving the invoice you're writing.
 - **VAT invoices** are checked before they go out, show the total VAT and any zero-rated goods, and can show how to pay you. Credit notes show the date of the invoice they cancel.
 - **Every invoice needs your nursery's name and address** in **Nursery details** before you can issue it.
 - **Issue invoice asks once before it goes ahead.** It shows the total, the customer and how many plants will come off your trays. When a line is for plants you're growing, you choose the tray they come from.
 - **A day's takings** is in the **New** menu.
 - **Make the passport now** appears when you invoice plants from a tray.
-- **Money** has a tax year view and a spreadsheet for your accountant. If you aren't registered for VAT, it warns you as your sales get near the limit.
+- **Money** has a tax year view and a spreadsheet for your accountant. Unpaid totals always include VAT. If you aren't registered for VAT, it warns you as your sales get near the limit.
 
 ### Plant passports and plant health
 
@@ -50,7 +63,10 @@ All notable changes to Hortiplanner are recorded in this file.
 - **Mark not used** deals with a passport made by mistake.
 - **An inspector is here** is the first button on **Where we stand**. It opens the records they'll ask for.
 - **Put a wrong date or certificate right:** change the day a consignment went, or correct a phytosanitary certificate. The old details stay in your records with who changed them and when.
-- **Suspected pests and diseases:** a plant health hold now has four clear steps, emails the owner, and keeps a note of the call to APHA.
+- **Suspected pests and diseases:** a plant health hold stops anyone moving, potting on, treating, invoicing or selling those plants or other trays from the same batch, unless an APHA inspector tells the owner to move or treat them. It now has four clear steps, emails the owner, and keeps a note of the call to APHA.
+- **Trace a batch by seed lot number:** search **Trace a batch** by a packet's seed lot number or a supplier's registration number (such as an APHA seed packer number), and follow a batch into trays potted on or seed saved from it.
+- **Customer check on consignments:** Hortiplanner warns you when a consignment's customer isn't the one invoiced for those plants.
+- **Bought-in plants and own-site moves:** record a received passport while starting a bought-in batch, and say whether a move to another site of your own is over 10 miles away.
 - **Treatments list** shows every spray or feed, ready to print. If you switch **UK plant passports** off, you'll find it under **Plants**.
 - **Orders taken online, by phone or by post** need a plant passport even if you deliver them yourself. Hortiplanner now asks about that, not just about posting them.
 - **UK plant passports** is now one clean switch in **Settings**, **Features**. When it's off, nothing on the screens asks for passport, APHA or _Xylella_ details, so nurseries outside the UK can use the rest. It can't be switched off while plants are on hold.
@@ -59,12 +75,15 @@ All notable changes to Hortiplanner are recorded in this file.
 ### Printing
 
 - **Printers**, **Label rolls** and **Labels** are separate pages, and each printer has its own **Adjust and test** page.
-- **Label printers are easier to set up,** with a three-step guide, sensor calibration, an alignment ruler and a darkness test.
+- **A separate printer for package passports:** choose which printer prints package passports separately from tray passports. If a package passport is too long for one label, Hortiplanner opens a multi-page PDF instead.
+- **Label printers are easier to set up,** with a three-step guide, sensor calibration, an alignment ruler and a darkness test. Zebra printers report their model, resolution and live state automatically.
+- **Label rolls** remembers roll sizes, margins for stick-in soil tags, darkness and speed.
 - **Labels** shows a drawing of the label while you change what's on it.
 
 ### Places, people and privacy
 
-- **Places** and **Climate** are open to everyone to look at. The owner can drag places to move them.
+- **Places** and **Climate** are open to everyone to look at. Places show where they sit, such as `Tunnel 1 › Bench A`, **Rename** sits beside the place's name, and the owner can drag places to move them.
+- **Reuse old names:** once you've stopped using a plant, place, pot size, supplier or customer, you can use that name again.
 - **Climate** warns you about frost, heat and sensors that have gone quiet.
 - **Jobs** can repeat on a date each year, and can be shown to the owner only.
 - **More than one owner:** you can make someone else an owner too.

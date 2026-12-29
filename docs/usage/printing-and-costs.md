@@ -53,7 +53,7 @@ This makes sure each label fits the roll.
 
 ### Choose which printer prints each label
 
-If you have more than one printer, look for **Which printer prints each label** on the **Printers** page. Tick the printer for each kind. If you tick none, that label opens as a PDF.
+Look for **Which printer prints each label** on the **Printers** page. Tick the printer for each kind of label. Tick more than one if you'd like to be asked which to use. If you tick none, that label opens as a PDF.
 
 ## Adjusting and testing a printer
 

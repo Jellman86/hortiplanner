@@ -2,7 +2,7 @@
   <img src="web/public/icon-192.png" alt="Hortiplanner app icon: a cream letter H on dark green, with a seedling growing from its crossbar" width="128" height="128">
 </p>
 <h1 align="center">Hortiplanner</h1>
-<p align="center"><strong>Simple, open-source record keeping for small plant nurseries.</strong></p>
+<p align="center"><strong>Open-source record keeping and UK plant passport software for small plant nurseries.</strong></p>
 <p align="center">
   <a href="docs/index.md">Guides</a> &bull;
   <a href="#quick-start">Quick start</a> &bull;
@@ -15,12 +15,12 @@
   </a>
 </p>
 
-Hortiplanner is for the people doing the work at the potting bench. Scan a label, press what happened, and get on with the day. Your stock counts, labels and plant passport records come from that work, so there's no separate paperwork.
+Hortiplanner is free, self-hosted nursery software for the people doing the work at the potting bench. Scan a label, press what happened, and get on with the day. Your seed stock, plant labels and plant passport records all come from that work, so there's no separate paperwork.
 
 It's made for small nurseries in England and Wales. Scotland and Northern Ireland have different plant health rules, and it doesn't cover them. If your nursery is somewhere else, you can switch off **UK plant passports** and use the rest. Money is always in pounds.
 
 > [!NOTE]
-> This is an early version. The latest release is `v0.2.0`. The guides describe the next one, so some names in them are newer than the release. Make backups, and test them, before you rely on it.
+> This is an early version. Make backups, and test them, before you rely on it.
 
 <p align="center">
   <picture>
