@@ -49,9 +49,11 @@ describe("pictures in the guides", () => {
     const used = Object.values(pages).flatMap((page) =>
       [...page.matchAll(/images\/([\w-]+\.png)/g)].map((match) => match[1]),
     );
-    const kept = Object.keys(
-      import.meta.glob("../../../docs/images/*.png"),
-    ).map((path) => path.split("/").pop());
+    // GitHub's link-sharing preview image is uploaded in repository settings, not embedded in a guide.
+    const notInGuides = new Set(["social-preview.png"]);
+    const kept = Object.keys(import.meta.glob("../../../docs/images/*.png"))
+      .map((path) => path.split("/").pop())
+      .filter((name) => name !== undefined && !notInGuides.has(name));
 
     expect([...new Set(used)].sort()).toEqual(kept.sort());
   });

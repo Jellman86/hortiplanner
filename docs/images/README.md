@@ -38,3 +38,4 @@ Computer pictures are 1440 by 900, and phone pictures are 390 by 844. All are sa
 | `where-we-stand-desktop-light.png` | **Where we stand** | Plant passports and plant health |
 | `print-labels-desktop-light.png` | **Print labels on A4** | Printing labels, and what plants cost |
 | `money-desktop-light.png` | **Money** | Selling and money |
+| `social-preview.png` | 1280 by 640 picture shown when someone shares a link to the repository | Uploaded by hand in the repository's GitHub settings (GitHub has no other way). Make it again from [social-preview.html](../../web/scripts/social-preview.html) with `npm --prefix web run make:social-preview`. |
