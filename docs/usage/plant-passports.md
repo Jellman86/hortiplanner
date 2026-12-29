@@ -109,6 +109,8 @@ You can make a passport for plants from one tray, or for an order with several p
 9. Press **Issue its passport**, then **Print the passport**.
 10. Do the same for each package.
 
+If a package has too many lines to fit on one label, Hortiplanner opens a multi-page PDF instead. Print every page.
+
 This doesn't take the plants off your trays. Press **Sold** on the tray, or choose the tray when you write the [trade invoice](selling-and-money.md#write-an-invoice).
 
 > [!NOTE]
@@ -203,7 +205,7 @@ The register lists every passport you've made or received, and every check you'v
 ### Follow a batch from start to finish
 
 1. Open **Plant health register** and press **Trace a batch**.
-2. Type a batch code, a plant, a supplier or a customer.
+2. Type a batch code, a tray code, a plant, a packet's seed lot number, a supplier, a registration number or a customer.
 3. Press **Find**, and press the batch.
 
 You'll see where the plants came from, everything done to them, where they are now and who they went to. What the batch cost stays hidden unless you press **Show what it cost and took**.

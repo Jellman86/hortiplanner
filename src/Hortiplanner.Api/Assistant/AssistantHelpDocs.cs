@@ -75,6 +75,7 @@ internal static partial class AssistantHelpDocs
         ["configuration"] = "configuration",
         ["settings"] = "configuration",
         ["setup"] = "configuration",
+        ["choosing-a-language"] = "choosing-a-language",
         ["language"] = "choosing-a-language",
         ["languages"] = "choosing-a-language",
         ["translate"] = "choosing-a-language",

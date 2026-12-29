@@ -46,6 +46,8 @@ If the plants need a plant passport, you'll see **Make the passport now**. Press
 1. Open **Trade invoices**.
 2. Press **Mark paid** beside the invoice.
 
+You can search by invoice number or customer, or press **Not paid** to see only what customers still owe.
+
 ### If an invoice is wrong
 
 You can't change an invoice once it's issued. Cancel it and write a new one.
@@ -86,7 +88,7 @@ You'll see:
 
 Money counts on the date of the invoice, not the day it was paid.
 
-Invoices are shown without VAT, but takings are as you typed them. To change this, use **VAT on figures**.
+If the nursery is registered for VAT, invoices start without VAT. If it isn't, they include VAT. Takings are always as you typed them. To switch, use **VAT on figures**.
 
 If the nursery isn't registered for VAT, a message appears when your sales get close to the point where you have to register. It only knows about sales you've put into Hortiplanner.
 

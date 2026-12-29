@@ -165,6 +165,8 @@ Staff see what they need for growing work. They don't see money, invoices, custo
 5. Press **Add and invite them**. The invitation opens straight away, with their name on it. For the other ways of signing in, the button says **Add this person**.
 6. Let them scan the code on your screen with their phone, or press **Copy link** and send it to them.
 
+To give someone else full owner access, press **Make owner** under their name. They need their own password, passkey or staff login first. To take it away again, press **Remove owner access**.
+
 ### Invite someone you've already added
 
 1. Open **Settings** and press **Staff**.
@@ -191,7 +193,7 @@ To give someone a PIN, open **Settings**, press **Staff**, and press **New PIN**
 
 They can't sign in any more. The work they recorded stays, with their name on it.
 
-You'll find them later under **People who have left**. If they ask you to remove their details, press **Remove personal details** there.
+You'll find them later under **People who have left**. If they ask you to remove their details, press **Remove personal details** there. If they recorded a plant passport or a spray, their name stays on their work because the law asks for those records.
 
 ## Hide what you don't use
 
