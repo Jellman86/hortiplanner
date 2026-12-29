@@ -742,6 +742,7 @@ buying.purchases.choose 8718c132
 buying.purchases.cleanNameForSeedStore 37a6f412
 buying.purchases.clearTheForm 0e0d075d
 buying.purchases.costBeforeVat 231f5ab1
+buying.purchases.costBeforeVatColumn 24bf8728
 buying.purchases.costOfAllOfTheseBefore 80147d18
 buying.purchases.createNewPlant b1c54a32
 buying.purchases.date 3b527379

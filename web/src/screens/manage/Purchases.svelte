@@ -2351,373 +2351,462 @@
                   {i18n.m.buying.purchases.enterEachItemWithItsCost}
                 </p>
 
-                <fieldset class="stack" disabled={reading}>
-                  {#each lines as line, index (line.key)}
-                    {@const doubtField = unsureField(
-                      line.unsureReason,
-                      ratesKnown !== false,
-                    )}
-                    {@const groupedWarning = groupedLineWarning(
-                      line.description,
-                      line.kind,
-                    )}
+                <fieldset
+                  class="stack purchase-items-fieldset"
+                  disabled={reading}
+                >
+                  <div class="purchase-items-container">
                     <div
-                      class="card purchase-item"
-                      class:unsure-card={!!line.unsureReason ||
-                        !!groupedWarning}
-                      data-line-key={line.key}
+                      class="purchase-items-table stack"
+                      class:no-vat-rate={ratesKnown === false}
                     >
-                      {#if lines.length > 1}
-                        <h3 class="item-heading">
-                          {i18n.t(i18n.m.buying.purchases.itemOf, {
-                            index: index + 1,
-                            count: lines.length,
-                          })}
-                        </h3>
-                      {/if}
-                      {#if line.unsureReason}
-                        <div class="unsure-banner">
-                          <p class="unsure-note">
-                            <TriangleAlert size={16} aria-hidden="true" />
-                            <span>{unsureSentence(line.unsureReason)}</span>
-                          </p>
-                          <button
-                            type="button"
-                            class="link-button"
-                            onclick={() => (line.unsureReason = null)}
-                          >
-                            <Check size={16} aria-hidden="true" />
-                            {i18n.m.buying.purchases.thisItemIsRight}
-                          </button>
-                        </div>
-                      {/if}
-                      <label>
-                        {i18n.m.buying.purchases.item}
-                        <input
-                          data-field="description"
-                          class:field-unsure={doubtField === "description"}
-                          bind:value={line.description}
-                          oninput={() => {
-                            if (doubtField === "description") {
-                              line.unsureReason = null;
-                            }
-                          }}
-                          onblur={() => {
-                            if (line.kind === "Seed") {
-                              void enrichSeedLine(line.key);
-                            }
-                          }}
-                          required
-                        />
-                      </label>
-                      <div class="kind-field">
-                        <div class="kind-head">
-                          <span
-                            class="kind-label"
-                            id={`kind-label-${line.key}`}
-                          >
+                      <div class="purchase-items-head">
+                        <span class="col-num" aria-hidden="true">#</span>
+                        <span aria-hidden="true">
+                          {i18n.m.buying.purchases.item}
+                        </span>
+                        <span class="col-kind-head">
+                          <span aria-hidden="true">
                             {i18n.m.buying.purchases.whatItIs}
                           </span>
                           <HelpTip
                             topic={i18n.m.buying.purchases.lineCategories}
                             text={helpCopy.terms.lineKindSummary}
                           />
-                        </div>
-                        <div
-                          class="segmented purchase-kind"
-                          role="group"
-                          aria-labelledby={`kind-label-${line.key}`}
-                        >
-                          {#each purchaseLineKinds as kind (kind)}
-                            <button
-                              type="button"
-                              aria-pressed={line.kind === kind}
-                              disabled={reading ||
-                                (kind === "Sundries" && line.batchCount > 0)}
-                              onclick={() => {
-                                line.kind = kind;
-                                line.kindSuggested = false;
-                                if (kind === "Seed" && !line.seedDetails) {
-                                  void enrichSeedLine(line.key);
-                                }
-                              }}
-                            >
-                              {purchaseLineKindLabel(kind)}
-                            </button>
-                          {/each}
-                        </div>
-                        <p class="muted kind-hint">
-                          {helpCopy.terms.lineKind[line.kind]}
-                        </p>
+                        </span>
+                        <span class="col-numeric" aria-hidden="true">
+                          {i18n.m.buying.purchases.quantity}
+                        </span>
+                        <span class="col-numeric" aria-hidden="true">
+                          {i18n.m.buying.purchases.costBeforeVatColumn}
+                        </span>
+                        {#if ratesKnown !== false}
+                          <span aria-hidden="true">
+                            {i18n.m.buying.purchases.vatRate}
+                          </span>
+                        {/if}
+                        <span class="col-numeric" aria-hidden="true">
+                          {i18n.m.buying.purchases.vat}
+                        </span>
                       </div>
-                      <label class="tick not-for-nursery-tick">
-                        <input
-                          type="checkbox"
-                          bind:checked={line.notForNursery}
-                          disabled={reading ||
-                            (line.batchCount > 0 && !line.notForNursery)}
-                        />
-                        {i18n.m.buying.purchases.notForTheNursery}
-                        <HelpTip
-                          topic={i18n.m.buying.purchases
-                            .theNotForTheNurseryTick}
-                          text={helpCopy.terms.notForNursery}
-                        />
-                      </label>
-                      {#if line.batchCount > 0 && !line.notForNursery}
-                        <p class="muted kind-hint">
-                          {i18n.m.buying.purchases.aBatchWasStartedFromThis}
-                        </p>
-                      {/if}
-                      {#if groupedWarning}
-                        <div class="grouped-line-warning" role="status">
-                          <TriangleAlert size={16} aria-hidden="true" />
-                          <span>{groupedWarning}</span>
-                        </div>
-                      {/if}
-                      {#if line.kind === "Seed" && line.kindSuggested}
-                        <p class="muted kind-hint">
-                          {line.seedDetails?.seedsPerPacket
-                            ? i18n.t(
-                                i18n.m.buying.purchases.suggestedAsSeedSeedsPkt,
-                                {
-                                  seedsPerPacket:
-                                    line.seedDetails.seedsPerPacket,
-                                },
-                              )
-                            : i18n.m.buying.purchases
-                                .suggestedAsSeed}{#if line.seedDetails?.sowBy}
-                            · {i18n.t(i18n.m.buying.purchases.sowBy, {
-                              sowBy: line.seedDetails.sowBy,
-                            })}{/if}{line.seedDetails?.sourceReference
-                            ? i18n.t(i18n.m.buying.purchases.lot, {
-                                sourceReference:
-                                  line.seedDetails.sourceReference,
-                              })
-                            : "."}
-                        </p>
-                      {/if}
-                      {#if line.kind === "Seed" && !line.replacesLineId && !line.notForNursery}
-                        {@const matches = line.plantMatches ?? []}
-                        {@const matchIds = new Set(matches.map((m) => m.id))}
-                        {@const otherPlants = plants.filter(
-                          (p) => !matchIds.has(p.id),
+
+                      {#each lines as line, index (line.key)}
+                        {@const doubtField = unsureField(
+                          line.unsureReason,
+                          ratesKnown !== false,
                         )}
-                        <div class="seed-ingestion-panel stack tight">
-                          <label>
-                            {i18n.m.buying.purchases.seedStoreName}
-                            <input
-                              bind:value={line.seedStockDescription}
-                              oninput={() => (line.seedEdited = true)}
-                              placeholder={line.seedDetails?.displayName ??
-                                (line.description ||
-                                  i18n.m.buying.purchases
-                                    .cleanNameForSeedStore)}
-                            />
-                          </label>
-                          {#if plantsLoader.failed}
-                            <LoadError
-                              message={plantsLoader.problem}
-                              onRetry={() => void loadPlants()}
-                            />
-                          {:else}
-                            <div class="seed-plant-row">
-                              <label class="seed-plant-select">
-                                {i18n.m.buying.purchases.matchToPlantOptional}
-                                <select bind:value={line.plantId}>
-                                  <option value="">
-                                    {i18n.m.buying.purchases
-                                      .matchLaterInSeedStore}
-                                  </option>
-                                  {#if matches.length > 0}
-                                    <optgroup
-                                      label={i18n.m.buying.purchases
-                                        .suggestedMatches}
-                                    >
-                                      {#each matches as candidate (candidate.id)}
-                                        <option value={candidate.id}>
-                                          {plantName(
-                                            candidate.commonName,
-                                            candidate.variety,
-                                          )}{candidate.botanicalName
-                                            ? ` (${candidate.botanicalName})`
-                                            : ""}
-                                        </option>
-                                      {/each}
-                                    </optgroup>
-                                  {/if}
-                                  {#if otherPlants.length > 0}
-                                    <optgroup
-                                      label={i18n.m.buying.purchases
-                                        .allNurseryPlants}
-                                    >
-                                      {#each otherPlants as plant (plant.id)}
-                                        <option value={plant.id}>
-                                          {plantName(
-                                            plant.commonName,
-                                            plant.variety,
-                                          )}{plant.botanicalName
-                                            ? ` (${plant.botanicalName})`
-                                            : ""}
-                                        </option>
-                                      {/each}
-                                    </optgroup>
-                                  {/if}
-                                </select>
-                              </label>
+                        {@const groupedWarning = groupedLineWarning(
+                          line.description,
+                          line.kind,
+                        )}
+                        {@const showUnitHint =
+                          Number(line.quantity) > 1 &&
+                          (parseStrictMoney(line.net) ?? 0) > 0}
+                        <div
+                          class="card purchase-item"
+                          class:unsure-card={!!line.unsureReason ||
+                            !!groupedWarning}
+                          data-line-key={line.key}
+                        >
+                          {#if lines.length > 1}
+                            <h3 class="item-heading">
+                              {i18n.t(i18n.m.buying.purchases.itemOf, {
+                                index: index + 1,
+                                count: lines.length,
+                              })}
+                            </h3>
+                          {/if}
+                          {#if line.unsureReason}
+                            <div class="unsure-banner">
+                              <p class="unsure-note">
+                                <TriangleAlert size={16} aria-hidden="true" />
+                                <span>{unsureSentence(line.unsureReason)}</span>
+                              </p>
                               <button
                                 type="button"
-                                class="secondary create-plant-btn"
-                                disabled={busy || reading}
-                                onclick={() => openCreatePlantModal(line)}
+                                class="link-button"
+                                onclick={() => (line.unsureReason = null)}
                               >
-                                <Plus size={16} aria-hidden="true" />
-                                {i18n.m.buying.purchases.createNewPlant}
+                                <Check size={16} aria-hidden="true" />
+                                {i18n.m.buying.purchases.thisItemIsRight}
                               </button>
                             </div>
                           {/if}
-                          {#if line.seedDetails?.supplierCode || line.seedDetails?.inlinePassport?.botanicalName || line.seedDetails?.inlinePassport?.originCountry}
-                            <p class="muted kind-hint">
-                              {line.seedDetails?.supplierCode
+
+                          <div class="purchase-item-main">
+                            <span class="item-row-num" aria-hidden="true">
+                              {index + 1}
+                            </span>
+                            <label class="cell-item">
+                              <span class="field-label">
+                                {i18n.m.buying.purchases.item}
+                              </span>
+                              <input
+                                data-field="description"
+                                class:field-unsure={doubtField ===
+                                  "description"}
+                                bind:value={line.description}
+                                oninput={() => {
+                                  if (doubtField === "description") {
+                                    line.unsureReason = null;
+                                  }
+                                }}
+                                onblur={() => {
+                                  if (line.kind === "Seed") {
+                                    void enrichSeedLine(line.key);
+                                  }
+                                }}
+                                required
+                              />
+                            </label>
+                            <div class="kind-field cell-kind">
+                              <div class="kind-head">
+                                <span
+                                  class="kind-label"
+                                  id={`kind-label-${line.key}`}
+                                >
+                                  {i18n.m.buying.purchases.whatItIs}
+                                </span>
+                                <span class="kind-help-wrap">
+                                  <HelpTip
+                                    topic={i18n.m.buying.purchases
+                                      .lineCategories}
+                                    text={helpCopy.terms.lineKindSummary}
+                                  />
+                                </span>
+                              </div>
+                              <div
+                                class="segmented purchase-kind"
+                                role="group"
+                                aria-labelledby={`kind-label-${line.key}`}
+                              >
+                                {#each purchaseLineKinds as kind (kind)}
+                                  <button
+                                    type="button"
+                                    aria-pressed={line.kind === kind}
+                                    disabled={reading ||
+                                      (kind === "Sundries" &&
+                                        line.batchCount > 0)}
+                                    onclick={() => {
+                                      line.kind = kind;
+                                      line.kindSuggested = false;
+                                      if (
+                                        kind === "Seed" &&
+                                        !line.seedDetails
+                                      ) {
+                                        void enrichSeedLine(line.key);
+                                      }
+                                    }}
+                                  >
+                                    {purchaseLineKindLabel(kind)}
+                                  </button>
+                                {/each}
+                              </div>
+                              <p class="muted kind-hint kind-meaning">
+                                {helpCopy.terms.lineKind[line.kind]}
+                              </p>
+                            </div>
+                            <div class="item-numbers-grid">
+                              <label class="cell-qty">
+                                <span class="field-label">
+                                  {i18n.m.buying.purchases.quantity}
+                                </span>
+                                <input
+                                  data-field="quantity"
+                                  bind:value={line.quantity}
+                                  inputmode="numeric"
+                                />
+                              </label>
+                              <label class="cell-net">
+                                <span class="field-label">
+                                  {i18n.m.buying.purchases
+                                    .costOfAllOfTheseBefore}
+                                </span>
+                                <input
+                                  data-field="net"
+                                  class:field-unsure={doubtField === "net"}
+                                  bind:value={line.net}
+                                  onfocus={(event) => {
+                                    if (
+                                      line.unsureReason === "NoAmount" &&
+                                      line.net === "0.00"
+                                    ) {
+                                      event.currentTarget.select();
+                                    }
+                                  }}
+                                  oninput={() => {
+                                    if (doubtField === "net") {
+                                      line.unsureReason = null;
+                                    }
+                                  }}
+                                  inputmode="decimal"
+                                  required
+                                />
+                              </label>
+                            </div>
+                            <div class="purchase-vat">
+                              {#if ratesKnown !== false}
+                                <label class="cell-vat-rate">
+                                  <span class="field-label">
+                                    {i18n.m.buying.purchases.vatRate}
+                                  </span>
+                                  <select
+                                    data-field="vatRate"
+                                    class:field-unsure={doubtField ===
+                                      "vatRate"}
+                                    value={line.vatRate}
+                                    onchange={(event) => {
+                                      line.vatRate = Number(
+                                        event.currentTarget.value,
+                                      );
+                                      line.vatTyped = false;
+                                      if (doubtField === "vatRate") {
+                                        line.unsureReason = null;
+                                      }
+                                    }}
+                                  >
+                                    {#each purchaseRates(formRates.standard, formRates.reduced, line.vatRate) as rate (rate)}
+                                      <option value={rate}>{rate}%</option>
+                                    {/each}
+                                  </select>
+                                </label>
+                              {/if}
+                              <label class="cell-vat">
+                                <span class="field-label">
+                                  {i18n.m.buying.purchases.vat}
+                                </span>
+                                <input
+                                  data-field="vat"
+                                  class:field-unsure={doubtField === "vat"}
+                                  value={vats[index]}
+                                  oninput={(event) => {
+                                    line.vat = event.currentTarget.value;
+                                    line.vatTyped = true;
+                                    if (line.unsureReason === "VatUnclear") {
+                                      line.unsureReason = null;
+                                    }
+                                  }}
+                                  onblur={() => {
+                                    if (
+                                      ratesKnown !== false &&
+                                      line.vat.trim() === ""
+                                    ) {
+                                      line.vatTyped = false;
+                                    }
+                                  }}
+                                  inputmode="decimal"
+                                />
+                              </label>
+                            </div>
+                          </div>
+
+                          {#if groupedWarning}
+                            <div class="grouped-line-warning" role="status">
+                              <TriangleAlert size={16} aria-hidden="true" />
+                              <span>{groupedWarning}</span>
+                            </div>
+                          {/if}
+                          {#if line.kind === "Seed" && line.kindSuggested}
+                            <p class="muted kind-hint seed-suggestion-note">
+                              {line.seedDetails?.seedsPerPacket
                                 ? i18n.t(
                                     i18n.m.buying.purchases
-                                      .savedToSeedStoreCode,
+                                      .suggestedAsSeedSeedsPkt,
                                     {
-                                      supplierCode:
-                                        line.seedDetails.supplierCode,
+                                      seedsPerPacket:
+                                        line.seedDetails.seedsPerPacket,
                                     },
                                   )
                                 : i18n.m.buying.purchases
-                                    .savedToSeedStore}{#if line.seedDetails?.inlinePassport?.botanicalName}
-                                · {line.seedDetails.inlinePassport
-                                  .botanicalName}{/if}{line.seedDetails
-                                ?.inlinePassport?.originCountry
-                                ? i18n.t(i18n.m.buying.purchases.origin, {
-                                    originCountry:
-                                      line.seedDetails.inlinePassport
-                                        .originCountry,
+                                    .suggestedAsSeed}{#if line.seedDetails?.sowBy}
+                                · {i18n.t(i18n.m.buying.purchases.sowBy, {
+                                  sowBy: line.seedDetails.sowBy,
+                                })}{/if}{line.seedDetails?.sourceReference
+                                ? i18n.t(i18n.m.buying.purchases.lot, {
+                                    sourceReference:
+                                      line.seedDetails.sourceReference,
                                   })
                                 : "."}
                             </p>
                           {/if}
+                          {#if line.kind === "Seed" && !line.replacesLineId && !line.notForNursery}
+                            {@const matches = line.plantMatches ?? []}
+                            {@const matchIds = new Set(
+                              matches.map((m) => m.id),
+                            )}
+                            {@const otherPlants = plants.filter(
+                              (p) => !matchIds.has(p.id),
+                            )}
+                            <div class="seed-ingestion-panel stack tight">
+                              <div class="seed-ingestion-grid">
+                                <label class="seed-name-field">
+                                  {i18n.m.buying.purchases.seedStoreName}
+                                  <input
+                                    bind:value={line.seedStockDescription}
+                                    oninput={() => (line.seedEdited = true)}
+                                    placeholder={line.seedDetails
+                                      ?.displayName ??
+                                      (line.description ||
+                                        i18n.m.buying.purchases
+                                          .cleanNameForSeedStore)}
+                                  />
+                                </label>
+                                {#if plantsLoader.failed}
+                                  <div class="seed-plant-error">
+                                    <LoadError
+                                      message={plantsLoader.problem}
+                                      onRetry={() => void loadPlants()}
+                                    />
+                                  </div>
+                                {:else}
+                                  <div class="seed-plant-row">
+                                    <label class="seed-plant-select">
+                                      {i18n.m.buying.purchases
+                                        .matchToPlantOptional}
+                                      <select bind:value={line.plantId}>
+                                        <option value="">
+                                          {i18n.m.buying.purchases
+                                            .matchLaterInSeedStore}
+                                        </option>
+                                        {#if matches.length > 0}
+                                          <optgroup
+                                            label={i18n.m.buying.purchases
+                                              .suggestedMatches}
+                                          >
+                                            {#each matches as candidate (candidate.id)}
+                                              <option value={candidate.id}>
+                                                {plantName(
+                                                  candidate.commonName,
+                                                  candidate.variety,
+                                                )}{candidate.botanicalName
+                                                  ? ` (${candidate.botanicalName})`
+                                                  : ""}
+                                              </option>
+                                            {/each}
+                                          </optgroup>
+                                        {/if}
+                                        {#if otherPlants.length > 0}
+                                          <optgroup
+                                            label={i18n.m.buying.purchases
+                                              .allNurseryPlants}
+                                          >
+                                            {#each otherPlants as plant (plant.id)}
+                                              <option value={plant.id}>
+                                                {plantName(
+                                                  plant.commonName,
+                                                  plant.variety,
+                                                )}{plant.botanicalName
+                                                  ? ` (${plant.botanicalName})`
+                                                  : ""}
+                                              </option>
+                                            {/each}
+                                          </optgroup>
+                                        {/if}
+                                      </select>
+                                    </label>
+                                    <button
+                                      type="button"
+                                      class="secondary create-plant-btn"
+                                      disabled={busy || reading}
+                                      onclick={() => openCreatePlantModal(line)}
+                                    >
+                                      <Plus size={16} aria-hidden="true" />
+                                      {i18n.m.buying.purchases.createNewPlant}
+                                    </button>
+                                  </div>
+                                {/if}
+                              </div>
+                              {#if line.seedDetails?.supplierCode || line.seedDetails?.inlinePassport?.botanicalName || line.seedDetails?.inlinePassport?.originCountry}
+                                <p class="muted kind-hint">
+                                  {line.seedDetails?.supplierCode
+                                    ? i18n.t(
+                                        i18n.m.buying.purchases
+                                          .savedToSeedStoreCode,
+                                        {
+                                          supplierCode:
+                                            line.seedDetails.supplierCode,
+                                        },
+                                      )
+                                    : i18n.m.buying.purchases
+                                        .savedToSeedStore}{#if line.seedDetails?.inlinePassport?.botanicalName}
+                                    · {line.seedDetails.inlinePassport
+                                      .botanicalName}{/if}{line.seedDetails
+                                    ?.inlinePassport?.originCountry
+                                    ? i18n.t(i18n.m.buying.purchases.origin, {
+                                        originCountry:
+                                          line.seedDetails.inlinePassport
+                                            .originCountry,
+                                      })
+                                    : "."}
+                                </p>
+                              {/if}
+                            </div>
+                          {/if}
+
+                          <div class="purchase-item-meta">
+                            <div class="purchase-item-meta-start">
+                              <label class="tick not-for-nursery-tick">
+                                <input
+                                  type="checkbox"
+                                  bind:checked={line.notForNursery}
+                                  disabled={reading ||
+                                    (line.batchCount > 0 &&
+                                      !line.notForNursery)}
+                                />
+                                {i18n.m.buying.purchases.notForTheNursery}
+                                <HelpTip
+                                  topic={i18n.m.buying.purchases
+                                    .theNotForTheNurseryTick}
+                                  text={helpCopy.terms.notForNursery}
+                                />
+                              </label>
+                              {#if showUnitHint}
+                                <p class="muted item-unit-hint">
+                                  {i18n.t(
+                                    i18n.m.buying.purchases.thatsEachBeforeVat,
+                                    {
+                                      net: money(
+                                        (parseStrictMoney(line.net) ?? 0) /
+                                          Number(line.quantity),
+                                      ),
+                                    },
+                                  )}
+                                </p>
+                              {/if}
+                              {#if line.batchCount > 0 && !line.notForNursery}
+                                <p class="muted kind-hint">
+                                  {i18n.m.buying.purchases
+                                    .aBatchWasStartedFromThis}
+                                </p>
+                              {/if}
+                              {#if line.batchCount > 0}
+                                <p class="muted kind-hint">
+                                  {i18n.plural(
+                                    i18n.m.buying.purchases
+                                      .batchesWereStartedFromThisItem,
+                                    line.batchCount,
+                                  )}
+                                </p>
+                              {/if}
+                            </div>
+                            {#if lines.length > 1 && line.batchCount === 0}
+                              <button
+                                type="button"
+                                class="link-button purchase-remove-btn"
+                                onclick={() =>
+                                  (lines = lines.filter(
+                                    (other) => other.key !== line.key,
+                                  ))}
+                              >
+                                <Trash2 size={16} aria-hidden="true" />
+                                {i18n.m.buying.purchases.removeThisItem}
+                              </button>
+                            {/if}
+                          </div>
                         </div>
-                      {/if}
-                      <div class="item-numbers-grid">
-                        <label>
-                          {i18n.m.buying.purchases.quantity}
-                          <input
-                            data-field="quantity"
-                            bind:value={line.quantity}
-                            inputmode="numeric"
-                          />
-                        </label>
-                        <label>
-                          {i18n.m.buying.purchases.costOfAllOfTheseBefore}
-                          <input
-                            data-field="net"
-                            class:field-unsure={doubtField === "net"}
-                            bind:value={line.net}
-                            onfocus={(event) => {
-                              if (
-                                line.unsureReason === "NoAmount" &&
-                                line.net === "0.00"
-                              ) {
-                                event.currentTarget.select();
-                              }
-                            }}
-                            oninput={() => {
-                              if (doubtField === "net") {
-                                line.unsureReason = null;
-                              }
-                            }}
-                            inputmode="decimal"
-                            required
-                          />
-                        </label>
-                      </div>
-                      {#if Number(line.quantity) > 1 && (parseStrictMoney(line.net) ?? 0) > 0}
-                        <p class="muted item-unit-hint">
-                          {i18n.t(i18n.m.buying.purchases.thatsEachBeforeVat, {
-                            net: money(
-                              (parseStrictMoney(line.net) ?? 0) /
-                                Number(line.quantity),
-                            ),
-                          })}
-                        </p>
-                      {/if}
-                      <div class="purchase-vat">
-                        {#if ratesKnown !== false}
-                          <label>
-                            {i18n.m.buying.purchases.vatRate}
-                            <select
-                              data-field="vatRate"
-                              class:field-unsure={doubtField === "vatRate"}
-                              value={line.vatRate}
-                              onchange={(event) => {
-                                line.vatRate = Number(
-                                  event.currentTarget.value,
-                                );
-                                line.vatTyped = false;
-                                if (doubtField === "vatRate") {
-                                  line.unsureReason = null;
-                                }
-                              }}
-                            >
-                              {#each purchaseRates(formRates.standard, formRates.reduced, line.vatRate) as rate (rate)}
-                                <option value={rate}>{rate}%</option>
-                              {/each}
-                            </select>
-                          </label>
-                        {/if}
-                        <label>
-                          {i18n.m.buying.purchases.vat}
-                          <input
-                            data-field="vat"
-                            class:field-unsure={doubtField === "vat"}
-                            value={vats[index]}
-                            oninput={(event) => {
-                              line.vat = event.currentTarget.value;
-                              line.vatTyped = true;
-                              if (line.unsureReason === "VatUnclear") {
-                                line.unsureReason = null;
-                              }
-                            }}
-                            onblur={() => {
-                              if (
-                                ratesKnown !== false &&
-                                line.vat.trim() === ""
-                              ) {
-                                line.vatTyped = false;
-                              }
-                            }}
-                            inputmode="decimal"
-                          />
-                        </label>
-                      </div>
-                      {#if lines.length > 1 && line.batchCount === 0}
-                        <button
-                          type="button"
-                          class="link-button"
-                          onclick={() =>
-                            (lines = lines.filter(
-                              (other) => other.key !== line.key,
-                            ))}
-                        >
-                          <Trash2 size={16} aria-hidden="true" />
-                          {i18n.m.buying.purchases.removeThisItem}
-                        </button>
-                      {/if}
-                      {#if line.batchCount > 0}
-                        <p class="muted">
-                          {i18n.plural(
-                            i18n.m.buying.purchases
-                              .batchesWereStartedFromThisItem,
-                            line.batchCount,
-                          )}
-                        </p>
-                      {/if}
+                      {/each}
                     </div>
-                  {/each}
+                  </div>
 
                   {#if ratesKnown === false}
                     <p class="muted">
@@ -3778,6 +3867,43 @@
     }
   }
 
+  .purchase-items-fieldset,
+  .purchase-items-container {
+    min-width: 0;
+  }
+
+  .purchase-items-container {
+    container-type: inline-size;
+    container-name: purchase-items;
+  }
+
+  .purchase-items-head,
+  .item-row-num {
+    display: none;
+  }
+
+  .purchase-item-main {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    min-width: 0;
+  }
+
+  .purchase-item-meta {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.5rem;
+    min-width: 0;
+  }
+
+  .purchase-item-meta-start {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    min-width: 0;
+  }
+
   .item-numbers-grid {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
@@ -3793,7 +3919,7 @@
   }
 
   .item-unit-hint {
-    margin: -0.2rem 0 0;
+    margin: 0;
     font-size: 0.88rem;
   }
 
@@ -3837,6 +3963,20 @@
     background: var(--surface-subtle);
   }
 
+  .seed-ingestion-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.65rem;
+  }
+
+  .seed-name-field {
+    min-width: 0;
+  }
+
+  .seed-plant-error {
+    min-width: 0;
+  }
+
   .seed-plant-row {
     display: flex;
     flex-wrap: wrap;
@@ -3857,6 +3997,281 @@
   @media (max-width: 640px) {
     .create-plant-btn {
       width: 100%;
+    }
+  }
+
+  @container purchase-items (min-width: 56rem) {
+    .purchase-items-table {
+      display: grid;
+      grid-template-columns:
+        2.25rem
+        minmax(10rem, 1fr)
+        max-content
+        4.75rem
+        7.25rem
+        5.25rem
+        6.5rem;
+      gap: 0;
+      column-gap: 0.65rem;
+      border: 1px solid var(--line);
+      border-radius: 0.8rem;
+      background: var(--surface);
+      box-shadow: var(--shadow);
+    }
+
+    .purchase-items-table.no-vat-rate {
+      grid-template-columns:
+        2.25rem
+        minmax(10rem, 1fr)
+        max-content
+        4.75rem
+        7.25rem
+        6.5rem;
+    }
+
+    .purchase-items-head {
+      grid-column: 1 / -1;
+      display: grid;
+      grid-template-columns: subgrid;
+      align-items: center;
+      padding: 0.55rem 0.75rem;
+      border-bottom: 1px solid var(--line);
+      border-radius: 0.8rem 0.8rem 0 0;
+      background: var(--surface-subtle);
+      color: var(--muted);
+      font-size: 0.73rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      line-height: 1.25;
+      text-transform: uppercase;
+    }
+
+    .purchase-items-head .col-num {
+      text-align: end;
+      padding-inline-end: 0.25rem;
+    }
+
+    .purchase-items-head .col-kind-head {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+    }
+
+    .purchase-items-head .col-numeric {
+      text-align: end;
+      justify-self: end;
+    }
+
+    .purchase-items-table > .card.purchase-item {
+      grid-column: 1 / -1;
+      display: grid;
+      grid-template-columns: subgrid;
+      row-gap: 0.45rem;
+      margin: 0;
+      padding: 0.65rem 0.75rem;
+      border: 0;
+      border-top: 1px solid var(--line);
+      border-radius: 0;
+      background: transparent;
+      box-shadow: none;
+    }
+
+    .purchase-items-head + .card.purchase-item {
+      border-top: 0;
+    }
+
+    .purchase-items-table > .card.purchase-item:last-child {
+      border-radius: 0 0 0.8rem 0.8rem;
+    }
+
+    .purchase-items-table > .card.purchase-item:hover {
+      background: color-mix(in srgb, var(--surface-subtle) 55%, var(--surface));
+    }
+
+    .purchase-items-table > .card.purchase-item:focus-within {
+      background: color-mix(in srgb, var(--primary) 4%, var(--surface));
+    }
+
+    .purchase-items-table > .card.purchase-item.unsure-card {
+      border: 0;
+      border-top: 1px solid color-mix(in srgb, var(--warning) 35%, var(--line));
+      background: color-mix(in srgb, var(--warning) 8%, var(--surface));
+      box-shadow: inset 3px 0 0 var(--warning);
+    }
+
+    .purchase-items-head + .card.purchase-item.unsure-card {
+      border-top: 0;
+    }
+
+    .purchase-item .item-heading,
+    .purchase-item-main .field-label,
+    .purchase-item-main .kind-head {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      margin: -1px;
+      padding: 0;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    .purchase-item-main .kind-help-wrap,
+    .purchase-item-main .kind-meaning {
+      display: none;
+    }
+
+    .purchase-item > .unsure-banner {
+      grid-column: 1 / -1;
+      flex-direction: row;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem 0.75rem;
+      padding-bottom: 0.45rem;
+    }
+
+    .purchase-item-main {
+      grid-column: 1 / -1;
+      display: grid;
+      grid-template-columns: subgrid;
+      align-items: center;
+    }
+
+    .item-row-num {
+      display: block;
+      padding-inline-end: 0.25rem;
+      color: var(--muted);
+      font-size: 0.85rem;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      text-align: end;
+    }
+
+    .purchase-item-main .item-numbers-grid,
+    .purchase-item-main .purchase-vat {
+      display: contents;
+    }
+
+    .purchase-item-main :is(label, .kind-field) {
+      position: relative;
+      display: block;
+      margin: 0;
+      min-width: 0;
+    }
+
+    .purchase-item-main :is(input:not([type="checkbox"]), select) {
+      min-height: 2.35rem;
+      padding: 0.35rem 0.55rem;
+      font-size: 0.94rem;
+    }
+
+    .purchase-item-main
+      :is([data-field="quantity"], [data-field="net"], [data-field="vat"]) {
+      text-align: end;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .purchase-item-main .segmented.purchase-kind {
+      display: inline-grid;
+      grid-template-columns: repeat(3, auto);
+      gap: 0.2rem;
+      padding: 0.16rem;
+    }
+
+    .purchase-item-main .segmented.purchase-kind button {
+      min-width: 0;
+      min-height: 2.05rem;
+      padding: 0.25rem 0.55rem;
+      font-size: 0.85rem;
+      white-space: nowrap;
+    }
+
+    .purchase-item > .grouped-line-warning {
+      grid-column: 1 / -1;
+    }
+
+    .purchase-item > .seed-suggestion-note,
+    .purchase-item > .seed-ingestion-panel,
+    .purchase-item > .purchase-item-meta {
+      grid-column: 2 / -1;
+    }
+
+    .seed-ingestion-panel {
+      padding: 0.55rem 0.7rem;
+    }
+
+    .seed-ingestion-grid {
+      grid-template-columns: minmax(12rem, 1fr) minmax(18rem, 1.4fr);
+      align-items: end;
+      gap: 0.65rem;
+    }
+
+    .seed-ingestion-grid :is(input, select) {
+      min-height: 2.25rem;
+      padding: 0.3rem 0.55rem;
+      font-size: 0.9rem;
+    }
+
+    .seed-plant-row {
+      flex-wrap: nowrap;
+      align-items: flex-end;
+    }
+
+    .seed-plant-select {
+      flex: 1 1 auto;
+    }
+
+    .create-plant-btn {
+      min-height: 2.25rem;
+      padding: 0.3rem 0.7rem;
+      font-size: 0.88rem;
+    }
+
+    .purchase-item-meta {
+      flex-direction: row;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.35rem 1rem;
+    }
+
+    .purchase-item-meta-start {
+      flex-direction: row;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.35rem 1rem;
+    }
+
+    .purchase-item-meta .not-for-nursery-tick {
+      min-height: 0;
+      gap: 0.45rem;
+      color: var(--muted);
+      font-size: 0.85rem;
+      font-weight: 500;
+    }
+
+    .purchase-item-meta .not-for-nursery-tick input[type="checkbox"] {
+      width: 1.05rem;
+      height: 1.05rem;
+    }
+
+    .purchase-item-meta .not-for-nursery-tick:has(input:checked) {
+      color: var(--text);
+      font-weight: 600;
+    }
+
+    .purchase-item-meta .item-unit-hint,
+    .purchase-item-meta .kind-hint {
+      font-size: 0.84rem;
+    }
+
+    .purchase-remove-btn {
+      margin-inline-start: auto;
+      min-height: 2rem;
+      padding: 0.2rem 0.6rem;
+      font-size: 0.84rem;
     }
   }
 

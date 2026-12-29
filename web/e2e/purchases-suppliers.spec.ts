@@ -417,3 +417,288 @@ test("desktop purchases table, popover, detail page and 4-step supplier wizard w
   await expect(meadowCard).toBeVisible();
   await expect(chilternCard).toHaveCount(0);
 });
+
+test("supplier invoice items render as a compact aligned table at a desk and fall back to cards when narrow", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+
+  const supplierId = "00000000-0000-0000-0000-000000000501";
+  const plantId = "00000000-0000-0000-0000-000000000601";
+  let ratesFail = false;
+
+  await page.route("**/api/**", async (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    const path = url.pathname;
+    const method = request.method();
+    const json = (body: unknown, status = 200) =>
+      route.fulfill({ status, json: body });
+
+    if (path === "/api/account/me") {
+      return json({
+        id: "owner",
+        name: "Sam Fielding",
+        isOwner: true,
+        isTeam: false,
+      });
+    }
+    if (path === "/api/bench/people") return json(null);
+    if (path === "/api/backups/status")
+      return json({ known: true, healthy: true });
+    if (path === "/api/money/summary")
+      return json({ months: [], owed: 0, owedToUs: 0 });
+    if (path === "/api/settings/features") {
+      return json(
+        ["Passports", "Invoices", "Purchases", "Jobs", "TraySales"].map(
+          (feature) => ({ feature, on: true }),
+        ),
+      );
+    }
+    if (path === "/api/settings/vat-rates") {
+      if (ratesFail) return route.fulfill({ status: 500 });
+      return json({ standard: 20, reduced: 5, changes: [] });
+    }
+    if (path === "/api/suppliers" && method === "GET") {
+      return json([
+        {
+          id: supplierId,
+          name: "Chiltern Seeds",
+          contactName: null,
+          phone: null,
+          email: null,
+          address: null,
+          accountReference: null,
+          supplies: "Seed and plugs",
+          typicalLeadTimeDays: 3,
+          passportRegistrationNumber: "GB 12345",
+          otherRegistrations: null,
+          notes: null,
+          archived: false,
+          hasLogo: false,
+          purchaseCount: 0,
+          lastPurchaseOn: null,
+          totalSpend: 0,
+        },
+      ]);
+    }
+    if (path === "/api/plants" && method === "GET") {
+      return json([
+        {
+          id: plantId,
+          commonName: "Tomato",
+          variety: "Sungold",
+          botanicalName: "Solanum lycopersicum",
+          category: "Vegetable",
+          archived: false,
+        },
+      ]);
+    }
+    if (path === "/api/purchases/seed-preview" && method === "POST") {
+      return json({
+        displayName: "Tomato Sungold",
+        seedsPerPacket: 20,
+        sowBy: "2028-12",
+        sourceReference: "LOT-44",
+        plantMatches: [
+          {
+            id: plantId,
+            commonName: "Tomato",
+            variety: "Sungold",
+            botanicalName: "Solanum lycopersicum",
+          },
+        ],
+      });
+    }
+    if (path === "/api/purchases" && method === "GET") return json([]);
+    return json([]);
+  });
+
+  await page.goto("/");
+  await page
+    .getByRole("navigation", { name: "Main" })
+    .getByRole("button", { name: "Buying" })
+    .click();
+  await button(page, "Add a supplier invoice").click();
+  await page
+    .locator("label", { hasText: /^\s*Supplier/ })
+    .locator("select")
+    .selectOption(supplierId);
+  await button(page, "Next").click();
+
+  const table = page.locator(".purchase-items-table");
+  const head = page.locator(".purchase-items-head");
+  const items = page.locator(".card.purchase-item");
+
+  await expect(head).toBeVisible();
+  await expect(head).toContainText("Cost before VAT (£)");
+
+  // Add 3 items: Plants, Seed (with horizontal seed panel), and Sundries.
+  await items.nth(0).getByLabel("Item").fill("Lavender Hidcote plugs");
+  await items.nth(0).getByLabel("Quantity").fill("4");
+  await items
+    .nth(0)
+    .getByLabel("Cost of all of these, before VAT (£)")
+    .fill("40.00");
+
+  await button(page, "Add another item").click();
+  await items.nth(1).getByLabel("Item").fill("Tomato Sungold F1");
+  await items.nth(1).getByRole("button", { name: "Seed", exact: true }).click();
+  await items.nth(1).getByLabel("Quantity").fill("2");
+  await items
+    .nth(1)
+    .getByLabel("Cost of all of these, before VAT (£)")
+    .fill("6.50");
+  await items.nth(1).getByLabel("VAT rate").selectOption("0");
+
+  await button(page, "Add another item").click();
+  await items.nth(2).getByLabel("Item").fill("Carriage");
+  await items
+    .nth(2)
+    .getByRole("button", { name: "Sundries", exact: true })
+    .click();
+  await items
+    .nth(2)
+    .getByLabel("Cost of all of these, before VAT (£)")
+    .fill("8.00");
+
+  await expect(items).toHaveCount(3);
+  await expect(
+    items.nth(0).getByText("That's £10.00 each before VAT."),
+  ).toBeVisible();
+
+  // Desktop table keeps 3 items compact and lays every item's core inputs on one horizontal row.
+  const tableBox = await table.boundingBox();
+  expect(tableBox).not.toBeNull();
+  expect(tableBox!.height).toBeLessThan(700);
+
+  const row0Item = await items.nth(0).getByLabel("Item").boundingBox();
+  const row0Qty = await items.nth(0).getByLabel("Quantity").boundingBox();
+  const row0Net = await items
+    .nth(0)
+    .getByLabel("Cost of all of these, before VAT (£)")
+    .boundingBox();
+  const row0Rate = await items.nth(0).getByLabel("VAT rate").boundingBox();
+  const row0Vat = await items
+    .nth(0)
+    .getByLabel("VAT (£)", { exact: true })
+    .boundingBox();
+  for (const b of [row0Item, row0Qty, row0Net, row0Rate, row0Vat]) {
+    expect(b).not.toBeNull();
+  }
+  expect(Math.abs(row0Item!.y - row0Vat!.y)).toBeLessThanOrEqual(6);
+  expect(row0Qty!.x).toBeGreaterThan(row0Item!.x + row0Item!.width);
+  expect(row0Net!.x).toBeGreaterThan(row0Qty!.x + row0Qty!.width);
+  expect(row0Rate!.x).toBeGreaterThan(row0Net!.x + row0Net!.width);
+  expect(row0Vat!.x).toBeGreaterThan(row0Rate!.x + row0Rate!.width);
+
+  // Header column edges line up with the input cells beneath them.
+  const headItem = await head
+    .locator(":scope > span", { hasText: /^Item$/ })
+    .boundingBox();
+  const headVat = await head
+    .locator(":scope > span", { hasText: /^VAT \(£\)$/ })
+    .boundingBox();
+  expect(headItem).not.toBeNull();
+  expect(headVat).not.toBeNull();
+  expect(Math.abs(headItem!.x - row0Item!.x)).toBeLessThanOrEqual(2);
+  expect(
+    Math.abs(headVat!.x + headVat!.width - (row0Vat!.x + row0Vat!.width)),
+  ).toBeLessThanOrEqual(2);
+
+  // Seed details sit horizontally across the expanded panel on desk widths.
+  const seedName = await items
+    .nth(1)
+    .getByLabel("Seed store name")
+    .boundingBox();
+  const seedPlant = await items
+    .nth(1)
+    .getByLabel("Match to plant (optional)")
+    .boundingBox();
+  expect(seedName).not.toBeNull();
+  expect(seedPlant).not.toBeNull();
+  expect(Math.abs(seedName!.y - seedPlant!.y)).toBeLessThanOrEqual(6);
+
+  // No horizontal overflow across standard and wide desk widths.
+  for (const width of [1280, 1440, 1920]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(head).toBeVisible();
+    const overflow = await page.evaluate(
+      () =>
+        document.documentElement.scrollWidth -
+        document.documentElement.clientWidth,
+    );
+    expect(overflow, `desk overflow at ${width}px`).toBeLessThanOrEqual(1);
+  }
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expectAccessible(page, "Supplier invoice items table desktop light");
+
+  // Dark mode stays accessible too.
+  await page.evaluate(() =>
+    document.documentElement.setAttribute("data-theme", "dark"),
+  );
+  await expectAccessible(page, "Supplier invoice items table desktop dark");
+  await page.evaluate(() =>
+    document.documentElement.removeAttribute("data-theme"),
+  );
+
+  // Narrow viewports fall back cleanly to stacked cards with the header hidden.
+  for (const width of [1024, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    await expect(head).toBeHidden();
+    const overflow = await page.evaluate(
+      () =>
+        document.documentElement.scrollWidth -
+        document.documentElement.clientWidth,
+    );
+    expect(overflow, `narrow overflow at ${width}px`).toBeLessThanOrEqual(1);
+  }
+
+  // Longer translations (German) fit on a 1280px desk without horizontal overflow.
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.evaluate(() => {
+    localStorage.setItem("hortiplanner.language", "de");
+  });
+  await page.reload();
+  await page
+    .getByRole("navigation", { name: "Hauptnavigation" })
+    .getByRole("button", { name: "Einkauf" })
+    .click();
+  await button(page, "Lieferantenrechnung hinzufügen").click();
+  await expect(head).toBeVisible();
+  await expect(head).toContainText("Kosten vor MwSt. (£)");
+  const deOverflow = await page.evaluate(
+    () =>
+      document.documentElement.scrollWidth -
+      document.documentElement.clientWidth,
+  );
+  expect(deOverflow, "German desk overflow at 1280px").toBeLessThanOrEqual(1);
+
+  // Without VAT rates, the VAT rate column hides cleanly on desk without breaking alignment.
+  ratesFail = true;
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.evaluate(() => {
+    localStorage.removeItem("hortiplanner.language");
+    sessionStorage.clear();
+  });
+  await page.reload();
+  await page
+    .getByRole("navigation", { name: "Main" })
+    .getByRole("button", { name: "Buying" })
+    .click();
+  await button(page, "Add a supplier invoice").click();
+  await page
+    .locator("label", { hasText: /^\s*Supplier/ })
+    .locator("select")
+    .selectOption(supplierId);
+  await button(page, "Next").click();
+  await expect(head).toBeVisible();
+  await expect(page.getByLabel("VAT rate")).toHaveCount(0);
+  const noRatesOverflow = await page.evaluate(
+    () =>
+      document.documentElement.scrollWidth -
+      document.documentElement.clientWidth,
+  );
+  expect(noRatesOverflow).toBeLessThanOrEqual(1);
+});

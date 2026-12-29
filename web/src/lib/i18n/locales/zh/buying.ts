@@ -116,6 +116,7 @@ export const buying = {
     savedToSeedStore: "已存入种子库",
     origin: "· 原产地 {originCountry}。",
     quantity: "数量",
+    costBeforeVatColumn: "不含税费用（£）",
     costOfAllOfTheseBefore: "全部费用，不含增值税（£）",
     thatsEachBeforeVat: "即每件 {net}，不含增值税。",
     vatRate: "增值税率",

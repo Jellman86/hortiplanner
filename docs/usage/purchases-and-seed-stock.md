@@ -15,8 +15,8 @@ Do this when a delivery arrives. You only type things in once. Seed goes into th
 3. Choose the **Supplier**. If they aren't listed, press **Add a new supplier**.
 4. Check the date and the **Invoice reference**. That's the number printed on the invoice.
 5. Press **Next**.
-6. Check each item. Press **Seed**, **Plants** or **Sundries** to say what it is. Sundries are things like pots, compost and delivery.
-7. Check the **Quantity** and **Cost of all of these, before VAT (£)**. If there's another item, press **Add another item**.
+6. Check each item. On a computer each item sits on its own row in a table; on a phone each item is its own card. Press **Seed**, **Plants** or **Sundries** to say what it is. Sundries are things like pots, compost and delivery.
+7. Check the **Quantity** and **Cost before VAT (£)** (shown as **Cost of all of these, before VAT (£)** on a phone). If there's another item, press **Add another item**.
 8. Press **Next**.
 9. Compare the total with the paper invoice. They should match.
 10. Press **Save supplier invoice**.

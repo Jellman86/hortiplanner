@@ -135,6 +135,7 @@ export const buying = {
     savedToSeedStore: "Đã lưu vào Kho hạt giống",
     origin: "· Xuất xứ {originCountry}.",
     quantity: "Số lượng",
+    costBeforeVatColumn: "Chi phí chưa VAT (£)",
     costOfAllOfTheseBefore: "Tổng chi phí, chưa VAT (£)",
     thatsEachBeforeVat: "Tức là {net} mỗi cái, chưa VAT.",
     vatRate: "Thuế suất VAT",
