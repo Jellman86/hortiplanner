@@ -36,45 +36,74 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Build the container images
-        run: |
-          version=dev
-          if [ "$GITHUB_REF_TYPE" = tag ]; then version="${GITHUB_REF_NAME#v}"; fi
-          docker build --tag "$IMAGE:$GITHUB_SHA" \
-            --label "org.opencontainers.image.title=Hortiplanner" \
-            --label "org.opencontainers.image.description=Self-hosted nursery record keeping, seed stock, plant label printing and UK plant passport software for small plant nurseries." \
-            --label "org.opencontainers.image.licenses=AGPL-3.0-or-later" \
-            --label "org.opencontainers.image.source=https://github.com/Jellman86/hortiplanner" \
-            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
-            --label "org.opencontainers.image.version=$version" \
-            --build-arg "HORTIPLANNER_VERSION=$version" \
-            --build-arg "HORTIPLANNER_COMMIT=$GITHUB_SHA" \
-            --build-arg "HORTIPLANNER_BUILT=$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
-            .
-          docker build --tag "$OCR_IMAGE:$GITHUB_SHA" \
-            --label "org.opencontainers.image.title=Hortiplanner invoice reader (OCR)" \
-            --label "org.opencontainers.image.description=Optional local invoice and photo reader for Hortiplanner. Keeps scanned supplier invoices on your own server." \
-            --label "org.opencontainers.image.licenses=AGPL-3.0-or-later" \
-            --label "org.opencontainers.image.source=https://github.com/Jellman86/hortiplanner" \
-            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
-            --label "org.opencontainers.image.version=$version" \
-            ocr
       - name: Sign in to the registry
         run: echo "$REGISTRY_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
         env:
           REGISTRY_TOKEN: ${{ github.token }}
-      - name: Publish the commit images
+      - name: Build and publish the commit images
         id: push
         shell: bash
         run: |
-          docker push "$IMAGE:$GITHUB_SHA" | tee "$RUNNER_TEMP/image-push.log"
-          digest=$(awk '$2 == "digest:" { print $3 }' "$RUNNER_TEMP/image-push.log")
+          version=dev
+          if [ "$GITHUB_REF_TYPE" = tag ]; then version="${GITHUB_REF_NAME#v}"; fi
+          built=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+
+          app_title="Hortiplanner"
+          app_description="Self-hosted nursery record keeping, seed stock, plant label printing and UK plant passport software for small plant nurseries."
+          ocr_title="Hortiplanner invoice reader (OCR)"
+          ocr_description="Optional local invoice and photo reader for Hortiplanner. Keeps scanned supplier invoices on your own server."
+          licenses="AGPL-3.0-or-later"
+          source="https://github.com/Jellman86/hortiplanner"
+
+          docker buildx create --name ghcr-builder --driver docker-container --use
+
+          # Write OCI annotations to the image index as well as the platform manifest so GHCR
+          # shows package descriptions on OCI indexes produced with provenance attestations.
+          docker buildx build \
+            --push \
+            --provenance=mode=min \
+            --tag "$IMAGE:$GITHUB_SHA" \
+            --metadata-file "$RUNNER_TEMP/image-meta.json" \
+            --label "org.opencontainers.image.title=$app_title" \
+            --label "org.opencontainers.image.description=$app_description" \
+            --label "org.opencontainers.image.licenses=$licenses" \
+            --label "org.opencontainers.image.source=$source" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            --label "org.opencontainers.image.version=$version" \
+            --annotation "index,manifest:org.opencontainers.image.title=$app_title" \
+            --annotation "index,manifest:org.opencontainers.image.description=$app_description" \
+            --annotation "index,manifest:org.opencontainers.image.licenses=$licenses" \
+            --annotation "index,manifest:org.opencontainers.image.source=$source" \
+            --annotation "index,manifest:org.opencontainers.image.revision=$GITHUB_SHA" \
+            --annotation "index,manifest:org.opencontainers.image.version=$version" \
+            --build-arg "HORTIPLANNER_VERSION=$version" \
+            --build-arg "HORTIPLANNER_COMMIT=$GITHUB_SHA" \
+            --build-arg "HORTIPLANNER_BUILT=$built" \
+            .
+          digest=$(jq -r '."containerimage.digest"' "$RUNNER_TEMP/image-meta.json")
           [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
           echo "digest=$digest" >> "$GITHUB_OUTPUT"
           echo "\`$IMAGE@$digest\`" >> "$GITHUB_STEP_SUMMARY"
 
-          docker push "$OCR_IMAGE:$GITHUB_SHA" | tee "$RUNNER_TEMP/ocr-push.log"
-          ocr_digest=$(awk '$2 == "digest:" { print $3 }' "$RUNNER_TEMP/ocr-push.log")
+          docker buildx build \
+            --push \
+            --provenance=mode=min \
+            --tag "$OCR_IMAGE:$GITHUB_SHA" \
+            --metadata-file "$RUNNER_TEMP/ocr-meta.json" \
+            --label "org.opencontainers.image.title=$ocr_title" \
+            --label "org.opencontainers.image.description=$ocr_description" \
+            --label "org.opencontainers.image.licenses=$licenses" \
+            --label "org.opencontainers.image.source=$source" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            --label "org.opencontainers.image.version=$version" \
+            --annotation "index,manifest:org.opencontainers.image.title=$ocr_title" \
+            --annotation "index,manifest:org.opencontainers.image.description=$ocr_description" \
+            --annotation "index,manifest:org.opencontainers.image.licenses=$licenses" \
+            --annotation "index,manifest:org.opencontainers.image.source=$source" \
+            --annotation "index,manifest:org.opencontainers.image.revision=$GITHUB_SHA" \
+            --annotation "index,manifest:org.opencontainers.image.version=$version" \
+            ocr
+          ocr_digest=$(jq -r '."containerimage.digest"' "$RUNNER_TEMP/ocr-meta.json")
           [[ "$ocr_digest" =~ ^sha256:[0-9a-f]{64}$ ]]
           echo "ocr_digest=$ocr_digest" >> "$GITHUB_OUTPUT"
           echo "\`$OCR_IMAGE@$ocr_digest\`" >> "$GITHUB_STEP_SUMMARY"
