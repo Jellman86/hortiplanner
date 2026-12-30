@@ -279,7 +279,7 @@ describe("StartBatch review fixes (items 2, 3, 9, 12, 13)", () => {
     await settle();
     findButton(/Skip photos|Next/)?.click();
     await settle();
-    choose("Place", "bench-1");
+    findButton(/Bench A/)?.click();
     await settle();
 
     const storedBefore = readStartBatchDraft("user-1");

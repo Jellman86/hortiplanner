@@ -783,6 +783,7 @@ export const tray = {
     loadFailed:
       "Ce qui est en culture n'a pas pu être chargé. Veuillez réessayer dans un instant.",
     backToProduction: "Retour à Production",
+    backToRecordWork: "Retour à Saisir un travail",
     backToPlace: "Retour à {place}",
     thePlace: "l'emplacement",
     startNewBatch: "Commencer un nouveau lot",
@@ -812,7 +813,27 @@ export const tray = {
     unavailablePlace:
       "Cet emplacement n'est plus utilisé ; tous les emplacements sont affichés.",
     treatmentHint:
-      "Choisissez les plaques que vous avez traitées, puis dites ce que vous avez utilisé.",
+      "Scannez une étiquette de plaque ou de tablette, choisissez une tablette ci-dessous ou sélectionnez des plaques dans la liste, puis indiquez ce que vous avez utilisé.",
+    treatmentScanLabel: "Scanner une étiquette de plaque ou de tablette",
+    treatmentScanPlaceholder: "Code de plaque ou d'emplacement",
+    treatmentScanAdd: "Ajouter à la sélection",
+    treatmentByPlaceHeading: "Ou choisir par tablette ou emplacement",
+    treatmentPlaceChip: "{place} ({count})",
+    treatmentShowAllPlaces: "Afficher les {count} emplacements",
+    treatmentShowFewerPlaces: "Afficher moins d'emplacements",
+    treatmentAddedTray: "{code} ajoutée.",
+    treatmentTrayAlreadyChosen: "{code} est déjà sélectionnée.",
+    treatmentTrayNotFound: "Aucune plaque active ne porte l'étiquette {code}.",
+    treatmentAddedPlace: {
+      one: "{count} plaque ajoutée dans {place}.",
+      other: "{count} plaques ajoutées dans {place}.",
+    },
+    treatmentPlaceAlreadyChosen: {
+      one: "{count} plaque dans {place} est déjà sélectionnée.",
+      other: "Les {count} plaques dans {place} sont déjà sélectionnées.",
+    },
+    treatmentPlaceEmpty: "Il n'y a aucune plaque active dans {place}.",
+    treatmentPlaceNotFound: "Aucun emplacement ne porte l'étiquette {code}.",
     choosingHint:
       "Touchez ou cliquez sur les plaques à sélectionner, puis choisissez ci-dessous l'action à appliquer.",
     findTrayLabel: "Chercher une plaque",

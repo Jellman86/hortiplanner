@@ -415,6 +415,8 @@ export const work = {
       "Não é possível aceder agora às listas de plantas na internet, por isso só aparecem as plantas guardadas.",
     yourPlants: "As suas plantas",
     recentPlants: "Plantas recentes",
+    inYourSeedStore: "No seu Armazém de sementes",
+    unlinkedPacketBadge: "Ainda sem ligação a uma planta",
     otherPlants: "Outras plantas",
     genusOnly: "Só o género",
     nothingFound: 'Nada encontrado para "{query}".',
@@ -527,6 +529,13 @@ export const work = {
       Suspected:
         "Suspeito de uma praga ou doença grave de comunicação obrigatória",
     },
+    shortChoices: {
+      Clear: "Sem problemas",
+      MinorProblem: "Problema ligeiro",
+      Suspected: "Suspeita de praga grave",
+    },
+    changeTrayAria: "Alterar {code}",
+    needsNoteTag: "Precisa de nota",
     everyTrayLegend: "Todos os tabuleiros de uma vez",
     everyTrayCaption:
       "Dê a mesma resposta a todos os tabuleiros e depois mude os que forem diferentes.",
@@ -1387,6 +1396,8 @@ export const work = {
       "Vai registar plantas que já está a cultivar. Escolha abaixo a planta e depois diga quantas tem e em que fase estão.",
     packetSaysPlant:
       "O pacote diz que é {name}. Escolha abaixo a planta correspondente.",
+    unlinkedSeedStockHint:
+      "Este pacote de sementes ainda não está ligado a uma planta. Escolha a planta abaixo ou adicione-a manualmente.",
     plantsLoadFailed:
       "Não foi possível carregar as plantas do seu viveiro. Tente de novo daqui a pouco.",
     wikipediaSuggestions:
@@ -1549,6 +1560,11 @@ export const work = {
       "Ainda não há locais. Peça ao proprietário que os adicione, ou continue e escolha um mais tarde.",
     addPlaceNow: "Adicionar um local agora",
     placeLabel: "Local",
+    findPlaceLabel: "Encontrar um local",
+    findPlacePlaceholder: "Estufa, bancada ou canteiro…",
+    noMatchingPlaces: "Nenhum local corresponde a essa pesquisa.",
+    placesOrderHint: "Os locais usados recentemente aparecem primeiro.",
+    backToCheck: "Voltar à verificação",
     checkIntro:
       "Verifique estes dados antes de começar. Vão para a etiqueta e ficam no registo do lote.",
     summary: {

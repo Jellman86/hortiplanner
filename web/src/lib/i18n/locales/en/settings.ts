@@ -1125,6 +1125,9 @@ export const settings = {
     addALogo: "Add a logo",
     removeTheLogo: "Remove the logo",
     shownOnInvoicesAndLabels: "These are shown on invoices and labels.",
+    returnToInvoiceNotice:
+      "Once you save these details, you'll go straight back to your trade invoice.",
+    backToTradeInvoice: "Back to trade invoice",
     anOrderTakenOnlineCounts:
       "An order taken online, by phone or by post counts, even if you deliver it yourself.",
   },

@@ -122,8 +122,9 @@ internal static class ContainerHistoryEndpoints
 
     private static List<string> Recent(List<JsonElement> treatments, string property) =>
         treatments
-            .Select(treatment => treatment.TryGetProperty(property, out var value) ? value.GetString() : null)
-            .OfType<string>()
+            .Select(treatment => treatment.TryGetProperty(property, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString()?.Trim() : null)
+            .Where(value => !string.IsNullOrWhiteSpace(value))
+            .Select(value => value!)
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .Take(ChoicesOffered)
             .ToList();

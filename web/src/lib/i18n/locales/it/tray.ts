@@ -781,6 +781,7 @@ export const tray = {
     loadFailed:
       "Non è stato possibile caricare ciò che sta crescendo. Riprova tra un momento.",
     backToProduction: "Torna a Produzione",
+    backToRecordWork: "Torna a Registra lavoro",
     backToPlace: "Torna a {place}",
     thePlace: "lo spazio",
     startNewBatch: "Inizia un nuovo lotto",
@@ -810,7 +811,27 @@ export const tray = {
     unavailablePlace:
       "Quello spazio non è più in uso, quindi vengono mostrati tutti gli spazi.",
     treatmentHint:
-      "Scegli i vassoi che hai trattato, poi indica che cosa hai usato.",
+      "Scansiona l'etichetta di un vassoio o di un bancale, scegli un bancale qui sotto oppure seleziona i vassoi dall'elenco, poi indica che cosa hai usato.",
+    treatmentScanLabel: "Scansiona l'etichetta di un vassoio o bancale",
+    treatmentScanPlaceholder: "Codice vassoio o spazio",
+    treatmentScanAdd: "Aggiungi alla selezione",
+    treatmentByPlaceHeading: "Oppure scegli per bancale o spazio",
+    treatmentPlaceChip: "{place} ({count})",
+    treatmentShowAllPlaces: "Mostra tutti i {count} spazi",
+    treatmentShowFewerPlaces: "Mostra meno spazi",
+    treatmentAddedTray: "Aggiunto {code}.",
+    treatmentTrayAlreadyChosen: "{code} è già selezionato.",
+    treatmentTrayNotFound: "Nessun vassoio attivo ha l'etichetta {code}.",
+    treatmentAddedPlace: {
+      one: "Aggiunto 1 vassoio in {place}.",
+      other: "Aggiunti {count} vassoi in {place}.",
+    },
+    treatmentPlaceAlreadyChosen: {
+      one: "Il vassoio in {place} è già selezionato.",
+      other: "Tutti i {count} vassoi in {place} sono già selezionati.",
+    },
+    treatmentPlaceEmpty: "Non ci sono vassoi attivi in {place}.",
+    treatmentPlaceNotFound: "Nessuno spazio ha l'etichetta {code}.",
     choosingHint:
       "Tocca o fai clic sui vassoi per selezionarli, poi scegli sotto cosa fare con tutti.",
     findTrayLabel: "Trova un vassoio",

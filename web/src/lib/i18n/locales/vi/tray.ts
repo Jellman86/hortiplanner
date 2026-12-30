@@ -736,6 +736,7 @@ export const tray = {
     loadingTrays: "Đang tải khay và công việc theo nhóm…",
     loadFailed: "Không tải được những gì đang trồng. Hãy thử lại sau giây lát.",
     backToProduction: "Quay lại Sản xuất",
+    backToRecordWork: "Quay lại Ghi nhận công việc",
     backToPlace: "Quay lại {place}",
     thePlace: "vị trí",
     startNewBatch: "Bắt đầu lô cây mới",
@@ -760,7 +761,26 @@ export const tray = {
       "Không tải được danh sách vị trí nên có thể chưa hiện đủ mọi thứ tại vị trí đã chọn. Vui lòng thử lại.",
     unavailablePlace:
       "Vị trí đó không còn sử dụng nên đang hiển thị tất cả vị trí.",
-    treatmentHint: "Hãy chọn các khay đã xử lý, rồi cho biết bạn đã dùng gì.",
+    treatmentHint:
+      "Quét nhãn khay hoặc giàn ươm, chọn giàn ươm bên dưới, hoặc chọn khay từ danh sách, rồi cho biết bạn đã dùng gì.",
+    treatmentScanLabel: "Quét nhãn khay hoặc giàn ươm",
+    treatmentScanPlaceholder: "Mã khay hoặc vị trí",
+    treatmentScanAdd: "Thêm vào lựa chọn",
+    treatmentByPlaceHeading: "Hoặc chọn theo giàn ươm hay vị trí",
+    treatmentPlaceChip: "{place} ({count})",
+    treatmentShowAllPlaces: "Hiện tất cả {count} vị trí",
+    treatmentShowFewerPlaces: "Hiện ít vị trí hơn",
+    treatmentAddedTray: "Đã thêm {code}.",
+    treatmentTrayAlreadyChosen: "{code} đã được chọn rồi.",
+    treatmentTrayNotFound: "Không có khay đang trồng nào mang nhãn {code}.",
+    treatmentAddedPlace: {
+      other: "Đã thêm {count} khay ở {place}.",
+    },
+    treatmentPlaceAlreadyChosen: {
+      other: "Tất cả {count} khay ở {place} đã được chọn rồi.",
+    },
+    treatmentPlaceEmpty: "Không có khay đang trồng nào ở {place}.",
+    treatmentPlaceNotFound: "Không có vị trí nào mang nhãn {code}.",
     choosingHint:
       "Chạm hoặc nhấp vào khay để chọn, sau đó chọn thao tác áp dụng bên dưới.",
     findTrayLabel: "Tìm khay",

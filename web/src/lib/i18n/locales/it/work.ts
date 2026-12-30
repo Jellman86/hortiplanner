@@ -413,6 +413,8 @@ export const work = {
       "Gli elenchi online delle piante ora non sono raggiungibili, quindi vedi solo le piante salvate.",
     yourPlants: "Le tue piante",
     recentPlants: "Piante recenti",
+    inYourSeedStore: "Nel tuo Deposito semi",
+    unlinkedPacketBadge: "Non ancora collegata a una pianta",
     otherPlants: "Altre piante",
     genusOnly: "Solo il genere",
     nothingFound: 'Nessun risultato per "{query}".',
@@ -525,6 +527,13 @@ export const work = {
       Suspected:
         "Sospetto un parassita o una malattia gravi soggetti a denuncia",
     },
+    shortChoices: {
+      Clear: "Nessun problema",
+      MinorProblem: "Problema lieve",
+      Suspected: "Sospetto parassita grave",
+    },
+    changeTrayAria: "Cambia {code}",
+    needsNoteTag: "Serve una nota",
     everyTrayLegend: "Tutti i vassoi insieme",
     everyTrayCaption:
       "Dai la stessa risposta a tutti i vassoi, poi cambia quelli diversi.",
@@ -1386,6 +1395,8 @@ export const work = {
       "Stai inserendo piante già in coltura. Scegli qui sotto la pianta, poi indica quante ne hai e in che fase sono.",
     packetSaysPlant:
       "La bustina dice che è {name}. Scegli qui sotto la pianta corrispondente.",
+    unlinkedSeedStockHint:
+      "Questa bustina di semi non è ancora collegata a una pianta. Scegli la sua pianta qui sotto o aggiungila a mano.",
     plantsLoadFailed:
       "Non è stato possibile caricare le piante del vivaio. Riprova tra un momento.",
     wikipediaSuggestions:
@@ -1551,6 +1562,11 @@ export const work = {
       "Non ci sono ancora spazi. Chiedi al titolare di aggiungerli, oppure continua e scegline uno dopo.",
     addPlaceNow: "Aggiungi uno spazio ora",
     placeLabel: "Spazio",
+    findPlaceLabel: "Trova uno spazio",
+    findPlacePlaceholder: "Serra, bancale o aiuola…",
+    noMatchingPlaces: "Nessuno spazio corrisponde a questa ricerca.",
+    placesOrderHint: "Gli spazi usati di recente compaiono per primi.",
+    backToCheck: "Torna al controllo",
     checkIntro:
       "Controlla questi dati prima di iniziare. Vanno sull'etichetta e restano nella scheda del lotto.",
     summary: {

@@ -784,6 +784,7 @@ export const tray = {
     loadFailed:
       "No se ha podido cargar lo que está en cultivo. Vuelve a intentarlo en un momento.",
     backToProduction: "Volver a Producción",
+    backToRecordWork: "Volver a Registrar trabajo",
     backToPlace: "Volver a {place}",
     thePlace: "la ubicación",
     startNewBatch: "Empezar un nuevo lote",
@@ -813,7 +814,27 @@ export const tray = {
     unavailablePlace:
       "Esa ubicación ya no está en uso, así que se muestran todas las ubicaciones.",
     treatmentHint:
-      "Elige las bandejas que has tratado y luego di qué has usado.",
+      "Escanea una etiqueta de bandeja o mesa, elige una mesa abajo o selecciona bandejas de la lista, y luego di qué has usado.",
+    treatmentScanLabel: "Escanear etiqueta de bandeja o mesa",
+    treatmentScanPlaceholder: "Código de bandeja o ubicación",
+    treatmentScanAdd: "Añadir a la selección",
+    treatmentByPlaceHeading: "O elegir por mesa o ubicación",
+    treatmentPlaceChip: "{place} ({count})",
+    treatmentShowAllPlaces: "Mostrar las {count} ubicaciones",
+    treatmentShowFewerPlaces: "Mostrar menos ubicaciones",
+    treatmentAddedTray: "Añadida {code}.",
+    treatmentTrayAlreadyChosen: "{code} ya está seleccionada.",
+    treatmentTrayNotFound: "Ninguna bandeja activa tiene la etiqueta {code}.",
+    treatmentAddedPlace: {
+      one: "Añadida 1 bandeja en {place}.",
+      other: "Añadidas {count} bandejas en {place}.",
+    },
+    treatmentPlaceAlreadyChosen: {
+      one: "La bandeja en {place} ya está seleccionada.",
+      other: "Las {count} bandejas en {place} ya están seleccionadas.",
+    },
+    treatmentPlaceEmpty: "No hay bandejas activas en {place}.",
+    treatmentPlaceNotFound: "Ninguna ubicación tiene la etiqueta {code}.",
     choosingHint:
       "Toca o haz clic en las bandejas para seleccionarlas y elige abajo qué hacer con todas.",
     findTrayLabel: "Buscar una bandeja",

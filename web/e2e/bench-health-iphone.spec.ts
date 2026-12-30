@@ -147,10 +147,12 @@ test("a whole bench is checked at once, with problems noted on single trays", as
   // A tray in a place inside the bench is checked too, under that place's name.
   await expect(page.getByRole("heading", { name: "Bay A" })).toBeVisible();
 
+  await page.getByRole("button", { name: "Change C000102" }).click();
   const lettuce = page.getByRole("group", {
     name: "What you found on C000102",
   });
   await lettuce.getByRole("button", { name: "Minor problem" }).click();
+  await page.getByRole("button", { name: "Change C000103" }).click();
   const chilli = page.getByRole("group", {
     name: "What you found on C000103",
   });
@@ -275,11 +277,14 @@ test("every tray can be marked at once, given one note, and the odd one changed 
   await expect(
     page.getByLabel("A note for every tray still without one"),
   ).toHaveCount(0);
-  await expect(page.getByLabel("What did you see on C000101?")).toHaveValue(
-    "Aphids seen across the bench.",
-  );
+  // Every tray shares the same answer and note, so each sits on one line showing its note.
+  await expect(page.locator(".bench-health-compact")).toHaveCount(3);
+  await expect(
+    page.locator(".bench-health-compact", { hasText: "C000101" }),
+  ).toContainText("Aphids seen across the bench.");
 
   // The chilli in the bay was fine after all.
+  await page.getByRole("button", { name: "Change C000103" }).click();
   await page
     .getByRole("group", { name: "What you found on C000103" })
     .getByRole("button", { name: "No concerns" })

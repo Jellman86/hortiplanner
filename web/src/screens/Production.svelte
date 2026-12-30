@@ -39,13 +39,23 @@
     type ProductionRow,
     type Stage,
   } from "../lib/production";
-  import { growingPlaces, insideName } from "../lib/placeTotals";
-  import { withEverythingInside, type Place } from "../lib/places";
+  import { growingPlaces, insideName, rowsByPlace } from "../lib/placeTotals";
+  import {
+    findPlaceByCode,
+    isPlaceCode,
+    withEverythingInside,
+    type Place,
+  } from "../lib/places";
+  import { normalizeTrayCode } from "../lib/search";
+  import { signal } from "../lib/feedback";
+  import { helpCopy } from "../lib/helpCopy";
   import { plantName } from "../lib/work";
   import type { Column } from "../lib/table";
   import DataTable from "./DataTable.svelte";
+  import Camera from "./work/Camera.svelte";
   import PlantThumb from "./work/PlantThumb.svelte";
   import ManyTrays from "./work/ManyTrays.svelte";
+  import ScanInput from "./work/ScanInput.svelte";
 
   let {
     initialStage = null,
@@ -56,6 +66,7 @@
     onBack,
     onLabels,
     onNewBatch,
+    onTreatmentDone,
   }: {
     /** Optional stage to filter by when opened from an overview tile. */
     initialStage?: Stage | null;
@@ -74,6 +85,11 @@
     onLabels: (labelCodes: string[]) => void;
     /** Starts a new batch, from the top of Production. */
     onNewBatch: () => void;
+    /** Returns to Record work once a treatment started from + New -> Treatment has finished. */
+    onTreatmentDone?: (
+      message: string,
+      recorded: { eventId: string; containerId: string; labelCode: string }[],
+    ) => void;
   } = $props();
 
   type TraySort = "oldest" | "newest" | "plant" | "most";
@@ -90,6 +106,14 @@
   let undoingBulk = $state(false);
   // While work is being recorded on the chosen trays, the choice stays as it is.
   let recording = $state(false);
+  let scanCode = $state("");
+  let camera = $state(false);
+  let scanStatus = $state("");
+  let scanProblem = $state("");
+  let showAllTreatmentPlaces = $state(false);
+  const cameraAvailable =
+    typeof navigator !== "undefined" &&
+    Boolean(navigator.mediaDevices?.getUserMedia);
   const screenWork = useScreenWork();
   const treatmentMode = $derived(startWith === "treat" && choosing);
 
@@ -121,6 +145,10 @@
     message: string,
     recorded?: { eventId: string; containerId: string; labelCode: string }[],
   ) {
+    if (startWith === "treat" && onTreatmentDone) {
+      onTreatmentDone(message, recorded ?? []);
+      return;
+    }
     notice = message;
     lastBulkRecorded = recorded ?? [];
     chosen = {};
@@ -303,6 +331,169 @@
   }
   const placeChoices = $derived(growingPlaces(places, rows, placeId));
 
+  // Benches and growing areas with active trays, for quick one-tap selection in Record a treatment.
+  const treatmentPlaces = $derived.by(() => {
+    const inside = rowsByPlace(places, rows);
+    const allGrowing = growingPlaces(places, rows, "");
+    const nonSite = allGrowing.filter(
+      (choice) => placesById.get(choice.id)?.kind !== "Site",
+    );
+    const list = nonSite.length > 0 ? nonSite : allGrowing;
+    return list
+      .map((choice) => {
+        const traysById: Record<string, string> = {};
+        for (const row of inside.get(choice.id) ?? []) {
+          traysById[row.containerId] = row.labelCode;
+        }
+        return {
+          id: choice.id,
+          label: choice.label,
+          trays: Object.entries(traysById),
+        };
+      })
+      .filter((entry) => entry.trays.length > 0);
+  });
+
+  const visibleTreatmentPlaces = $derived(
+    showAllTreatmentPlaces ? treatmentPlaces : treatmentPlaces.slice(0, 8),
+  );
+
+  const suggestedTreatmentAreas = $derived.by(() => {
+    const chosenIds = new Set(Object.keys(chosen));
+    if (chosenIds.size === 0) return [] as string[];
+    const seen: Record<string, true> = {};
+    const names: string[] = [];
+    for (const row of rows) {
+      if (!chosenIds.has(row.containerId)) continue;
+      const name = row.locationName?.trim();
+      if (!name) continue;
+      const key = name.toLowerCase();
+      if (seen[key]) continue;
+      seen[key] = true;
+      names.push(name);
+    }
+    return names;
+  });
+
+  function isPlaceFullyChosen(trays: [string, string][]): boolean {
+    return trays.length > 0 && trays.every(([id]) => Boolean(chosen[id]));
+  }
+
+  function toggleTreatmentPlace(entry: {
+    id: string;
+    label: string;
+    trays: [string, string][];
+  }) {
+    if (recording) return;
+    scanProblem = "";
+    const next = { ...chosen };
+    if (isPlaceFullyChosen(entry.trays)) {
+      for (const [id] of entry.trays) {
+        delete next[id];
+      }
+      scanStatus = "";
+    } else {
+      let added = 0;
+      for (const [id, labelCode] of entry.trays) {
+        if (!next[id]) {
+          next[id] = labelCode;
+          added += 1;
+        }
+      }
+      scanStatus =
+        added > 0
+          ? i18n.plural(i18n.m.tray.production.treatmentAddedPlace, added, {
+              place: entry.label,
+            })
+          : i18n.plural(
+              i18n.m.tray.production.treatmentPlaceAlreadyChosen,
+              entry.trays.length,
+              { place: entry.label },
+            );
+    }
+    chosen = next;
+  }
+
+  function scanForTreatment(raw: string) {
+    if (recording) return;
+    const value = raw.trim();
+    if (!value) return;
+    scanCode = "";
+    scanStatus = "";
+    scanProblem = "";
+
+    if (isPlaceCode(value)) {
+      const matchedPlace = findPlaceByCode(value, places);
+      if (!matchedPlace) {
+        scanProblem = i18n.t(i18n.m.tray.production.treatmentPlaceNotFound, {
+          code: value,
+        });
+        signal(false);
+        return;
+      }
+      const within = withEverythingInside(matchedPlace.id, places);
+      const matchedTrays: Record<string, string> = {};
+      for (const row of rows) {
+        if (row.locationId && within.has(row.locationId)) {
+          matchedTrays[row.containerId] = row.labelCode;
+        }
+      }
+      const entries = Object.entries(matchedTrays);
+      const placeLabel = matchedPlace.path || matchedPlace.name;
+      if (entries.length === 0) {
+        scanProblem = i18n.t(i18n.m.tray.production.treatmentPlaceEmpty, {
+          place: placeLabel,
+        });
+        signal(false);
+        return;
+      }
+      const next = { ...chosen };
+      let added = 0;
+      for (const [id, labelCode] of entries) {
+        if (!next[id]) {
+          next[id] = labelCode;
+          added += 1;
+        }
+      }
+      chosen = next;
+      scanStatus =
+        added > 0
+          ? i18n.plural(i18n.m.tray.production.treatmentAddedPlace, added, {
+              place: placeLabel,
+            })
+          : i18n.plural(
+              i18n.m.tray.production.treatmentPlaceAlreadyChosen,
+              entries.length,
+              { place: placeLabel },
+            );
+      signal(true);
+      return;
+    }
+
+    const normalized = (normalizeTrayCode(value) ?? value).toUpperCase();
+    const match = rows.find(
+      (row) => row.labelCode.toUpperCase() === normalized,
+    );
+    if (!match) {
+      scanProblem = i18n.t(i18n.m.tray.production.treatmentTrayNotFound, {
+        code: value,
+      });
+      signal(false);
+      return;
+    }
+    if (chosen[match.containerId]) {
+      scanStatus = i18n.t(i18n.m.tray.production.treatmentTrayAlreadyChosen, {
+        code: match.labelCode,
+      });
+    } else {
+      chosen = { ...chosen, [match.containerId]: match.labelCode };
+      scanStatus = i18n.t(i18n.m.tray.production.treatmentAddedTray, {
+        code: match.labelCode,
+      });
+    }
+    signal(true);
+  }
+
   // The stage tabs count what the other filters leave, so the numbers match the list.
   const matching = $derived(
     filterRows(rows, {
@@ -411,7 +602,9 @@
         ? i18n.t(i18n.m.tray.production.backToPlace, {
             place: fromPlace?.name ?? i18n.m.tray.production.thePlace,
           })
-        : i18n.m.tray.production.backToProduction}
+        : treatmentMode
+          ? i18n.m.tray.production.backToRecordWork
+          : i18n.m.tray.production.backToProduction}
     </button>
   </div>
 
@@ -428,23 +621,7 @@
   >
     {#snippet extra()}
       {#if !loader.failed}
-        <button
-          type="button"
-          class="secondary"
-          aria-pressed={choosing}
-          disabled={!loader.loaded || recording}
-          onclick={() => {
-            choosing = !choosing;
-            chosen = {};
-            notice = "";
-            lastBulkRecorded = [];
-          }}
-        >
-          {choosing
-            ? i18n.m.tray.production.stopChoosing
-            : i18n.m.tray.production.chooseSeveral}
-        </button>
-        {#if choosing}
+        {#if treatmentMode}
           <button
             type="button"
             class="secondary"
@@ -455,6 +632,43 @@
               count: formatNumber(shownContainers.size, i18n.locale),
             })}
           </button>
+          <button
+            type="button"
+            class="secondary"
+            disabled={recording}
+            onclick={onBack}
+          >
+            {i18n.m.common.cancel}
+          </button>
+        {:else}
+          <button
+            type="button"
+            class="secondary"
+            aria-pressed={choosing}
+            disabled={!loader.loaded || recording}
+            onclick={() => {
+              choosing = !choosing;
+              chosen = {};
+              notice = "";
+              lastBulkRecorded = [];
+            }}
+          >
+            {choosing
+              ? i18n.m.tray.production.stopChoosing
+              : i18n.m.tray.production.chooseSeveral}
+          </button>
+          {#if choosing}
+            <button
+              type="button"
+              class="secondary"
+              disabled={!loader.loaded || recording}
+              onclick={chooseShown}
+            >
+              {i18n.t(i18n.m.tray.production.chooseAllShown, {
+                count: formatNumber(shownContainers.size, i18n.locale),
+              })}
+            </button>
+          {/if}
         {/if}
       {/if}
     {/snippet}
@@ -496,6 +710,85 @@
     {/if}
     {#if treatmentMode}
       <p class="muted">{i18n.m.tray.production.treatmentHint}</p>
+      {#if rows.length > 0}
+        <section
+          class="card treatment-quick-pick"
+          aria-label={i18n.m.tray.production.treatmentHeading}
+        >
+          <div class="treatment-scan-col stack tight">
+            {#if camera}
+              <Camera
+                continuous
+                onScan={(code) => scanForTreatment(code)}
+                onCancel={() => (camera = false)}
+              />
+            {:else}
+              <ScanInput
+                bind:value={scanCode}
+                inputId="treatment-scan-input"
+                label={i18n.m.tray.production.treatmentScanLabel}
+                placeholder={i18n.m.tray.production.treatmentScanPlaceholder}
+                touchPlaceholder="C000012"
+                submitLabel={i18n.m.tray.production.treatmentScanAdd}
+                {cameraAvailable}
+                cameraTooltip={helpCopy.home.camera}
+                busy={recording}
+                submitDisabled={!scanCode.trim()}
+                onSubmit={(code) => scanForTreatment(code)}
+                onCamera={() => (camera = true)}
+              />
+            {/if}
+            {#if scanProblem}
+              <p class="problem" role="alert">{scanProblem}</p>
+            {:else if scanStatus}
+              <p class="muted" role="status">{scanStatus}</p>
+            {/if}
+          </div>
+
+          {#if treatmentPlaces.length > 0}
+            <div class="treatment-places-col stack tight">
+              <span class="field-caption">
+                {i18n.m.tray.production.treatmentByPlaceHeading}
+              </span>
+              <div class="choice-row treatment-place-choices">
+                {#each visibleTreatmentPlaces as entry (entry.id)}
+                  <button
+                    type="button"
+                    class="secondary"
+                    disabled={recording}
+                    aria-pressed={isPlaceFullyChosen(entry.trays)}
+                    onclick={() => toggleTreatmentPlace(entry)}
+                  >
+                    {i18n.t(i18n.m.tray.production.treatmentPlaceChip, {
+                      place: entry.label,
+                      count: formatNumber(entry.trays.length, i18n.locale),
+                    })}
+                  </button>
+                {/each}
+              </div>
+              {#if treatmentPlaces.length > 8}
+                <div>
+                  <button
+                    type="button"
+                    class="link-button"
+                    onclick={() =>
+                      (showAllTreatmentPlaces = !showAllTreatmentPlaces)}
+                  >
+                    {showAllTreatmentPlaces
+                      ? i18n.m.tray.production.treatmentShowFewerPlaces
+                      : i18n.t(i18n.m.tray.production.treatmentShowAllPlaces, {
+                          count: formatNumber(
+                            treatmentPlaces.length,
+                            i18n.locale,
+                          ),
+                        })}
+                  </button>
+                </div>
+              {/if}
+            </div>
+          {/if}
+        </section>
+      {/if}
     {:else if choosing}
       <p class="muted">{i18n.m.tray.production.choosingHint}</p>
     {/if}
@@ -665,10 +958,15 @@
       <ManyTrays
         trays={chosenTrays}
         {startWith}
+        suggestedAreas={suggestedTreatmentAreas}
         bind:busy={recording}
         onDone={finished}
         {onLabels}
-        onClear={() => (chosen = {})}
+        onClear={() => {
+          chosen = {};
+          scanStatus = "";
+          scanProblem = "";
+        }}
         onKeepOnly={(ids) => {
           chosen = Object.fromEntries(
             Object.entries(chosen).filter(([id]) => ids.includes(id)),
@@ -681,6 +979,33 @@
 </main>
 
 <style>
+  .treatment-quick-pick {
+    display: grid;
+    gap: 1rem;
+  }
+
+  .treatment-scan-col p {
+    margin: 0;
+  }
+
+  .treatment-place-choices {
+    margin-top: 0;
+  }
+
+  .treatment-place-choices button[aria-pressed="true"] {
+    border-color: var(--primary);
+    background: color-mix(in srgb, var(--primary) 14%, var(--surface));
+    color: var(--primary);
+  }
+
+  @media (min-width: 900px) {
+    .treatment-quick-pick {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+      align-items: start;
+      gap: 1.25rem;
+    }
+  }
+
   .trays-filters {
     width: 100%;
     gap: 0.55rem;

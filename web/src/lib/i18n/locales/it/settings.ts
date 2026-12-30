@@ -1154,6 +1154,9 @@ export const settings = {
     addALogo: "Aggiungi un logo",
     removeTheLogo: "Rimuovi il logo",
     shownOnInvoicesAndLabels: "Compaiono su fatture ed etichette.",
+    returnToInvoiceNotice:
+      "Appena salvi questi dati, torni subito alla tua fattura cliente.",
+    backToTradeInvoice: "Torna alla fattura cliente",
     anOrderTakenOnlineCounts:
       "Un ordine fatto online, per telefono o per posta conta, anche se lo consegni tu.",
   },

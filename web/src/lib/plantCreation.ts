@@ -94,6 +94,31 @@ export function buildSeedLinePlantDraft(
   };
 }
 
+/** Extracts an initial plant draft from a Seed store description such as "Foxglove 'Dalmatian Peach' (50 seeds)". */
+export function buildSeedItemPlantDraft(
+  description: string,
+  cleanedDescription: string,
+): SeedLinePlantDraft {
+  const source = cleanedDescription.trim() || description.trim();
+  const quoted = /['\u2018]([^'\u2019]+)['\u2019]/u.exec(source);
+  if (quoted) {
+    const variety = stripVarietyQuotes(quoted[1]);
+    const commonName = source
+      .replace(quoted[0], " ")
+      .replace(/\s+/gu, " ")
+      .trim();
+    return buildSeedLinePlantDraft({
+      description,
+      suggestedCommonName: commonName || source,
+      suggestedVariety: variety,
+    });
+  }
+  return buildSeedLinePlantDraft({
+    description,
+    suggestedCommonName: source,
+  });
+}
+
 /** Default UK VAT band for a plant category (zero-rated for edible veg, fruit and culinary herbs). */
 export function defaultVatBandForCategory(
   category: string | null | undefined,

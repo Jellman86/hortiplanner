@@ -319,6 +319,8 @@ export const buying = {
     moreOptionsForInvoice: "Más opciones de la factura {number}",
     cancelInvoice: "Anular la factura {number}",
     cancelTheInvoice: "Anular la factura",
+    yesCancelInvoice: "Sí, anular la factura {number}",
+    keepThisInvoice: "Mantener esta factura",
     tradeInvoices: "Facturas de venta",
     invoiceHasBeenIssued: "Se ha emitido la factura {number}.",
     openTheCreditNote: "Abrir la nota de abono",
@@ -328,8 +330,9 @@ export const buying = {
     invoiceDetailsCouldntBeLoadedJust:
       "No se han podido cargar los datos de la factura. Inténtalo de nuevo en un momento.",
     whatYouveWrittenIsKeptFor:
-      "Lo que has escrito se guarda para cuando vuelvas a Facturas de venta.",
+      "Lo que has escrito se guarda y, al guardar Datos del vivero, volverás directamente aquí.",
     goToNurseryDetails: "Ir a Datos del vivero",
+    openNurseryDetails: "Abrir Datos del vivero",
     youNeedACustomerBeforeYou:
       "Para escribir una factura hace falta un cliente y todavía no hay ninguno. Añade uno y vuelve a Facturas de venta para escribirla.",
     addACustomer: "Añadir un cliente",

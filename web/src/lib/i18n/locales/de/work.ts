@@ -424,6 +424,8 @@ export const work = {
       "Die Online-Pflanzenlisten sind gerade nicht erreichbar, daher siehst du nur gespeicherte Pflanzen.",
     yourPlants: "Deine Pflanzen",
     recentPlants: "Zuletzt verwendete Pflanzen",
+    inYourSeedStore: "In deinem Saatgutlager",
+    unlinkedPacketBadge: "Noch keiner Pflanze zugeordnet",
     otherPlants: "Andere Pflanzen",
     genusOnly: "Nur Gattung",
     nothingFound: "Nichts gefunden für „{query}“.",
@@ -537,6 +539,13 @@ export const work = {
       Suspected:
         "Ich vermute einen ernsten, meldepflichtigen Schädling oder eine solche Krankheit",
     },
+    shortChoices: {
+      Clear: "Keine Auffälligkeiten",
+      MinorProblem: "Kleines Problem",
+      Suspected: "Verdacht auf ernsten Schädling",
+    },
+    changeTrayAria: "{code} ändern",
+    needsNoteTag: "Notiz nötig",
     everyTrayLegend: "Alle Schalen auf einmal",
     everyTrayCaption:
       "Gib allen Schalen dieselbe Antwort und ändere dann die abweichenden.",
@@ -1409,6 +1418,8 @@ export const work = {
       "Du trägst Pflanzen ein, die schon wachsen. Wähle unten die Pflanze und gib dann Anzahl und Stadium an.",
     packetSaysPlant:
       "Laut Tüte ist das {name}. Wähle unten die passende Pflanze.",
+    unlinkedSeedStockHint:
+      "Diese Saatguttüte ist noch keiner Pflanze zugeordnet. Wähle unten die passende Pflanze oder füge sie von Hand hinzu.",
     plantsLoadFailed:
       "Die Pflanzen deiner Gärtnerei konnten nicht geladen werden. Bitte versuche es gleich noch einmal.",
     wikipediaSuggestions:
@@ -1576,6 +1587,11 @@ export const work = {
       "Es sind noch keine Standorte angelegt. Bitte den Inhaber, welche hinzuzufügen, oder mach weiter und wähle später einen.",
     addPlaceNow: "Standort jetzt hinzufügen",
     placeLabel: "Standort",
+    findPlaceLabel: "Standort finden",
+    findPlacePlaceholder: "Gewächshaus, Tisch oder Beet…",
+    noMatchingPlaces: "Kein Standort passt zu dieser Suche.",
+    placesOrderHint: "Zuletzt verwendete Standorte stehen zuerst.",
+    backToCheck: "Zurück zur Prüfung",
     checkIntro:
       "Prüfe diese Angaben vor dem Start. Sie kommen auf das Etikett und bleiben bei der Charge gespeichert.",
     summary: {

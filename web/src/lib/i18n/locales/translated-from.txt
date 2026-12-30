@@ -556,6 +556,7 @@ buying.invoices.invoicesCouldntBeLoadedJustNow 33af3b38
 buying.invoices.issueInvoice dc720663
 buying.invoices.issueThisInvoiceFor b470d4a4
 buying.invoices.itsPlantsWouldGoBackTo f793cc53
+buying.invoices.keepThisInvoice 229cfeaf
 buying.invoices.line c55f81e9
 buying.invoices.loadingInvoices 3c9fa99d
 buying.invoices.makeThePassportNow df6a8e52
@@ -581,6 +582,7 @@ buying.invoices.nurseryDetails b2e69341
 buying.invoices.oneOfTheTraysDoesntHave d7472a3f
 buying.invoices.onlyNeededIfThePlantsWere 1f0057d8
 buying.invoices.openCustomersToAddAnAddress 33c46759
+buying.invoices.openNurseryDetails c880d87f
 buying.invoices.openTheCreditNote a43452bd
 buying.invoices.openThePdf 835360c8
 buying.invoices.paid f5240e27
@@ -623,9 +625,10 @@ buying.invoices.unloaded.potSizes cdd0fbfa
 buying.invoices.unloaded.trayStock e8d9c2bb
 buying.invoices.vat 0f0066c4
 buying.invoices.vatRates 804fb837
-buying.invoices.whatYouveWrittenIsKeptFor 622353b5
+buying.invoices.whatYouveWrittenIsKeptFor bd719c57
 buying.invoices.whichTrayAreTheseFrom db3915f6
 buying.invoices.writeFirstInvoice eedaabd2
+buying.invoices.yesCancelInvoice 94e446a4
 buying.invoices.youNeedACustomerBeforeYou e32f819e
 buying.invoices.yourAphaPlantHealthRegistrationNumber 4d7377af
 buying.purchaseCorrection.aBatchHasJustBeenStarted cccba94e
@@ -5510,6 +5513,7 @@ settings.nurseryDetails.addALogo 765244ba
 settings.nurseryDetails.address 700560f3
 settings.nurseryDetails.anOrderTakenOnlineCounts 495a550a
 settings.nurseryDetails.areYouAuthorisedByAphaTo 0d50866a
+settings.nurseryDetails.backToTradeInvoice 9341bb1e
 settings.nurseryDetails.changeTheLogo 67a92279
 settings.nurseryDetails.countSpendingOnItemsThatArent b4e0fbbd
 settings.nurseryDetails.daysCustomersHaveToPay fa50e4c6
@@ -5538,6 +5542,7 @@ settings.nurseryDetails.registeredForVatSoInvoicesCharge 61cda81c
 settings.nurseryDetails.removeItAndSave a3b91058
 settings.nurseryDetails.removeTheLogo 70ea11b9
 settings.nurseryDetails.removeThePlantHealthRegistrationNumber 3cd9ef39
+settings.nurseryDetails.returnToInvoiceNotice be991d55
 settings.nurseryDetails.saveDetails d222ee3e
 settings.nurseryDetails.shownOnInvoicesAndLabels 9098637a
 settings.nurseryDetails.soleTradersShouldIncludeTheirOwn 79cba936
@@ -6397,6 +6402,7 @@ tray.production.allStages 75afe364
 tray.production.allSuppliers ad971705
 tray.production.backToPlace 6c688904
 tray.production.backToProduction f4014756
+tray.production.backToRecordWork e47a05ed
 tray.production.chooseAllShown c1e259ed
 tray.production.chooseSeveral 91d34b64
 tray.production.choosingHint 866f1124
@@ -6435,8 +6441,22 @@ tray.production.supplierLabel b167f229
 tray.production.tableCaption 0553315d
 tray.production.thePlace 39aec8ef
 tray.production.traysNoun 737e06fa
+tray.production.treatmentAddedPlace 5b60c4cc
+tray.production.treatmentAddedTray 3052a796
+tray.production.treatmentByPlaceHeading 97d5c13a
 tray.production.treatmentHeading da02ff03
-tray.production.treatmentHint e122cdf5
+tray.production.treatmentHint 7ecfa9bd
+tray.production.treatmentPlaceAlreadyChosen 10529b39
+tray.production.treatmentPlaceChip 71c9ebf2
+tray.production.treatmentPlaceEmpty b7ae86db
+tray.production.treatmentPlaceNotFound 0ab5db33
+tray.production.treatmentScanAdd b9db7dfb
+tray.production.treatmentScanLabel 879be76a
+tray.production.treatmentScanPlaceholder 21210a9e
+tray.production.treatmentShowAllPlaces 7f0604c4
+tray.production.treatmentShowFewerPlaces 61d71b0f
+tray.production.treatmentTrayAlreadyChosen 50bc1a16
+tray.production.treatmentTrayNotFound a21f2b5a
 tray.production.unavailablePlace 7323a21d
 tray.production.undidBulkAll 4ad0dd5b
 tray.production.undidBulkPartial cf0448f4
@@ -6920,6 +6940,7 @@ work.healthCheck.aphaOwnerNotice 6848dd83
 work.healthCheck.aphaStaffNotice 85db4d3b
 work.healthCheck.cancelEmpty 5dc65848
 work.healthCheck.cancelWithFindings d5b74a12
+work.healthCheck.changeTrayAria 9e4e6434
 work.healthCheck.checkingCountStatus f530fdfc
 work.healthCheck.checkingInPlaces 772396d2
 work.healthCheck.choices.Clear a64c33bb
@@ -6956,6 +6977,7 @@ work.healthCheck.minorLabel 36d324c9
 work.healthCheck.minorPlaceholder 2cdc6a66
 work.healthCheck.missingNoteOnTray 79a3f5bc
 work.healthCheck.missingNotesSummary 3d136f97
+work.healthCheck.needsNoteTag 74392db7
 work.healthCheck.noMatchingPlace 860048d8
 work.healthCheck.noPlacesWithTrays 88e30109
 work.healthCheck.noTraysInChosen 2643c47c
@@ -6975,6 +6997,9 @@ work.healthCheck.scanNotFound 6bc1ef8b
 work.healthCheck.scanPlaceLabel c2e4b31c
 work.healthCheck.sharedNoteLabel bcfa7a7e
 work.healthCheck.sharedNotePlaceholder 297868f4
+work.healthCheck.shortChoices.Clear a64c33bb
+work.healthCheck.shortChoices.MinorProblem 4f18a989
+work.healthCheck.shortChoices.Suspected a9f3cd4f
 work.healthCheck.summaryAllClear 389fe5fd
 work.healthCheck.summaryClearPart 422965fc
 work.healthCheck.summaryMinorPart 7eaa480c
@@ -7291,6 +7316,7 @@ work.plantSearch.commonNameLabel dc4e9057
 work.plantSearch.commonNameRequired cc0051f4
 work.plantSearch.defaultLabel db70ed3a
 work.plantSearch.genusOnly f0247445
+work.plantSearch.inYourSeedStore e17b74e7
 work.plantSearch.nothingFound c8c2b742
 work.plantSearch.onlineUnavailable b8821603
 work.plantSearch.otherPlants 04f69d65
@@ -7298,6 +7324,7 @@ work.plantSearch.placeholder b42821ee
 work.plantSearch.recentPlants aff31c34
 work.plantSearch.searchInstead 5914ec7b
 work.plantSearch.searching 61f1a602
+work.plantSearch.unlinkedPacketBadge eb29b9b4
 work.plantSearch.varietyLabel 454e6641
 work.plantSearch.yourPlants 05361d30
 work.readLabel.button 6c630673
@@ -7389,6 +7416,7 @@ work.startBatch.alreadySavedPlain e7f1b80d
 work.startBatch.alreadySavedProduction 02e5ede6
 work.startBatch.alreadySavedUncertain 2f5495b6
 work.startBatch.alreadySavedWithCount 16b61826
+work.startBatch.backToCheck 3595d603
 work.startBatch.checkIntro 400bbef4
 work.startBatch.chooseDifferentPlant 21722cc7
 work.startBatch.choosePlaceholder 8718c132
@@ -7440,6 +7468,8 @@ work.startBatch.earlierBatchSavedPlain f795c2cf
 work.startBatch.existingStages.Germinated d5e1ce01
 work.startBatch.existingStages.PottedOn 78954d8b
 work.startBatch.existingStages.Ready 75477203
+work.startBatch.findPlaceLabel 47ba9456
+work.startBatch.findPlacePlaceholder 20077ce2
 work.startBatch.fromInvoiceBanner d9aef8fc
 work.startBatch.fromSeedStoreBanner f957f797
 work.startBatch.fromSupplierInvoice 479157b1
@@ -7482,6 +7512,7 @@ work.startBatch.newSupplierPassportPlaceholder 80f66353
 work.startBatch.newSupplierPhotoHint 0286f279
 work.startBatch.noActiveSeedPackets 9d1de137
 work.startBatch.noMatchingInvoiceItems 2bf8d503
+work.startBatch.noMatchingPlaces bd3518f6
 work.startBatch.noMatchingSeedPackets b3df9608
 work.startBatch.noMotherPlantRecorded 29a078dc
 work.startBatch.noPlacesOwner 6640c134
@@ -7516,6 +7547,7 @@ work.startBatch.photoErrors.signedOut 7b68d820
 work.startBatch.photosHint 0c28b28c
 work.startBatch.placeLabel 9ad2489c
 work.startBatch.placesLoadFailed 59f01d3c
+work.startBatch.placesOrderHint 02b1e0af
 work.startBatch.placesRefreshFailed b712200f
 work.startBatch.plantErrors.addSpeciesFailed 3a5f7881
 work.startBatch.plantErrors.alreadyOnList d822f6d9
@@ -7616,6 +7648,7 @@ work.startBatch.takeCuttings 02431b87
 work.startBatch.takenFromLabel 35f61428
 work.startBatch.twoLetterCodeLabel 59738626
 work.startBatch.uncountedTrayNote 6a856ecf
+work.startBatch.unlinkedSeedStockHint 28b77879
 work.startBatch.useNamedLot 71f87336
 work.startBatch.useSeedElsewhere dea58deb
 work.startBatch.useThisPacket 99384d0f

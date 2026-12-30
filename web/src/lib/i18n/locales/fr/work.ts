@@ -421,6 +421,8 @@ export const work = {
       "Les listes de plantes en ligne sont injoignables pour l'instant, seules les plantes enregistrées sont affichées.",
     yourPlants: "Vos plantes",
     recentPlants: "Plantes récentes",
+    inYourSeedStore: "Dans votre Réserve de graines",
+    unlinkedPacketBadge: "Pas encore associé à une plante",
     otherPlants: "Autres plantes",
     genusOnly: "Genre seulement",
     nothingFound: "Aucun résultat pour « {query} ».",
@@ -535,6 +537,13 @@ export const work = {
       Suspected:
         "Je soupçonne un ravageur ou une maladie grave à déclaration obligatoire",
     },
+    shortChoices: {
+      Clear: "Rien à signaler",
+      MinorProblem: "Problème mineur",
+      Suspected: "Soupçon de ravageur grave",
+    },
+    changeTrayAria: "Modifier {code}",
+    needsNoteTag: "Note requise",
     everyTrayLegend: "Toutes les plaques à la fois",
     everyTrayCaption:
       "Donnez la même réponse à toutes les plaques, puis changez celles qui diffèrent.",
@@ -1410,6 +1419,8 @@ export const work = {
       "Vous saisissez des plantes déjà en culture. Choisissez la plante ci-dessous, puis indiquez combien vous en avez et leur stade.",
     packetSaysPlant:
       "D'après le sachet, c'est {name}. Choisissez la plante correspondante ci-dessous.",
+    unlinkedSeedStockHint:
+      "Ce sachet de graines n'est pas encore associé à une plante. Choisissez sa plante ci-dessous ou ajoutez-la à la main.",
     plantsLoadFailed:
       "Les plantes de votre pépinière n'ont pas pu être chargées. Veuillez réessayer dans un instant.",
     wikipediaSuggestions:
@@ -1576,6 +1587,12 @@ export const work = {
       "Aucun emplacement n'est encore défini. Demandez au propriétaire d'en ajouter, ou continuez et choisissez-en un plus tard.",
     addPlaceNow: "Ajouter un emplacement maintenant",
     placeLabel: "Emplacement",
+    findPlaceLabel: "Trouver un emplacement",
+    findPlacePlaceholder: "Serre, tablette ou planche…",
+    noMatchingPlaces: "Aucun emplacement ne correspond à cette recherche.",
+    placesOrderHint:
+      "Les emplacements utilisés récemment apparaissent en premier.",
+    backToCheck: "Retour à la vérification",
     checkIntro:
       "Vérifiez ces informations avant de commencer. Elles figurent sur l'étiquette et restent dans le dossier du lot.",
     summary: {

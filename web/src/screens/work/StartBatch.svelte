@@ -3,9 +3,11 @@
   import { isOn } from "../../lib/features.svelte";
   import { homeCountry, rememberHomeCountry } from "../../lib/homeCountry";
   import Camera from "@lucide/svelte/icons/camera";
+  import Check from "@lucide/svelte/icons/check";
   import FileText from "@lucide/svelte/icons/file-text";
   import FileUp from "@lucide/svelte/icons/file-up";
   import PackageOpen from "@lucide/svelte/icons/package-open";
+  import Pencil from "@lucide/svelte/icons/pencil";
   import Scissors from "@lucide/svelte/icons/scissors";
   import Sprout from "@lucide/svelte/icons/sprout";
   import {
@@ -277,7 +279,12 @@
   });
 
   const lastLocationKey = "hortiplanner.startBatch.locationId";
+  const recentLocationsKey = "hortiplanner.startBatch.recentLocationIds";
   const lastPotSizeKey = "hortiplanner.startBatch.potSizeId";
+
+  let recentLocationIds = $state<string[]>(readRecentLocationIds());
+  let placeQuery = $state("");
+  let editingFromCheck = $state(false);
 
   let draftRestored = $state(false);
   let draftWarnings = $state<string[]>([]);
@@ -376,7 +383,7 @@
   }
 
   function defaultLocationId(): string {
-    const saved = readRemembered(lastLocationKey);
+    const saved = readRemembered(lastLocationKey) ?? recentLocationIds[0];
     return saved && places.some((place) => place.id === saved) ? saved : "";
   }
 
@@ -452,6 +459,8 @@
     problem = "";
     draftRestored = false;
     draftWarnings = [];
+    editingFromCheck = false;
+    placeQuery = "";
     searchFor = "";
     searchSeed += 1;
     stage = 1;
@@ -511,9 +520,38 @@
     }
   }
 
+  function readRecentLocationIds(): string[] {
+    try {
+      const raw = localStorage.getItem(recentLocationsKey);
+      if (raw) {
+        const parsed = JSON.parse(raw) as unknown;
+        if (Array.isArray(parsed)) {
+          return parsed
+            .filter(
+              (id): id is string =>
+                typeof id === "string" && id.trim().length > 0,
+            )
+            .slice(0, 8);
+        }
+      }
+      const single = localStorage.getItem(lastLocationKey);
+      return single ? [single] : [];
+    } catch {
+      return [];
+    }
+  }
+
   function rememberStartDefaults(place: string, potSize: string) {
     try {
-      if (place) localStorage.setItem(lastLocationKey, place);
+      if (place) {
+        localStorage.setItem(lastLocationKey, place);
+        const nextRecent = [
+          place,
+          ...recentLocationIds.filter((id) => id !== place),
+        ].slice(0, 8);
+        recentLocationIds = nextRecent;
+        localStorage.setItem(recentLocationsKey, JSON.stringify(nextRecent));
+      }
       if (potSize) localStorage.setItem(lastPotSizeKey, potSize);
     } catch {
       // Private browsing or full storage should never stop a batch being started.
@@ -1077,6 +1115,87 @@
   const filteredSeedStock = $derived(
     filterActiveSeedStock(activeSeedStock, seedStockQuery),
   );
+  const seedPacketsForSearch = $derived.by(() => {
+    if (
+      prefill ||
+      chosenStock ||
+      chosenInvoiceLine ||
+      cuttingsMode ||
+      alreadyGrowingMode ||
+      originTab === "seed-stock"
+    ) {
+      return [];
+    }
+    return activeSeedStock.map((item) => {
+      const subtitle = [
+        item.locationPath ?? item.locationName,
+        item.supplierName,
+        item.sourceReference
+          ? i18n.t(i18n.m.work.startBatch.lotMeta, {
+              reference: item.sourceReference,
+            })
+          : null,
+        item.sowBy
+          ? i18n.t(i18n.m.work.startBatch.sowByMeta, {
+              date: sowByWords(item.sowBy),
+            })
+          : null,
+      ]
+        .filter(Boolean)
+        .join(" · ");
+      return {
+        id: item.id,
+        title: item.plantName ?? item.description,
+        subtitle,
+        remaining: formatSeedRemaining(
+          item.remainingAmount,
+          item.unit,
+          item.remainingUncertain,
+        ),
+        thumbUrl: seedThumb(item, !!plantPhotoById.get(item.plantId ?? "")),
+        unlinked: !item.plantId,
+        searchText: [
+          item.description,
+          item.plantName,
+          item.supplierName,
+          item.sourceReference,
+          item.locationName,
+          item.locationPath,
+          item.notes,
+        ]
+          .filter(Boolean)
+          .join(" "),
+      };
+    });
+  });
+  const orderedPlaces = $derived.by(() => {
+    if (recentLocationIds.length === 0) return places;
+    const rank = new Map(recentLocationIds.map((id, index) => [id, index]));
+    return [...places].sort((a, b) => {
+      const ra = rank.get(a.id);
+      const rb = rank.get(b.id);
+      if (ra !== undefined && rb !== undefined) return ra - rb;
+      if (ra !== undefined) return -1;
+      if (rb !== undefined) return 1;
+      return 0;
+    });
+  });
+  const visiblePlaces = $derived.by(() => {
+    const tokens = placeQuery.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    if (tokens.length === 0) return orderedPlaces;
+    return orderedPlaces.filter((place) => {
+      const lower = place.label.toLowerCase();
+      return tokens.every((token) => lower.includes(token));
+    });
+  });
+  const hasRecentPlaceOrder = $derived(
+    recentLocationIds.some((id) => places.some((place) => place.id === id)) ||
+      allLocations.some(
+        (loc) =>
+          Boolean(loc.lastUsedAt) &&
+          places.some((place) => place.id === loc.id),
+      ),
+  );
   const extractedInvoiceLines = $derived(
     extractStartableInvoiceLines(purchases, activeSeedStock),
   );
@@ -1201,6 +1320,7 @@
 
   function clearChosenStock() {
     chosenStock = null;
+    sownAs = "Counted";
     supplierId = "";
     sourceReference = "";
     sowBy = "";
@@ -1456,7 +1576,8 @@
     originsLoaded = true;
 
     if (!draftRestored) {
-      const savedLocationId = readRemembered(lastLocationKey);
+      const savedLocationId =
+        readRemembered(lastLocationKey) ?? recentLocationIds[0] ?? null;
       const savedPotSizeId = readRemembered(lastPotSizeKey);
       if (locationsOk && !locationId) {
         locationId =
@@ -2041,13 +2162,22 @@
   // Each step is a step in the browser's history, so the phone's Back button goes back a step,
   // keeping what was entered, rather than leaving New batch.
   function goTo(next: number) {
+    if (next === stages.length) {
+      editingFromCheck = false;
+    }
     stage = next;
     batchHistory.push(next);
     void focusHeading();
   }
 
   function jumpBackTo(target: number) {
-    if (target < 1 || target >= stage) return;
+    if (target < 1 || target === stage) return;
+    if (target > stage) {
+      if (target === stages.length && editingFromCheck) {
+        void returnToCheck();
+      }
+      return;
+    }
     problem = "";
     const previous = stage;
     const mode = batchHistory.jumpTo(target, previous);
@@ -2062,6 +2192,10 @@
 
   function stepped() {
     const kept = batchHistory.readStep(1);
+
+    if (kept === stages.length) {
+      editingFromCheck = false;
+    }
 
     if (kept < stage) {
       stage = kept;
@@ -2120,7 +2254,7 @@
     }
   }
 
-  async function next() {
+  async function validateCurrentStep(): Promise<boolean> {
     problem = "";
 
     // A new mother plant typed in but not added yet is added now, rather than left behind.
@@ -2135,7 +2269,7 @@
       await addMother();
 
       if (!motherId) {
-        return;
+        return false;
       }
     }
 
@@ -2149,12 +2283,20 @@
       problem = i18n.t(i18n.m.work.startBatch.pressAddSupplierFirst, {
         name: newSupplier.trim(),
       });
-      return;
+      return false;
     }
 
     if (stage === 3 && costProblem) {
       costChecked = true;
       costBox?.focus();
+      return false;
+    }
+
+    return true;
+  }
+
+  async function next() {
+    if (!(await validateCurrentStep())) {
       return;
     }
 
@@ -2167,8 +2309,19 @@
     goTo(stage + 1);
   }
 
+  async function returnToCheck() {
+    if (!(await validateCurrentStep())) {
+      return;
+    }
+    if (!picked || !sowingReady || !whereFromDone || costProblem) {
+      return;
+    }
+    goTo(stages.length);
+  }
+
   // Jump directly to the chosen step inside New batch without ever overshooting browser history.
   function change(target: number) {
+    editingFromCheck = true;
     jumpBackTo(target);
   }
 
@@ -2261,6 +2414,16 @@
     originCountry.trim().length === 2 &&
       (source !== "BoughtIn" || !!supplierId) &&
       startDateReady,
+  );
+
+  const canReturnToCheck = $derived(
+    editingFromCheck &&
+      stage > 1 &&
+      stage < stages.length &&
+      Boolean(picked) &&
+      sowingReady &&
+      whereFromDone &&
+      !costProblem,
   );
 
   /** Everything about to be recorded, each with the step that changes it. */
@@ -2974,7 +3137,8 @@
     current={stage}
     label={i18n.m.work.startBatch.stepsAria}
     {busy}
-    canVisit={(target) => target < stage}
+    canVisit={(target) =>
+      target < stage || (target === stages.length && canReturnToCheck)}
     onSelect={jumpBackTo}
   />
   {#if draftLoadProblem}
@@ -3392,6 +3556,11 @@
             })}
           </p>
         {/if}
+        {#if chosenStock && !chosenStock.plantId}
+          <p class="muted">
+            {i18n.m.work.startBatch.unlinkedSeedStockHint}
+          </p>
+        {/if}
         {#if plantsFailed}
           <LoadError
             message={i18n.m.work.startBatch.plantsLoadFailed}
@@ -3402,6 +3571,11 @@
           <PlantSearch
             recent={recentPlants}
             onPick={pick}
+            seedPackets={seedPacketsForSearch}
+            onPickSeedPacket={(id) => {
+              const item = activeSeedStock.find((stock) => stock.id === id);
+              if (item) selectSeedStockItem(item);
+            }}
             initialQuery={searchFor}
           />
         {/key}
@@ -3758,7 +3932,19 @@
           cancelLabel={i18n.m.common.cancel}
           {onCancel}
           sticky={!embedded}
-        />
+        >
+          {#snippet extra()}
+            {#if canReturnToCheck}
+              <button
+                type="button"
+                class="secondary"
+                onclick={() => void returnToCheck()}
+              >
+                {i18n.m.work.startBatch.backToCheck}
+              </button>
+            {/if}
+          {/snippet}
+        </FormFooter>
       {:else if stage === 3}
         {#if alreadyGrowingMode}
           <p class="muted">{i18n.m.work.startBatch.alreadyGrowingStep3Hint}</p>
@@ -4047,7 +4233,19 @@
           cancelLabel={i18n.m.common.cancel}
           {onCancel}
           sticky={!embedded}
-        />
+        >
+          {#snippet extra()}
+            {#if canReturnToCheck}
+              <button
+                type="button"
+                class="secondary"
+                onclick={() => void returnToCheck()}
+              >
+                {i18n.m.work.startBatch.backToCheck}
+              </button>
+            {/if}
+          {/snippet}
+        </FormFooter>
       {:else if stage === 4}
         <p class="muted">{i18n.m.work.startBatch.photosHint}</p>
         <div class="card-grid">
@@ -4083,7 +4281,19 @@
           cancelLabel={i18n.m.common.cancel}
           {onCancel}
           sticky={!embedded}
-        />
+        >
+          {#snippet extra()}
+            {#if canReturnToCheck}
+              <button
+                type="button"
+                class="secondary"
+                onclick={() => void returnToCheck()}
+              >
+                {i18n.m.work.startBatch.backToCheck}
+              </button>
+            {/if}
+          {/snippet}
+        </FormFooter>
       {:else if stage === 5}
         {#if locationsFailed}
           <LoadError
@@ -4129,15 +4339,67 @@
             {/if}
           </div>
         {:else}
-          <label>
-            {i18n.m.work.startBatch.placeLabel}
-            <select bind:value={locationId}>
-              <option value="">{i18n.m.work.startBatch.notSet}</option>
-              {#each places as place (place.id)}
-                <option value={place.id}>{place.label}</option>
-              {/each}
-            </select>
-          </label>
+          <fieldset class="day-picker">
+            <legend class="field-label">
+              {i18n.m.work.startBatch.placeLabel}
+            </legend>
+            {#if hasRecentPlaceOrder}
+              <p class="muted">{i18n.m.work.startBatch.placesOrderHint}</p>
+            {/if}
+            {#if orderedPlaces.length > 8}
+              <label>
+                {i18n.m.work.startBatch.findPlaceLabel}
+                <input
+                  type="search"
+                  bind:value={placeQuery}
+                  autocomplete="off"
+                  placeholder={i18n.m.work.startBatch.findPlacePlaceholder}
+                />
+              </label>
+            {/if}
+            {#if visiblePlaces.length === 0}
+              <p class="muted">{i18n.m.work.startBatch.noMatchingPlaces}</p>
+            {:else}
+              <div class="place-choice-grid">
+                {#each visiblePlaces as place (place.id)}
+                  <button
+                    type="button"
+                    class={locationId === place.id
+                      ? "place-choice selected"
+                      : "secondary place-choice"}
+                    aria-pressed={locationId === place.id}
+                    onclick={() => {
+                      locationId = place.id;
+                    }}
+                  >
+                    <span class="place-choice-label">{place.label}</span>
+                    {#if locationId === place.id}
+                      <Check size={16} aria-hidden="true" />
+                    {/if}
+                  </button>
+                {/each}
+                {#if !placeQuery.trim()}
+                  <button
+                    type="button"
+                    class={locationId === ""
+                      ? "place-choice selected"
+                      : "secondary place-choice"}
+                    aria-pressed={locationId === ""}
+                    onclick={() => {
+                      locationId = "";
+                    }}
+                  >
+                    <span class="place-choice-label">
+                      {i18n.m.work.startBatch.notSet}
+                    </span>
+                    {#if locationId === ""}
+                      <Check size={16} aria-hidden="true" />
+                    {/if}
+                  </button>
+                {/if}
+              </div>
+            {/if}
+          </fieldset>
         {/if}
         <FormFooter
           primaryLabel={i18n.m.common.next}
@@ -4159,12 +4421,14 @@
                 {#if row.field}{@render tag(row.field)}{/if}
               </span>
               <button
-                class="link-button"
+                type="button"
+                class="small-button"
                 aria-label={i18n.t(i18n.m.work.startBatch.summary.changeSr, {
                   field: i18n.inSentence(row.name),
                 })}
                 onclick={() => change(row.stage)}
               >
+                <Pencil size={16} aria-hidden="true" />
                 {i18n.m.common.change}
               </button>
             </dd>
@@ -4390,5 +4654,37 @@
     align-items: flex-start;
     gap: 0.5rem;
     font-size: 0.9rem;
+  }
+
+  .place-choice-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr));
+    gap: 0.55rem;
+  }
+
+  .place-choice {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.6rem;
+    width: 100%;
+    min-height: 3.1rem;
+    padding: 0.65rem 0.9rem;
+    text-align: left;
+  }
+
+  .place-choice-label {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+
+  .place-choice :global(svg) {
+    flex: none;
+  }
+
+  .place-choice.selected {
+    border-color: var(--primary);
   }
 </style>

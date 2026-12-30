@@ -314,6 +314,8 @@ export const buying = {
     moreOptionsForInvoice: "More options for invoice {number}",
     cancelInvoice: "Cancel invoice {number}",
     cancelTheInvoice: "Cancel the invoice",
+    yesCancelInvoice: "Yes, cancel invoice {number}",
+    keepThisInvoice: "Keep this invoice",
     tradeInvoices: "Trade invoices",
     invoiceHasBeenIssued: "Invoice {number} has been issued.",
     openTheCreditNote: "Open the credit note",
@@ -323,8 +325,9 @@ export const buying = {
     invoiceDetailsCouldntBeLoadedJust:
       "Invoice details couldn't be loaded just now. Please try again in a moment.",
     whatYouveWrittenIsKeptFor:
-      "What you've written is kept for when you come back to Trade invoices.",
+      "What you've written is kept, and saving Nursery details brings you straight back here.",
     goToNurseryDetails: "Go to Nursery details",
+    openNurseryDetails: "Open Nursery details",
     youNeedACustomerBeforeYou:
       "You need a customer before you can write an invoice, and there are none yet. Add one, then come back to Trade invoices to write it.",
     addACustomer: "Add a customer",

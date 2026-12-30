@@ -437,9 +437,11 @@ test("the owner sets up the nursery and staff can sign in", async ({
     .getByLabel("Address", { exact: true })
     .fill("1 Example Lane\nExampletown\nEX1 1EX");
   await button(page, "Save details").click();
+  // Saving Nursery details brings you straight back to the invoice being written, not the list.
+  await expect(
+    page.getByRole("heading", { name: "New trade invoice", level: 1 }),
+  ).toBeVisible();
   await expect(page.getByRole("status")).toContainText("saved");
-  // It opens straight on the invoice being written, not on the list.
-  await openManage(page, "Trade invoices", "New trade invoice");
   await expect(page.getByLabel("Description")).toHaveValue("Mixed perennials");
   await expect(page.getByText("Total £54.00").first()).toBeVisible();
   await button(page, "Issue invoice").click();
@@ -942,7 +944,7 @@ test("the owner sets up the nursery and staff can sign in", async ({
   await expectAccessible(page, "New batch: photos");
   await expect(button(page, "Next")).toBeVisible();
   await button(page, "Next").click();
-  await chooser(page, "Place").selectOption({ label: "Greenhouse 2, Bench 1" });
+  await page.getByRole("button", { name: "Greenhouse 2, Bench 1" }).click();
   await button(page, "Next").click();
   await expectAccessible(page, "New batch: place");
 

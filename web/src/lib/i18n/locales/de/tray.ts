@@ -787,6 +787,7 @@ export const tray = {
     loadFailed:
       "Was gerade wächst, konnte nicht geladen werden. Bitte versuche es gleich noch einmal.",
     backToProduction: "Zurück zu Produktion",
+    backToRecordWork: "Zurück zu Arbeit erfassen",
     backToPlace: "Zurück zu {place}",
     thePlace: "dem Standort",
     startNewBatch: "Neue Charge beginnen",
@@ -816,7 +817,27 @@ export const tray = {
     unavailablePlace:
       "Dieser Standort wird nicht mehr genutzt, daher werden alle Standorte angezeigt.",
     treatmentHint:
-      "Wähle die behandelten Schalen und sag dann, was du verwendet hast.",
+      "Scanne ein Schalen- oder Tischetikett, wähle unten einen Tisch oder suche Schalen aus der Liste aus, und gib dann an, was du verwendet hast.",
+    treatmentScanLabel: "Schalen- oder Tischetikett scannen",
+    treatmentScanPlaceholder: "Schalen- oder Standortcode",
+    treatmentScanAdd: "Zur Auswahl hinzufügen",
+    treatmentByPlaceHeading: "Oder nach Tisch oder Standort auswählen",
+    treatmentPlaceChip: "{place} ({count})",
+    treatmentShowAllPlaces: "Alle {count} Standorte anzeigen",
+    treatmentShowFewerPlaces: "Weniger Standorte anzeigen",
+    treatmentAddedTray: "{code} hinzugefügt.",
+    treatmentTrayAlreadyChosen: "{code} ist bereits ausgewählt.",
+    treatmentTrayNotFound: "Keine aktive Schale hat das Etikett {code}.",
+    treatmentAddedPlace: {
+      one: "1 Schale an {place} hinzugefügt.",
+      other: "{count} Schalen an {place} hinzugefügt.",
+    },
+    treatmentPlaceAlreadyChosen: {
+      one: "Die Schale an {place} ist bereits ausgewählt.",
+      other: "Alle {count} Schalen an {place} sind bereits ausgewählt.",
+    },
+    treatmentPlaceEmpty: "An {place} gibt es keine aktiven Schalen.",
+    treatmentPlaceNotFound: "Kein Standort hat das Etikett {code}.",
     choosingHint:
       "Tippe oder klicke auf Schalen, um sie auszuwählen, und wähle dann unten die gewünschte Sammelaktion.",
     findTrayLabel: "Schale suchen",

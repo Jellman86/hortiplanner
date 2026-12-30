@@ -98,11 +98,11 @@ Use this when the seed packet is already in the Seed store.
 7. For module trays, press the number of cells in each tray.
 8. Say how many trays you filled, then press **Next**.
 9. Take photos if you'd like to, or press **Skip photos**.
-10. Choose the **Place** where the tray will stand, then press **Next**.
-11. Check your answers. Press the **Change** button beside anything that's wrong.
+10. Tap the **Place** where the tray will stand (recently used places appear first), then press **Next**.
+11. Check your answers. Press the **Change** button beside anything that's wrong, edit it, and press **Back to check** to jump straight back.
 12. Press **Start batch**.
 
-If the packet isn't in the Seed store, type the plant's name into **What are you planting?** instead of step 2. You'll be asked where the seed came from.
+If the packet isn't in the Seed store, or isn't linked to a plant yet, type its name into **What are you planting?** instead of step 2. Matching packets from your Seed store appear under **In your Seed store**, and if you pick one that isn't linked to a plant yet, you can choose or add its plant straight away. Otherwise you'll be asked where the seed came from.
 
 ### Take cuttings
 
@@ -238,7 +238,7 @@ If a business bought them, or the order came in online, by phone or by post, cho
 
 1. Find the tray.
 2. Press **Treated**.
-3. Fill in the **Product**, the **Dose** and the **Area treated**.
+3. Fill in the **Product**, the **Dose** and the **Area treated**, or tap a previously used choice below any of those boxes.
 4. If the product's label has a MAPP number, type it into **MAPP number (optional)**. It's the number that shows a product is approved for use.
 5. Press **Done**.
 
@@ -265,10 +265,12 @@ You'll see how many trays moved, with an **Undo** button.
 ### Treat several trays
 
 1. Press **New**, then **Treatment**.
-2. Press each tray you treated. To pick every tray in the list, press **Choose all**.
+2. Scan a tray or bench label, tap a bench or place below, or press each tray you treated in the list. To pick every tray shown, press **Choose all**.
 3. Press **Next**.
-4. Fill in the product, the dose and the area treated.
+4. Fill in the **Product**, the **Dose** and the **Area treated**, or tap one of the recently used choices shown beneath each box.
 5. Press **Record treatment**.
+
+You go back to **Record work**, where a message confirms what was saved with an **Undo** button.
 
 ### Other jobs on several trays
 
@@ -287,12 +289,13 @@ Plant health rules ask nurseries to look over their plants regularly. Hortiplann
 1. Press **New**, then **Plant health check**.
 2. Places with trays due for a check are at the top, already ticked. Untick any you aren't checking today.
 3. To check somewhere else as well, scan its label or tick it under **Other places**. Then press **Next**.
-4. Look at the plants. Each tray starts as **No concerns**.
-5. If a tray has greenfly, mildew or something else you see every year, press **Minor problem** and write what you saw.
+4. Look at the plants. Each tray starts as **No concerns**, collapsed onto one line so you can scan the whole bench quickly.
+5. To record a problem on a tray, press **Change** beside it. If it has greenfly, mildew or something else you see every year, press **Minor problem** and write what you saw.
 6. If you think it could be something serious, press **I suspect a serious pest or disease that must be reported**.
-7. Press **Next**.
-8. Tick **I've looked at the plants in these places.**
-9. Press the button that starts **Save the check**.
+7. If every tray on the bench has the same answer, use the buttons under **Every tray at once** and every tray folds back onto one line again.
+8. Press **Next**.
+9. Tick **I've looked at the plants in these places.**
+10. Press the button that starts **Save the check**.
 
 You need a signal to save a check.
 

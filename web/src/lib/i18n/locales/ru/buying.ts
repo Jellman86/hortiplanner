@@ -335,6 +335,8 @@ export const buying = {
     moreOptionsForInvoice: "Другие действия со счётом {number}",
     cancelInvoice: "Отменить счёт {number}",
     cancelTheInvoice: "Отменить счёт",
+    yesCancelInvoice: "Да, отменить счёт {number}",
+    keepThisInvoice: "Оставить этот счёт",
     tradeInvoices: "Счета покупателям",
     invoiceHasBeenIssued: "Счёт {number} выставлен.",
     openTheCreditNote: "Открыть кредит-ноту",
@@ -344,8 +346,9 @@ export const buying = {
     invoiceDetailsCouldntBeLoadedJust:
       "Не удалось загрузить данные счёта. Попробуйте чуть позже.",
     whatYouveWrittenIsKeptFor:
-      "Всё, что вы написали, сохранится до вашего возвращения в раздел «Счета покупателям».",
+      "Всё, что вы написали, сохранится, и после сохранения данных питомника вы вернётесь прямо сюда.",
     goToNurseryDetails: "Перейти к данным питомника",
+    openNurseryDetails: "Открыть данные питомника",
     youNeedACustomerBeforeYou:
       "Чтобы написать счёт, нужен клиент, а их пока нет. Добавьте клиента и вернитесь в «Счета покупателям».",
     addACustomer: "Добавить клиента",

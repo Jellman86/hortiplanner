@@ -688,9 +688,8 @@ test.describe("reliable saving against the real API", () => {
         await button(page, "Next").click();
         await button(page, "Skip photos").click();
         await page
-          .locator("label", { hasText: /^Place/ })
-          .locator("select")
-          .selectOption({ label: "Api Glasshouse, Api Bench 1" });
+          .getByRole("button", { name: "Api Glasshouse, Api Bench 1" })
+          .click();
         await button(page, "Next").click();
         await button(page, "Start batch").click();
       };
@@ -1308,9 +1307,8 @@ test.describe("reliable saving against the real API", () => {
       await button(page, "Next").click();
       await button(page, "Skip photos").click();
       await page
-        .locator("label", { hasText: /^Place/ })
-        .locator("select")
-        .selectOption({ label: "Api Glasshouse, Api Bench 1" });
+        .getByRole("button", { name: "Api Glasshouse, Api Bench 1" })
+        .click();
       await button(page, "Next").click();
       await button(page, "Start batch").click();
 
@@ -1328,9 +1326,8 @@ test.describe("reliable saving against the real API", () => {
       await button(page, "Next").click();
       await button(page, "Skip photos").click();
       await page
-        .locator("label", { hasText: /^Place/ })
-        .locator("select")
-        .selectOption({ label: "Api Glasshouse, Api Bench 1" });
+        .getByRole("button", { name: "Api Glasshouse, Api Bench 1" })
+        .click();
       await button(page, "Next").click();
       await button(page, "Start batch").click();
 
@@ -1365,9 +1362,8 @@ test.describe("reliable saving against the real API", () => {
       await button(page, "Next").click();
       await button(page, "Skip photos").click();
       await page
-        .locator("label", { hasText: /^Place/ })
-        .locator("select")
-        .selectOption({ label: "Api Glasshouse, Api Bench 1" });
+        .getByRole("button", { name: "Api Glasshouse, Api Bench 1" })
+        .click();
       await button(page, "Next").click();
       await button(page, "Start batch").click();
 
@@ -1763,9 +1759,8 @@ test.describe("reliable saving against the real API", () => {
             .setInputFiles("public/icon-192.png");
           await button(page, "Next").click();
           await page
-            .locator("label", { hasText: /^Place/ })
-            .locator("select")
-            .selectOption({ label: "Api Glasshouse, Api Bench 1" });
+            .getByRole("button", { name: "Api Glasshouse, Api Bench 1" })
+            .click();
           await button(page, "Next").click();
           await button(page, "Start batch").click();
         };

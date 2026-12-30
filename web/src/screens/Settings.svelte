@@ -31,6 +31,8 @@
     me,
     page,
     printerId = null,
+    returnToInvoice = false,
+    onReturnToInvoice,
     theme,
     onPage,
     onTheme,
@@ -44,6 +46,8 @@
     page: SettingsPage | null;
     /** Under Printers, the one to adjust and test. */
     printerId?: string | null;
+    returnToInvoice?: boolean;
+    onReturnToInvoice?: (savedDetails?: boolean) => void;
     theme: Theme;
     onPage: (page: SettingsPage | null, printerId?: string) => void;
     onTheme: (theme: Theme) => void;
@@ -155,7 +159,11 @@
     {:else if shown === "nursery"}
       <LazyScreen load={loadNurseryDetails}>
         {#snippet children(NurseryDetails)}
-          <NurseryDetails onBack={toList} />
+          <NurseryDetails
+            onBack={toList}
+            {returnToInvoice}
+            {onReturnToInvoice}
+          />
         {/snippet}
       </LazyScreen>
     {:else if shown === "email"}

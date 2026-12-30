@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ArrowLeft from "@lucide/svelte/icons/arrow-left";
   import Trash2 from "@lucide/svelte/icons/trash-2";
   import PageHeader from "../PageHeader.svelte";
   import ExternalLink from "@lucide/svelte/icons/external-link";
@@ -18,7 +19,15 @@
   import { i18n } from "../../lib/i18n";
 
   // What invoices, labels and plant passports say about the nursery.
-  let { onBack }: { onBack: () => void } = $props();
+  let {
+    onBack,
+    returnToInvoice = false,
+    onReturnToInvoice,
+  }: {
+    onBack: () => void;
+    returnToInvoice?: boolean;
+    onReturnToInvoice?: (savedDetails?: boolean) => void;
+  } = $props();
 
   const loader = createLoader(
     i18n.m.settings.nurseryDetails.theNurserysDetailsCouldntBeLoaded,
@@ -113,6 +122,9 @@
         saved = i18n.m.settings.nurseryDetails.theNurserysDetailsHaveBeenSaved;
         problem = "";
         savedRegistrationNumber = nextReg;
+        if (returnToInvoice && onReturnToInvoice) {
+          onReturnToInvoice(true);
+        }
       } else {
         saved = "";
         const reason = (error as { problem?: string } | undefined)?.problem;
@@ -178,6 +190,22 @@
       ? i18n.m.settings.nurseryDetails.theseAreShownOnInvoicesLabels
       : i18n.m.settings.nurseryDetails.shownOnInvoicesAndLabels}
   </p>
+
+  {#if returnToInvoice && onReturnToInvoice}
+    <div class="card notice stack tight" role="status">
+      <p>{i18n.m.settings.nurseryDetails.returnToInvoiceNotice}</p>
+      <div>
+        <button
+          type="button"
+          class="secondary"
+          onclick={() => onReturnToInvoice(false)}
+        >
+          <ArrowLeft size={16} aria-hidden="true" />
+          {i18n.m.settings.nurseryDetails.backToTradeInvoice}
+        </button>
+      </div>
+    </div>
+  {/if}
 
   {#if loader.loading}
     <Loading text={i18n.m.settings.nurseryDetails.loadingTheNurserysDetails} />

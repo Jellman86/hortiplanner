@@ -831,6 +831,7 @@ export const tray = {
     loadFailed:
       "Nie udało się wczytać tego, co rośnie. Spróbuj ponownie za chwilę.",
     backToProduction: "Wróć do Produkcji",
+    backToRecordWork: "Wróć do Zapisz pracę",
     backToPlace: "Wróć do: {place}",
     thePlace: "miejsce",
     startNewBatch: "Rozpocznij nową partię",
@@ -868,7 +869,31 @@ export const tray = {
     unavailablePlace:
       "To miejsce nie jest już używane, więc pokazano wszystkie miejsca.",
     treatmentHint:
-      "Wybierz skrzynki, na których wykonano zabieg, a potem podaj, czego użyto.",
+      "Zeskanuj etykietę skrzynki lub stołu, wybierz stół poniżej albo zaznacz skrzynki z listy, a potem podaj, czego użyto.",
+    treatmentScanLabel: "Zeskanuj etykietę skrzynki lub stołu",
+    treatmentScanPlaceholder: "Kod skrzynki lub miejsca",
+    treatmentScanAdd: "Dodaj do wyboru",
+    treatmentByPlaceHeading: "Albo wybierz według stołu lub miejsca",
+    treatmentPlaceChip: "{place} ({count})",
+    treatmentShowAllPlaces: "Pokaż wszystkie miejsca ({count})",
+    treatmentShowFewerPlaces: "Pokaż mniej miejsc",
+    treatmentAddedTray: "Dodano {code}.",
+    treatmentTrayAlreadyChosen: "{code} jest już na liście wyboru.",
+    treatmentTrayNotFound: "Żadna aktywna skrzynka nie ma etykiety {code}.",
+    treatmentAddedPlace: {
+      one: "Dodano 1 skrzynkę w miejscu {place}.",
+      few: "Dodano {count} skrzynki w miejscu {place}.",
+      many: "Dodano {count} skrzynek w miejscu {place}.",
+      other: "Dodano {count} skrzynek w miejscu {place}.",
+    },
+    treatmentPlaceAlreadyChosen: {
+      one: "Skrzynka w miejscu {place} jest już wybrana.",
+      few: "Wszystkie {count} skrzynki w miejscu {place} są już wybrane.",
+      many: "Wszystkie {count} skrzynek w miejscu {place} jest już wybranych.",
+      other: "Wszystkie {count} skrzynek w miejscu {place} jest już wybranych.",
+    },
+    treatmentPlaceEmpty: "W miejscu {place} nie ma aktywnych skrzynek.",
+    treatmentPlaceNotFound: "Żadne miejsce nie ma etykiety {code}.",
     choosingHint:
       "Dotknij lub kliknij skrzynki, aby je zaznaczyć, a następnie wybierz poniżej wspólną akcję.",
     findTrayLabel: "Znajdź skrzynkę",

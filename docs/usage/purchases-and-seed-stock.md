@@ -34,7 +34,7 @@ To clear what was read and start again, press **Clear the form**.
 If the invoice had seed on it, you'll see **Check your new seed** after you save.
 
 1. Choose where the seed will be kept, and press **Apply to all**.
-2. Check that each packet is matched to the right plant.
+2. Check that each packet is matched to the right plant. If a plant isn't in your list yet, press **Create new plant** beside the packet to add it without leaving the page.
 3. Press **Save seed details**.
 
 To sow some straight away, press **Sow now**. To do this another day, press **Skip for now**.
@@ -48,7 +48,7 @@ This sends that one invoice to the AI company the owner chose. The ordinary **Fi
 ## Look at or change an invoice
 
 1. Open **Supplier invoices**.
-2. Press the invoice.
+2. Press the invoice. Items appear in the same order they were printed on the invoice.
 
 - When you've paid it, press **Mark paid**.
 - To put something right, press **Change**. Go through the three steps and save.
@@ -100,7 +100,7 @@ Use this when you don't have an invoice, or when you've saved your own seed.
 7. Fill in anything else you'd like to keep, such as the **Lot or reference** printed on the packet. It helps you trace the seed if there's a problem.
 8. Press **Next**, fill in the sow-by date if there is one, and press **Save seed packet**.
 
-In a hurry? Press **Skip details and save** on the second step.
+In a hurry? Once you've entered what the packet is and how much there is, press **Skip details and save** above the bottom bar on the first or second step.
 
 ## Look after the Seed store
 

@@ -1136,6 +1136,19 @@
           </div>
         {/key}
 
+        {#if addStep < 3 && step1Ready}
+          <div class="seed-skip-row">
+            <button
+              type="button"
+              class="secondary"
+              disabled={busy}
+              onclick={saveDraft}
+            >
+              {i18n.m.production.seedStock.skipDetailsAndSave}
+            </button>
+          </div>
+        {/if}
+
         <FormFooter
           backLabel={addStep > 1 ? i18n.m.common.back : ""}
           onBack={addStep > 1 ? prevAddStep : undefined}
@@ -1148,20 +1161,7 @@
             : i18n.m.production.seedStock.saveSeedPacket}
           primaryType="submit"
           primaryDisabled={busy}
-        >
-          {#snippet extra()}
-            {#if addStep < 3 && step1Ready}
-              <button
-                type="button"
-                class="secondary"
-                disabled={busy}
-                onclick={saveDraft}
-              >
-                {i18n.m.production.seedStock.skipDetailsAndSave}
-              </button>
-            {/if}
-          {/snippet}
-        </FormFooter>
+        />
       </form>
     </div>
   {:else}
@@ -1383,6 +1383,16 @@
 
   .seed-wizard {
     max-width: var(--page-focused);
+  }
+
+  .seed-skip-row {
+    display: flex;
+    flex-wrap: wrap;
+    padding-top: 0.25rem;
+  }
+
+  .seed-skip-row > button {
+    width: auto;
   }
 
   .inline-btn,

@@ -835,29 +835,26 @@ for (const formFactor of [
     await page.getByRole("button", { name: "Next", exact: true }).click();
 
     // Step 3 (from Seed store skips or goes straight to photos/place) -> keep pressing Next/Skip until Place
+    const whereGoing = page.getByRole("heading", {
+      name: "Where is it going?",
+      exact: true,
+    });
     for (let i = 0; i < 3; i++) {
-      const placeSelect = page
-        .locator("label", { hasText: /^Place\b/ })
-        .locator("select");
-      if (await placeSelect.isVisible().catch(() => false)) break;
+      if (await whereGoing.isVisible()) break;
       const skipPhotos = page.getByRole("button", { name: /Skip photos/i });
-      if (await skipPhotos.isVisible().catch(() => false)) {
+      if (await skipPhotos.isVisible()) {
         await skipPhotos.click();
       } else {
         await page.getByRole("button", { name: "Next", exact: true }).click();
       }
     }
+    await expect(whereGoing).toBeVisible();
 
     // J-12: Place starts on "Not set" until chosen
-    const placeSelect = page
-      .locator("label", { hasText: /^Place\b/ })
-      .locator("select");
-    await expect(placeSelect).toHaveValue("");
-    const benchOption = await placeSelect
-      .locator("option", { hasText: /Bench 1/ })
-      .getAttribute("value");
-    expect(benchOption).toBeTruthy();
-    await placeSelect.selectOption(benchOption!);
+    await expect(
+      page.getByRole("button", { name: "Not set", exact: true }),
+    ).toHaveAttribute("aria-pressed", "true");
+    await page.getByRole("button", { name: /Bench 1/ }).click();
     await page.getByRole("button", { name: "Next", exact: true }).click();
 
     await page

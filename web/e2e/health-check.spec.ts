@@ -81,6 +81,8 @@ test("the bell's reminder starts a check of two places, and Save records each tr
   await expect(
     page.getByText(/^You're checking \d+ trays in Bench 3 and Tunnel 1\.$/),
   ).toBeVisible();
+  // Every tray starts at No concerns, so each tray shows on one compact line until Change is pressed.
+  await page.getByRole("button", { name: "Change C000102" }).click();
   await page
     .getByRole("group", { name: "What you found on C000102" })
     .getByRole("button", { name: "Minor problem" })

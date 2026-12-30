@@ -336,6 +336,8 @@ export const buying = {
     moreOptionsForInvoice: "Więcej opcji faktury {number}",
     cancelInvoice: "Anuluj fakturę {number}",
     cancelTheInvoice: "Anuluj fakturę",
+    yesCancelInvoice: "Tak, anuluj fakturę {number}",
+    keepThisInvoice: "Zostaw tę fakturę",
     tradeInvoices: "Faktury sprzedaży",
     invoiceHasBeenIssued: "Faktura {number} została wystawiona.",
     openTheCreditNote: "Otwórz fakturę korygującą",
@@ -345,8 +347,9 @@ export const buying = {
     invoiceDetailsCouldntBeLoadedJust:
       "Nie udało się wczytać szczegółów faktury. Spróbuj ponownie za chwilę.",
     whatYouveWrittenIsKeptFor:
-      "To, co wpisano, zostanie zachowane do Twojego powrotu do Faktur sprzedaży.",
+      "To, co wpisano, zostanie zachowane, a zapisanie Danych szkółki przeniesie Cię prosto z powrotem tutaj.",
     goToNurseryDetails: "Przejdź do Danych szkółki",
+    openNurseryDetails: "Otwórz Dane szkółki",
     youNeedACustomerBeforeYou:
       "Do napisania faktury potrzebny jest klient, a nie ma jeszcze żadnego. Dodaj klienta i wróć do Faktur sprzedaży.",
     addACustomer: "Dodaj klienta",

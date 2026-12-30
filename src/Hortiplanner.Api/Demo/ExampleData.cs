@@ -262,7 +262,7 @@ internal sealed class ExampleData(HortiplannerDbContext db, EventStore store)
                 RecordedBy = recordedBy,
                 PaidOn = paid ? DateDaysAgo(daysAgo - 1) : null,
             };
-            purchase.Lines.Add(new PurchaseLine { Description = description, Kind = kind, NetCost = net, Vat = vat });
+            purchase.Lines.Add(new PurchaseLine { Position = 1, Description = description, Kind = kind, NetCost = net, Vat = vat });
             db.Purchases.Add(purchase);
         }
 

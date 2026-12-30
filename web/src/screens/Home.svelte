@@ -272,6 +272,7 @@
         page: SettingsPage | null;
         /** The printer being adjusted and tested, under Printers. */
         printerId?: string;
+        returnTo?: Exclude<View, { name: "settings" }>;
       }
     | {
         name: "production";
@@ -606,6 +607,16 @@
       case "camera":
         return [recordWorkCrumb, { label: t.camera }];
       case "production": {
+        if (
+          current.startWith === "treat" &&
+          !current.fromPlace &&
+          !current.fromLifecycles
+        ) {
+          return [
+            recordWorkCrumb,
+            { label: i18n.m.tray.production.treatmentHeading },
+          ];
+        }
         const fromLifecycles = current.fromLifecycles;
         return [
           {
@@ -720,6 +731,7 @@
     }
   });
   let notice = $state("");
+  let nurseryDetailsSavedForInvoice = $state(false);
   let bannerViewSnapshot = $state<string | null>(null);
   let lastStockRefresh = 0;
   let lastProductionRefresh = 0;
@@ -1648,6 +1660,35 @@
     await refresh();
   }
 
+  function finishBulkTreatment(
+    message: string,
+    recorded: { eventId: string; containerId: string; labelCode: string }[],
+  ) {
+    done = null;
+    notice = "";
+    problem = "";
+
+    if (recorded.length > 0) {
+      const eventIds = recorded.map((item) => item.eventId);
+      const anyWaiting = eventIds.some((id) => queue.has(id));
+      done = {
+        message,
+        queued: anyWaiting,
+        eventId: eventIds[0],
+        undoEventIds: eventIds,
+        undoContainers: Object.fromEntries(
+          recorded.map((item) => [item.eventId, item.containerId]),
+        ),
+      };
+    } else {
+      notice = message;
+    }
+
+    bannerViewSnapshot = null;
+    void goHome();
+    void tick().then(() => window.scrollTo({ top: 0 }));
+  }
+
   function finishMoveMany(
     summary: MoveManySummary | null,
     fromPlace?: PlaceOrigin,
@@ -2246,8 +2287,19 @@
             : undefined}
           onNewCustomer={() =>
             (view = { name: "manage", section: "customers", startNew: true })}
-          onOpenNurseryDetails={() =>
-            (view = { name: "settings", page: "nursery" })}
+          onOpenNurseryDetails={(returnToSection) => {
+            nurseryDetailsSavedForInvoice = false;
+            view = {
+              name: "settings",
+              page: "nursery",
+              ...(returnToSection
+                ? { returnTo: { name: "manage", section: returnToSection } }
+                : {}),
+            };
+          }}
+          nurseryDetailsSaved={nurseryDetailsSavedForInvoice}
+          onClearNurseryDetailsSaved={() =>
+            (nurseryDetailsSavedForInvoice = false)}
           onOpenEmailSettings={() =>
             (view = { name: "settings", page: "email" })}
           onOpenSensors={() => (view = { name: "settings", page: "sensors" })}
@@ -2428,6 +2480,9 @@
           initialPlaceId={current.placeId ?? null}
           fromPlaceId={fromPlace?.id ?? null}
           startWith={current.startWith}
+          onTreatmentDone={current.startWith === "treat"
+            ? finishBulkTreatment
+            : undefined}
           onOpen={(code, stage, placeId) =>
             open(code, {
               kind: "trays",
@@ -2436,15 +2491,24 @@
               fromPlace,
               fromLifecycles,
             })}
-          onBack={() =>
-            (view = fromPlace
+          onBack={() => {
+            if (
+              current.startWith === "treat" &&
+              !fromPlace &&
+              !fromLifecycles
+            ) {
+              void goHome();
+              return;
+            }
+            view = fromPlace
               ? placeView(fromPlace)
               : {
                   name: "manage",
                   section: "lifecycles",
                   lifecyclePlaceId: fromLifecycles?.placeId ?? null,
                   fromPlace: fromLifecycles?.fromPlace,
-                })}
+                };
+          }}
           onLabels={(trays) => (view = { name: "labelSheets", trays })}
           onNewBatch={() => {
             const returnTo =
@@ -2465,6 +2529,14 @@
           onPictureChanged={(pictureAt) => onMeChanged({ ...me, pictureAt })}
           page={current.page}
           printerId={current.printerId}
+          returnToInvoice={current.returnTo?.name === "manage" &&
+            current.returnTo.section === "invoices"}
+          onReturnToInvoice={current.returnTo
+            ? (savedDetails = false) => {
+                nurseryDetailsSavedForInvoice = savedDetails;
+                view = current.returnTo!;
+              }
+            : undefined}
           {theme}
           onPage={(page, printerId) =>
             (view = { name: "settings", page, printerId })}

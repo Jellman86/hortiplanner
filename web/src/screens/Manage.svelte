@@ -66,6 +66,8 @@
     onStartHealthCheck,
     onNewCustomer,
     onOpenNurseryDetails,
+    nurseryDetailsSaved = false,
+    onClearNurseryDetailsSaved,
     onOpenEmailSettings,
     onOpenSensors,
     onOpenResolve,
@@ -113,8 +115,10 @@
     onSeeInProduction: (placeId: string, placeName?: string) => void;
     /** Opens Customers, ready to add one, from an invoice with nobody to send it to. */
     onNewCustomer?: () => void;
-    /** Opens Settings -> Nursery details, for updating APHA registration details from the register. */
-    onOpenNurseryDetails?: () => void;
+    /** Opens Settings -> Nursery details, optionally returning straight back to a section after saving. */
+    onOpenNurseryDetails?: (returnToSection?: ManageSection) => void;
+    nurseryDetailsSaved?: boolean;
+    onClearNurseryDetailsSaved?: () => void;
     /** Opens Settings -> Email & alerts, when outgoing mail is not yet configured. */
     onOpenEmailSettings?: () => void;
     /** Opens Settings -> Sensors for the owner from Climate. */
@@ -423,7 +427,9 @@
         onOpenTrace={isManageSectionOn("trace")
           ? () => onSection("trace")
           : undefined}
-        {onOpenNurseryDetails}
+        onOpenNurseryDetails={onOpenNurseryDetails
+          ? () => onOpenNurseryDetails()
+          : undefined}
         {onOpenEmailSettings}
         {onOpenResolve}
         {onStartHealthCheck}
@@ -447,7 +453,9 @@
           ? () => onSection("trace")
           : undefined}
         onOpenTreatments={() => onSection("treatments")}
-        {onOpenNurseryDetails}
+        onOpenNurseryDetails={onOpenNurseryDetails
+          ? () => onOpenNurseryDetails()
+          : undefined}
         onOpenConsignments={() => onSection("consignments")}
         {onStartHealthCheck}
       />
@@ -472,7 +480,11 @@
         initialUnpaidOnly={linkedUnpaidOnly}
         onBack={back}
         {onNewCustomer}
-        {onOpenNurseryDetails}
+        onOpenNurseryDetails={onOpenNurseryDetails
+          ? () => onOpenNurseryDetails("invoices")
+          : undefined}
+        {nurseryDetailsSaved}
+        {onClearNurseryDetailsSaved}
         onOpenPlant={openPlant}
         onMakePassport={isManageSectionOn("consignments")
           ? openMakePassport
@@ -489,7 +501,9 @@
         onPrefillUsed={() => (consignmentInvoiceNumber = null)}
         initialConsignmentId={linkedConsignmentId}
         onConsignmentOpened={() => (linkedConsignmentId = null)}
-        {onOpenNurseryDetails}
+        onOpenNurseryDetails={onOpenNurseryDetails
+          ? () => onOpenNurseryDetails()
+          : undefined}
         onBack={back}
       />
     {/snippet}

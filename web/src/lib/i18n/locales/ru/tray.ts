@@ -827,6 +827,7 @@ export const tray = {
     loadFailed:
       "Не удалось загрузить то, что растёт. Попробуйте ещё раз чуть позже.",
     backToProduction: "Назад к «Выращиванию»",
+    backToRecordWork: "Назад к «Записи работ»",
     backToPlace: "Назад к «{place}»",
     thePlace: "месту",
     startNewBatch: "Начать новую партию",
@@ -864,7 +865,31 @@ export const tray = {
     unavailablePlace:
       "Это место больше не используется, поэтому показаны все места.",
     treatmentHint:
-      "Выберите обработанные лотки, а затем укажите, чем обработали.",
+      "Отсканируйте этикетку лотка или стеллажа, выберите стеллаж ниже или отметьте лотки в списке, а затем укажите, чем обрабатывали.",
+    treatmentScanLabel: "Отсканировать этикетку лотка или стеллажа",
+    treatmentScanPlaceholder: "Код лотка или места",
+    treatmentScanAdd: "Добавить к выбранным",
+    treatmentByPlaceHeading: "Или выбрать по стеллажу или месту",
+    treatmentPlaceChip: "{place} ({count})",
+    treatmentShowAllPlaces: "Показать все {count} мест",
+    treatmentShowFewerPlaces: "Показать меньше мест",
+    treatmentAddedTray: "Добавлен {code}.",
+    treatmentTrayAlreadyChosen: "{code} уже выбран.",
+    treatmentTrayNotFound: "Нет активного лотка с этикеткой {code}.",
+    treatmentAddedPlace: {
+      one: "Добавлен {count} лоток в месте «{place}».",
+      few: "Добавлено {count} лотка в месте «{place}».",
+      many: "Добавлено {count} лотков в месте «{place}».",
+      other: "Добавлено {count} лотков в месте «{place}».",
+    },
+    treatmentPlaceAlreadyChosen: {
+      one: "{count} лоток в месте «{place}» уже выбран.",
+      few: "Все {count} лотка в месте «{place}» уже выбраны.",
+      many: "Все {count} лотков в месте «{place}» уже выбраны.",
+      other: "Все {count} лотков в месте «{place}» уже выбраны.",
+    },
+    treatmentPlaceEmpty: "В месте «{place}» нет активных лотков.",
+    treatmentPlaceNotFound: "Нет места с этикеткой {code}.",
     choosingHint:
       "Нажмите на лотки, чтобы выбрать их, а затем выберите общее действие ниже.",
     findTrayLabel: "Найти лоток",

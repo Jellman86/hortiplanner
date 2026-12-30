@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Pencil from "@lucide/svelte/icons/pencil";
   import {
     unexplained,
     type BenchCheck,
@@ -28,15 +29,40 @@
   ]);
 
   let sharedNote = $state("");
+  let expandedIds = $state<Record<string, boolean>>({});
   const needingNotes = $derived(unexplained(checks));
   const allAre = (outcome: BenchChoice) =>
     checks.length > 0 && checks.every((check) => check.outcome === outcome);
+  const allSameAnswer = $derived(
+    checks.length > 0 &&
+      checks.every((check) => check.outcome === checks[0].outcome),
+  );
+
+  function shortLabel(outcome: BenchChoice): string {
+    return i18n.m.work.healthCheck.shortChoices[outcome];
+  }
+
+  function isExpanded(check: BenchCheck): boolean {
+    return Boolean(expandedIds[check.id]) || Boolean(check.problem);
+  }
+
+  function openTray(id: string) {
+    expandedIds = { ...expandedIds, [id]: true };
+  }
+
+  function closeTray(id: string) {
+    const next = { ...expandedIds };
+    delete next[id];
+    expandedIds = next;
+  }
 
   function markAll(outcome: BenchChoice) {
     for (const check of checks) {
       check.outcome = outcome;
       check.problem = "";
     }
+    // Every tray now has the same answer, so collapse each tray back to one compact line.
+    expandedIds = {};
   }
 
   function useSharedNote() {
@@ -45,6 +71,9 @@
     for (const check of needingNotes) {
       check.findings = note;
       check.problem = "";
+    }
+    if (allSameAnswer) {
+      expandedIds = {};
     }
   }
 </script>
@@ -105,48 +134,103 @@
     {#each groups as { place, trays } (place)}
       <h2>{place}</h2>
       {#each trays as check (check.id)}
-        <div
-          class="card stack bench-health-tray"
-          class:minor={check.outcome === "MinorProblem"}
-          class:report={check.outcome === "Suspected"}
-        >
-          <div class="bench-health-names">
-            <strong>{check.labelCode}</strong>
-            {#each check.plants as plant (plant)}<span>{plant}</span>{/each}
-          </div>
+        {#if isExpanded(check)}
           <div
-            class="segmented"
-            role="group"
-            aria-label={i18n.t(i18n.m.work.healthCheck.trayGroupAria, {
-              code: check.labelCode,
-            })}
+            class="card stack bench-health-tray"
+            class:minor={check.outcome === "MinorProblem"}
+            class:report={check.outcome === "Suspected"}
           >
-            {#each choices as choice (choice.outcome)}
-              <button
-                type="button"
-                aria-pressed={check.outcome === choice.outcome}
-                onclick={() => (check.outcome = choice.outcome)}
-              >
-                {choice.label}
-              </button>
-            {/each}
-          </div>
-          {#if check.outcome !== "Clear"}
-            <label>
-              {i18n.t(i18n.m.work.healthCheck.whatDidYouSee, {
+            <div class="bench-health-tray-head">
+              <div class="bench-health-names">
+                <strong>{check.labelCode}</strong>
+                {#each check.plants as plant (plant)}<span>{plant}</span>{/each}
+              </div>
+              {#if !check.problem}
+                <button
+                  type="button"
+                  class="link-button bench-health-toggle"
+                  onclick={() => closeTray(check.id)}
+                >
+                  {i18n.m.common.done}
+                </button>
+              {/if}
+            </div>
+            <div
+              class="segmented"
+              role="group"
+              aria-label={i18n.t(i18n.m.work.healthCheck.trayGroupAria, {
                 code: check.labelCode,
               })}
-              <textarea
-                bind:value={check.findings}
-                maxlength="1000"
-                aria-invalid={check.problem ? "true" : undefined}
-                placeholder={check.outcome === "MinorProblem"
-                  ? i18n.m.work.healthCheck.minorPlaceholder
-                  : i18n.m.work.healthCheck.suspectedPlaceholder}></textarea>
-            </label>
-          {/if}
-          {#if check.problem}<p class="problem">{check.problem}</p>{/if}
-        </div>
+            >
+              {#each choices as choice (choice.outcome)}
+                <button
+                  type="button"
+                  aria-pressed={check.outcome === choice.outcome}
+                  onclick={() => {
+                    check.outcome = choice.outcome;
+                    if (choice.outcome === "Clear") {
+                      check.problem = "";
+                    }
+                  }}
+                >
+                  {choice.label}
+                </button>
+              {/each}
+            </div>
+            {#if check.outcome !== "Clear"}
+              <label>
+                {i18n.t(i18n.m.work.healthCheck.whatDidYouSee, {
+                  code: check.labelCode,
+                })}
+                <textarea
+                  bind:value={check.findings}
+                  maxlength="1000"
+                  aria-invalid={check.problem ? "true" : undefined}
+                  placeholder={check.outcome === "MinorProblem"
+                    ? i18n.m.work.healthCheck.minorPlaceholder
+                    : i18n.m.work.healthCheck.suspectedPlaceholder}></textarea>
+              </label>
+            {/if}
+            {#if check.problem}<p class="problem">{check.problem}</p>{/if}
+          </div>
+        {:else}
+          <div
+            class="card bench-health-tray bench-health-compact"
+            class:minor={check.outcome === "MinorProblem"}
+            class:report={check.outcome === "Suspected"}
+          >
+            <div class="bench-health-line">
+              <span class="bench-health-line-main">
+                <strong>{check.labelCode}</strong>
+                {#if check.plants.length > 0}
+                  <span class="bench-health-line-plants">
+                    {check.plants.join(", ")}
+                  </span>
+                {/if}
+              </span>
+              <span class="bench-health-line-meta">
+                <span class="pill">{shortLabel(check.outcome)}</span>
+                {#if check.outcome !== "Clear"}
+                  <span class="muted bench-health-line-note">
+                    {check.findings.trim() ||
+                      i18n.m.work.healthCheck.needsNoteTag}
+                  </span>
+                {/if}
+              </span>
+            </div>
+            <button
+              type="button"
+              class="link-button bench-health-toggle"
+              aria-label={i18n.t(i18n.m.work.healthCheck.changeTrayAria, {
+                code: check.labelCode,
+              })}
+              onclick={() => openTray(check.id)}
+            >
+              <Pencil size={15} aria-hidden="true" />
+              {i18n.m.common.change}
+            </button>
+          </div>
+        {/if}
       {/each}
     {/each}
   </fieldset>
@@ -169,14 +253,71 @@
     }
   }
 
+  .bench-health-tray-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+
   .bench-health-names {
     display: flex;
     flex-direction: column;
     gap: 0.15rem;
+    min-width: 0;
+    flex: 1 1 auto;
   }
 
   .bench-health-names span {
     overflow-wrap: anywhere;
+  }
+
+  .bench-health-compact {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.65rem 0.75rem;
+    padding: 0.55rem 0.85rem;
+  }
+
+  .bench-health-line {
+    display: flex;
+    flex: 1 1 auto;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.25rem 0.65rem;
+    min-width: 0;
+  }
+
+  .bench-health-line-main {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.15rem 0.5rem;
+    min-width: 0;
+  }
+
+  .bench-health-line-plants,
+  .bench-health-line-note {
+    overflow-wrap: anywhere;
+  }
+
+  .bench-health-line-meta {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.2rem 0.45rem;
+    min-width: 0;
+  }
+
+  .bench-health-line-note {
+    font-size: 0.88rem;
+  }
+
+  .bench-health-toggle {
+    flex: 0 0 auto;
+    align-self: center;
+    white-space: nowrap;
   }
 
   .bench-health-tray.minor {

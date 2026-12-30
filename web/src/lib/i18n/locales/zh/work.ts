@@ -361,6 +361,8 @@ export const work = {
     onlineUnavailable: "暂时无法访问在线植物列表，因此只显示已保存的植物。",
     yourPlants: "您的植物",
     recentPlants: "最近的植物",
+    inYourSeedStore: "您的种子库中",
+    unlinkedPacketBadge: "尚未关联植物",
     otherPlants: "其他植物",
     genusOnly: "仅属名",
     nothingFound: "没有找到“{query}”。",
@@ -460,6 +462,13 @@ export const work = {
       MinorProblem: "轻微问题",
       Suspected: "我怀疑有必须报告的严重病虫害",
     },
+    shortChoices: {
+      Clear: "无异常",
+      MinorProblem: "轻微问题",
+      Suspected: "疑似严重病虫害",
+    },
+    changeTrayAria: "更改 {code}",
+    needsNoteTag: "需要备注",
     everyTrayLegend: "一次处理所有托盘",
     everyTrayCaption: "先给所有托盘相同的结果，再修改不同的。",
     sharedNoteLabel: "给尚无备注的每个托盘添加备注",
@@ -1180,6 +1189,8 @@ export const work = {
     alreadyGrowingBanner:
       "正在录入已在种植的植物。请在下面选择植物，然后说明数量和所处阶段。",
     packetSaysPlant: "种子袋上写的是 {name}。请在下面选择对应的植物。",
+    unlinkedSeedStockHint:
+      "这包种子尚未关联到任何植物。请在下方选择植物，或手动添加。",
     plantsLoadFailed: "暂时无法加载苗圃的植物。请稍后重试。",
     wikipediaSuggestions:
       "以下内容来自维基百科，会与植物一起保存：{details}。您可以在“植物”中修改。",
@@ -1310,6 +1321,11 @@ export const work = {
     noPlacesStaff: "还没有设置任何位置。请让负责人添加，或先继续，以后再选。",
     addPlaceNow: "现在添加位置",
     placeLabel: "位置",
+    findPlaceLabel: "查找位置",
+    findPlacePlaceholder: "温室、苗床或种植畦…",
+    noMatchingPlaces: "没有符合该搜索条件的位置。",
+    placesOrderHint: "最近使用过的位置排在最前面。",
+    backToCheck: "返回核对",
     checkIntro: "开始前请核对这些内容。它们会印在标签上，并保留在批次记录中。",
     summary: {
       plant: "植物",

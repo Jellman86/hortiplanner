@@ -186,7 +186,7 @@ internal static class PurchaseEndpoints
             purchase.VoidedAt is not null,
             purchase.Lines.Sum(line => line.NetCost),
             purchase.Lines.Sum(line => line.Vat),
-            purchase.Lines.OrderBy(line => line.Id).Select(line => new LineResponse(
+            purchase.Lines.OrderBy(line => line.Position).ThenBy(line => line.Id).Select(line => new LineResponse(
                 line.Id,
                 line.Description,
                 line.Quantity,
@@ -258,9 +258,10 @@ internal static class PurchaseEndpoints
     private static List<(PurchaseLine Line, LineRequest Request)> AddRequestLines(Purchase purchase, IReadOnlyList<LineRequest> lines)
     {
         var seedPairs = new List<(PurchaseLine Line, LineRequest Request)>();
-        foreach (var line in lines)
+        for (var index = 0; index < lines.Count; index++)
         {
-            var createdLine = new PurchaseLine { Description = line.Description.Trim(), Quantity = line.Quantity, NetCost = line.NetCost, Vat = line.Vat, Kind = line.ResolvedKind(), NotForNursery = line.NotForNursery };
+            var line = lines[index];
+            var createdLine = new PurchaseLine { Position = index + 1, Description = line.Description.Trim(), Quantity = line.Quantity, NetCost = line.NetCost, Vat = line.Vat, Kind = line.ResolvedKind(), NotForNursery = line.NotForNursery };
             purchase.Lines.Add(createdLine);
             if (createdLine.Kind == PurchaseLineKind.Seed && !createdLine.NotForNursery)
             {

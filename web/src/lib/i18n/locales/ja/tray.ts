@@ -736,6 +736,7 @@ export const tray = {
     loadFailed:
       "栽培中のものを読み込めませんでした。少し待ってからもう一度お試しください。",
     backToProduction: "生産へ戻る",
+    backToRecordWork: "作業を記録へ戻る",
     backToPlace: "{place} へ戻る",
     thePlace: "場所",
     startNewBatch: "新規ロットを開始",
@@ -760,7 +761,26 @@ export const tray = {
       "場所を読み込めなかったため、選択中の場所のすべてが表示されていない可能性があります。もう一度お試しください。",
     unavailablePlace:
       "その場所は現在使われていないため、すべての場所を表示しています。",
-    treatmentHint: "処理したトレイを選び、使ったものを入力してください。",
+    treatmentHint:
+      "トレイやベンチのラベルをスキャンするか、下のベンチを選ぶか、一覧からトレイを選んで、使ったものを入力してください。",
+    treatmentScanLabel: "トレイやベンチのラベルをスキャン",
+    treatmentScanPlaceholder: "トレイまたは場所コード",
+    treatmentScanAdd: "選択に追加",
+    treatmentByPlaceHeading: "またはベンチ・場所から選ぶ",
+    treatmentPlaceChip: "{place}（{count}）",
+    treatmentShowAllPlaces: "全{count}か所を表示",
+    treatmentShowFewerPlaces: "表示を減らす",
+    treatmentAddedTray: "{code} を追加しました。",
+    treatmentTrayAlreadyChosen: "{code} はすでに選ばれています。",
+    treatmentTrayNotFound: "ラベル {code} の稼働中トレイはありません。",
+    treatmentAddedPlace: {
+      other: "{place} の{count}トレイを追加しました。",
+    },
+    treatmentPlaceAlreadyChosen: {
+      other: "{place} の{count}トレイはすべて選ばれています。",
+    },
+    treatmentPlaceEmpty: "{place} に稼働中のトレイはありません。",
+    treatmentPlaceNotFound: "ラベル {code} の場所はありません。",
     choosingHint:
       "トレイをタップまたはクリックして選び、下から一括操作を選択してください。",
     findTrayLabel: "トレイを探す",
