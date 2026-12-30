@@ -835,19 +835,20 @@ for (const formFactor of [
     await page.getByRole("button", { name: "Next", exact: true }).click();
 
     // Step 3 (from Seed store skips or goes straight to photos/place) -> keep pressing Next/Skip until Place
+    const whereGoing = page.getByRole("heading", {
+      name: "Where is it going?",
+      exact: true,
+    });
     for (let i = 0; i < 3; i++) {
-      const placeGroup = page.getByRole("group", {
-        name: "Place",
-        exact: true,
-      });
-      if (await placeGroup.isVisible().catch(() => false)) break;
+      if (await whereGoing.isVisible()) break;
       const skipPhotos = page.getByRole("button", { name: /Skip photos/i });
-      if (await skipPhotos.isVisible().catch(() => false)) {
+      if (await skipPhotos.isVisible()) {
         await skipPhotos.click();
       } else {
         await page.getByRole("button", { name: "Next", exact: true }).click();
       }
     }
+    await expect(whereGoing).toBeVisible();
 
     // J-12: Place starts on "Not set" until chosen
     await expect(

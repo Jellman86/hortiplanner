@@ -502,7 +502,9 @@ describe("Daily nursery recording and trade invoice workflows", () => {
     findButton("Skip photos")?.click();
     await settle();
 
-    // Step 5: big tap-friendly place buttons with last-used place (Bench B) first.
+    // Step 5: big tap-friendly place buttons with last-used place (Bench B) first, and no duplicate nested group role.
+    expect(host.querySelectorAll("fieldset")).toHaveLength(1);
+    expect(host.querySelectorAll('fieldset [role="group"]')).toHaveLength(0);
     const placeButtons = Array.from(
       host.querySelectorAll<HTMLButtonElement>(".place-choice"),
     );

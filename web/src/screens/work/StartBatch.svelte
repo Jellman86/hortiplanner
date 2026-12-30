@@ -4360,11 +4360,7 @@
             {#if visiblePlaces.length === 0}
               <p class="muted">{i18n.m.work.startBatch.noMatchingPlaces}</p>
             {:else}
-              <div
-                class="place-choice-grid"
-                role="group"
-                aria-label={i18n.m.work.startBatch.placeLabel}
-              >
+              <div class="place-choice-grid">
                 {#each visiblePlaces as place (place.id)}
                   <button
                     type="button"
