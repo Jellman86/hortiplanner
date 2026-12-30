@@ -1000,6 +1000,96 @@ public sealed class SeedStockTests(PostgresFixture database)
         Assert.NotEqual(Guid.Empty, pLive.Id);
     }
 
+    [Fact]
+    public async Task Supplier_invoice_seed_origin_defaults_to_GB_only_when_passports_are_on()
+    {
+        await using var nursery = await TwoPersonNursery.CreateAsync(database);
+        var supplier = await AddSupplierAsync(nursery.Owner, "Border Seeds");
+        var plant = await AddPlantAsync(nursery.Owner, "Foxglove");
+        var store = Json(await PostForTextAsync(nursery.Owner, "/api/locations", new { name = "Seed Cupboard", kind = "Site" })).GetProperty("id").GetGuid();
+
+        // With UK plant passports on, invoice seed without an inline passport defaults to GB while inline origin is kept.
+        var pOn = await CreatePurchaseLinesAsync(nursery.Owner, supplier, "PASS-ON-1",
+        [
+            new { description = "Foxglove Plain Seed 200 seeds", quantity = 1, netCost = 2.00m, vat = 0m, kind = "Seed" },
+            new { description = "Basil (PP A: Ocimum basilicum B: NL-123 C: LOT-1 D: NL)", quantity = 1, netCost = 2.50m, vat = 0m, kind = "Seed" },
+        ]);
+        Assert.Equal("GB", await SeedOriginForPurchaseLineAsync(nursery.Owner, pOn.Id, "Foxglove Plain Seed 200 seeds"));
+        Assert.Equal("NL", await SeedOriginForPurchaseLineAsync(nursery.Owner, pOn.Id, "Basil (PP A: Ocimum basilicum B: NL-123 C: LOT-1 D: NL)"));
+
+        // Turn UK plant passports off: invoice seed must not default to GB, while explicit inline origin is still kept.
+        await SetPassportsFeatureAsync(nursery.Owner, on: false);
+        var pOff = await CreatePurchaseLinesAsync(nursery.Owner, supplier, "PASS-OFF-1",
+        [
+            new { description = "Plain Seed While Passports Off", quantity = 2, netCost = 3.00m, vat = 0m, kind = "Seed" },
+            new { description = "Thyme (PP A: Thymus vulgaris B: FR-456 C: LOT-2 D: FR)", quantity = 1, netCost = 2.00m, vat = 0m, kind = "Seed" },
+            new { description = "Unmarked Later Seed", quantity = 1, netCost = 1.50m, vat = 0m, kind = "Seed", notForNursery = true },
+        ]);
+        var (blankStockId, blankOrigin) = await SeedForPurchaseLineAsync(nursery.Owner, pOff.Id, "Plain Seed While Passports Off");
+        Assert.Equal(string.Empty, blankOrigin);
+        Assert.Equal("FR", await SeedOriginForPurchaseLineAsync(nursery.Owner, pOff.Id, "Thyme (PP A: Thymus vulgaris B: FR-456 C: LOT-2 D: FR)"));
+
+        // Unmarking Not-for-the-nursery and adding a seed line via purchase correction also leave origin blank.
+        Assert.Equal(HttpStatusCode.NoContent, await PostStatusAsync(nursery.Owner, $"/api/purchases/{pOff.Id}/lines/{pOff.Lines["Unmarked Later Seed"]}/not-for-nursery", new { notForNursery = false }));
+        Assert.Equal(string.Empty, await SeedOriginForPurchaseLineAsync(nursery.Owner, pOff.Id, "Unmarked Later Seed"));
+        var correctedId = Json(await PostForTextAsync(nursery.Owner, $"/api/purchases/{pOff.Id}/correct", new
+        {
+            supplierId = supplier,
+            purchasedOn = Today,
+            reference = "PASS-OFF-1",
+            lines = new object[]
+            {
+                new { replacesLineId = pOff.Lines["Plain Seed While Passports Off"], description = "Plain Seed While Passports Off", quantity = 2, netCost = 3.00m, vat = 0m, kind = "Seed" },
+                new { description = "Added On Correction Seed", quantity = 1, netCost = 1.00m, vat = 0m, kind = "Seed" },
+            },
+        })).GetProperty("id").GetGuid();
+        Assert.Equal(string.Empty, await SeedOriginForPurchaseLineAsync(nursery.Owner, correctedId, "Added On Correction Seed"));
+
+        // Updating plant, location and packet details succeeds while passports are off, and lifecycles omit MissingOrigin.
+        Assert.Equal(HttpStatusCode.NoContent, await PostStatusAsync(nursery.Owner, $"/api/seed-stock/{blankStockId}/match-plant", new { plantId = plant }));
+        Assert.Equal(HttpStatusCode.OK, await PostStatusAsync(nursery.Owner, $"/api/seed-stock/{blankStockId}/fill-blanks", new { seedsPerPacket = 150 }));
+        using (var updated = await nursery.Owner.PutAsJsonAsync(Route($"/api/seed-stock/{blankStockId}"), new { description = "Plain Seed While Passports Off", unit = "Packets", initialAmount = 2m, plantId = plant, supplierId = supplier, locationId = store, originCountry = "" }, Cancellation))
+        {
+            Assert.Equal(HttpStatusCode.NoContent, updated.StatusCode);
+        }
+
+        Assert.Null(await LifecycleGapReasonAsync(nursery.Owner, blankStockId));
+
+        // Turning passports back on restores the GB default for new invoices and flags the earlier blank packet.
+        await SetPassportsFeatureAsync(nursery.Owner, on: true);
+        var pBackOn = await CreatePurchaseLinesAsync(nursery.Owner, supplier, "PASS-ON-2",
+            [new { description = "Seed After Passports Re-enabled", quantity = 1, netCost = 2.00m, vat = 0m, kind = "Seed" }]);
+        Assert.Equal("GB", await SeedOriginForPurchaseLineAsync(nursery.Owner, pBackOn.Id, "Seed After Passports Re-enabled"));
+        Assert.Equal("MissingOrigin", await LifecycleGapReasonAsync(nursery.Owner, blankStockId));
+    }
+
+    private static async Task SetPassportsFeatureAsync(HttpClient owner, bool on)
+    {
+        using var res = await owner.PutAsJsonAsync(Route("/api/settings/features/Passports"), new { on }, Cancellation);
+        Assert.Equal(HttpStatusCode.NoContent, res.StatusCode);
+    }
+
+    private static async Task<string?> LifecycleGapReasonAsync(HttpClient owner, Guid stockId)
+    {
+        var list = await owner.GetFromJsonAsync<JsonElement>(Route("/api/lifecycles"), Cancellation);
+        var row = list.EnumerateArray().Single(item => item.GetProperty("id").GetGuid() == stockId);
+        var prop = row.GetProperty("provenanceGapReason");
+        return prop.ValueKind == JsonValueKind.Null ? null : prop.GetString();
+    }
+
+    private static async Task<(Guid StockId, string Origin)> SeedForPurchaseLineAsync(HttpClient owner, Guid purchaseId, string description)
+    {
+        var purchase = await owner.GetFromJsonAsync<JsonElement>(Route($"/api/purchases/{purchaseId}"), Cancellation);
+        var stockId = purchase.GetProperty("lines").EnumerateArray()
+            .Single(line => string.Equals(line.GetProperty("description").GetString(), description, StringComparison.Ordinal))
+            .GetProperty("seedStockId").GetGuid();
+        var detail = await owner.GetFromJsonAsync<JsonElement>(Route($"/api/seed-stock/{stockId}"), Cancellation);
+        return (stockId, detail.GetProperty("item").GetProperty("originCountry").GetString()!);
+    }
+
+    private static async Task<string> SeedOriginForPurchaseLineAsync(HttpClient owner, Guid purchaseId, string description) =>
+        (await SeedForPurchaseLineAsync(owner, purchaseId, description)).Origin;
+
     private static async Task<Guid> AddManualClosedLotAsync(HttpClient owner, string description, string kind)
     {
         var id = Json(await PostForTextAsync(owner, "/api/seed-stock", new { description, unit = "Packets", initialAmount = 1m, originCountry = "GB" })).GetProperty("id").GetGuid();

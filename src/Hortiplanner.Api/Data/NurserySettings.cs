@@ -113,4 +113,7 @@ internal sealed class NurserySettings
 
     /// <summary>When the last alert and inspection digest was sent.</summary>
     public DateTimeOffset? EmailLastDigestSentAt { get; set; }
+
+    /// <summary>Incremented each time Nursery details are saved, so a stale page on another device cannot silently overwrite a newer save.</summary>
+    public int DetailsVersion { get; set; }
 }

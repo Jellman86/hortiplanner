@@ -1061,6 +1061,9 @@ export const settings = {
     theNurserysDetailsHaveBeenSaved: "The nursery's details have been saved.",
     aPlantHealthRegistrationNumberIs:
       "A plant health registration number is already saved, so it wasn't cleared. Reload the page to see it.",
+    theNurserysDetailsWereChangedOn:
+      "The nursery's details were changed on another device while this page was open, so your changes weren't saved. Reload the latest details before making your changes again.",
+    reloadTheLatestDetails: "Reload the latest details",
     thoseDetailsCouldntBeSaved: "Those details couldn't be saved.",
     theLogoMustBeAPng: "The logo must be a PNG or JPEG picture under 2MB.",
     theNurserysLogoHasBeenUpdated: "The nursery's logo has been updated.",

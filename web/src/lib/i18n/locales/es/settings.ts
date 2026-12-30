@@ -1081,6 +1081,9 @@ export const settings = {
     theNurserysDetailsHaveBeenSaved: "Se han guardado los datos del vivero.",
     aPlantHealthRegistrationNumberIs:
       "Ya hay un número de registro fitosanitario guardado, así que no se ha borrado. Vuelve a cargar la página para verlo.",
+    theNurserysDetailsWereChangedOn:
+      "Los datos del vivero se cambiaron en otro dispositivo mientras esta página estaba abierta, así que tus cambios no se han guardado. Vuelve a cargar los últimos datos antes de hacer los cambios de nuevo.",
+    reloadTheLatestDetails: "Volver a cargar los últimos datos",
     thoseDetailsCouldntBeSaved: "No se han podido guardar esos datos.",
     theLogoMustBeAPng:
       "El logotipo debe ser una imagen PNG o JPEG de menos de 2 MB.",

@@ -6905,8 +6905,21 @@
           "required": true
         },
         "responses": {
-          "200": {
-            "description": "OK"
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NurseryDetailsRefused"
+                }
+              }
+            }
           }
         }
       }
@@ -10973,8 +10986,10 @@
             "format": "date"
           },
           "originCountry": {
-            "type": "string",
-            "default": "GB"
+            "type": [
+              "null",
+              "string"
+            ]
           },
           "supplierDocumentRef": {
             "type": [
@@ -19933,6 +19948,26 @@
           "setsTradeOrDistance": {
             "type": "boolean",
             "default": false
+          },
+          "version": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "NurseryDetailsRefused": {
+        "required": [
+          "problem"
+        ],
+        "type": "object",
+        "properties": {
+          "problem": {
+            "type": "string"
           }
         }
       },
@@ -28507,8 +28542,10 @@
             "format": "date"
           },
           "originCountry": {
-            "type": "string",
-            "default": "GB"
+            "type": [
+              "null",
+              "string"
+            ]
           },
           "supplierDocumentRef": {
             "type": [

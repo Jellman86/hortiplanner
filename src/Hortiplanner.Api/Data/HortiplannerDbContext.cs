@@ -249,7 +249,7 @@ internal sealed class HortiplannerDbContext(DbContextOptions<HortiplannerDbConte
                 table.HasCheckConstraint("ck_seed_stock_unit", $"unit IN ({units})");
                 table.HasCheckConstraint("ck_seed_stock_initial_amount", "initial_amount > 0");
                 table.HasCheckConstraint("ck_seed_stock_seeds_per_packet", "seeds_per_packet IS NULL OR seeds_per_packet > 0");
-                table.HasCheckConstraint("ck_seed_stock_origin_country", "origin_country ~ '^[A-Z]{2}$'");
+                table.HasCheckConstraint("ck_seed_stock_origin_country", "origin_country = '' OR origin_country ~ '^[A-Z]{2}$'");
                 table.HasCheckConstraint("ck_seed_stock_own_saved_no_purchase", "NOT (own_saved_seed AND purchase_line_id IS NOT NULL)");
             });
             entity.Property(e => e.Id).ValueGeneratedNever();
@@ -668,6 +668,7 @@ internal sealed class HortiplannerDbContext(DbContextOptions<HortiplannerDbConte
             entity.Property(e => e.PaymentDetails).HasMaxLength(1000);
             entity.Property(e => e.PassportAuthorisationStatus).HasMaxLength(30);
             entity.Property(e => e.ComplianceDeclarations).HasColumnType("jsonb").HasDefaultValueSql("'{}'::jsonb");
+            entity.Property(e => e.DetailsVersion).HasDefaultValue(0);
             entity.ToTable(table =>
             {
                 table.HasCheckConstraint("ck_nursery_settings_single", "id = 1");

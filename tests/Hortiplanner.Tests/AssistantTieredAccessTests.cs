@@ -380,6 +380,50 @@ public sealed class AssistantTieredAccessTests(PostgresFixture database)
         }
     }
 
+    [Fact]
+    public async Task Seed_stock_list_summaries_include_initial_and_used_amounts_for_owner_and_staff()
+    {
+        var openRouter = new PretendOpenRouter();
+        await using var app = await CreateAppAsync(database, outsideWorld: openRouter);
+        using var owner = Client(app);
+        using var ownerKey = new TestAuthenticator();
+        await SetUpOwnerAsync(owner, ownerKey);
+        var staffId = await AddAsync(owner, "/api/staff", new { name = "Alex Moss", pin = "4821" });
+        Assert.Equal(HttpStatusCode.NoContent, await PutStatusAsync(owner, "/api/assistant/settings", new { key = Key, model = "test/model", forStaff = true, shareBusinessData = false }));
+
+        var data = await SeedNurseryAsync(owner);
+        var finishedId = await AddAsync(owner, "/api/seed-stock", new { description = "Finished Basil", unit = "Packets", initialAmount = 3m, plantId = data.PlantId, supplierId = data.SupplierId, originCountry = "GB" });
+        Assert.Equal(HttpStatusCode.Created, await PostStatusAsync(owner, "/api/batches", new { eventId = Guid.NewGuid(), occurredAt = DateTimeOffset.UtcNow.AddDays(-1), plantId = data.PlantId, seedStockId = finishedId, seedStockUsed = 3m, quantity = 40, source = "SeedLot", originCountry = "GB", containerKind = "Tray", locationId = data.LocationId }));
+
+        using var staffBench = Client(app);
+        Assert.Equal(HttpStatusCode.NoContent, await SignInAsync(staffBench, ownerKey));
+        Assert.Equal(HttpStatusCode.NoContent, await PostStatusAsync(staffBench, "/api/bench/stations", new { name = "Bench 1" }));
+        Assert.Equal(HttpStatusCode.NoContent, await PostStatusAsync(staffBench, "/api/bench/sign-in", new { userId = staffId, pin = "4821" }));
+
+        static void AssertSeedQuantities(string toolResult, Guid activeId, Guid closedId, bool expectBusinessData)
+        {
+            var items = JsonNode.Parse(toolResult)!["items"]!.AsArray();
+            var active = items.Single(row => string.Equals(row!["id"]!.GetValue<string>(), activeId.ToString(), StringComparison.OrdinalIgnoreCase))!;
+            Assert.Equal(2m, active["initialAmount"]!.GetValue<decimal>());
+            Assert.Equal(1m, active["usedAmount"]!.GetValue<decimal>());
+            Assert.Equal(1m, active["remainingAmount"]!.GetValue<decimal>());
+            Assert.Equal(expectBusinessData, active["purchaseId"] is not null);
+            Assert.Equal(expectBusinessData, active["purchaseLineQuantity"] is not null);
+
+            var closed = items.Single(row => string.Equals(row!["id"]!.GetValue<string>(), closedId.ToString(), StringComparison.OrdinalIgnoreCase))!;
+            Assert.Equal(3m, closed["initialAmount"]!.GetValue<decimal>());
+            Assert.Equal(3m, closed["usedAmount"]!.GetValue<decimal>());
+            Assert.Equal(0m, closed["remainingAmount"]!.GetValue<decimal>());
+        }
+
+        AssertSeedQuantities(ToolResult(await RunToolAsync(owner, openRouter, "seed_stock", """{"filter":"all"}""")), data.SeedStockId, finishedId, expectBusinessData: false);
+        AssertSeedQuantities(ToolResult(await RunToolAsync(staffBench, openRouter, "seed_stock", """{"filter":"all"}""")), data.SeedStockId, finishedId, expectBusinessData: false);
+
+        Assert.Equal(HttpStatusCode.NoContent, await PutStatusAsync(owner, "/api/assistant/settings", new { key = Key, model = "test/model", forStaff = true, shareBusinessData = true }));
+        AssertSeedQuantities(ToolResult(await RunToolAsync(owner, openRouter, "seed_stock", """{"filter":"all"}""")), data.SeedStockId, finishedId, expectBusinessData: true);
+        AssertSeedQuantities(ToolResult(await RunToolAsync(staffBench, openRouter, "seed_stock", """{"filter":"all"}""")), data.SeedStockId, finishedId, expectBusinessData: false);
+    }
+
     private static string ToolResult(string body) =>
         JsonNode.Parse(body)!["messages"]!.AsArray().Last(m => string.Equals(m?["role"]?.GetValue<string>(), "tool", StringComparison.Ordinal))!["content"]!.GetValue<string>();
 

@@ -8652,12 +8652,28 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description OK */
-                200: {
+                /** @description No Content */
+                204: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content?: never;
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["NurseryDetailsRefused"];
+                    };
                 };
             };
         };
@@ -13050,8 +13066,7 @@ export interface components {
             sourceReference?: null | string;
             /** Format: date */
             sowBy?: null | string;
-            /** @default GB */
-            originCountry: string;
+            originCountry?: null | string;
             supplierDocumentRef?: null | string;
             notes?: null | string;
             /** Format: uuid */
@@ -15213,6 +15228,11 @@ export interface components {
             sellsTradeOrDistance?: null | boolean;
             /** @default false */
             setsTradeOrDistance: boolean;
+            /** Format: int32 */
+            version?: null | number | string;
+        };
+        NurseryDetailsRefused: {
+            problem: string;
         };
         /** @enum {unknown} */
         NurseryFeature: "Climate" | "PlacesMap" | "Passports" | "MotherPlants" | "Jobs" | "Invoices" | "Purchases" | "BatchPhotos" | "BenchStations" | "Assistant" | "Costs" | "TraySales";
@@ -17270,8 +17290,7 @@ export interface components {
             sourceReference?: null | string;
             /** Format: date */
             sowBy?: null | string;
-            /** @default GB */
-            originCountry: string;
+            originCountry?: null | string;
             supplierDocumentRef?: null | string;
             notes?: null | string;
             syncPurchaseLineQuantity?: null | boolean;

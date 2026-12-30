@@ -211,7 +211,8 @@ internal static class LifecycleModels
         Dictionary<Guid, DateTimeOffset> LatestSeedAdjustmentAt,
         bool PlacesMapEnabled = false,
         Dictionary<Guid, Guid>? LocationByContainer = null,
-        LifecycleTimelineBuilder.LocationMediaResolver? PlaceMedia = null);
+        LifecycleTimelineBuilder.LocationMediaResolver? PlaceMedia = null,
+        bool PassportsOn = true);
 
     internal sealed record PlantInfo(Guid Id, string CommonName, string? Variety, string? BotanicalName, bool HasPhoto, bool IsArchived);
 

@@ -1019,6 +1019,9 @@ export const settings = {
     theNurserysDetailsHaveBeenSaved: "Đã lưu thông tin vườn ươm.",
     aPlantHealthRegistrationNumberIs:
       "Đã có số đăng ký kiểm dịch thực vật được lưu nên số đó không bị xóa. Hãy tải lại trang để xem.",
+    theNurserysDetailsWereChangedOn:
+      "Thông tin vườn ươm đã được thay đổi trên một thiết bị khác trong khi trang này đang mở nên thay đổi của bạn chưa được lưu. Hãy tải lại thông tin mới nhất trước khi sửa lại.",
+    reloadTheLatestDetails: "Tải lại thông tin mới nhất",
     thoseDetailsCouldntBeSaved: "Không lưu được thông tin đó.",
     theLogoMustBeAPng: "Logo phải là ảnh PNG hoặc JPEG dưới 2 MB.",
     theNurserysLogoHasBeenUpdated: "Đã cập nhật logo vườn ươm.",

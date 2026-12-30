@@ -138,8 +138,12 @@ internal static class PotAllowances
         }
 
         var sizeIds = potting.SelectMany(group => group).Select(row => row.PotSizeId).OfType<Guid>().Distinct().ToArray();
-        var rows = (await db.PotSizeCosts.AsNoTracking().Where(row => sizeIds.Contains(row.PotSizeId)).ToListAsync(cancellationToken)).ToLookup(row => row.PotSizeId);
-        var names = await db.PotSizes.AsNoTracking().Where(size => sizeIds.Contains(size.Id)).ToDictionaryAsync(size => size.Id, size => size.Name, cancellationToken);
+        var rows = sizeIds.Length == 0
+            ? Array.Empty<PotSizeCost>().ToLookup(row => row.PotSizeId)
+            : (await db.PotSizeCosts.AsNoTracking().Where(row => sizeIds.Contains(row.PotSizeId)).ToListAsync(cancellationToken)).ToLookup(row => row.PotSizeId);
+        var names = sizeIds.Length == 0
+            ? new Dictionary<Guid, string>()
+            : await db.PotSizes.AsNoTracking().Where(size => sizeIds.Contains(size.Id)).ToDictionaryAsync(size => size.Id, size => size.Name, cancellationToken);
         return potting.ToDictionary(group => group.Key, group => Cost(group, rows, names, clock));
     }
 

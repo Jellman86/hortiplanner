@@ -200,7 +200,7 @@ internal static class LifecycleEndpoints
             settings.VatRegistered, PassportEndpoints.PartB(settings.RegistrationNumber) is not null,
             holds.Select(h => h.ContainerId).ToHashSet(), heldBatchIds, activeBatchIds,
             answeredBatchIds, answeredSeedStockIds, heldBatchPassportIds, latestSeedAdjustmentAt, placesMapEnabled,
-            locationByContainer, placeMedia);
+            locationByContainer, placeMedia, !settings.FeaturesOff.Contains(NurseryFeature.Passports));
     }
 
     internal static async Task<(HashSet<Guid> AnsweredBatches, HashSet<Guid> AnsweredStocks, HashSet<Guid> HeldBatchPassports)> LoadProvenanceSetsAsync(
@@ -772,7 +772,7 @@ internal static class LifecycleEndpoints
                     && source == BatchSource.SeedLot
                     && SeedPassportRules.Evaluate(plant?.BotanicalName, plant?.CommonName, description, notes) == SeedPassportRequirement.Required));
         var provenanceComplete = gapReason is null
-            && !string.IsNullOrWhiteSpace(originCountry)
+            && (!data.PassportsOn || !string.IsNullOrWhiteSpace(originCountry))
             && !missingReceivedPassport;
         var passportReady = forSale && IsPassportReady(source, plant, description, originCountry, hasValidSeedPassport, metrics, data, notes, ownSavedSeed);
         return (provenanceComplete, passportReady);
@@ -972,7 +972,7 @@ internal static class LifecycleEndpoints
         if (stock.SetAside) return null;
         if (stock.PlantId is null) return "MissingPlant";
         if (!stock.OwnSavedSeed && activePurchase is null && stock.SupplierId is not null && !data.AnsweredSeedStockIds.Contains(stock.Id)) return "MissingInvoice";
-        return string.IsNullOrWhiteSpace(stock.OriginCountry) ? "MissingOrigin" : null;
+        return data.PassportsOn && string.IsNullOrWhiteSpace(stock.OriginCountry) ? "MissingOrigin" : null;
     }
 
     private static string? ResolveBatchGap(Batch batch, PurchaseInfo? activePurchase, OverviewData data)
@@ -980,7 +980,7 @@ internal static class LifecycleEndpoints
         if (batch.Purpose == BatchPurpose.PersonalUse) return null;
         if (batch.Source == BatchSource.BoughtIn && activePurchase is null) return "MissingInvoice";
         if (batch.Source == BatchSource.SeedLot && activePurchase is null && !data.AnsweredBatchIds.Contains(batch.Id)) return "MissingInvoice";
-        return string.IsNullOrWhiteSpace(batch.OriginCountry) ? "MissingOrigin" : null;
+        return data.PassportsOn && string.IsNullOrWhiteSpace(batch.OriginCountry) ? "MissingOrigin" : null;
     }
 
     private static IEnumerable<LifecycleSummary> FilterSummaries(

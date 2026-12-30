@@ -206,7 +206,8 @@ internal static class SeedStockAccounting
         PlantMatcher matcher,
         Guid person,
         Guid? explicitPlantId = null,
-        string? explicitDescription = null)
+        string? explicitDescription = null,
+        bool defaultOriginToGb = true)
     {
         var parsed = SeedLineParser.Parse(line.Description);
         var suggestion = explicitPlantId is null ? SeedPlantSuggester.Suggest(line.Description, parsed) : null;
@@ -236,7 +237,7 @@ internal static class SeedStockAccounting
             PacketSays = parsed.PacketSays,
             SourceReference = parsed.SourceReference,
             SowBy = parsed.SowBy,
-            OriginCountry = parsed.InlinePassport?.OriginCountry ?? "GB",
+            OriginCountry = parsed.InlinePassport?.OriginCountry ?? (defaultOriginToGb ? "GB" : string.Empty),
             SupplierDocumentRef = purchase.Reference,
             Notes = BuildIngestionNotes(parsed),
             CreatedBy = person,

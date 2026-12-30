@@ -17,7 +17,11 @@ internal static class NurserySettingsEndpoints
     {
         var settings = app.MapGroup("/api/settings");
         settings.MapGet("/nursery", GetDetailsAsync);
-        settings.MapPut("/nursery", SaveDetailsAsync).RequireAuthorization(AccountServices.OwnerPolicy);
+        settings.MapPut("/nursery", SaveDetailsAsync)
+            .RequireAuthorization(AccountServices.OwnerPolicy)
+            .Produces(StatusCodes.Status204NoContent)
+            .Produces(StatusCodes.Status400BadRequest)
+            .Produces<NurseryDetailsRefused>(StatusCodes.Status409Conflict);
         settings.MapGet("/nursery/logo", GetLogoAsync);
         settings.MapPut("/nursery/logo", SaveLogoAsync).RequireAuthorization(AccountServices.OwnerPolicy);
         settings.MapDelete("/nursery/logo", RemoveLogoAsync).RequireAuthorization(AccountServices.OwnerPolicy);
@@ -41,9 +45,10 @@ internal static class NurserySettingsEndpoints
         return settings;
     }
 
-    private static async Task<NurseryDetails> GetDetailsAsync(HortiplannerDbContext db, CancellationToken cancellationToken)
+    private static async Task<NurseryDetails> GetDetailsAsync(HttpContext http, HortiplannerDbContext db, CancellationToken cancellationToken)
     {
         var settings = await db.GetNurserySettingsAsync(cancellationToken);
+        http.Response.Headers.ETag = $"\"{settings.DetailsVersion}\"";
         return new NurseryDetails(
             settings.NurseryName,
             settings.Address,
@@ -62,7 +67,8 @@ internal static class NurserySettingsEndpoints
             PassportAuthorisationStatus: settings.PassportAuthorisationStatus,
             SetsAuthorisationStatus: true,
             SellsTradeOrDistance: settings.SellsTradeOrDistance,
-            SetsTradeOrDistance: true);
+            SetsTradeOrDistance: true,
+            Version: settings.DetailsVersion);
     }
 
     private static string? CleanAuthorisationStatus(string? value) => Clean(value, 30) switch
@@ -74,7 +80,7 @@ internal static class NurserySettingsEndpoints
         _ => "Invalid",
     };
 
-    private static async Task<IResult> SaveDetailsAsync(NurseryDetails request, HortiplannerDbContext db, CancellationToken cancellationToken)
+    private static async Task<IResult> SaveDetailsAsync(NurseryDetails request, HttpContext http, HortiplannerDbContext db, CancellationToken cancellationToken)
     {
         var authStatus = CleanAuthorisationStatus(request.PassportAuthorisationStatus);
         if (string.Equals(authStatus, "Invalid", StringComparison.Ordinal))
@@ -82,7 +88,15 @@ internal static class NurserySettingsEndpoints
             return TypedResults.BadRequest();
         }
 
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(hashtextextended('nursery-settings', 0))", cancellationToken);
+
         var settings = await RowAsync(db, cancellationToken);
+        if (request.Version is { } expectedVersion && expectedVersion != settings.DetailsVersion)
+        {
+            return TypedResults.Conflict(new NurseryDetailsRefused("StaleDetails"));
+        }
+
         var nextRegistrationNumber = Clean(request.RegistrationNumber);
 
         // Guard against an accidental blank save wiping an existing plant health registration number.
@@ -94,7 +108,10 @@ internal static class NurserySettingsEndpoints
         }
 
         ApplyDetails(settings, request, nextRegistrationNumber, authStatus);
+        settings.DetailsVersion += 1;
         await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        http.Response.Headers.ETag = $"\"{settings.DetailsVersion}\"";
         return TypedResults.NoContent();
     }
 
@@ -225,7 +242,8 @@ internal static class NurserySettingsEndpoints
         string? PassportAuthorisationStatus = null,
         bool SetsAuthorisationStatus = false,
         bool? SellsTradeOrDistance = null,
-        bool SetsTradeOrDistance = false);
+        bool SetsTradeOrDistance = false,
+        int? Version = null);
 
     private sealed record NurseryDetailsRefused(string Problem);
 }

@@ -131,8 +131,12 @@ internal static class SeedStockEndpoints
 
     private static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
-    private static string NormalizeOriginCountry(string? value, bool ownSavedSeed) =>
-        ownSavedSeed && string.IsNullOrWhiteSpace(value) ? "GB" : (value?.Trim().ToUpperInvariant() ?? string.Empty);
+    private static string NormalizeOriginCountry(string? value, bool ownSavedSeed, bool passportsOn) =>
+        value is null
+            ? (passportsOn ? "GB" : string.Empty)
+            : ownSavedSeed && passportsOn && string.IsNullOrWhiteSpace(value)
+                ? "GB"
+                : value.Trim().ToUpperInvariant();
 
     private static async Task<List<SeedParentBatchOption>> ListParentBatchesAsync(
         HortiplannerDbContext db,
@@ -259,12 +263,13 @@ internal static class SeedStockEndpoints
             return TypedResults.StatusCode(StatusCodes.Status403Forbidden);
         }
 
-        var originCountry = NormalizeOriginCountry(request.OriginCountry, request.OwnSavedSeed);
+        var passportsOn = await db.IsOnAsync(NurseryFeature.Passports, cancellationToken);
+        var originCountry = NormalizeOriginCountry(request.OriginCountry, request.OwnSavedSeed, passportsOn);
         var effectiveSupplierId = request.OwnSavedSeed ? null : request.SupplierId;
         var effectiveDocRef = request.OwnSavedSeed ? null : request.SupplierDocumentRef;
         if (id == Guid.Empty
             || (!request.OwnSavedSeed && request.ParentBatchId is not null)
-            || !IsValidFields(request.Description, request.Unit, request.InitialAmount, request.SeedsPerPacket, request.PacketSays, request.SourceReference, originCountry, effectiveDocRef, request.Notes)
+            || !IsValidFields(request.Description, request.Unit, request.InitialAmount, request.SeedsPerPacket, request.PacketSays, request.SourceReference, originCountry, effectiveDocRef, request.Notes, allowEmptyOrigin: !passportsOn)
             || (request.Cost is { } initialCost && !IsValidCost(initialCost))
             || !await ReferencesExistAsync(request.PlantId, effectiveSupplierId, request.LocationId, request.ParentBatchId, db, cancellationToken))
         {
@@ -361,14 +366,14 @@ internal static class SeedStockEndpoints
             return Task.FromResult<IResult>(TypedResults.StatusCode(StatusCodes.Status403Forbidden));
         }
 
-        var originCountry = NormalizeOriginCountry(request.OriginCountry, request.OwnSavedSeed);
+        var rawOrigin = request.OriginCountry?.Trim().ToUpperInvariant() ?? string.Empty;
         if ((!request.OwnSavedSeed && request.ParentBatchId is not null)
-            || !IsValidFields(request.Description, request.Unit, request.InitialAmount, request.SeedsPerPacket, request.PacketSays, request.SourceReference, originCountry, request.SupplierDocumentRef, request.Notes))
+            || !IsValidFields(request.Description, request.Unit, request.InitialAmount, request.SeedsPerPacket, request.PacketSays, request.SourceReference, rawOrigin, request.SupplierDocumentRef, request.Notes, allowEmptyOrigin: true))
         {
             return Task.FromResult<IResult>(TypedResults.BadRequest());
         }
 
-        return UpdatePatchAsync(id, _ => (request with { OriginCountry = originCountry }, null), user, db, cancellationToken, request.SyncPurchaseLineQuantity == true, AppLanguage.Resolve(http));
+        return UpdatePatchAsync(id, _ => (request, null), user, db, cancellationToken, request.SyncPurchaseLineQuantity == true, AppLanguage.Resolve(http));
     }
 
     internal static async Task<IResult> UpdatePatchAsync(
@@ -404,9 +409,11 @@ internal static class SeedStockEndpoints
             return TypedResults.BadRequest();
         }
 
-        var originCountry = NormalizeOriginCountry(request.OriginCountry, request.OwnSavedSeed);
+        var passportsOn = await db.IsOnAsync(NurseryFeature.Passports, cancellationToken);
+        var originCountry = NormalizeOriginCountry(request.OriginCountry, request.OwnSavedSeed, passportsOn);
+        var allowEmptyOrigin = !passportsOn || string.IsNullOrEmpty(stock.OriginCountry);
         if ((!request.OwnSavedSeed && request.ParentBatchId is not null)
-            || !IsValidFields(request.Description, request.Unit, request.InitialAmount, request.SeedsPerPacket, request.PacketSays, request.SourceReference, originCountry, request.SupplierDocumentRef, request.Notes))
+            || !IsValidFields(request.Description, request.Unit, request.InitialAmount, request.SeedsPerPacket, request.PacketSays, request.SourceReference, originCountry, request.SupplierDocumentRef, request.Notes, allowEmptyOrigin))
         {
             return TypedResults.BadRequest();
         }
@@ -697,7 +704,7 @@ internal static class SeedStockEndpoints
             stock.SourceReference = cleanedSourceRef;
         }
         stock.SowBy = request.SowBy;
-        stock.OriginCountry = request.OriginCountry.Trim().ToUpperInvariant();
+        stock.OriginCountry = (request.OriginCountry ?? string.Empty).Trim().ToUpperInvariant();
         if (request.OwnSavedSeed)
         {
             stock.SupplierDocumentRef = null;
@@ -1179,7 +1186,8 @@ internal static class SeedStockEndpoints
         }
 
         var matcher = await PlantMatcher.LoadAsync(db, cancellationToken);
-        var stock = FromPurchaseLine(purchase, line, matcher, UserId(user));
+        var passportsOn = await db.IsOnAsync(NurseryFeature.Passports, cancellationToken);
+        var stock = FromPurchaseLine(purchase, line, matcher, UserId(user), defaultOriginToGb: passportsOn);
         db.SeedStock.Add(stock);
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
@@ -1195,14 +1203,15 @@ internal static class SeedStockEndpoints
         string? sourceReference,
         string? originCountry,
         string? supplierDocumentRef,
-        string? notes) =>
+        string? notes,
+        bool allowEmptyOrigin = false) =>
         Clean(description) is { Length: <= LongestDescription }
         && Enum.IsDefined(unit)
         && decimal.Round(initialAmount, 3) is > 0 and <= MaxAmount
         && (seedsPerPacket is null or (> 0 and <= 1_000_000))
         && (packetSays is null || packetSays.Trim().Length <= LongestShortText)
         && (sourceReference is null || sourceReference.Trim().Length <= LongestShortText)
-        && IsCountryCode(originCountry)
+        && ((allowEmptyOrigin && string.IsNullOrEmpty(originCountry)) || IsCountryCode(originCountry))
         && (supplierDocumentRef is null || supplierDocumentRef.Trim().Length <= LongestShortText)
         && (notes is null || notes.Trim().Length <= LongestNotes);
 
@@ -1330,7 +1339,7 @@ internal static class SeedStockEndpoints
         string? PacketSays = null,
         string? SourceReference = null,
         DateOnly? SowBy = null,
-        string OriginCountry = "GB",
+        string? OriginCountry = null,
         string? SupplierDocumentRef = null,
         string? Notes = null,
         Guid? Id = null,
@@ -1349,7 +1358,7 @@ internal static class SeedStockEndpoints
         string? PacketSays = null,
         string? SourceReference = null,
         DateOnly? SowBy = null,
-        string OriginCountry = "GB",
+        string? OriginCountry = null,
         string? SupplierDocumentRef = null,
         string? Notes = null,
         bool? SyncPurchaseLineQuantity = null,

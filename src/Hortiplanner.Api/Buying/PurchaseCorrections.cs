@@ -461,10 +461,11 @@ internal static class PurchaseCorrections
         if (newSeedLines.Count > 0)
         {
             var matcher = await PlantMatcher.LoadAsync(db, cancellationToken);
+            var passportsOn = await db.IsOnAsync(NurseryFeature.Passports, cancellationToken);
             foreach (var line in newSeedLines)
             {
                 requestsByLine.TryGetValue(line.Id, out var req);
-                db.SeedStock.Add(SeedStockAccounting.FromPurchaseLine(corrected, line, matcher, person, req?.PlantId, req?.SeedStockDescription));
+                db.SeedStock.Add(SeedStockAccounting.FromPurchaseLine(corrected, line, matcher, person, req?.PlantId, req?.SeedStockDescription, defaultOriginToGb: passportsOn));
             }
         }
     }

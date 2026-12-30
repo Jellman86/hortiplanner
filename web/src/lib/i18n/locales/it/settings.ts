@@ -1085,6 +1085,9 @@ export const settings = {
     theNurserysDetailsHaveBeenSaved: "I dati del vivaio sono salvati.",
     aPlantHealthRegistrationNumberIs:
       "C'è già un numero di registrazione fitosanitaria salvato, quindi non è stato cancellato. Ricarica la pagina per vederlo.",
+    theNurserysDetailsWereChangedOn:
+      "I dati del vivaio sono stati modificati su un altro dispositivo mentre questa pagina era aperta, quindi le tue modifiche non sono state salvate. Ricarica i dati più recenti prima di fare di nuovo le tue modifiche.",
+    reloadTheLatestDetails: "Ricarica i dati più recenti",
     thoseDetailsCouldntBeSaved: "Non è stato possibile salvare questi dati.",
     theLogoMustBeAPng:
       "Il logo deve essere un'immagine PNG o JPEG sotto i 2 MB.",

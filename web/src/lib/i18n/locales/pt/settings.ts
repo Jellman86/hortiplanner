@@ -1086,6 +1086,9 @@ export const settings = {
     theNurserysDetailsHaveBeenSaved: "Os dados do viveiro foram guardados.",
     aPlantHealthRegistrationNumberIs:
       "Já há um número de registo fitossanitário guardado, por isso não foi apagado. Recarregue a página para o ver.",
+    theNurserysDetailsWereChangedOn:
+      "Os dados do viveiro foram alterados noutro dispositivo enquanto esta página estava aberta, por isso as suas alterações não foram guardadas. Recarregue os dados mais recentes antes de voltar a fazer as alterações.",
+    reloadTheLatestDetails: "Recarregar os dados mais recentes",
     thoseDetailsCouldntBeSaved: "Não foi possível guardar estes dados.",
     theLogoMustBeAPng:
       "O logótipo tem de ser uma imagem PNG ou JPEG com menos de 2 MB.",

@@ -61,23 +61,25 @@ internal static class BatchCostings
         (DateOnly From, DateOnly To)? unbatchedWindow = null)
     {
         var registered = await db.NurserySettings.AsNoTracking().Select(settings => settings.VatRegistered).FirstOrDefaultAsync(cancellationToken);
-        var batches = await db.Batches.AsNoTracking()
-            .Where(batch => batchIds.Contains(batch.Id))
-            .Join(db.Plants, batch => batch.PlantId, plant => plant.Id, (batch, plant) => new
-            {
-                batch.Id,
-                batch.TraceabilityCode,
-                batch.Source,
-                batch.PurchaseLineId,
-                batch.SeedStockId,
-                plant.VatBand,
-            })
-            .ToListAsync(cancellationToken);
+        var batches = batchIds.Count == 0
+            ? []
+            : await db.Batches.AsNoTracking()
+                .Where(batch => batchIds.Contains(batch.Id))
+                .Join(db.Plants, batch => batch.PlantId, plant => plant.Id, (batch, plant) => new
+                {
+                    batch.Id,
+                    batch.TraceabilityCode,
+                    batch.Source,
+                    batch.PurchaseLineId,
+                    batch.SeedStockId,
+                    plant.VatBand,
+                })
+                .ToListAsync(cancellationToken);
 
         var sales = (await Sales.ForBatchesAsync(batchIds, db, unbatchedWindow, cancellationToken)).ToLookup(sale => sale.BatchId);
         if (batches.Count == 0)
         {
-            return new Costings(registered, [], sales[null]);
+            return new Costings(registered, [], sales[null], new Dictionary<Guid, BatchLedger.BatchFacts>());
         }
 
         var history = await HistoryAsync(batchIds, db, cancellationToken);
@@ -109,10 +111,14 @@ internal static class BatchCostings
                 batch.SeedStockId, batch.PurchaseLineId));
         }
 
-        return new Costings(registered, costings, sales[null]);
+        return new Costings(registered, costings, sales[null], ledger.Batches);
     }
 
-    internal sealed record Costings(bool VatRegistered, Dictionary<Guid, BatchCosting> Batches, IEnumerable<Sales.Sale> UnbatchedSales);
+    internal sealed record Costings(
+        bool VatRegistered,
+        Dictionary<Guid, BatchCosting> Batches,
+        IEnumerable<Sales.Sale> UnbatchedSales,
+        IReadOnlyDictionary<Guid, BatchLedger.BatchFacts>? Facts = null);
 
     /// <summary>Every entry for the selected batches, replaced ones too, oldest first.</summary>
     private static async Task<ILookup<Guid, CostEntry>> HistoryAsync(IReadOnlyCollection<Guid> batchIds, HortiplannerDbContext db, CancellationToken cancellationToken)

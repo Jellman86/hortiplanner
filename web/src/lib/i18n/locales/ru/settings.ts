@@ -1101,6 +1101,9 @@ export const settings = {
     theNurserysDetailsHaveBeenSaved: "Данные питомника сохранены.",
     aPlantHealthRegistrationNumberIs:
       "Фитосанитарный регистрационный номер уже сохранён, поэтому он не удалён. Обновите страницу, чтобы его увидеть.",
+    theNurserysDetailsWereChangedOn:
+      "Данные питомника изменили на другом устройстве, пока эта страница была открыта, поэтому ваши изменения не сохранились. Загрузите последние данные, прежде чем вносить изменения снова.",
+    reloadTheLatestDetails: "Загрузить последние данные",
     thoseDetailsCouldntBeSaved: "Не удалось сохранить эти данные.",
     theLogoMustBeAPng:
       "Логотип должен быть изображением PNG или JPEG меньше 2 МБ.",
