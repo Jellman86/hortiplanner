@@ -5,6 +5,10 @@ updates:
     target-branch: dev
     schedule:
       interval: weekly
+    ignore:
+      # Hold on 10.0.x while targeting net10.0; 11.x removes tools/net10.0/GetDocument.Insider.dll.
+      - dependency-name: "Microsoft.Extensions.ApiDescription.Server"
+        versions: [">= 11.0.0"]
     groups:
       nuget:
         patterns: ["*"]
@@ -13,6 +17,10 @@ updates:
     target-branch: dev
     schedule:
       interval: weekly
+    ignore:
+      # Hold on 6.0.x until typescript-eslint supports TypeScript 7.
+      - dependency-name: "typescript"
+        versions: [">= 7.0.0"]
     groups:
       npm:
         patterns: ["*"]
