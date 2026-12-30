@@ -48,6 +48,10 @@ ARG HORTIPLANNER_VERSION=development
 ARG HORTIPLANNER_COMMIT=
 ARG HORTIPLANNER_BUILT=
 ENV Build__Version=$HORTIPLANNER_VERSION Build__Commit=$HORTIPLANNER_COMMIT Build__Date=$HORTIPLANNER_BUILT
+LABEL org.opencontainers.image.title="Hortiplanner" \
+      org.opencontainers.image.description="Self-hosted nursery record keeping, seed stock, plant label printing and UK plant passport software for small plant nurseries." \
+      org.opencontainers.image.licenses="AGPL-3.0-or-later" \
+      org.opencontainers.image.source="https://github.com/Jellman86/hortiplanner"
 EXPOSE 8080
 USER $APP_UID
 ENTRYPOINT ["dotnet", "Hortiplanner.Api.dll"]

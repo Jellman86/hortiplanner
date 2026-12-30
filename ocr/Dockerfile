@@ -45,5 +45,9 @@ RUN python -c "from recognise import create_engine; create_engine()" \
     && adduser --system --uid 10001 --no-create-home --home /tmp --group ocr
 
 USER 10001:10001
+LABEL org.opencontainers.image.title="Hortiplanner invoice reader (OCR)" \
+      org.opencontainers.image.description="Optional local invoice and photo reader for Hortiplanner. Keeps scanned supplier invoices on your own server." \
+      org.opencontainers.image.licenses="AGPL-3.0-or-later" \
+      org.opencontainers.image.source="https://github.com/Jellman86/hortiplanner"
 EXPOSE 8081
 ENTRYPOINT ["python", "/app/server.py"]
