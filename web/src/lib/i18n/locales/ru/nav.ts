@@ -27,6 +27,7 @@ export const nav = {
   },
   hubs: {
     home: "Запись работ",
+    jobs: "Задачи",
     production: "Выращивание",
     seedStock: "Хранилище семян",
     plants: "Растения",
@@ -185,7 +186,7 @@ export const nav = {
     ready: "готово",
     owedToSuppliers: "долг поставщикам",
     plantsAtEachStage: "Растения по этапам",
-    worthALook: "Стоит проверить",
+    slowToGerminate: "Долго не всходят",
     slowTrays: {
       one: "{count} посеянный лоток не взошёл спустя {days} дн.",
       few: "{count} посеянных лотка не взошли спустя {days} дн.",

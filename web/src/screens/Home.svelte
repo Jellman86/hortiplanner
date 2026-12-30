@@ -293,6 +293,7 @@
         name: "manage";
         section: ManageSection | null;
         startNew?: boolean;
+        unpaidOnly?: boolean;
         batchId?: string | null;
         plantId?: string | null;
         seedStockId?: string | null;
@@ -407,6 +408,7 @@
   // Bumped to show a screen afresh, from the top, when its breadcrumb is tapped.
   let fresh = $state(0);
   let complianceHasWork = $state(false);
+  let complianceCoveredAlerts = $state<ReadonlySet<string>>(new Set());
 
   const starters = $derived(newItems({ isOwner: me.isOwner, atBench }, isOn));
   const canCheckHealth = $derived(
@@ -2166,6 +2168,7 @@
           section={current.section}
           onSeeSeed={seeSeed}
           startNew={current.startNew}
+          initialUnpaidOnly={current.unpaidOnly ?? false}
           isOwner={me.isOwner && !atBench}
           userId={me.isTeam ? null : me.id}
           batchId={current.batchId}
@@ -2638,23 +2641,6 @@
             {problem}
           </p>{/if}
 
-        {#if !atBench}
-          <HomeComplianceBar
-            isOwner={me.isOwner}
-            refreshKey={fresh}
-            unreachable={reach !== "ok"}
-            registrationNotAsked={gettingStarted?.dismissed === false &&
-              gettingStarted.steps?.passportsDecided === false}
-            onHasWorkChange={(hasWork) => (complianceHasWork = hasWork)}
-            onOpenWhereWeStand={() =>
-              again({ name: "manage", section: "where-we-stand" })}
-            onStartHealthCheck={canCheckHealth
-              ? () => startNew("health-check")
-              : undefined}
-            onOpenTray={(code) => open(code)}
-          />
-        {/if}
-
         {#if showReadyNotice}
           <div class="card done row" role="status">
             <span class="grow">{i18n.m.home.readyNotice}</span>
@@ -2667,7 +2653,30 @@
             </button>
           </div>
         {/if}
+      </div>
 
+      {#if !atBench}
+        <div class="home-compliance-wrap">
+          <HomeComplianceBar
+            isOwner={me.isOwner}
+            refreshKey={fresh}
+            unreachable={reach !== "ok"}
+            registrationNotAsked={gettingStarted?.dismissed === false &&
+              gettingStarted.steps?.passportsDecided === false}
+            onHasWorkChange={(hasWork) => (complianceHasWork = hasWork)}
+            onCoveredAlertsChange={(covered) =>
+              (complianceCoveredAlerts = covered)}
+            onOpenWhereWeStand={() =>
+              again({ name: "manage", section: "where-we-stand" })}
+            onStartHealthCheck={canCheckHealth
+              ? () => startNew("health-check")
+              : undefined}
+            onOpenTray={(code) => open(code)}
+          />
+        </div>
+      {/if}
+
+      <div class="home-getting-started">
         <GettingStartedCard
           isOwner={me.isOwner}
           {atBench}
@@ -2688,20 +2697,22 @@
 
       <div class="split home">
         <section class="fill home-existing-col">
-          <h2 class="home-col-heading">{i18n.m.home.lookup.heading}</h2>
-          <div class="card home-lookup">
-            <ScanInput
-              bind:value={label}
-              bind:input={scanBox}
-              {cameraAvailable}
-              {cameraFirst}
-              cameraTooltip={helpCopy.home.camera}
-              onSubmit={(code) => open(code)}
-              onCamera={() => (view = { name: "camera" })}
-            />
+          <div class="home-scanner stack tight">
+            <h2 class="home-col-heading">{i18n.m.home.lookup.heading}</h2>
+            <div class="card home-lookup">
+              <ScanInput
+                bind:value={label}
+                bind:input={scanBox}
+                {cameraAvailable}
+                {cameraFirst}
+                cameraTooltip={helpCopy.home.camera}
+                onSubmit={(code) => open(code)}
+                onCamera={() => (view = { name: "camera" })}
+              />
 
-            <hr class="home-lookup-rule" />
-            <FindTray onOpen={(code) => open(code)} />
+              <hr class="home-lookup-rule" />
+              <FindTray onOpen={(code) => open(code)} />
+            </div>
           </div>
 
           <StartSomethingNew
@@ -2741,7 +2752,10 @@
         </section>
 
         {#snippet recentWork()}
-          <div class="home-recent stack tight">
+          <div
+            class="home-recent stack tight"
+            class:desktop-only={recent.length === 0}
+          >
             {#if recent.length > 0}
               <h2>{i18n.m.home.recent.heading}</h2>
               {#each recentEntriesShown as entry (entry.key)}
@@ -2866,6 +2880,7 @@
               onGo={(where) => (view = needsView(where))}
               owner={me.isOwner}
               hasOtherWork={complianceHasWork}
+              coveredByComplianceBar={complianceCoveredAlerts}
               unreachable={reach !== "ok"}
               onAllJobs={() => (view = { name: "manage", section: "jobs" })}
             />
@@ -2905,6 +2920,12 @@
                         mapProductionStageToLifecycleFilter(stage),
                     })}
                   onTrays={(stage) => (view = { name: "production", stage })}
+                  onUnpaidPurchases={() =>
+                    (view = {
+                      name: "manage",
+                      section: "purchases",
+                      unpaidOnly: true,
+                    })}
                   onMoney={() => (view = { name: "manage", section: "money" })}
                 />
               {/snippet}

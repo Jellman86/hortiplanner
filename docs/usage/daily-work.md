@@ -402,7 +402,7 @@ These buttons are on the same page:
 - **Print place label** prints a label for the bench.
 - **Open in Production** shows the same plants as a list you can search.
 
-**Climate**, beside **Places**, shows how warm and damp each greenhouse is, if the nursery has sensors.
+**Climate**, beside **Places**, shows how warm and damp each greenhouse is, if the nursery has sensors. The owner can open sensor setup straight from **Climate** using **Set up sensors** or **Manage sensors**.
 
 ## Plant photos and growing notes
 

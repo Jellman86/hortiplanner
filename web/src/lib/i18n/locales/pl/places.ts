@@ -105,10 +105,16 @@ export const places = {
     highest: "Najwyższa",
     thisShowsHowWarmAndDamp:
       "Tu widać, jak ciepło i wilgotno jest w każdym miejscu, według odczytów z czujników. Czujniki dodaje właściciel w Ustawieniach, w części Czujniki.",
+    thisShowsHowWarmAndDampOwner:
+      "Tu widać, jak ciepło i wilgotno jest w każdym miejscu, według odczytów z czujników.",
     loadingClimateReadings: "Wczytywanie odczytów klimatu…",
-    thereAreNoSensorsYetAdd:
-      "Nie ma jeszcze czujników. Dodaj czujniki temperatury i wilgotności, aby śledzić warunki w miejscach uprawy.",
+    emptyTitle: "Nie ma jeszcze czujników.",
+    emptyBodyOwner:
+      "Dodaj czujniki temperatury i wilgotności, aby śledzić warunki w miejscach uprawy.",
+    emptyBodyStaff:
+      "Gdy właściciel skonfiguruje czujniki, pojawią się tu odczyty temperatury i wilgotności z każdego miejsca uprawy.",
     setUpSensors: "Skonfiguruj czujniki",
+    manageSensors: "Zarządzaj czujnikami",
     todayTo: "Dziś od {lowestTemperature} do {highestTemperature}",
     theLastReadingWas: "Ostatni odczyt: {age}",
     read: "Odczyt: {age}",

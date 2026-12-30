@@ -1576,6 +1576,9 @@ export const production = {
     traceBtn: "Rastrear",
     noCuttingsRecorded: "Ainda não se tiraram estacas dela.",
     emptyNone: "Ainda não há plantas-mãe.",
+    emptyBody:
+      "Adicione as plantas-mãe de onde tira estacas, para que cada lote de estacas remonte à sua planta-mãe.",
+    addFirstMotherPlant: "Adicionar a primeira planta-mãe",
     motherPlantsNoun: "plantas-mãe",
   },
   trace: {

@@ -1,5 +1,5 @@
 import { addDays, isoDay } from "./days";
-import { i18n } from "./i18n";
+import { i18n, ukIsoDay } from "./i18n";
 import { plainDay } from "./vatRates";
 import type { Schemas } from "./types";
 
@@ -210,3 +210,32 @@ export function csvLink(
 
 export const receivedStatus = (status: Schemas["ReceivedPassportStatus"]) =>
   i18n.m.compliance.register.receivedStatus[status] ?? status;
+
+export type RegisterDayGroup<T> = {
+  day: string;
+  items: T[];
+};
+
+/** Extracts a UK YYYY-MM-DD day key from either an ISO date (YYYY-MM-DD) or an ISO timestamp. */
+export function registerDayKey(dateOrMoment: string): string {
+  if (/^\d{4}-\d{2}-\d{2}$/.test(dateOrMoment)) {
+    return dateOrMoment;
+  }
+  const parsed = new Date(dateOrMoment);
+  return Number.isNaN(parsed.getTime()) ? dateOrMoment : ukIsoDay(parsed);
+}
+
+/** Groups register entries by calendar day while keeping each day's and item's original order. */
+export function groupRegisterByDay<T>(
+  items: readonly T[],
+  getDay: (item: T) => string,
+): RegisterDayGroup<T>[] {
+  const groups = new Map<string, T[]>();
+  for (const item of items) {
+    const day = registerDayKey(getDay(item));
+    const list = groups.get(day);
+    if (list) list.push(item);
+    else groups.set(day, [item]);
+  }
+  return Array.from(groups, ([day, grouped]) => ({ day, items: grouped }));
+}

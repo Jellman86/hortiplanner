@@ -69,10 +69,16 @@ export const places = {
     highest: "Cao nhất",
     thisShowsHowWarmAndDamp:
       "Trang này cho biết mỗi vị trí ấm và ẩm đến đâu, theo số đo cảm biến gửi về. Chủ vườn thêm cảm biến trong Cài đặt, Cảm biến.",
+    thisShowsHowWarmAndDampOwner:
+      "Trang này cho biết mỗi vị trí ấm và ẩm đến đâu, theo số đo cảm biến gửi về.",
     loadingClimateReadings: "Đang tải số đo khí hậu…",
-    thereAreNoSensorsYetAdd:
-      "Chưa có cảm biến. Hãy thêm cảm biến nhiệt độ và độ ẩm để theo dõi điều kiện ở các khu trồng.",
+    emptyTitle: "Chưa có cảm biến nào.",
+    emptyBodyOwner:
+      "Hãy thêm cảm biến nhiệt độ và độ ẩm để theo dõi điều kiện ở các khu trồng.",
+    emptyBodyStaff:
+      "Khi chủ vườn cài đặt cảm biến, số đo nhiệt độ và độ ẩm của từng khu trồng sẽ hiện ở đây.",
     setUpSensors: "Cài đặt cảm biến",
+    manageSensors: "Quản lý cảm biến",
     todayTo: "Hôm nay {lowestTemperature} đến {highestTemperature}",
     theLastReadingWas: "Lần đo gần nhất: {age}",
     read: "Đo {age}",

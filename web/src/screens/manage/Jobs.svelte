@@ -1,9 +1,12 @@
 <script lang="ts">
   import Archive from "@lucide/svelte/icons/archive";
+  import ClipboardList from "@lucide/svelte/icons/clipboard-list";
   import Pencil from "@lucide/svelte/icons/pencil";
+  import Plus from "@lucide/svelte/icons/plus";
   import { showForm } from "../../lib/showForm";
   import type { Column } from "../../lib/table";
   import DataTable from "../DataTable.svelte";
+  import EmptyState from "../EmptyState.svelte";
   import FormFooter from "../FormFooter.svelte";
   import FormPanel from "../FormPanel.svelte";
   import PageHeader from "../PageHeader.svelte";
@@ -603,7 +606,14 @@
 
     <section class="stack">
       {#if jobs.length === 0}
-        <p class="note-empty muted">{i18n.m.settings.jobs.thereAreNoJobsYet}</p>
+        <EmptyState
+          icon={ClipboardList}
+          title={i18n.m.settings.jobs.emptyTitle}
+          body={i18n.m.settings.jobs.emptyBody}
+          actionLabel={!formOpen ? i18n.m.settings.jobs.addFirstJob : ""}
+          actionIcon={Plus}
+          onAction={openAdd}
+        />
       {:else}
         <div class="wide-only">
           <DataTable

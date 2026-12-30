@@ -280,6 +280,7 @@ export const settings = {
     removeTheTune: "Bỏ nhạc chuông",
     invitationFor: "Lời mời cho {name}",
     inviteByPhone: "Mời qua điện thoại",
+    moreOptionsForAria: "Thêm tùy chọn cho {name}",
     setPassword: "Đặt mật khẩu",
     signInByNameOnly: "Chỉ đăng nhập bằng tên",
     pictureAndTune: "Ảnh và nhạc chuông",
@@ -1570,8 +1571,10 @@ export const settings = {
     addThisJob: "Thêm công việc này",
     stop: "Dừng {title}",
     stopTheJob: "Dừng công việc",
-    thereAreNoJobsYet:
-      "Chưa có công việc nào. Hãy thêm những việc bạn làm lặp đi lặp lại, như tưới nước hoặc bón phân. Mỗi việc sẽ hiện ở “Ghi nhận công việc” vào ngày đến hạn.",
+    emptyTitle: "Chưa có công việc nào.",
+    emptyBody:
+      "Hãy thêm những việc bạn làm lặp đi lặp lại, như tưới nước hoặc bón phân. Mỗi việc sẽ hiện ở “Ghi nhận công việc” vào ngày đến hạn.",
+    addFirstJob: "Thêm công việc đầu tiên",
     repeatingJobs2: "Các công việc lặp lại",
     ownerOnly2: "Chỉ chủ vườn",
     nextDue2: "lần tới {nextDue} (đến hạn)",

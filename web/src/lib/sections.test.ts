@@ -22,8 +22,9 @@ const names = (isOwner: boolean) =>
 describe("places in the sidebar", () => {
   beforeEach(() => off.clear());
 
-  it("gives the owner eight places after Record work, and staff four", () => {
+  it("gives the owner nine places after Record work (including Jobs), and staff four", () => {
     expect(names(true)).toEqual([
+      "Jobs",
       "Production",
       "Seed store",
       "Plants",
@@ -39,6 +40,8 @@ describe("places in the sidebar", () => {
       "Plants",
       "Places",
     ]);
+    off.add("Jobs");
+    expect(names(true)).not.toContain("Jobs");
   });
 
   it("shows both Places and Climate to staff and owners while Climate is on, and only Places when Climate is off", () => {
@@ -119,11 +122,11 @@ describe("places in the sidebar", () => {
       listedPages(hub, true).map((item) => item.page),
     );
     expect(listed).not.toContain("costs");
-    expect(listed).not.toContain("jobs");
+    expect(listed).toContain("jobs");
     expect(listed).not.toContain("trace");
     expect(listed).not.toContain("production");
     expect(hubOf("costs").hub).toBe("money");
-    expect(hubOf("jobs").hub).toBe("home");
+    expect(hubOf("jobs").hub).toBe("jobs");
     expect(hubOf("seed-stock").hub).toBe("seed-stock");
     expect(hubOf("where-we-stand").hub).toBe("passports");
     expect(hubOf("register").hub).toBe("passports");

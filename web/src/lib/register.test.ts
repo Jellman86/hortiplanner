@@ -2,10 +2,12 @@ import { describe, expect, it } from "vitest";
 import {
   countWords,
   csvLink,
+  groupRegisterByDay,
   operatorAuthorisationState,
   operatorSentences,
   receivedStatus,
   registerDatePresets,
+  registerDayKey,
   spanSentence,
 } from "./register";
 
@@ -126,6 +128,34 @@ describe("the plant health register", () => {
         label: "Last 90 days",
         from: "2026-09-07",
         to: "2026-12-06",
+      },
+    ]);
+  });
+
+  it("groups register entries by UK calendar day while keeping entry order", () => {
+    expect(registerDayKey("2026-11-20")).toBe("2026-11-20");
+    // 2026-07-01T23:30:00Z is 00:30 BST (2026-07-02) in UK local time.
+    expect(registerDayKey("2026-07-01T23:30:00Z")).toBe("2026-07-02");
+
+    const grouped = groupRegisterByDay(
+      [
+        { id: "a", at: "2026-11-20" },
+        { id: "b", at: "2026-11-20" },
+        { id: "c", at: "2026-11-18" },
+      ],
+      (item) => item.at,
+    );
+    expect(grouped).toEqual([
+      {
+        day: "2026-11-20",
+        items: [
+          { id: "a", at: "2026-11-20" },
+          { id: "b", at: "2026-11-20" },
+        ],
+      },
+      {
+        day: "2026-11-18",
+        items: [{ id: "c", at: "2026-11-18" }],
       },
     ]);
   });

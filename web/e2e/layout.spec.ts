@@ -70,8 +70,9 @@ test("the screens fit the width of a phone, a tablet and a desk", async ({
     if (name.startsWith("settings-")) {
       const layout = await box(page.locator(".settings-layout"));
       const nav = await box(page.getByRole("navigation", { name: "Settings" }));
-      // Wide list and label pages may use the wide cap. The others keep to the ordinary one, right beside the list of pages.
+      // Wide list, nursery details and label pages may use the wide cap. The others keep to the ordinary one, right beside the list of pages.
       const cap = [
+        "settings-nursery-details",
         "settings-printers",
         "settings-label-rolls",
         "settings-labels",
@@ -96,6 +97,13 @@ test("the screens fit the width of a phone, a tablet and a desk", async ({
         pageBox.width,
         Math.min(content.width, pageWidth * rem),
       );
+      const isWideMap = await main.evaluate((el) =>
+        el.classList.contains("wide-map"),
+      );
+      const expectedLeft = isWideMap
+        ? 0
+        : Math.max(0, (content.width - 92 * rem) / 2);
+      expectWithinPixel(pageBox.x - content.x, expectedLeft);
       const hubNav = main.locator(".hub-nav");
       if (await hubNav.isVisible()) {
         const key = `${width} ${await hubNav.getAttribute("aria-label")}`;
@@ -103,11 +111,6 @@ test("the screens fit the width of a phone, a tablet and a desk", async ({
         const previousX = hubOffsets.get(key);
         if (previousX === undefined) hubOffsets.set(key, navX);
         else expectWithinPixel(navX, previousX);
-      } else {
-        expectWithinPixel(
-          pageBox.x - content.x,
-          (content.width - pageBox.width) / 2,
-        );
       }
     }
 

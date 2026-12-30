@@ -290,6 +290,7 @@ export const settings = {
     removeTheTune: "サインイン音を外す",
     invitationFor: "{name}さんへの招待",
     inviteByPhone: "スマートフォンで招待",
+    moreOptionsForAria: "{name}のその他の操作",
     setPassword: "パスワードを設定",
     signInByNameOnly: "名前だけでサインイン",
     pictureAndTune: "写真とサインイン音",
@@ -1588,8 +1589,10 @@ export const settings = {
     addThisJob: "この作業を追加",
     stop: "{title} を終了",
     stopTheJob: "作業を終了",
-    thereAreNoJobsYet:
-      "作業予定はまだありません。水やりや施肥など、くり返し行うことを追加してください。それぞれ、予定の日に「作業を記録」に表示されます。",
+    emptyTitle: "作業予定はまだありません。",
+    emptyBody:
+      "水やりや施肥など、くり返し行うことを追加してください。それぞれ、予定の日に「作業を記録」に表示されます。",
+    addFirstJob: "最初の作業予定を追加",
     repeatingJobs2: "くり返しの作業",
     ownerOnly2: "オーナーのみ",
     nextDue2: "次回 {nextDue}（予定日）",

@@ -253,6 +253,7 @@ export const settings = {
     removeTheTune: "移除提示音",
     invitationFor: "给 {name} 的邀请",
     inviteByPhone: "通过手机邀请",
+    moreOptionsForAria: "{name}的更多选项",
     setPassword: "设置密码",
     signInByNameOnly: "仅凭姓名登录",
     pictureAndTune: "照片和提示音",
@@ -1432,8 +1433,10 @@ export const settings = {
     addThisJob: "添加此作业",
     stop: "停止 {title}",
     stopTheJob: "停止作业",
-    thereAreNoJobsYet:
-      "还没有作业。请添加您经常重复做的事，例如浇水或施肥。每项作业会在到期当天显示在“记录作业”中。",
+    emptyTitle: "还没有作业计划。",
+    emptyBody:
+      "请添加您经常重复做的事，例如浇水或施肥。每项作业会在到期当天显示在“记录作业”中。",
+    addFirstJob: "添加第一项作业",
     repeatingJobs2: "重复作业",
     ownerOnly2: "仅限负责人",
     nextDue2: "下次 {nextDue}（已到期）",

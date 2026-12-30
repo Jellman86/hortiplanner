@@ -292,7 +292,7 @@ export const compliance = {
     noIssuedBody:
       "トレイや出荷のために発行したパスポートがここに表示されます。",
     openConsignments: "出荷を開く",
-    issuedCardHead: "{day}：{to}宛 {qty}",
+    issuedCardHead: "{to}宛 {qty}",
     notUsedBadge: "未使用",
     markedNotUsedPlain: "{day}に未使用とした：{reason}",
     markedNotUsedBy: "{day}に{by}さんが未使用とした：{reason}",
@@ -309,14 +309,14 @@ export const compliance = {
     noReceivedTitle: "この期間に受け取ったパスポートはありません。",
     noReceivedBody:
       "購入した植物や規制対象の種子が届いたら、仕入先の植物パスポートをトレイまたは種子庫に記録してください。",
-    receivedCardHead: "{day}：{supplier}から",
+    receivedCardHead: "{supplier}から",
     receivedStatusBy: "{status}。記録：{by}さん",
     recordedBy: "記録：{by}さん",
     registrationNumber: "登録 {number}",
     phytoHeading: "植物検疫証明書（直接輸入）",
     phytoNote:
       "直接輸入の植物検疫証明書です。APHAの検査用に、受け取ったパスポートと一緒に保管します。証明書であり、英国の植物パスポートではありません。",
-    phytoCardHead: "{day}：植物検疫証明書{number}",
+    phytoCardHead: "植物検疫証明書{number}",
     phytoFromOrigin: "{supplier}から · 原産 {origin}",
     phytoOrigin: "原産 {origin}",
     holdsLabel: "植物検疫保留",
@@ -612,7 +612,10 @@ export const compliance = {
     notSentIntro:
       "出荷前に取りやめた出荷です。出荷済みとしては数えません。不使用にしたパスポートは植物衛生台帳に残ります。",
     plantsNeverWentTag: "出荷されなかった",
-    empty: "出荷の記録はまだありません。",
+    emptyTitle: "出荷はまだありません。",
+    emptyBody:
+      "他社への販売や郵送で植物を出荷するときに記録すると、UK Plant Passportを発行できます。",
+    recordFirstConsignment: "最初の出荷を記録",
     noSearchMatches: "検索に合う出荷はありません。",
     recordedOnByThisConsignmentNo:
       "{notSentAt}に{notSentBy}が記録：{notSentReason} この出荷は、出荷済みやパスポートなしとして数えられなくなりました。",

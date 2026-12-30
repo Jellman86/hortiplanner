@@ -1589,6 +1589,9 @@ export const production = {
     traceBtn: "Verfolgen",
     noCuttingsRecorded: "Von ihr wurden noch keine Stecklinge genommen.",
     emptyNone: "Es gibt noch keine Mutterpflanzen.",
+    emptyBody:
+      "Füge die Mutterpflanzen hinzu, von denen du Stecklinge schneidest, damit jede Stecklingscharge auf ihre Mutterpflanze zurückgeführt werden kann.",
+    addFirstMotherPlant: "Erste Mutterpflanze hinzufügen",
     motherPlantsNoun: "Mutterpflanzen",
   },
   trace: {

@@ -3,6 +3,7 @@ export const help = {
     brand:
       "Revenir à Saisir un travail pour scanner une étiquette ou enregistrer une tâche.",
     home: "Scannez une plaque ou un emplacement et voyez ce qu'il y a à faire aujourd'hui.",
+    jobs: "Gérez les tâches régulières de la pépinière et voyez qui les a cochées.",
     production:
       "Suivez chaque lot du sachet de graines ou de la bouture, en passant par le semis, la culture et le rempotage, jusqu'aux plantes prêtes.",
     "seed-stock":
@@ -61,7 +62,7 @@ export const help = {
       "Ouvrez Plaques et actions groupées pour consulter, déplacer ou mettre à jour les plaques et lots de pots actifs.",
     readyTrays: "Voir les plaques marquées prêtes à la vente.",
     owedToSuppliers:
-      "Ouvrez Finances pour voir les factures fournisseur non payées et les marquer comme payées.",
+      "Ouvre « Factures fournisseur » sur les factures non payées pour les vérifier et les marquer comme payées.",
   },
   hubPages: {
     production:

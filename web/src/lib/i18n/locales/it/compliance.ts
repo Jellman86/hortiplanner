@@ -308,7 +308,7 @@ export const compliance = {
     noIssuedBody:
       "I passaporti emessi per un vassoio o una spedizione compariranno qui.",
     openConsignments: "Apri spedizioni",
-    issuedCardHead: "{day}: {qty} a {to}",
+    issuedCardHead: "{qty} a {to}",
     notUsedBadge: "Non usato",
     markedNotUsedPlain: "Segnato come non usato il {day}: {reason}",
     markedNotUsedBy: "Segnato come non usato il {day} da {by}: {reason}",
@@ -325,14 +325,14 @@ export const compliance = {
     noReceivedTitle: "In queste date non è stato ricevuto nessun passaporto.",
     noReceivedBody:
       "Registra il passaporto delle piante del fornitore su un vassoio o nel Deposito semi quando arrivano piante comprate o semi regolamentati.",
-    receivedCardHead: "{day}: da {supplier}",
+    receivedCardHead: "Da {supplier}",
     receivedStatusBy: "{status}. Registrato da {by}.",
     recordedBy: "Registrato da {by}",
     registrationNumber: "Registrazione {number}",
     phytoHeading: "Certificati fitosanitari (importazioni dirette)",
     phytoNote:
       "Certificati fitosanitari di importazione diretta, conservati con i passaporti ricevuti per le ispezioni APHA. Sono certificati, non passaporti delle piante britannici.",
-    phytoCardHead: "{day}: certificato fitosanitario {number}",
+    phytoCardHead: "Certificato fitosanitario {number}",
     phytoFromOrigin: "Da {supplier} · Origine {origin}",
     phytoOrigin: "Origine {origin}",
     holdsLabel: "Blocchi fitosanitari",
@@ -634,7 +634,10 @@ export const compliance = {
     notSentIntro:
       "Spedizioni annullate prima della partenza. Non contano come inviate, e i passaporti segnati come non usati restano nel registro fitosanitario.",
     plantsNeverWentTag: "piante mai partite",
-    empty: "Non è ancora stata registrata nessuna spedizione.",
+    emptyTitle: "Non ci sono ancora spedizioni.",
+    emptyBody:
+      "Registrane una quando spedisci piante a un'azienda o per posta, così potrai emettere i relativi UK Plant Passport.",
+    recordFirstConsignment: "Registra la tua prima spedizione",
     noSearchMatches: "Nessuna spedizione corrisponde a questa ricerca.",
     recordedOnByThisConsignmentNo:
       "Registrato il {notSentAt} da {notSentBy}: {notSentReason} Questa spedizione non conta più come inviata o senza passaporto.",

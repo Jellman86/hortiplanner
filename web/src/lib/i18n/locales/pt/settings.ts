@@ -314,6 +314,7 @@ export const settings = {
     removeTheTune: "Remover o som",
     invitationFor: "Convite para {name}",
     inviteByPhone: "Convidar por telemóvel",
+    moreOptionsForAria: "Mais opções para {name}",
     setPassword: "Definir palavra-passe",
     signInByNameOnly: "Entrar só com o nome",
     pictureAndTune: "Fotografia e som",
@@ -1670,8 +1671,10 @@ export const settings = {
     addThisJob: "Adicionar esta tarefa",
     stop: "Terminar {title}",
     stopTheJob: "Terminar a tarefa",
-    thereAreNoJobsYet:
-      'Ainda não há tarefas. Adicione o que faz repetidamente, como regar ou adubar. Cada uma aparece em "Registar trabalho" no dia em que é para fazer.',
+    emptyTitle: "Ainda não há tarefas.",
+    emptyBody:
+      "Adicione o que faz repetidamente, como regar ou adubar. Cada uma aparece em «Registar trabalho» no dia em que é para fazer.",
+    addFirstJob: "Adicionar a primeira tarefa",
     repeatingJobs2: "Tarefas que se repetem",
     ownerOnly2: "Só proprietário",
     nextDue2: "próxima vez {nextDue} (por fazer)",

@@ -27,6 +27,7 @@ export const nav = {
   },
   hubs: {
     home: "记录作业",
+    jobs: "作业计划",
     production: "生产",
     seedStock: "种子库",
     plants: "植物",
@@ -176,7 +177,7 @@ export const nav = {
     ready: "可售",
     owedToSuppliers: "应付供应商",
     plantsAtEachStage: "各阶段植物数量",
-    worthALook: "值得关注",
+    slowToGerminate: "发芽较慢",
     slowTrays: {
       other: "有 {count} 个已播种托盘超过 {days} 天仍未发芽。",
     },

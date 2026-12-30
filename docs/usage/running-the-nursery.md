@@ -23,10 +23,12 @@ When you've finished, the card goes away. To hide it sooner, press **Put this aw
 
 Look at the first screen each morning. On a phone, press **Record** to get there.
 
-- The line at the top says if there's anything the law asks you to do today. Press **Open Where we stand** to see it.
+- The line at the top says if there's anything the law asks you to do today. Press **Open Where we stand** to see it. Legal passport duties summarised there aren't repeated below under **Sort first** or **Needs a look**.
+- On a phone, **Find a tray or place** sits above the compliance and setup cards so scanning is always first.
 - **Sort first** shows urgent things, such as plants that need checking.
 - **Jobs due** shows the jobs you've set for today. Press **Done** when you've finished one.
 - The four boxes called **Buying**, **Seed store**, **Growing** and **Ready** show how much you have at each stage. Press one to open it.
+- On a computer, **Nursery overview** shows totals for the nursery, lists sown trays waiting four weeks under **Slow to germinate**, and pressing **owed to suppliers** opens unpaid **Supplier invoices**.
 
 ### Use the bell
 
@@ -127,7 +129,7 @@ Use this for things such as watering, feeding, or a yearly check.
 5. If staff shouldn't see it, tick **Only for the owner**.
 6. Press **Add this job**.
 
-The job shows on the first screen on the day it's due. Press **Done** there, and the next date is set for you.
+The job shows on the first screen on the day it's due. Press **Done** there, and the next date is set for you. You can see and manage all your jobs any time by opening **Jobs** under **Daily work** on a computer, or from **More** on a phone.
 
 There are ready-made yearly reminders at the top of the form, such as **APHA registration check (30 April)**. APHA is the government agency that looks after plant health. They only show while UK plant passports is on.
 
@@ -165,7 +167,7 @@ Staff see what they need for growing work. They don't see money, invoices, custo
 5. Press **Add and invite them**. The invitation opens straight away, with their name on it. For the other ways of signing in, the button says **Add this person**.
 6. Let them scan the code on your screen with their phone, or press **Copy link** and send it to them.
 
-To give someone else full owner access, press **Make owner** under their name. They need their own password, passkey or staff login first. To take it away again, press **Remove owner access**.
+To give someone else full owner access, press **More** under their name, then **Make owner**. They need their own password, passkey or staff login first. To take it away again, press **More**, then **Remove owner access**.
 
 ### Invite someone you've already added
 
@@ -184,12 +186,12 @@ A shared device stays in the nursery. Each person taps their name and types a sh
 3. Type a name for it, such as Potting shed tablet.
 4. Press **Make this a shared device**, then **OK**.
 
-To give someone a PIN, open **Settings**, press **Staff**, and press **New PIN** under their name.
+To give someone a PIN, open **Settings**, press **Staff**, press **More** under their name, and press **New PIN**.
 
 ### When someone leaves
 
 1. Open **Settings** and press **Staff**.
-2. Press **Mark as left** under their name, then **OK**. Your own card says **You**, and you can't mark yourself as left.
+2. Press **More** under their name, then **Mark as left**, then **OK**. Your own card says **You**, and you can't mark yourself as left.
 
 They can't sign in any more. The work they recorded stays, with their name on it.
 

@@ -39,6 +39,7 @@
   let {
     section,
     startNew = false,
+    initialUnpaidOnly = false,
     isOwner = true,
     userId = null,
     batchId = null,
@@ -72,6 +73,7 @@
   }: {
     section: ManageSection | null;
     startNew?: boolean;
+    initialUnpaidOnly?: boolean;
     isOwner?: boolean;
     userId?: string | null;
     batchId?: string | null;
@@ -326,7 +328,7 @@
       <Purchases
         {userId}
         startNew={startNew && open === section}
-        initialUnpaidOnly={linkedUnpaidOnly}
+        initialUnpaidOnly={linkedUnpaidOnly || initialUnpaidOnly}
         purchaseId={linkedPurchaseId ?? purchaseId}
         onBack={back}
         {onStartBatch}

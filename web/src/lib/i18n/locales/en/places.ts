@@ -81,10 +81,16 @@ export const places = {
     highest: "Highest",
     thisShowsHowWarmAndDamp:
       "This shows how warm and damp each place is, from the readings its sensors send in. The owner adds sensors under Settings, Sensors.",
+    thisShowsHowWarmAndDampOwner:
+      "This shows how warm and damp each place is, from the readings its sensors send in.",
     loadingClimateReadings: "Loading climate readings…",
-    thereAreNoSensorsYetAdd:
-      "There are no sensors yet. Add temperature and humidity sensors to track conditions in your growing areas.",
+    emptyTitle: "There are no sensors yet.",
+    emptyBodyOwner:
+      "Add temperature and humidity sensors to track conditions in your growing areas.",
+    emptyBodyStaff:
+      "Once the owner sets up sensors, temperature and humidity readings for each growing area will appear here.",
     setUpSensors: "Set up sensors",
+    manageSensors: "Manage sensors",
     todayTo: "Today {lowestTemperature} to {highestTemperature}",
     theLastReadingWas: "The last reading was {age}",
     read: "Read {age}",

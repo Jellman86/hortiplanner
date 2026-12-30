@@ -1596,6 +1596,9 @@ export const production = {
     traceBtn: "Suivre",
     noCuttingsRecorded: "Aucune bouture n'a encore été prélevée dessus.",
     emptyNone: "Il n'y a pas encore de pieds-mères.",
+    emptyBody:
+      "Ajoutez les pieds-mères sur lesquels vous prélevez des boutures, afin que chaque lot de boutures remonte jusqu'à son pied-mère.",
+    addFirstMotherPlant: "Ajouter votre premier pied-mère",
     motherPlantsNoun: "pieds-mères",
   },
   trace: {

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import EmptyState from "../EmptyState.svelte";
   import HubNav from "../HubNav.svelte";
   import FormFooter from "../FormFooter.svelte";
   import ListToolbar from "../ListToolbar.svelte";
@@ -6,6 +7,8 @@
   import ShowMore from "../ShowMore.svelte";
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
   import ArrowRight from "@lucide/svelte/icons/arrow-right";
+  import Package from "@lucide/svelte/icons/package";
+  import Plus from "@lucide/svelte/icons/plus";
   import Trash2 from "@lucide/svelte/icons/trash-2";
   import { crumbs } from "../../lib/crumbs.svelte";
   import { isOn } from "../../lib/features.svelte";
@@ -1909,7 +1912,14 @@
         </section>
       {/if}
       {#if list.length === 0}
-        <p class="note-empty muted">{i18n.m.compliance.consignments.empty}</p>
+        <EmptyState
+          icon={Package}
+          title={i18n.m.compliance.consignments.emptyTitle}
+          body={i18n.m.compliance.consignments.emptyBody}
+          actionLabel={i18n.m.compliance.consignments.recordFirstConsignment}
+          actionIcon={Plus}
+          onAction={() => start()}
+        />
       {:else if totalMatches === 0 && search.trim()}
         <p class="note-empty muted">
           {i18n.m.compliance.consignments.noSearchMatches}

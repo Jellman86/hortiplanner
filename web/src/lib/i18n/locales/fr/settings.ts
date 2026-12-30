@@ -320,6 +320,7 @@ export const settings = {
     removeTheTune: "Supprimer la mélodie",
     invitationFor: "Invitation pour {name}",
     inviteByPhone: "Inviter par téléphone",
+    moreOptionsForAria: "Plus d'options pour {name}",
     setPassword: "Définir un mot de passe",
     signInByNameOnly: "Connexion par le nom seul",
     pictureAndTune: "Photo et mélodie",
@@ -1699,8 +1700,10 @@ export const settings = {
     addThisJob: "Ajouter cette tâche",
     stop: "Arrêter {title}",
     stopTheJob: "Arrêter la tâche",
-    thereAreNoJobsYet:
-      "Il n'y a pas encore de tâches. Ajoutez ce que vous faites régulièrement, comme l'arrosage ou l'engrais. Chacune s'affiche dans « Saisir un travail » le jour où elle est à faire.",
+    emptyTitle: "Il n'y a pas encore de tâches.",
+    emptyBody:
+      "Ajoutez ce que vous faites régulièrement, comme l'arrosage ou l'engrais. Chacune s'affiche dans « Saisir un travail » le jour où elle est à faire.",
+    addFirstJob: "Ajouter votre première tâche",
     repeatingJobs2: "Tâches qui reviennent",
     ownerOnly2: "Propriétaire seulement",
     nextDue2: "prochaine fois {nextDue} (à faire)",

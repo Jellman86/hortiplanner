@@ -14,8 +14,10 @@
 </script>
 
 <script lang="ts">
+  import EmptyState from "../EmptyState.svelte";
   import HubNav from "../HubNav.svelte";
   import FileDown from "@lucide/svelte/icons/file-down";
+  import FileText from "@lucide/svelte/icons/file-text";
   import ChevronDown from "@lucide/svelte/icons/chevron-down";
   import Coins from "@lucide/svelte/icons/coins";
   import Ban from "@lucide/svelte/icons/ban";
@@ -1587,9 +1589,16 @@
         </div>
       {/if}
     {:else}
-      <p class="note-empty muted">
-        {i18n.m.buying.invoices.thereAreNoInvoicesYetWrite}
-      </p>
+      <EmptyState
+        icon={FileText}
+        title={i18n.m.buying.invoices.emptyTitle}
+        body={i18n.m.buying.invoices.emptyBody}
+        actionLabel={canWriteInvoice
+          ? i18n.m.buying.invoices.writeFirstInvoice
+          : ""}
+        actionIcon={Plus}
+        onAction={() => start()}
+      />
     {/if}
   {/if}
 

@@ -389,8 +389,10 @@ export const buying = {
     noInvoicesMatchWhatYoureLooking:
       "Ninguna factura coincide con lo que buscas.",
     showAll: "Ver todas",
-    thereAreNoInvoicesYetWrite:
-      "Todavía no hay facturas. Escribe una cuando vendas plantas a un negocio que te paga más tarde.",
+    emptyTitle: "Todavía no hay facturas de venta.",
+    emptyBody:
+      "Escribe una cuando vendas plantas a un negocio que te paga más tarde.",
+    writeFirstInvoice: "Escribir tu primera factura",
     standard: "General, {standard} %",
     reduced: "Reducido, {reduced} %",
     creditNote2: "Nota de abono",
@@ -703,8 +705,10 @@ export const buying = {
     deleteCustomer: "Eliminar cliente",
     findACustomer: "Buscar un cliente",
     namePhoneOrEmail: "Nombre, teléfono o correo",
-    thereAreNoCustomersYetAdd:
-      "Todavía no hay clientes. Añade los negocios a los que facturas.",
+    emptyTitle: "Todavía no hay clientes.",
+    emptyBody:
+      "Añade los negocios a los que facturas o envías UK Plant Passports.",
+    addFirstCustomer: "Añadir tu primer cliente",
     noCustomersMatchThatSearch: "Ningún cliente coincide con esa búsqueda.",
     vat: "IVA {vatNumber}",
     customers2: "clientes",

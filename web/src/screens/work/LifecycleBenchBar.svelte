@@ -264,10 +264,6 @@
   }
 
   @container page (min-width: 48rem) {
-    .lifecycle-bench-bar {
-      order: -1;
-      margin: 0 0 1.35rem;
-    }
     .bench-stage {
       display: grid;
       grid-template-columns: minmax(0, 1fr) auto;
@@ -281,6 +277,13 @@
     }
     .bench-stage-sub {
       grid-column: 1;
+    }
+  }
+
+  @container page (min-width: 56rem) {
+    .lifecycle-bench-bar {
+      order: -1;
+      margin: 0 0 1.35rem;
     }
   }
 </style>

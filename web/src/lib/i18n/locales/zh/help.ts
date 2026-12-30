@@ -2,6 +2,7 @@ export const help = {
   sidebar: {
     brand: "返回“记录作业”，扫描标签或记录日常工作。",
     home: "扫描托盘或位置，查看今天要做什么。",
+    jobs: "管理苗圃的定期作业，并查看每项由谁勾选完成。",
     production:
       "跟踪每个批次，从种子袋或插条开始，经过播种、培育和换盆，直到植物可售。",
     "seed-stock": "查看您有哪些种子袋、还剩多少以及何时可以播种。",
@@ -46,7 +47,8 @@ export const help = {
     plantsGrowing: "打开“生产”查看苗圃当前所有在培批次。",
     traysActive: "打开“托盘与批量操作”查看、移动或批量更新在用托盘与盆栽组。",
     readyTrays: "查看已标记为可售的托盘。",
-    owedToSuppliers: "打开“财务”，查看未付款的供应商发票并标记为已付。",
+    owedToSuppliers:
+      "打开“供应商发票”并筛选未付款的发票，方便您核对并标记为已付。",
   },
   hubPages: {
     production:

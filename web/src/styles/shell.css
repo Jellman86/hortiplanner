@@ -433,10 +433,12 @@
     padding: 0.35rem;
   }
 
+  /* Every page at a desk shares one left edge, whether focused, split or wide. */
   .with-sidebar main {
     width: 100%;
     max-width: var(--page-work);
-    margin-inline: auto;
+    margin-inline-start: max(0px, (100% - var(--page-wide)) / 2);
+    margin-inline-end: auto;
     padding: 2rem 2.5rem 3rem;
   }
 
@@ -446,11 +448,6 @@
 
   .with-sidebar main:is(.page-form, .action-frame, .costing) {
     max-width: var(--page-focused);
-  }
-
-  /* Keep the tabs in the same place when their screens need different widths. */
-  .with-sidebar main:has(> .hub-nav, > .hub-nav-shell) {
-    margin-inline-start: max(0px, (100% - var(--page-wide)) / 2);
   }
 
   .with-sidebar .tray-layout {
@@ -643,6 +640,10 @@ button.danger:hover:not(:disabled) {
     padding-inline: clamp(1.25rem, 2.4vw, 2.5rem);
   }
 
+  .with-sidebar .settings-layout[data-page="nursery"] > main {
+    max-width: var(--page-wide);
+  }
+
   .with-sidebar .settings-nav {
     position: sticky;
     top: calc(var(--topbar-height) + env(safe-area-inset-top));
@@ -779,6 +780,7 @@ button.danger:hover:not(:disabled) {
 @media (min-width: 900px) {
   .with-sidebar main.wide-map {
     max-width: none;
+    margin-inline: 0;
   }
 
   .place-map {

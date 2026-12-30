@@ -27,6 +27,7 @@ export const nav = {
   },
   hubs: {
     home: "Registar trabalho",
+    jobs: "Tarefas",
     production: "Produção",
     seedStock: "Armazém de sementes",
     plants: "Plantas",
@@ -181,7 +182,7 @@ export const nav = {
     ready: "prontos",
     owedToSuppliers: "a pagar a fornecedores",
     plantsAtEachStage: "Plantas em cada fase",
-    worthALook: "Vale a pena ver",
+    slowToGerminate: "Lentas a germinar",
     slowTrays: {
       one: "{count} tabuleiro semeado não germinou após {days} dias.",
       other: "{count} tabuleiros semeados não germinaram após {days} dias.",

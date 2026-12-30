@@ -1376,6 +1376,8 @@ export const production = {
     traceBtn: "追溯",
     noCuttingsRecorded: "尚未从该母株采集插条。",
     emptyNone: "还没有母株。",
+    emptyBody: "添加用于扦插采穗的母株，这样每批扦插苗都能追溯到对应的母株。",
+    addFirstMotherPlant: "添加第一株母株",
     motherPlantsNoun: "母株",
   },
   trace: {

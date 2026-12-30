@@ -69,6 +69,7 @@ test("on a desk the sidebar has the places, and Selling goes when nothing in it 
   await page.goto("/");
   await expect(sidebar(page).getByRole("button")).toHaveText([
     "Record work",
+    "Jobs",
     "Production",
     "Seed store",
     "Plants",
@@ -114,12 +115,15 @@ test("on a desk the sidebar has the places, and Selling goes when nothing in it 
     "Consignments",
   ]);
 
-  // With trade invoices and plant passports both off, Selling and Plant passports both hide.
-  await standIn(page, ["Invoices", "Passports"]);
+  // With jobs, trade invoices and plant passports off, Jobs, Selling and Plant passports all hide.
+  await standIn(page, ["Jobs", "Invoices", "Passports"]);
   await page.reload();
   await expect(
     sidebar(page).getByRole("button", { name: "Record work" }),
   ).toBeVisible();
+  await expect(sidebar(page).getByRole("button", { name: "Jobs" })).toHaveCount(
+    0,
+  );
   await expect(
     sidebar(page).getByRole("button", { name: "Selling" }),
   ).toHaveCount(0);
@@ -139,6 +143,7 @@ test("on a phone More lists the places that aren't in the bar below", async ({
     .click();
   await expect(page.getByRole("heading", { name: "More" })).toBeVisible();
   await expect(page.getByRole("heading", { level: 2 })).toHaveText([
+    "Jobs",
     "Seed store",
     "Plants",
     "Places",

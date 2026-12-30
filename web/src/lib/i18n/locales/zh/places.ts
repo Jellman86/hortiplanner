@@ -67,10 +67,14 @@ export const places = {
     highest: "最高",
     thisShowsHowWarmAndDamp:
       "此处根据传感器发来的读数显示每个位置的温度和湿度。负责人可在“设置”的“传感器”中添加传感器。",
+    thisShowsHowWarmAndDampOwner:
+      "此处根据传感器发来的读数显示每个位置的温度和湿度。",
     loadingClimateReadings: "正在加载环境读数…",
-    thereAreNoSensorsYetAdd:
-      "还没有传感器。添加温湿度传感器，即可跟踪种植区的环境。",
+    emptyTitle: "还没有传感器。",
+    emptyBodyOwner: "添加温湿度传感器，即可跟踪种植区的环境。",
+    emptyBodyStaff: "负责人设置传感器后，各种植区的温湿度读数将显示在这里。",
     setUpSensors: "设置传感器",
+    manageSensors: "管理传感器",
     todayTo: "今天 {lowestTemperature} 至 {highestTemperature}",
     theLastReadingWas: "最近读数：{age}",
     read: "{age}读取",

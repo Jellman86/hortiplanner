@@ -1573,6 +1573,9 @@ export const production = {
     traceBtn: "Rastrear",
     noCuttingsRecorded: "Aún no se han sacado esquejes de ella.",
     emptyNone: "Aún no hay plantas madre.",
+    emptyBody:
+      "Añade las plantas madre de las que sacas esquejes, para que cada lote de esquejes quede vinculado a su planta madre.",
+    addFirstMotherPlant: "Añadir tu primera planta madre",
     motherPlantsNoun: "plantas madre",
   },
   trace: {

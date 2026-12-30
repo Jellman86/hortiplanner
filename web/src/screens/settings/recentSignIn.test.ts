@@ -213,6 +213,8 @@ describe("U1: Ten-minute credential expiry shows inline password confirmation an
     render(Staff, { onBack: vi.fn(), onSigningIn: vi.fn() });
     await settle();
 
+    findButton(/^More/)?.click();
+    flushSync();
     findButton("Set password")?.click();
     flushSync();
 
@@ -283,6 +285,8 @@ describe("U1: Ten-minute credential expiry shows inline password confirmation an
     render(Staff, { onBack: vi.fn(), onSigningIn: vi.fn() });
     await settle();
 
+    findButton(/^More/)?.click();
+    flushSync();
     findButton("New PIN")?.click();
     flushSync();
 
@@ -790,6 +794,8 @@ describe("U1: Ten-minute credential expiry shows inline password confirmation an
     expect(addTries).toBe(2);
 
     // Make owner
+    findButton(/^More/)!.click();
+    flushSync();
     findButton(/Make owner/)!.click();
     flushSync();
     findButton("Confirm make owner")!.click();

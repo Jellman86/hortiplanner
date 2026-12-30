@@ -3,6 +3,7 @@ export const help = {
     brand:
       "Torna a Registra lavoro per scansionare un'etichetta o annotare un'attività.",
     home: "Scansiona un vassoio o uno spazio e guarda cosa c'è da fare oggi.",
+    jobs: "Gestisci le attività ricorrenti del vivaio e vedi chi le ha spuntate.",
     production:
       "Segui ogni lotto dalla bustina di semi o dalla talea, attraverso semina, coltivazione e rinvaso, fino alle piante pronte.",
     "seed-stock":
@@ -61,7 +62,7 @@ export const help = {
       "Apri Vassoi e azioni multiple per visualizzare, spostare o aggiornare vassoi e gruppi di vasi attivi.",
     readyTrays: "Vedi i vassoi segnati come pronti per la vendita.",
     owedToSuppliers:
-      "Apri Finanze per vedere le fatture fornitori non pagate e segnarle come pagate.",
+      "Apre «Fatture fornitore» filtrata su quelle non pagate, così puoi controllarle e segnarle come pagate.",
   },
   hubPages: {
     production:

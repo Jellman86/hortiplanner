@@ -27,6 +27,7 @@ export const nav = {
   },
   hubs: {
     home: "Ghi nhận công việc",
+    jobs: "Công việc",
     production: "Sản xuất",
     seedStock: "Kho hạt giống",
     plants: "Cây",
@@ -177,7 +178,7 @@ export const nav = {
     ready: "sẵn sàng",
     owedToSuppliers: "còn nợ nhà cung cấp",
     plantsAtEachStage: "Cây theo từng giai đoạn",
-    worthALook: "Đáng chú ý",
+    slowToGerminate: "Chậm nảy mầm",
     slowTrays: {
       other: "{count} khay đã gieo chưa nảy mầm sau {days} ngày.",
     },

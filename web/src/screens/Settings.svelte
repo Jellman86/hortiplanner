@@ -125,7 +125,7 @@
     <button class="back" onclick={onBack}>{i18n.m.common.back}</button>
   </main>
 {:else}
-  <div class="settings-layout">
+  <div class="settings-layout" data-page={shown}>
     {#if wide}
       <nav class="settings-nav" aria-label={i18n.m.nav.settingsNavAria}>
         <p class="settings-title">{i18n.m.nav.settings.heading}</p>

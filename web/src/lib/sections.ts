@@ -59,6 +59,7 @@ export type HubPage = "production" | ManageSection;
 
 export type HubName =
   | "home"
+  | "jobs"
   | "production"
   | "seed-stock"
   | "plants"
@@ -100,6 +101,15 @@ export const hubs: Hub[] = [
     },
     icon: ScanLine,
     inPhoneBar: true,
+    items: [],
+  },
+  {
+    hub: "jobs",
+    get label() {
+      return i18n.m.nav.hubs.jobs;
+    },
+    icon: ClipboardList,
+    inPhoneBar: false,
     items: [
       {
         page: "jobs",
@@ -109,8 +119,6 @@ export const hubs: Hub[] = [
         icon: ClipboardList,
         features: ["Jobs"],
         ownerOnly: true,
-        // Reached from the bell and from Figures.
-        listed: false,
       },
     ],
   },

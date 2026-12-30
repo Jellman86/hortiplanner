@@ -362,8 +362,9 @@ export const buying = {
     invoices: "請求書",
     noInvoicesMatchWhatYoureLooking: "条件に合う請求書はありません。",
     showAll: "すべて表示",
-    thereAreNoInvoicesYetWrite:
-      "請求書はまだありません。後払いの取引先に植物を販売したときに作成します。",
+    emptyTitle: "売上請求書はまだありません。",
+    emptyBody: "後払いの取引先に植物を販売したときに作成します。",
+    writeFirstInvoice: "最初の請求書を作成",
     standard: "標準 {standard}%",
     reduced: "軽減 {reduced}%",
     creditNote2: "クレジットノート",
@@ -666,8 +667,9 @@ export const buying = {
     deleteCustomer: "顧客を削除",
     findACustomer: "顧客を探す",
     namePhoneOrEmail: "名前、電話、メール",
-    thereAreNoCustomersYetAdd:
-      "顧客はまだいません。請求書を送る取引先を追加してください。",
+    emptyTitle: "取引先はまだありません。",
+    emptyBody: "請求書やUK Plant Passportを発行する取引先を追加してください。",
+    addFirstCustomer: "最初の取引先を追加",
     noCustomersMatchThatSearch: "検索に合う顧客はいません。",
     vat: "VAT {vatNumber}",
     customers2: "顧客",

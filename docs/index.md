@@ -37,6 +37,7 @@ At the top there's **Search**, and a bell called **Needs a look**. If it's been 
 | Part | What's in it | Who sees it |
 | --- | --- | --- |
 | **Record work** | Scan a tray, start new work, and see what needs doing today. On a phone, it's **Record**. | Everyone |
+| **Jobs** | Repeating nursery jobs and yearly reminders, shown on **Record work** when due. | Owner |
 | **Production** | Everything you're growing, with **Trays & bulk work** for doing one job on several trays. **Trace a batch** is for the owner. | Everyone |
 | **Seed store** | Your seed packets. **Consumables** and **Pot sizes** are for the owner. | Everyone |
 | **Plants** | The plants you grow, with photos and notes. **Mother plants** is for the owner. | Everyone |

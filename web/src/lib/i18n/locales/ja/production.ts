@@ -1502,6 +1502,9 @@ export const production = {
     traceBtn: "追跡",
     noCuttingsRecorded: "この親株からはまだ挿し穂を採っていません。",
     emptyNone: "まだ親株がありません。",
+    emptyBody:
+      "挿し木をとる親株を登録しておくと、挿し木のロットごとに元の親株までたどれます。",
+    addFirstMotherPlant: "最初の親株を追加",
     motherPlantsNoun: "親株",
   },
   trace: {

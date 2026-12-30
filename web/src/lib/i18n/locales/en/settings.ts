@@ -305,6 +305,7 @@ export const settings = {
     removeTheTune: "Remove the tune",
     invitationFor: "Invitation for {name}",
     inviteByPhone: "Invite by phone",
+    moreOptionsForAria: "More options for {name}",
     setPassword: "Set password",
     signInByNameOnly: "Sign in by name only",
     pictureAndTune: "Picture and tune",
@@ -1624,8 +1625,10 @@ export const settings = {
     addThisJob: "Add this job",
     stop: "Stop {title}",
     stopTheJob: "Stop the job",
-    thereAreNoJobsYet:
-      "There are no jobs yet. Add the things you do again and again, such as watering or feeding. Each one shows on Record work on the day it's due.",
+    emptyTitle: "There are no jobs yet.",
+    emptyBody:
+      "Add the things you do again and again, such as watering or feeding. Each one shows on Record work on the day it's due.",
+    addFirstJob: "Add your first job",
     repeatingJobs2: "Repeating jobs",
     ownerOnly2: "Owner only",
     nextDue2: "next {nextDue} (due)",

@@ -274,7 +274,7 @@ export const compliance = {
     noIssuedTitle: "此期间没有签发护照。",
     noIssuedBody: "您为托盘或发货单签发的护照会显示在这里。",
     openConsignments: "打开发货单",
-    issuedCardHead: "{day}：{qty}，寄往 {to}",
+    issuedCardHead: "{qty}，寄往 {to}",
     notUsedBadge: "未使用",
     markedNotUsedPlain: "{day} 标为未使用：{reason}",
     markedNotUsedBy: "{by} 于 {day} 标为未使用：{reason}",
@@ -291,14 +291,14 @@ export const compliance = {
     noReceivedTitle: "此期间没有收到护照。",
     noReceivedBody:
       "外购植物或受监管种子到货时，请在托盘或种子库中记录供应商的植物护照。",
-    receivedCardHead: "{day}：来自 {supplier}",
+    receivedCardHead: "来自 {supplier}",
     receivedStatusBy: "{status}。由 {by} 记录。",
     recordedBy: "由 {by} 记录",
     registrationNumber: "登记号 {number}",
     phytoHeading: "植物检疫证书（直接进口）",
     phytoNote:
       "直接进口的植物检疫证书，与收到的护照一起保存，供 APHA 检查。这些是证书，不是英国植物护照。",
-    phytoCardHead: "{day}：植物检疫证书 {number}",
+    phytoCardHead: "植物检疫证书 {number}",
     phytoFromOrigin: "来自 {supplier} · 原产地 {origin}",
     phytoOrigin: "原产地 {origin}",
     holdsLabel: "植物检疫隔离",
@@ -563,7 +563,10 @@ export const compliance = {
     notSentIntro:
       "发货前取消的发货单。它们不算已发出，标记为未使用的护照会保留在植物健康登记簿中。",
     plantsNeverWentTag: "植物未发出",
-    empty: "还没有记录发货单。",
+    emptyTitle: "还没有发货单。",
+    emptyBody:
+      "向其他企业发货或邮寄植物时记录发货单，即可签发对应的 UK Plant Passport。",
+    recordFirstConsignment: "记录第一张发货单",
     noSearchMatches: "没有符合搜索的发货单。",
     recordedOnByThisConsignmentNo:
       "{notSentBy} 于 {notSentAt} 记录：{notSentReason} 此发货单不再算作已发出或缺少护照。",

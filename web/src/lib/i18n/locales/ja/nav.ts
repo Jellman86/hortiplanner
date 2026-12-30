@@ -27,6 +27,7 @@ export const nav = {
   },
   hubs: {
     home: "作業を記録",
+    jobs: "作業予定",
     production: "生産",
     seedStock: "種子庫",
     plants: "植物",
@@ -175,7 +176,7 @@ export const nav = {
     ready: "販売可",
     owedToSuppliers: "仕入先への未払額",
     plantsAtEachStage: "生育段階ごとの株数",
-    worthALook: "確認がおすすめ",
+    slowToGerminate: "発芽が遅いトレイ",
     slowTrays: {
       other:
         "{days}日経っても発芽していない播種済みトレイが{count}件あります。",
