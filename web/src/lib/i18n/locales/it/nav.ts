@@ -27,6 +27,7 @@ export const nav = {
   },
   hubs: {
     home: "Registra lavoro",
+    jobs: "Attività",
     production: "Produzione",
     seedStock: "Deposito semi",
     plants: "Piante",
@@ -181,7 +182,7 @@ export const nav = {
     ready: "pronti",
     owedToSuppliers: "dovuto ai fornitori",
     plantsAtEachStage: "Piante per fase",
-    worthALook: "Da tenere d'occhio",
+    slowToGerminate: "Lente a germinare",
     slowTrays: {
       one: "{count} vassoio seminato non è ancora germinato dopo {days} giorni.",
       other:

@@ -302,7 +302,7 @@ export const compliance = {
     noIssuedBody:
       "Passports you issue from a tray or for a consignment will appear here.",
     openConsignments: "Open consignments",
-    issuedCardHead: "{day}: {qty} to {to}",
+    issuedCardHead: "{qty} to {to}",
     notUsedBadge: "Not used",
     markedNotUsedPlain: "Marked not used on {day}: {reason}",
     markedNotUsedBy: "Marked not used on {day} by {by}: {reason}",
@@ -319,14 +319,14 @@ export const compliance = {
     noReceivedTitle: "No passports were received in these dates.",
     noReceivedBody:
       "Record a supplier's plant passport on a tray or in Seed store when bought-in plants or regulated seed arrive.",
-    receivedCardHead: "{day}: from {supplier}",
+    receivedCardHead: "From {supplier}",
     receivedStatusBy: "{status}. Recorded by {by}.",
     recordedBy: "Recorded by {by}",
     registrationNumber: "Registration {number}",
     phytoHeading: "Phytosanitary certificates (direct imports)",
     phytoNote:
       "Direct-import phytosanitary certificates kept alongside received passports for APHA inspections. These are certificates, not UK plant passports.",
-    phytoCardHead: "{day}: Phytosanitary certificate {number}",
+    phytoCardHead: "Phytosanitary certificate {number}",
     phytoFromOrigin: "From {supplier} · Origin {origin}",
     phytoOrigin: "Origin {origin}",
     holdsLabel: "Plant health holds",
@@ -630,7 +630,10 @@ export const compliance = {
     notSentIntro:
       "Consignments cancelled before dispatch. They do not count as sent, and any passports marked not used stay in the plant health register.",
     plantsNeverWentTag: "plants never went",
-    empty: "No consignments have been recorded yet.",
+    emptyTitle: "There are no consignments yet.",
+    emptyBody:
+      "Record one when you send plants to another business or by post, so you can issue their plant passports.",
+    recordFirstConsignment: "Record your first consignment",
     noSearchMatches: "No consignments match that search.",
     recordedOnByThisConsignmentNo:
       "Recorded on {notSentAt} by {notSentBy}: {notSentReason} This consignment no longer counts as sent or missing a passport.",

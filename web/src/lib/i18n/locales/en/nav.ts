@@ -27,6 +27,7 @@ export const nav = {
   },
   hubs: {
     home: "Record work",
+    jobs: "Jobs",
     production: "Production",
     seedStock: "Seed store",
     plants: "Plants",
@@ -181,7 +182,7 @@ export const nav = {
     ready: "ready",
     owedToSuppliers: "owed to suppliers",
     plantsAtEachStage: "Plants at each stage",
-    worthALook: "Worth a look",
+    slowToGerminate: "Slow to germinate",
     slowTrays: {
       one: "1 sown tray hasn't germinated after {days} days.",
       other: "{count} sown trays haven't germinated after {days} days.",

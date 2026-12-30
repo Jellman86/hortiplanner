@@ -319,7 +319,7 @@ export const compliance = {
     noIssuedBody:
       "Paszporty wystawione dla skrzynki lub wysyłki pojawią się tutaj.",
     openConsignments: "Otwórz wysyłki",
-    issuedCardHead: "{day}: {qty}, odbiorca: {to}",
+    issuedCardHead: "{qty}, odbiorca: {to}",
     notUsedBadge: "Nieużyty",
     markedNotUsedPlain: "Oznaczono jako nieużyty {day}: {reason}",
     markedNotUsedBy: "Oznaczono jako nieużyty {day} ({by}): {reason}",
@@ -336,14 +336,14 @@ export const compliance = {
     noReceivedTitle: "W tych dniach nie otrzymano paszportów.",
     noReceivedBody:
       "Zapisz paszport roślin dostawcy przy skrzynce lub w Magazynie nasion, gdy przyjdą kupione rośliny lub nasiona objęte przepisami.",
-    receivedCardHead: "{day}: od {supplier}",
+    receivedCardHead: "Od {supplier}",
     receivedStatusBy: "{status}. Zapis: {by}.",
     recordedBy: "Zapis: {by}",
     registrationNumber: "Rejestracja {number}",
     phytoHeading: "Świadectwa fitosanitarne (import bezpośredni)",
     phytoNote:
       "Świadectwa fitosanitarne z importu bezpośredniego, przechowywane razem z otrzymanymi paszportami na inspekcje APHA. To świadectwa, a nie brytyjskie paszporty roślin.",
-    phytoCardHead: "{day}: świadectwo fitosanitarne {number}",
+    phytoCardHead: "Świadectwo fitosanitarne {number}",
     phytoFromOrigin: "Od {supplier} · Pochodzenie {origin}",
     phytoOrigin: "Pochodzenie {origin}",
     holdsLabel: "Blokady fitosanitarne",
@@ -647,7 +647,10 @@ export const compliance = {
     notSentIntro:
       "Wysyłki anulowane przed wyjazdem. Nie liczą się jako wysłane, a paszporty oznaczone jako niewykorzystane zostają w rejestrze fitosanitarnym.",
     plantsNeverWentTag: "rośliny nie wyjechały",
-    empty: "Nie zapisano jeszcze żadnych wysyłek.",
+    emptyTitle: "Nie ma jeszcze wysyłek.",
+    emptyBody:
+      "Zapisz wysyłkę, gdy nadajesz rośliny do innej firmy lub pocztą, aby wystawić dla nich dokumenty UK Plant Passport.",
+    recordFirstConsignment: "Zapisz pierwszą wysyłkę",
     noSearchMatches: "Żadna wysyłka nie pasuje do tego wyszukiwania.",
     recordedOnByThisConsignmentNo:
       "Zapisano {notSentAt}, zapisujący: {notSentBy}. Powód: {notSentReason} Ta wysyłka nie liczy się już jako wysłana ani jako bez paszportu.",

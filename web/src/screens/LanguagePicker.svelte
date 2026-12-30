@@ -48,7 +48,7 @@
     {/if}
   </div>
 {:else}
-  <section class="stack language-picker-section">
+  <section class="form-card stack language-picker-section">
     <h2 class="language-picker-heading">
       <Globe size={19} aria-hidden="true" />
       <span>{i18n.m.common.language.heading}</span>

@@ -3,6 +3,7 @@ export const help = {
     brand:
       "Quay lại Ghi nhận công việc để quét tem nhãn hoặc ghi lại một việc vừa làm.",
     home: "Quét khay hoặc vị trí và xem hôm nay cần làm gì.",
+    jobs: "Quản lý các công việc lặp lại của vườn ươm và xem ai đã đánh dấu hoàn thành.",
     production:
       "Theo dõi từng lô từ gói hạt hoặc cành giâm, qua gieo, trồng và sang chậu đến khi cây sẵn sàng.",
     "seed-stock":
@@ -58,7 +59,7 @@ export const help = {
       "Mở Khay và thao tác hàng loạt để xem, di chuyển hoặc cập nhật khay và nhóm chậu đang dùng.",
     readyTrays: "Xem các khay đã đánh dấu sẵn sàng bán.",
     owedToSuppliers:
-      "Mở Tài chính để xem hóa đơn nhà cung cấp chưa thanh toán và đánh dấu đã trả.",
+      "Mở «Hóa đơn nhà cung cấp» đã lọc các hóa đơn chưa thanh toán để bạn kiểm tra và đánh dấu đã thanh toán.",
   },
   hubPages: {
     production:

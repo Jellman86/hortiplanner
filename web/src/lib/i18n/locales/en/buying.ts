@@ -383,8 +383,10 @@ export const buying = {
     noInvoicesMatchWhatYoureLooking:
       "No invoices match what you're looking for.",
     showAll: "Show all",
-    thereAreNoInvoicesYetWrite:
-      "There are no invoices yet. Write one when you sell plants to a business that pays you later.",
+    emptyTitle: "There are no trade invoices yet.",
+    emptyBody:
+      "Write one when you sell plants to a business that pays you later.",
+    writeFirstInvoice: "Write your first invoice",
     standard: "Standard, {standard}%",
     reduced: "Reduced, {reduced}%",
     creditNote2: "Credit note",
@@ -696,8 +698,9 @@ export const buying = {
     deleteCustomer: "Delete customer",
     findACustomer: "Find a customer",
     namePhoneOrEmail: "Name, phone or email",
-    thereAreNoCustomersYetAdd:
-      "There are no customers yet. Add the businesses you invoice.",
+    emptyTitle: "There are no customers yet.",
+    emptyBody: "Add the businesses you invoice or send plant passports to.",
+    addFirstCustomer: "Add your first customer",
     noCustomersMatchThatSearch: "No customers match that search.",
     vat: "VAT {vatNumber}",
     customers2: "customers",

@@ -365,8 +365,9 @@ export const buying = {
     invoices: "hóa đơn",
     noInvoicesMatchWhatYoureLooking: "Không có hóa đơn nào khớp với tìm kiếm.",
     showAll: "Hiện tất cả",
-    thereAreNoInvoicesYetWrite:
-      "Chưa có hóa đơn nào. Hãy viết khi bạn bán cây cho doanh nghiệp trả tiền sau.",
+    emptyTitle: "Chưa có hóa đơn bán hàng nào.",
+    emptyBody: "Hãy viết khi bạn bán cây cho doanh nghiệp trả tiền sau.",
+    writeFirstInvoice: "Viết hóa đơn đầu tiên",
     standard: "Tiêu chuẩn, {standard}%",
     reduced: "Giảm, {reduced}%",
     creditNote2: "Phiếu ghi có",
@@ -672,8 +673,10 @@ export const buying = {
     deleteCustomer: "Xóa khách hàng",
     findACustomer: "Tìm khách hàng",
     namePhoneOrEmail: "Tên, điện thoại hoặc email",
-    thereAreNoCustomersYetAdd:
-      "Chưa có khách hàng nào. Hãy thêm các doanh nghiệp bạn xuất hóa đơn.",
+    emptyTitle: "Chưa có khách hàng nào.",
+    emptyBody:
+      "Hãy thêm các doanh nghiệp bạn xuất hóa đơn hoặc gửi UK Plant Passport.",
+    addFirstCustomer: "Thêm khách hàng đầu tiên",
     noCustomersMatchThatSearch: "Không có khách hàng nào khớp tìm kiếm.",
     vat: "VAT {vatNumber}",
     customers2: "khách hàng",

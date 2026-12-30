@@ -3,6 +3,7 @@ export const help = {
     brand:
       "Zurück zu Arbeit erfassen, um ein Etikett zu scannen oder eine Aufgabe abzuhaken.",
     home: "Scanne eine Schale oder einen Standort und sieh, was heute zu tun ist.",
+    jobs: "Wiederkehrende Aufgaben der Gärtnerei verwalten und sehen, wer sie abgehakt hat.",
     production:
       "Verfolge jede Charge von der Samentüte oder dem Steckling über Aussaat, Anzucht und Umtopfen bis zur fertigen Pflanze.",
     "seed-stock":
@@ -62,7 +63,7 @@ export const help = {
       "Öffne Schalen & Sammelarbeiten, um aktive Schalen und Topfgruppen anzusehen, umzustellen oder zu aktualisieren.",
     readyTrays: "Sieh die Schalen, die als verkaufsfertig markiert sind.",
     owedToSuppliers:
-      "Öffne Finanzen, um offene Lieferantenrechnungen zu prüfen und als bezahlt zu kennzeichnen.",
+      "Öffnet „Lieferantenrechnungen“ mit den noch nicht bezahlten Rechnungen, damit du sie prüfen und als bezahlt markieren kannst.",
   },
   hubPages: {
     production:

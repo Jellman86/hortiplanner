@@ -32,6 +32,9 @@
     onSettings: () => void;
   } = $props();
 
+  const dailyHubs = $derived(
+    visibleHubs(me.isOwner).filter((hub) => hub.hub === "jobs"),
+  );
   const growingHubs = $derived(
     visibleHubs(me.isOwner).filter((hub) =>
       ["production", "seed-stock", "plants", "places"].includes(hub.hub),
@@ -77,6 +80,17 @@
       <ScanLine size={19} aria-hidden="true" />
       <span class="nav-text">{i18n.m.nav.sidebar.recordWork}</span>
     </button>
+    {#each dailyHubs as hub (hub.hub)}
+      <button
+        aria-current={here(hub.hub)}
+        aria-label={hub.label}
+        use:tooltip={tip(hub.label, helpCopy.sidebar[hub.hub])}
+        onclick={() => onHub(hub)}
+      >
+        <hub.icon size={19} aria-hidden="true" />
+        <span class="nav-text">{hub.label}</span>
+      </button>
+    {/each}
 
     {#if growingHubs.length > 0}
       <p class="nav-heading nav-text">{i18n.m.nav.groups.growing}</p>

@@ -1,6 +1,7 @@
 <script lang="ts">
   import ArrowRight from "@lucide/svelte/icons/arrow-right";
   import Camera from "@lucide/svelte/icons/camera";
+  import ChevronDown from "@lucide/svelte/icons/chevron-down";
   import Music from "@lucide/svelte/icons/music";
   import ShieldCheck from "@lucide/svelte/icons/shield-check";
   import ShieldOff from "@lucide/svelte/icons/shield-off";
@@ -139,6 +140,7 @@
   let savingTune = $state(false);
   let confirmingOwnerFor = $state<string | null>(null);
   let savingOwnerId = $state<string | null>(null);
+  let moreFor = $state<string | null>(null);
   const activeOwnersCount = $derived(
     staff.filter((member) => !member.archived && member.isOwner).length,
   );
@@ -892,330 +894,373 @@
     </FormPanel>
 
     <section class="stack">
-      {#each staff.filter((member) => !member.archived) as member (member.id)}
-        <div class="card stack tight">
-          <strong class="person-heading">
-            <Avatar
-              id={member.id}
-              name={member.name}
-              pictureAt={member.pictureAt}
-            />
-            <span>{member.name}</span>
-            {#if member.isOwner}<span class="pill">
-                {i18n.m.settings.staff.owner}
-              </span>{/if}
-            {#if member.id === myId}<span class="pill">
-                {i18n.m.settings.staff.you}
-              </span>{/if}
-          </strong>
-          <span class="muted">{signsInWith(member)}</span>
-          {#if link && linkFor === member.id}
-            <div class="invite-card stack tight" data-invite-for={member.id}>
-              <h3 class="invite-heading">
-                {i18n.t(i18n.m.settings.staff.invitationFor, {
-                  name: member.name,
-                })}
-              </h3>
-              <p>
-                {i18n.m.settings.staff.letThemScanThisWithTheir}
-              </p>
-              {#if inviteQr}
-                <img
-                  class="invite-qr"
-                  src="data:image/svg+xml;charset=utf-8,{encodeURIComponent(
-                    inviteQr,
-                  )}"
-                  alt={i18n.m.settings.staff.qrCodeOfTheInvitationLink}
-                />
-              {:else if inviteQrProblem}
-                <div class="stack tight" role="alert">
-                  <p class="problem">{inviteQrProblem}</p>
-                  <div>
-                    <button
-                      type="button"
-                      class="secondary"
-                      onclick={() => void loadInviteQr(link)}
-                    >
-                      {i18n.m.common.tryAgain}
-                    </button>
-                  </div>
-                </div>
-              {/if}
-              <p class="link" data-testid="invite-link">{link}</p>
-              <div class="row">
-                {#if canShare}
-                  <button onclick={shareLink}>
-                    {i18n.m.settings.staff.share}
-                  </button>
-                {/if}
-                <button class="secondary" onclick={copyLink}>
-                  {copied
-                    ? i18n.m.settings.staff.copied
-                    : i18n.m.settings.staff.copyLink}
-                </button>
-              </div>
-            </div>
-          {/if}
-          {#if changingPinFor === member.id}
-            <form
-              class="stack staff-form"
-              onsubmit={(event) => savePin(event, member.id)}
-            >
-              <label>
-                {i18n.m.settings.staff.newPin}
-                <input
-                  class="pin-box"
-                  bind:value={newPin}
-                  inputmode="numeric"
-                  autocomplete="off"
-                  required
-                />
-              </label>
-              <div class="row">
-                <button type="submit">{i18n.m.settings.staff.savePin}</button>
-                <button
-                  type="button"
-                  class="secondary"
-                  onclick={() => {
-                    changingPinFor = null;
-                    newPin = "";
-                    if (pendingCheck?.memberId === member.id) {
-                      pendingCheck = null;
-                    }
-                  }}
-                >
-                  {i18n.m.common.cancel}
-                </button>
-              </div>
-            </form>
-          {:else if settingPasswordFor === member.id}
-            <form
-              class="stack staff-form"
-              onsubmit={(event) => savePassword(event, member.id)}
-            >
-              <label>
-                {i18n.t(i18n.m.settings.staff.newPasswordAtLeastCharacters, {
-                  value: member.isOwner ? 12 : 8,
-                })}
-                <input bind:value={newPassword} autocomplete="off" required />
-              </label>
-              <div class="row">
-                <button type="submit">
-                  {i18n.m.settings.staff.savePassword}
-                </button>
-                <button
-                  type="button"
-                  class="secondary"
-                  onclick={() => {
-                    settingPasswordFor = null;
-                    newPassword = "";
-                    if (pendingCheck?.memberId === member.id) {
-                      pendingCheck = null;
-                    }
-                  }}
-                >
-                  {i18n.m.common.cancel}
-                </button>
-              </div>
-            </form>
-          {:else if tuneFor === member.id}
-            <div class="stack">
-              <h3 class="form-heading">{i18n.m.settings.staff.picture}</h3>
-              <p class="muted">
-                {i18n.m.settings.staff.itsShownBesideTheirNameWhen}
-              </p>
-              <label class="file-link">
-                <Camera size={16} aria-hidden="true" />
-                <span>
-                  {member.pictureAt
-                    ? i18n.m.settings.staff.changeThePicture
-                    : i18n.m.settings.staff.chooseAPicture}
-                </span>
-                <input
-                  type="file"
-                  accept="image/*"
-                  onchange={(event) => choosePicture(event, member)}
-                />
-              </label>
-              {#if member.pictureAt}
-                <button
-                  class="secondary destructive"
-                  onclick={() => removePicture(member)}
-                >
-                  {i18n.m.settings.staff.removeThePicture}
-                </button>
-              {/if}
-              <h3 class="form-heading">{i18n.m.settings.staff.signInTune}</h3>
-              <p class="muted">
-                {i18n.t(i18n.m.settings.staff.itPlaysOnSDeviceEach, {
-                  name: member.name,
-                })}
-              </p>
-              <label class="file-link">
-                <Music size={16} aria-hidden="true" />
-                <span>
-                  {member.hasTune
-                    ? i18n.m.settings.staff.changeTheTune
-                    : i18n.m.settings.staff.chooseATune}
-                </span>
-                <input
-                  type="file"
-                  accept="audio/*"
-                  disabled={savingTune}
-                  onchange={(event) => chooseTune(event, member)}
-                />
-              </label>
-              {#if savingTune}<p class="muted" role="status">
-                  {i18n.m.settings.staff.savingTheTune}
-                </p>{/if}
-              {#if member.hasTune}
-                <div class="row">
-                  <button class="secondary" onclick={() => playPreview(member)}>
-                    {i18n.m.settings.staff.playIt}
-                  </button>
-                  <button
-                    class="secondary destructive"
-                    onclick={() => removeTune(member)}
-                  >
-                    {i18n.m.settings.staff.removeTheTune}
-                  </button>
-                </div>
-              {/if}
-              <button
-                class="link-button"
-                onclick={() => {
-                  preview?.pause();
-                  tuneFor = null;
-                }}
-              >
-                {i18n.m.common.done}
-              </button>
-            </div>
-          {:else}
-            <div class="row">
-              <button
-                class="secondary"
-                onclick={() => void runInvite(member.id)}
-              >
-                {i18n.m.settings.staff.inviteByPhone}
-              </button>
-              {#if isOn("BenchStations")}
-                <button
-                  class="secondary"
-                  onclick={() => {
-                    changingPinFor = member.id;
-                    cardProblem = null;
-                    pendingCheck = null;
-                  }}
-                >
-                  {i18n.m.settings.staff.newPin}
-                </button>
-              {/if}
-              <button
-                class="secondary"
-                onclick={() => {
-                  settingPasswordFor = member.id;
-                  cardProblem = null;
-                  pendingCheck = null;
-                }}
-              >
-                {i18n.m.settings.staff.setPassword}
-              </button>
-              {#if allowNameOnly && !member.isOwner && !member.nameOnly}
-                <button class="secondary" onclick={() => makeNameOnly(member)}>
-                  {i18n.m.settings.staff.signInByNameOnly}
-                </button>
-              {/if}
-              <button class="secondary" onclick={() => (tuneFor = member.id)}>
-                {i18n.m.settings.staff.pictureAndTune}{#if member.hasTune}<span
-                    aria-hidden="true"
-                  >
-                    ♪
-                  </span><span class="visually-hidden">
-                    {i18n.m.settings.staff.aTuneIsSet}
-                  </span>{/if}
-              </button>
-              {#if member.id !== myId}
-                <button class="secondary" onclick={() => archive(member)}>
-                  {i18n.m.settings.staff.markAsLeft}
-                </button>
-              {/if}
-              {#if canBecomeOwner(member)}
-                <button
-                  type="button"
-                  class="secondary"
-                  disabled={savingOwnerId === member.id}
-                  onclick={() => (confirmingOwnerFor = member.id)}
-                >
-                  <ShieldCheck size={16} aria-hidden="true" />{i18n.m.settings
-                    .staff.makeOwner}
-                </button>
-              {:else if member.isOwner && activeOwnersCount > 1}
-                <button
-                  type="button"
-                  class="secondary"
-                  disabled={savingOwnerId === member.id}
-                  onclick={() => (confirmingOwnerFor = member.id)}
-                >
-                  <ShieldOff size={16} aria-hidden="true" />{i18n.m.settings
-                    .staff.removeOwnerAccess}
-                </button>
-              {/if}
-            </div>
-            {#if confirmingOwnerFor === member.id}
-              <div class="card stack tight">
+      <div class="staff-grid">
+        {#each staff.filter((member) => !member.archived) as member (member.id)}
+          <div class="card stack tight staff-card">
+            <strong class="person-heading">
+              <Avatar
+                id={member.id}
+                name={member.name}
+                pictureAt={member.pictureAt}
+              />
+              <span>{member.name}</span>
+              {#if member.isOwner}<span class="pill">
+                  {i18n.m.settings.staff.owner}
+                </span>{/if}
+              {#if member.id === myId}<span class="pill">
+                  {i18n.m.settings.staff.you}
+                </span>{/if}
+            </strong>
+            <span class="muted">{signsInWith(member)}</span>
+            {#if link && linkFor === member.id}
+              <div class="invite-card stack tight" data-invite-for={member.id}>
+                <h3 class="invite-heading">
+                  {i18n.t(i18n.m.settings.staff.invitationFor, {
+                    name: member.name,
+                  })}
+                </h3>
                 <p>
-                  {#if member.isOwner}
-                    {i18n.t(
-                      i18n.m.settings.staff.removeOwnerAccessFromTheyWill,
-                      { name: member.name },
-                    )}
-                  {:else}
-                    {i18n.t(i18n.m.settings.staff.makeAnOwnerTheyWillBe, {
-                      name: member.name,
-                    })}
-                  {/if}
+                  {i18n.m.settings.staff.letThemScanThisWithTheir}
                 </p>
+                {#if inviteQr}
+                  <img
+                    class="invite-qr"
+                    src="data:image/svg+xml;charset=utf-8,{encodeURIComponent(
+                      inviteQr,
+                    )}"
+                    alt={i18n.m.settings.staff.qrCodeOfTheInvitationLink}
+                  />
+                {:else if inviteQrProblem}
+                  <div class="stack tight" role="alert">
+                    <p class="problem">{inviteQrProblem}</p>
+                    <div>
+                      <button
+                        type="button"
+                        class="secondary"
+                        onclick={() => void loadInviteQr(link)}
+                      >
+                        {i18n.m.common.tryAgain}
+                      </button>
+                    </div>
+                  </div>
+                {/if}
+                <p class="link" data-testid="invite-link">{link}</p>
                 <div class="row">
-                  <button
-                    type="button"
-                    disabled={savingOwnerId === member.id}
-                    onclick={() => setOwner(member, !member.isOwner)}
-                  >
-                    {savingOwnerId === member.id
-                      ? i18n.m.common.saving
-                      : member.isOwner
-                        ? i18n.m.settings.staff.confirmRemoval
-                        : i18n.m.settings.staff.confirmMakeOwner}
-                  </button>
-                  <button
-                    type="button"
-                    class="secondary"
-                    disabled={savingOwnerId === member.id}
-                    onclick={() => (confirmingOwnerFor = null)}
-                  >
-                    {i18n.m.common.cancel}
+                  {#if canShare}
+                    <button onclick={shareLink}>
+                      {i18n.m.settings.staff.share}
+                    </button>
+                  {/if}
+                  <button class="secondary" onclick={copyLink}>
+                    {copied
+                      ? i18n.m.settings.staff.copied
+                      : i18n.m.settings.staff.copyLink}
                   </button>
                 </div>
               </div>
             {/if}
-          {/if}
+            {#if changingPinFor === member.id}
+              <form
+                class="stack staff-form"
+                onsubmit={(event) => savePin(event, member.id)}
+              >
+                <label>
+                  {i18n.m.settings.staff.newPin}
+                  <input
+                    class="pin-box"
+                    bind:value={newPin}
+                    inputmode="numeric"
+                    autocomplete="off"
+                    required
+                  />
+                </label>
+                <div class="row">
+                  <button type="submit">{i18n.m.settings.staff.savePin}</button>
+                  <button
+                    type="button"
+                    class="secondary"
+                    onclick={() => {
+                      changingPinFor = null;
+                      newPin = "";
+                      if (pendingCheck?.memberId === member.id) {
+                        pendingCheck = null;
+                      }
+                    }}
+                  >
+                    {i18n.m.common.cancel}
+                  </button>
+                </div>
+              </form>
+            {:else if settingPasswordFor === member.id}
+              <form
+                class="stack staff-form"
+                onsubmit={(event) => savePassword(event, member.id)}
+              >
+                <label>
+                  {i18n.t(i18n.m.settings.staff.newPasswordAtLeastCharacters, {
+                    value: member.isOwner ? 12 : 8,
+                  })}
+                  <input bind:value={newPassword} autocomplete="off" required />
+                </label>
+                <div class="row">
+                  <button type="submit">
+                    {i18n.m.settings.staff.savePassword}
+                  </button>
+                  <button
+                    type="button"
+                    class="secondary"
+                    onclick={() => {
+                      settingPasswordFor = null;
+                      newPassword = "";
+                      if (pendingCheck?.memberId === member.id) {
+                        pendingCheck = null;
+                      }
+                    }}
+                  >
+                    {i18n.m.common.cancel}
+                  </button>
+                </div>
+              </form>
+            {:else if tuneFor === member.id}
+              <div class="stack">
+                <h3 class="form-heading">{i18n.m.settings.staff.picture}</h3>
+                <p class="muted">
+                  {i18n.m.settings.staff.itsShownBesideTheirNameWhen}
+                </p>
+                <label class="file-link">
+                  <Camera size={16} aria-hidden="true" />
+                  <span>
+                    {member.pictureAt
+                      ? i18n.m.settings.staff.changeThePicture
+                      : i18n.m.settings.staff.chooseAPicture}
+                  </span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onchange={(event) => choosePicture(event, member)}
+                  />
+                </label>
+                {#if member.pictureAt}
+                  <button
+                    class="secondary destructive"
+                    onclick={() => removePicture(member)}
+                  >
+                    {i18n.m.settings.staff.removeThePicture}
+                  </button>
+                {/if}
+                <h3 class="form-heading">{i18n.m.settings.staff.signInTune}</h3>
+                <p class="muted">
+                  {i18n.t(i18n.m.settings.staff.itPlaysOnSDeviceEach, {
+                    name: member.name,
+                  })}
+                </p>
+                <label class="file-link">
+                  <Music size={16} aria-hidden="true" />
+                  <span>
+                    {member.hasTune
+                      ? i18n.m.settings.staff.changeTheTune
+                      : i18n.m.settings.staff.chooseATune}
+                  </span>
+                  <input
+                    type="file"
+                    accept="audio/*"
+                    disabled={savingTune}
+                    onchange={(event) => chooseTune(event, member)}
+                  />
+                </label>
+                {#if savingTune}<p class="muted" role="status">
+                    {i18n.m.settings.staff.savingTheTune}
+                  </p>{/if}
+                {#if member.hasTune}
+                  <div class="row">
+                    <button
+                      class="secondary"
+                      onclick={() => playPreview(member)}
+                    >
+                      {i18n.m.settings.staff.playIt}
+                    </button>
+                    <button
+                      class="secondary destructive"
+                      onclick={() => removeTune(member)}
+                    >
+                      {i18n.m.settings.staff.removeTheTune}
+                    </button>
+                  </div>
+                {/if}
+                <button
+                  class="link-button"
+                  onclick={() => {
+                    preview?.pause();
+                    tuneFor = null;
+                  }}
+                >
+                  {i18n.m.common.done}
+                </button>
+              </div>
+            {:else}
+              <div class="row staff-primary-actions">
+                <button
+                  type="button"
+                  class="secondary"
+                  onclick={() => void runInvite(member.id)}
+                >
+                  {i18n.m.settings.staff.inviteByPhone}
+                </button>
+                <button
+                  type="button"
+                  class="secondary staff-more-toggle"
+                  aria-expanded={moreFor === member.id}
+                  aria-label={i18n.t(i18n.m.settings.staff.moreOptionsForAria, {
+                    name: member.name,
+                  })}
+                  onclick={() =>
+                    (moreFor = moreFor === member.id ? null : member.id)}
+                >
+                  {i18n.m.common.more}
+                  <ChevronDown size={15} aria-hidden="true" />
+                </button>
+              </div>
+              {#if moreFor === member.id}
+                <div class="staff-more-panel">
+                  <button
+                    type="button"
+                    class="secondary"
+                    onclick={() => {
+                      moreFor = null;
+                      settingPasswordFor = member.id;
+                      cardProblem = null;
+                      pendingCheck = null;
+                    }}
+                  >
+                    {i18n.m.settings.staff.setPassword}
+                  </button>
+                  {#if isOn("BenchStations")}
+                    <button
+                      type="button"
+                      class="secondary"
+                      onclick={() => {
+                        moreFor = null;
+                        changingPinFor = member.id;
+                        cardProblem = null;
+                        pendingCheck = null;
+                      }}
+                    >
+                      {i18n.m.settings.staff.newPin}
+                    </button>
+                  {/if}
+                  {#if allowNameOnly && !member.isOwner && !member.nameOnly}
+                    <button
+                      type="button"
+                      class="secondary"
+                      onclick={() => makeNameOnly(member)}
+                    >
+                      {i18n.m.settings.staff.signInByNameOnly}
+                    </button>
+                  {/if}
+                  <button
+                    type="button"
+                    class="secondary"
+                    onclick={() => {
+                      moreFor = null;
+                      tuneFor = member.id;
+                    }}
+                  >
+                    {i18n.m.settings.staff
+                      .pictureAndTune}{#if member.hasTune}<span
+                        aria-hidden="true"
+                      >
+                        ♪
+                      </span><span class="visually-hidden">
+                        {i18n.m.settings.staff.aTuneIsSet}
+                      </span>{/if}
+                  </button>
+                  {#if canBecomeOwner(member)}
+                    <button
+                      type="button"
+                      class="secondary"
+                      disabled={savingOwnerId === member.id}
+                      onclick={() => (confirmingOwnerFor = member.id)}
+                    >
+                      <ShieldCheck size={16} aria-hidden="true" />{i18n.m
+                        .settings.staff.makeOwner}
+                    </button>
+                  {:else if member.isOwner && activeOwnersCount > 1}
+                    <button
+                      type="button"
+                      class="secondary"
+                      disabled={savingOwnerId === member.id}
+                      onclick={() => (confirmingOwnerFor = member.id)}
+                    >
+                      <ShieldOff size={16} aria-hidden="true" />{i18n.m.settings
+                        .staff.removeOwnerAccess}
+                    </button>
+                  {/if}
+                  {#if member.id !== myId}
+                    <button
+                      type="button"
+                      class="secondary destructive"
+                      onclick={() => archive(member)}
+                    >
+                      {i18n.m.settings.staff.markAsLeft}
+                    </button>
+                  {/if}
+                </div>
+              {/if}
+              {#if confirmingOwnerFor === member.id}
+                <div class="card stack tight">
+                  <p>
+                    {#if member.isOwner}
+                      {i18n.t(
+                        i18n.m.settings.staff.removeOwnerAccessFromTheyWill,
+                        { name: member.name },
+                      )}
+                    {:else}
+                      {i18n.t(i18n.m.settings.staff.makeAnOwnerTheyWillBe, {
+                        name: member.name,
+                      })}
+                    {/if}
+                  </p>
+                  <div class="row">
+                    <button
+                      type="button"
+                      disabled={savingOwnerId === member.id}
+                      onclick={() => setOwner(member, !member.isOwner)}
+                    >
+                      {savingOwnerId === member.id
+                        ? i18n.m.common.saving
+                        : member.isOwner
+                          ? i18n.m.settings.staff.confirmRemoval
+                          : i18n.m.settings.staff.confirmMakeOwner}
+                    </button>
+                    <button
+                      type="button"
+                      class="secondary"
+                      disabled={savingOwnerId === member.id}
+                      onclick={() => (confirmingOwnerFor = null)}
+                    >
+                      {i18n.m.common.cancel}
+                    </button>
+                  </div>
+                </div>
+              {/if}
+            {/if}
 
-          {#if pendingCheck?.memberId === member.id}
-            <ConfirmSignIn
-              challenge={pendingCheck.challenge}
-              onConfirmed={pendingCheck.retry}
-              onCancel={() => (pendingCheck = null)}
-            />
-          {/if}
-          {#if cardProblem?.id === member.id}
-            <p class="problem" role="alert">{cardProblem.text}</p>
-          {/if}
-          {#if cardNotice?.id === member.id}
-            <p class="card done" role="status">{cardNotice.text}</p>
-          {/if}
-        </div>
-      {/each}
+            {#if pendingCheck?.memberId === member.id}
+              <ConfirmSignIn
+                challenge={pendingCheck.challenge}
+                onConfirmed={pendingCheck.retry}
+                onCancel={() => (pendingCheck = null)}
+              />
+            {/if}
+            {#if cardProblem?.id === member.id}
+              <p class="problem" role="alert">{cardProblem.text}</p>
+            {/if}
+            {#if cardNotice?.id === member.id}
+              <p class="card done" role="status">{cardNotice.text}</p>
+            {/if}
+          </div>
+        {/each}
+      </div>
 
       {#if staff.some((member) => member.archived)}
         <details class="archived">
@@ -1312,5 +1357,41 @@
 
   .archived-person-actions {
     flex-wrap: wrap;
+  }
+
+  .staff-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.9rem;
+    align-items: start;
+  }
+
+  @container page (min-width: 48rem) {
+    .staff-grid {
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, 24rem), 1fr));
+    }
+  }
+
+  .staff-primary-actions {
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  .staff-more-toggle[aria-expanded="true"] :global(svg) {
+    transform: rotate(180deg);
+  }
+
+  .staff-more-panel {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    padding-top: 0.65rem;
+    border-top: 1px solid var(--line);
+  }
+
+  .staff-more-panel > button {
+    min-width: 0;
+    padding: 0.35rem 0.72rem;
+    font-size: 0.88rem;
   }
 </style>

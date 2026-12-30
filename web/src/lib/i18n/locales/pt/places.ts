@@ -81,10 +81,16 @@ export const places = {
     highest: "Máxima",
     thisShowsHowWarmAndDamp:
       "Mostra como está quente e húmido cada local, pelas leituras dos sensores. O proprietário adiciona sensores em Definições, Sensores.",
+    thisShowsHowWarmAndDampOwner:
+      "Mostra como está quente e húmido cada local, pelas leituras dos sensores.",
     loadingClimateReadings: "A carregar as leituras do clima…",
-    thereAreNoSensorsYetAdd:
-      "Ainda não há sensores. Adicione sensores de temperatura e humidade para acompanhar as condições das zonas de cultivo.",
+    emptyTitle: "Ainda não há sensores.",
+    emptyBodyOwner:
+      "Adicione sensores de temperatura e humidade para acompanhar as condições das zonas de cultivo.",
+    emptyBodyStaff:
+      "Assim que o proprietário configurar os sensores, as leituras de temperatura e humidade de cada zona de cultivo aparecem aqui.",
     setUpSensors: "Configurar sensores",
+    manageSensors: "Gerir sensores",
     todayTo: "Hoje de {lowestTemperature} a {highestTemperature}",
     theLastReadingWas: "A última leitura foi {age}",
     read: "Lido {age}",

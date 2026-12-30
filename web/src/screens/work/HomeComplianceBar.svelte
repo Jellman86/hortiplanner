@@ -7,6 +7,11 @@
   import { api } from "../../api/client";
   import { isOn } from "../../lib/features.svelte";
   import { formatNumber, formatTimeUk, i18n } from "../../lib/i18n";
+  import {
+    complianceCoveredAlertKeys,
+    noCoveredAlerts,
+    staffComplianceCoveredAlertKeys,
+  } from "../../lib/needs";
   import type { Schemas } from "../../lib/types";
 
   let {
@@ -18,6 +23,7 @@
     onStartHealthCheck,
     onOpenTray,
     onHasWorkChange,
+    onCoveredAlertsChange,
   }: {
     isOwner: boolean;
     refreshKey?: number;
@@ -29,6 +35,7 @@
     onStartHealthCheck?: () => void;
     onOpenTray?: (label: string) => void;
     onHasWorkChange?: (hasWork: boolean) => void;
+    onCoveredAlertsChange?: (covered: ReadonlySet<string>) => void;
   } = $props();
 
   let ownerReport = $state<Schemas["WhereWeStandReport"] | null>(null);
@@ -61,8 +68,25 @@
             ))),
   );
 
+  const coveredAlerts = $derived.by((): ReadonlySet<string> => {
+    if (!isOn("Passports") || !loaded || failed) return noCoveredAlerts;
+    if (isOwner) {
+      if (!ownerReport) return noCoveredAlerts;
+      return complianceCoveredAlertKeys(
+        registrationNotAsked ? ownerReport.needsDoingToday : doToday,
+      );
+    }
+    return staffHealth
+      ? staffComplianceCoveredAlertKeys(staffHealth)
+      : noCoveredAlerts;
+  });
+
   $effect(() => {
     onHasWorkChange?.(hasWork);
+  });
+
+  $effect(() => {
+    onCoveredAlertsChange?.(coveredAlerts);
   });
 
   function duePlacesWords(health: Schemas["StaffHomeHealth"]): string {

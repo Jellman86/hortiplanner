@@ -310,7 +310,7 @@ export const compliance = {
     noIssuedBody:
       "Les passeports émis pour une plaque ou une expédition apparaîtront ici.",
     openConsignments: "Ouvrir Expéditions",
-    issuedCardHead: "{day} : {qty} pour {to}",
+    issuedCardHead: "{qty} pour {to}",
     notUsedBadge: "Non utilisé",
     markedNotUsedPlain: "Marqué non utilisé le {day} : {reason}",
     markedNotUsedBy: "Marqué non utilisé le {day} par {by} : {reason}",
@@ -327,14 +327,14 @@ export const compliance = {
     noReceivedTitle: "Aucun passeport n'a été reçu à ces dates.",
     noReceivedBody:
       "Saisissez le passeport phytosanitaire du fournisseur sur une plaque ou dans la Réserve de graines à l'arrivée de plantes achetées ou de graines réglementées.",
-    receivedCardHead: "{day} : de {supplier}",
+    receivedCardHead: "De {supplier}",
     receivedStatusBy: "{status}. Saisi par {by}.",
     recordedBy: "Saisi par {by}",
     registrationNumber: "Enregistrement {number}",
     phytoHeading: "Certificats phytosanitaires (importations directes)",
     phytoNote:
       "Certificats phytosanitaires d'importation directe, conservés avec les passeports reçus pour les inspections de l'APHA. Ce sont des certificats, pas des passeports phytosanitaires britanniques.",
-    phytoCardHead: "{day} : certificat phytosanitaire {number}",
+    phytoCardHead: "Certificat phytosanitaire {number}",
     phytoFromOrigin: "De {supplier} · Origine {origin}",
     phytoOrigin: "Origine {origin}",
     holdsLabel: "Blocages phytosanitaires",
@@ -641,7 +641,10 @@ export const compliance = {
     notSentIntro:
       "Expéditions annulées avant le départ. Elles ne comptent pas comme envoyées, et les passeports marqués non utilisés restent dans le registre phytosanitaire.",
     plantsNeverWentTag: "plantes jamais parties",
-    empty: "Aucune expédition n'est encore enregistrée.",
+    emptyTitle: "Il n'y a pas encore d'expéditions.",
+    emptyBody:
+      "Enregistrez-en une lorsque vous envoyez des plantes à une entreprise ou par la poste, afin de pouvoir délivrer leurs UK Plant Passports.",
+    recordFirstConsignment: "Enregistrer votre première expédition",
     noSearchMatches: "Aucune expédition ne correspond à cette recherche.",
     recordedOnByThisConsignmentNo:
       "Enregistré le {notSentAt} par {notSentBy} : {notSentReason} Cette expédition ne compte plus comme envoyée ni comme sans passeport.",

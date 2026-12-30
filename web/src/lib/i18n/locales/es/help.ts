@@ -3,6 +3,7 @@ export const help = {
     brand:
       "Volver a Registrar trabajo para escanear una etiqueta o anotar una tarea.",
     home: "Escanea una bandeja o una ubicación y mira qué hay que hacer hoy.",
+    jobs: "Gestiona las tareas periódicas del vivero y consulta quién ha marcado cada una como hecha.",
     production:
       "Sigue cada lote desde el sobre de semillas o el esqueje, pasando por la siembra, el cultivo y el trasplante, hasta tener plantas listas.",
     "seed-stock":
@@ -62,7 +63,7 @@ export const help = {
       "Abre Bandejas y trabajo en lote para ver, mover o actualizar bandejas y grupos de macetas activos.",
     readyTrays: "Consulta las bandejas marcadas como listas para vender.",
     owedToSuppliers:
-      "Abre Dinero para ver las facturas de proveedores sin pagar y marcarlas como pagadas.",
+      "Abre «Facturas de proveedor» filtrada a las que están sin pagar para que puedas revisarlas y marcarlas como pagadas.",
   },
   hubPages: {
     production:

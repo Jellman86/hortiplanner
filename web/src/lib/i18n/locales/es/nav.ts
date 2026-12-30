@@ -27,6 +27,7 @@ export const nav = {
   },
   hubs: {
     home: "Registrar trabajo",
+    jobs: "Tareas",
     production: "Producción",
     seedStock: "Almacén de semillas",
     plants: "Plantas",
@@ -181,7 +182,7 @@ export const nav = {
     ready: "listas",
     owedToSuppliers: "pendiente a proveedores",
     plantsAtEachStage: "Plantas en cada fase",
-    worthALook: "Conviene revisar",
+    slowToGerminate: "Tardan en germinar",
     slowTrays: {
       one: "{count} bandeja sembrada no ha germinado tras {days} días.",
       other: "{count} bandejas sembradas no han germinado tras {days} días.",

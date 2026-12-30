@@ -31,6 +31,7 @@
     onOpen,
     onProduction,
     onTrays,
+    onUnpaidPurchases,
     onMoney,
   }: {
     /** Production rows already loaded by the parent; omit to load them here. */
@@ -44,6 +45,7 @@
     onOpen: (label: string) => void;
     onProduction?: (stage?: Stage | null) => void;
     onTrays?: (stage?: Stage | null) => void;
+    onUnpaidPurchases?: () => void;
     onMoney?: () => void;
   } = $props();
 
@@ -216,7 +218,7 @@
           type="button"
           class="stat-tile stat-tile-button"
           use:tooltip={helpCopy.overview.owedToSuppliers}
-          onclick={() => onMoney?.()}
+          onclick={() => (onUnpaidPurchases ?? onMoney)?.()}
         >
           <strong>{money(owed)}</strong><span>
             {i18n.m.nav.overview.owedToSuppliers}
@@ -237,7 +239,7 @@
 
     {#if slow.length > 0}
       <div class="card">
-        <h2>{i18n.m.nav.overview.worthALook}</h2>
+        <h2>{i18n.m.nav.overview.slowToGerminate}</h2>
         <ul class="attention">
           {#if slow.length > 0}
             <li>

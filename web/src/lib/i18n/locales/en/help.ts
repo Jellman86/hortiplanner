@@ -2,6 +2,7 @@ export const help = {
   sidebar: {
     brand: "Go back to Record work so you can scan a label or log a job.",
     home: "Scan a tray or a place, and see what needs doing today.",
+    jobs: "Manage repeating nursery jobs and see who ticked each one off.",
     production:
       "Follow every batch from seed packet or cutting through sowing, growing and potting on to ready plants.",
     "seed-stock":
@@ -60,7 +61,7 @@ export const help = {
       "Open Trays and bulk work to view, move or update active trays and pot groups.",
     readyTrays: "See the trays that are marked ready to sell.",
     owedToSuppliers:
-      "Open Money to check supplier invoices not paid yet and mark them paid.",
+      "Open Supplier invoices showing the invoices not paid yet so you can check and mark them paid.",
   },
   hubPages: {
     production:

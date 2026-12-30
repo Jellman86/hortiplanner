@@ -26,6 +26,7 @@
     onGo,
     owner = false,
     hasOtherWork = false,
+    coveredByComplianceBar,
     unreachable = false,
     onAllJobs,
   }: {
@@ -34,6 +35,8 @@
     owner?: boolean;
     /** Something else on Record work already needs doing (such as a plant health hold or due benches). */
     hasOtherWork?: boolean;
+    /** Alert keys already summarised in Record work's plant health compliance bar, so they aren't repeated here. */
+    coveredByComplianceBar?: ReadonlySet<string>;
     /** The screen already says Hortiplanner can't be reached, so this doesn't say it again. */
     unreachable?: boolean;
     onAllJobs?: () => void;
@@ -42,7 +45,7 @@
   let jobs = $state<Schemas["JobSummary"][]>([]);
   // The same list as the bell, so ticking a job off here lowers its number straight away.
   const alerts = $derived(
-    forRecordWork(needs.alerts).filter(
+    forRecordWork(needs.alerts, coveredByComplianceBar).filter(
       (a) =>
         a.kind !== "JobsLate" || !due.some((job) => Number(job.daysLate) > 0),
     ),

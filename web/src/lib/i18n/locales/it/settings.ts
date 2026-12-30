@@ -310,6 +310,7 @@ export const settings = {
     removeTheTune: "Rimuovi la melodia",
     invitationFor: "Invito per {name}",
     inviteByPhone: "Invita tramite telefono",
+    moreOptionsForAria: "Altre opzioni per {name}",
     setPassword: "Imposta password",
     signInByNameOnly: "Accesso solo con il nome",
     pictureAndTune: "Foto e melodia",
@@ -1665,8 +1666,10 @@ export const settings = {
     addThisJob: "Aggiungi questa attività",
     stop: "Termina {title}",
     stopTheJob: "Termina l'attività",
-    thereAreNoJobsYet:
-      'Non ci sono ancora attività. Aggiungi quello che fai di continuo, come annaffiare o concimare. Ognuna appare in "Registra lavoro" il giorno in cui va fatta.',
+    emptyTitle: "Non ci sono ancora attività.",
+    emptyBody:
+      "Aggiungi quello che fai di continuo, come annaffiare o concimare. Ognuna appare in «Registra lavoro» il giorno in cui va fatta.",
+    addFirstJob: "Aggiungi la tua prima attività",
     repeatingJobs2: "Attività che si ripetono",
     ownerOnly2: "Solo titolare",
     nextDue2: "prossima volta {nextDue} (da fare)",

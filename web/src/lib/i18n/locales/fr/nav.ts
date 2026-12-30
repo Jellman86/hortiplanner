@@ -27,6 +27,7 @@ export const nav = {
   },
   hubs: {
     home: "Saisir un travail",
+    jobs: "Tâches",
     production: "Production",
     seedStock: "Réserve de graines",
     plants: "Plantes",
@@ -181,7 +182,7 @@ export const nav = {
     ready: "prêtes",
     owedToSuppliers: "dû aux fournisseurs",
     plantsAtEachStage: "Plantes à chaque stade",
-    worthALook: "À surveiller",
+    slowToGerminate: "Lentes à lever",
     slowTrays: {
       one: "{count} plaque semée n'a pas levé après {days} jours.",
       other: "{count} plaques semées n'ont pas levé après {days} jours.",

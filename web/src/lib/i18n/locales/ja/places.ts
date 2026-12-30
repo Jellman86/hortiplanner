@@ -69,10 +69,16 @@ export const places = {
     highest: "最高",
     thisShowsHowWarmAndDamp:
       "センサーから届く測定値をもとに、各場所の温度と湿度を表示します。センサーはオーナーが「設定」の「センサー」で追加します。",
+    thisShowsHowWarmAndDampOwner:
+      "センサーから届く測定値をもとに、各場所の温度と湿度を表示します。",
     loadingClimateReadings: "温湿度の測定値を読み込んでいます…",
-    thereAreNoSensorsYetAdd:
-      "センサーはまだありません。温度と湿度のセンサーを追加すると、栽培場所の状態を確認できます。",
+    emptyTitle: "センサーはまだありません。",
+    emptyBodyOwner:
+      "温度と湿度のセンサーを追加すると、栽培場所の状態を確認できます。",
+    emptyBodyStaff:
+      "オーナーがセンサーを設定すると、各栽培場所の温度と湿度の測定値がここに表示されます。",
     setUpSensors: "センサーを設定",
+    manageSensors: "センサーを管理",
     todayTo: "今日 {lowestTemperature}から{highestTemperature}",
     theLastReadingWas: "最後の測定は{age}",
     read: "{age}に測定",

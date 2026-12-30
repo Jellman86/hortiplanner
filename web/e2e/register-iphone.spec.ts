@@ -145,8 +145,9 @@ test("the owner shows an inspector the plant health register on a phone", async 
   ).toHaveCount(0);
   await expect(page.getByText("12 to Hilltop Garden Centre")).toBeVisible();
   await expect(
-    page.getByText(/: from Premier Seeds Direct Ltd$/),
+    page.getByText("From Premier Seeds Direct Ltd", { exact: true }),
   ).toBeVisible();
+  await expect(page.locator(".register-day-heading").first()).toBeVisible();
   await expect(
     page.getByRole("heading", { name: "Examinations" }),
   ).toBeVisible();

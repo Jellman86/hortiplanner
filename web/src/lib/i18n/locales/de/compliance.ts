@@ -310,7 +310,7 @@ export const compliance = {
     noIssuedBody:
       "Pässe, die du für eine Schale oder Lieferung ausstellst, erscheinen hier.",
     openConsignments: "Lieferungen öffnen",
-    issuedCardHead: "{day}: {qty} an {to}",
+    issuedCardHead: "{qty} an {to}",
     notUsedBadge: "Nicht verwendet",
     markedNotUsedPlain: "Am {day} als nicht verwendet markiert: {reason}",
     markedNotUsedBy: "Am {day} von {by} als nicht verwendet markiert: {reason}",
@@ -327,14 +327,14 @@ export const compliance = {
     noReceivedTitle: "In diesem Zeitraum wurden keine Pässe erhalten.",
     noReceivedBody:
       "Erfasse den Pflanzenpass eines Lieferanten an der Schale oder im Saatgutlager, wenn zugekaufte Pflanzen oder geregeltes Saatgut ankommen.",
-    receivedCardHead: "{day}: von {supplier}",
+    receivedCardHead: "Von {supplier}",
     receivedStatusBy: "{status}. Erfasst von {by}.",
     recordedBy: "Erfasst von {by}",
     registrationNumber: "Registrierung {number}",
     phytoHeading: "Pflanzengesundheitszeugnisse (Direktimporte)",
     phytoNote:
       "Pflanzengesundheitszeugnisse für Direktimporte, für Kontrollen der APHA zusammen mit den erhaltenen Pässen aufbewahrt. Das sind Zeugnisse, keine britischen Pflanzenpässe.",
-    phytoCardHead: "{day}: Pflanzengesundheitszeugnis {number}",
+    phytoCardHead: "Pflanzengesundheitszeugnis {number}",
     phytoFromOrigin: "Von {supplier} · Herkunft {origin}",
     phytoOrigin: "Herkunft {origin}",
     holdsLabel: "Pflanzengesundheitssperren",
@@ -643,7 +643,10 @@ export const compliance = {
     notSentIntro:
       "Lieferungen, die vor dem Versand storniert wurden. Sie zählen nicht als verschickt, und als nicht verwendet gekennzeichnete Pässe bleiben im Pflanzengesundheitsregister.",
     plantsNeverWentTag: "Pflanzen nie abgegangen",
-    empty: "Es sind noch keine Lieferungen erfasst.",
+    emptyTitle: "Es gibt noch keine Lieferungen.",
+    emptyBody:
+      "Erfasse eine Lieferung, wenn du Pflanzen an einen Betrieb oder per Post verschickst, damit du die UK Plant Passports ausstellen kannst.",
+    recordFirstConsignment: "Erste Lieferung erfassen",
     noSearchMatches: "Keine Lieferung passt zu dieser Suche.",
     recordedOnByThisConsignmentNo:
       "Erfasst am {notSentAt} von {notSentBy}: {notSentReason} Diese Lieferung zählt nicht mehr als verschickt oder ohne Pass.",

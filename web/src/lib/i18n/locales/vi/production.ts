@@ -1483,6 +1483,9 @@ export const production = {
     traceBtn: "Truy xuất",
     noCuttingsRecorded: "Chưa lấy cành giâm nào từ cây này.",
     emptyNone: "Chưa có cây mẹ nào.",
+    emptyBody:
+      "Hãy thêm các cây mẹ mà bạn cắt cành giâm, để mỗi lô cành giâm đều truy được về cây mẹ của nó.",
+    addFirstMotherPlant: "Thêm cây mẹ đầu tiên",
     motherPlantsNoun: "cây mẹ",
   },
   trace: {

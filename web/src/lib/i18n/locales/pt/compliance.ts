@@ -307,7 +307,7 @@ export const compliance = {
     noIssuedBody:
       "Os passaportes que emitir para um tabuleiro ou uma expedição aparecem aqui.",
     openConsignments: "Abrir expedições",
-    issuedCardHead: "{day}: {qty} para {to}",
+    issuedCardHead: "{qty} para {to}",
     notUsedBadge: "Não usado",
     markedNotUsedPlain: "Marcado como não usado em {day}: {reason}",
     markedNotUsedBy: "Marcado como não usado em {day} por {by}: {reason}",
@@ -324,14 +324,14 @@ export const compliance = {
     noReceivedTitle: "Não foi recebido nenhum passaporte nestas datas.",
     noReceivedBody:
       "Registe o passaporte fitossanitário do fornecedor num tabuleiro ou no Armazém de sementes quando chegarem plantas compradas ou sementes regulamentadas.",
-    receivedCardHead: "{day}: de {supplier}",
+    receivedCardHead: "De {supplier}",
     receivedStatusBy: "{status}. Registado por {by}.",
     recordedBy: "Registado por {by}",
     registrationNumber: "Registo {number}",
     phytoHeading: "Certificados fitossanitários (importação direta)",
     phytoNote:
       "Certificados fitossanitários de importação direta, guardados com os passaportes recebidos para as inspeções da APHA. São certificados, não passaportes fitossanitários britânicos.",
-    phytoCardHead: "{day}: certificado fitossanitário {number}",
+    phytoCardHead: "Certificado fitossanitário {number}",
     phytoFromOrigin: "De {supplier} · Origem {origin}",
     phytoOrigin: "Origem {origin}",
     holdsLabel: "Retenções fitossanitárias",
@@ -637,7 +637,10 @@ export const compliance = {
     notSentIntro:
       "Expedições canceladas antes de sair. Não contam como enviadas, e os passaportes marcados como não usados ficam no registo fitossanitário.",
     plantsNeverWentTag: "as plantas nunca saíram",
-    empty: "Ainda não há expedições registadas.",
+    emptyTitle: "Ainda não há expedições.",
+    emptyBody:
+      "Registe uma quando enviar plantas para outra empresa ou por correio, para poder emitir os respetivos UK Plant Passports.",
+    recordFirstConsignment: "Registar a primeira expedição",
     noSearchMatches: "Nenhuma expedição corresponde a essa pesquisa.",
     recordedOnByThisConsignmentNo:
       "Registado a {notSentAt} por {notSentBy}: {notSentReason} Esta expedição já não conta como enviada nem como sem passaporte.",

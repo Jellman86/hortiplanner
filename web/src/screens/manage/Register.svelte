@@ -23,6 +23,7 @@
   import {
     csvLink,
     examinationKindLabel,
+    groupRegisterByDay,
     operatorAuthorisationState,
     operatorSentences,
     type OperatorAuthorisationState,
@@ -37,7 +38,7 @@
   import HelpTip from "../HelpTip.svelte";
   import HubNav from "../HubNav.svelte";
   import PageHeader from "../PageHeader.svelte";
-  import { i18n } from "../../lib/i18n";
+  import { formatTimeUk, i18n } from "../../lib/i18n";
   import { dateChangeWords } from "../../lib/consignments";
   import { certificateChangeWords } from "../../lib/passports";
 
@@ -142,6 +143,35 @@
           rule: row.originRule,
         })
       : row.originRule;
+
+  const examTime = (moment: string) => {
+    const parsed = new Date(moment);
+    return Number.isNaN(parsed.getTime())
+      ? momentLabel(moment)
+      : formatTimeUk(parsed, i18n.locale);
+  };
+
+  const issuedByDay = $derived(
+    register ? groupRegisterByDay(register.issued, (row) => row.issuedOn) : [],
+  );
+  const receivedByDay = $derived(
+    register
+      ? groupRegisterByDay(register.received, (row) => row.receivedOn)
+      : [],
+  );
+  const phytoByDay = $derived(
+    register
+      ? groupRegisterByDay(
+          register.phytosanitaryCertificates ?? [],
+          (cert) => cert.certificateDate,
+        )
+      : [],
+  );
+  const examsByDay = $derived(
+    register
+      ? groupRegisterByDay(register.examinations, (row) => row.examinedAt)
+      : [],
+  );
 </script>
 
 {#snippet operatorCard(shown: Register, state: OperatorAuthorisationState)}
@@ -241,48 +271,50 @@
   {/if}
 
   <div class="card register-toolbar no-print">
-    <div
-      class="chips register-presets"
-      role="group"
-      aria-label={i18n.m.compliance.register.quickDateRangesAria}
-    >
-      {#each presets as preset (preset.key)}
+    <div class="register-toolbar-top">
+      <div
+        class="chips register-presets"
+        role="group"
+        aria-label={i18n.m.compliance.register.quickDateRangesAria}
+      >
+        {#each presets as preset (preset.key)}
+          <button
+            type="button"
+            aria-pressed={activePreset === preset.key}
+            disabled={busy}
+            onclick={() => applyPreset(preset)}
+          >
+            {preset.label}
+          </button>
+        {/each}
+      </div>
+
+      <div class="register-tools">
+        {#if onOpenTrace}
+          <button type="button" class="secondary" onclick={onOpenTrace}>
+            <Route size={16} aria-hidden="true" />
+            {i18n.m.compliance.register.traceBatch}
+          </button>
+        {/if}
+        {#if onOpenTreatments}
+          <button type="button" class="secondary" onclick={onOpenTreatments}>
+            <SprayCan size={16} aria-hidden="true" />
+            {i18n.m.compliance.register.treatmentsList}
+          </button>
+        {/if}
         <button
           type="button"
-          aria-pressed={activePreset === preset.key}
-          disabled={busy}
-          onclick={() => applyPreset(preset)}
+          class="secondary register-dates-toggle"
+          aria-expanded={choosingDates}
+          aria-controls="register-dates"
+          onclick={() => (choosingDates = !choosingDates)}
         >
-          {preset.label}
+          <CalendarRange size={16} aria-hidden="true" />
+          {choosingDates
+            ? i18n.m.compliance.register.hideDates
+            : i18n.m.compliance.register.chooseOtherDates}
         </button>
-      {/each}
-    </div>
-
-    <div class="register-tools">
-      {#if onOpenTrace}
-        <button type="button" class="secondary" onclick={onOpenTrace}>
-          <Route size={16} aria-hidden="true" />
-          {i18n.m.compliance.register.traceBatch}
-        </button>
-      {/if}
-      {#if onOpenTreatments}
-        <button type="button" class="secondary" onclick={onOpenTreatments}>
-          <SprayCan size={16} aria-hidden="true" />
-          {i18n.m.compliance.register.treatmentsList}
-        </button>
-      {/if}
-      <button
-        type="button"
-        class="secondary register-dates-toggle"
-        aria-expanded={choosingDates}
-        aria-controls="register-dates"
-        onclick={() => (choosingDates = !choosingDates)}
-      >
-        <CalendarRange size={16} aria-hidden="true" />
-        {choosingDates
-          ? i18n.m.compliance.register.hideDates
-          : i18n.m.compliance.register.chooseOtherDates}
-      </button>
+      </div>
     </div>
 
     <form
@@ -445,82 +477,97 @@
         </div>
       {:else}
         <div class="narrow-only stack">
-          {#each register.issued as row (row.id)}
-            <div class="register-row-card">
-              <strong>
-                {i18n.t(i18n.m.compliance.register.issuedCardHead, {
-                  day: dayLabel(row.issuedOn),
-                  qty: row.quantity,
-                  to: row.issuedTo,
-                })}
-                {#if row.voidedOn}<span class="badge">
-                    {i18n.m.compliance.register.notUsedBadge}
-                  </span>{/if}
-              </strong>
-              {#if row.voidedOn}
-                <span class="muted">
-                  {row.voidedBy
-                    ? i18n.t(i18n.m.compliance.register.markedNotUsedBy, {
-                        day: dayLabel(row.voidedOn),
-                        by: row.voidedBy,
-                        reason: row.voidReason,
-                      })
-                    : i18n.t(i18n.m.compliance.register.markedNotUsedPlain, {
-                        day: dayLabel(row.voidedOn),
-                        reason: row.voidReason,
+          {#each issuedByDay as group (group.day)}
+            <div class="register-day-group stack tight">
+              <h3 class="register-day-heading">
+                <span>{dayLabel(group.day)}</span>
+                {#if group.items.length > 1}
+                  <span class="register-count-pill">{group.items.length}</span>
+                {/if}
+              </h3>
+              {#each group.items as row (row.id)}
+                <div class="register-row-card">
+                  <strong>
+                    {i18n.t(i18n.m.compliance.register.issuedCardHead, {
+                      qty: row.quantity,
+                      to: row.issuedTo,
+                    })}
+                    {#if row.voidedOn}<span class="badge">
+                        {i18n.m.compliance.register.notUsedBadge}
+                      </span>{/if}
+                  </strong>
+                  {#if row.voidedOn}
+                    <span class="muted">
+                      {row.voidedBy
+                        ? i18n.t(i18n.m.compliance.register.markedNotUsedBy, {
+                            day: dayLabel(row.voidedOn),
+                            by: row.voidedBy,
+                            reason: row.voidReason,
+                          })
+                        : i18n.t(
+                            i18n.m.compliance.register.markedNotUsedPlain,
+                            {
+                              day: dayLabel(row.voidedOn),
+                              reason: row.voidReason,
+                            },
+                          )}
+                    </span>
+                  {/if}
+                  <span class="muted">
+                    {i18n.t(i18n.m.compliance.register.sentDay, {
+                      day: dayLabel(row.sentOn ?? row.issuedOn),
+                    })}
+                  </span>
+                  {#each row.sentOnChanges as change (change.changedAt)}
+                    <span class="muted">{dateChangeWords(change)}</span>
+                  {/each}
+                  <span>{row.plantName}, {row.partA}</span>
+                  <span class="muted">
+                    B {row.partB} · C {row.partC} · D {row.partD}
+                  </span>
+                  {#if row.consignmentNumber}<span class="muted">
+                      {i18n.t(i18n.m.compliance.register.consignmentPackage, {
+                        consignment: row.consignmentNumber,
+                        pack: row.packageNumber,
                       })}
-                </span>
-              {/if}
-              <span class="muted">
-                {i18n.t(i18n.m.compliance.register.sentDay, {
-                  day: dayLabel(row.sentOn ?? row.issuedOn),
-                })}
-              </span>
-              {#each row.sentOnChanges as change (change.changedAt)}
-                <span class="muted">{dateChangeWords(change)}</span>
+                    </span>{/if}
+                  <span class="muted">{issuedOrigin(row)}</span>
+                  {#if row.examinedAt}<span class="muted">
+                      {i18n.t(i18n.m.compliance.register.examinedBy, {
+                        at: momentLabel(row.examinedAt),
+                        by: row.examinedBy,
+                        findings: row.findings,
+                      })}
+                    </span>{/if}
+                  {#if row.boughtFrom}<span class="muted">
+                      {row.supplierPassportCodes
+                        ? i18n.t(
+                            i18n.m.compliance.register.boughtFromWithCodes,
+                            {
+                              supplier: row.boughtFrom,
+                              codes: row.supplierPassportCodes,
+                            },
+                          )
+                        : i18n.t(i18n.m.compliance.register.boughtFromPlain, {
+                            supplier: row.boughtFrom,
+                          })}
+                    </span>{/if}
+                  {#if row.batchId}
+                    <button
+                      class="link-button"
+                      onclick={() => onTrace(row.batchId!)}
+                    >
+                      {i18n.t(i18n.m.compliance.register.traceBatchCode, {
+                        code: row.batchCode,
+                      })}
+                    </button>
+                  {:else}
+                    <span class="muted">
+                      {i18n.m.compliance.register.inSeedStore}
+                    </span>
+                  {/if}
+                </div>
               {/each}
-              <span>{row.plantName}, {row.partA}</span>
-              <span class="muted">
-                B {row.partB} · C {row.partC} · D {row.partD}
-              </span>
-              {#if row.consignmentNumber}<span class="muted">
-                  {i18n.t(i18n.m.compliance.register.consignmentPackage, {
-                    consignment: row.consignmentNumber,
-                    pack: row.packageNumber,
-                  })}
-                </span>{/if}
-              <span class="muted">{issuedOrigin(row)}</span>
-              {#if row.examinedAt}<span class="muted">
-                  {i18n.t(i18n.m.compliance.register.examinedBy, {
-                    at: momentLabel(row.examinedAt),
-                    by: row.examinedBy,
-                    findings: row.findings,
-                  })}
-                </span>{/if}
-              {#if row.boughtFrom}<span class="muted">
-                  {row.supplierPassportCodes
-                    ? i18n.t(i18n.m.compliance.register.boughtFromWithCodes, {
-                        supplier: row.boughtFrom,
-                        codes: row.supplierPassportCodes,
-                      })
-                    : i18n.t(i18n.m.compliance.register.boughtFromPlain, {
-                        supplier: row.boughtFrom,
-                      })}
-                </span>{/if}
-              {#if row.batchId}
-                <button
-                  class="link-button"
-                  onclick={() => onTrace(row.batchId!)}
-                >
-                  {i18n.t(i18n.m.compliance.register.traceBatchCode, {
-                    code: row.batchCode,
-                  })}
-                </button>
-              {:else}
-                <span class="muted">
-                  {i18n.m.compliance.register.inSeedStore}
-                </span>
-              {/if}
             </div>
           {/each}
         </div>
@@ -669,40 +716,49 @@
         </div>
       {:else}
         <div class="narrow-only stack">
-          {#each register.received as row (row.id)}
-            <div class="register-row-card">
-              <strong>
-                {i18n.t(i18n.m.compliance.register.receivedCardHead, {
-                  day: dayLabel(row.receivedOn),
-                  supplier: row.supplier,
-                })}
-              </strong>
-              <span>{row.plantName}, {row.partA}</span>
-              <span class="muted">
-                B {row.partB}{row.partC ? ` · C ${row.partC}` : ""} · D {row.partD}{row.partE
-                  ? ` · E ${row.partE}`
-                  : ""}
-              </span>
-              <span class="muted">
-                {i18n.t(i18n.m.compliance.register.receivedStatusBy, {
-                  status: receivedStatus(row.status),
-                  by: row.recordedBy,
-                })}
-              </span>
-              {#if row.batchId}
-                <button
-                  class="link-button"
-                  onclick={() => onTrace(row.batchId!)}
-                >
-                  {i18n.t(i18n.m.compliance.register.traceBatchCode, {
-                    code: row.batchCode,
-                  })}
-                </button>
-              {:else}
-                <span class="muted">
-                  {i18n.m.compliance.register.inSeedStore}
-                </span>
-              {/if}
+          {#each receivedByDay as group (group.day)}
+            <div class="register-day-group stack tight">
+              <h3 class="register-day-heading">
+                <span>{dayLabel(group.day)}</span>
+                {#if group.items.length > 1}
+                  <span class="register-count-pill">{group.items.length}</span>
+                {/if}
+              </h3>
+              {#each group.items as row (row.id)}
+                <div class="register-row-card">
+                  <strong>
+                    {i18n.t(i18n.m.compliance.register.receivedCardHead, {
+                      supplier: row.supplier,
+                    })}
+                  </strong>
+                  <span>{row.plantName}, {row.partA}</span>
+                  <span class="muted">
+                    B {row.partB}{row.partC ? ` · C ${row.partC}` : ""} · D {row.partD}{row.partE
+                      ? ` · E ${row.partE}`
+                      : ""}
+                  </span>
+                  <span class="muted">
+                    {i18n.t(i18n.m.compliance.register.receivedStatusBy, {
+                      status: receivedStatus(row.status),
+                      by: row.recordedBy,
+                    })}
+                  </span>
+                  {#if row.batchId}
+                    <button
+                      class="link-button"
+                      onclick={() => onTrace(row.batchId!)}
+                    >
+                      {i18n.t(i18n.m.compliance.register.traceBatchCode, {
+                        code: row.batchCode,
+                      })}
+                    </button>
+                  {:else}
+                    <span class="muted">
+                      {i18n.m.compliance.register.inSeedStore}
+                    </span>
+                  {/if}
+                </div>
+              {/each}
             </div>
           {/each}
         </div>
@@ -786,37 +842,48 @@
             {i18n.m.compliance.register.phytoNote}
           </p>
           <div class="narrow-only stack">
-            {#each certs as cert (cert.certificateNumber + cert.certificateDate + cert.batchCode)}
-              <div class="register-row-card">
-                <strong>
-                  {i18n.t(i18n.m.compliance.register.phytoCardHead, {
-                    day: dayLabel(cert.certificateDate),
-                    number: cert.certificateNumber,
-                  })}
-                </strong>
-                <span>{cert.plantName}</span>
-                <span class="muted">
-                  {cert.supplier
-                    ? i18n.t(i18n.m.compliance.register.phytoFromOrigin, {
-                        supplier: cert.supplier,
-                        origin: cert.originCountry,
-                      })
-                    : i18n.t(i18n.m.compliance.register.phytoOrigin, {
-                        origin: cert.originCountry,
+            {#each phytoByDay as group (group.day)}
+              <div class="register-day-group stack tight">
+                <h4 class="register-day-heading">
+                  <span>{dayLabel(group.day)}</span>
+                  {#if group.items.length > 1}
+                    <span class="register-count-pill">
+                      {group.items.length}
+                    </span>
+                  {/if}
+                </h4>
+                {#each group.items as cert (cert.certificateNumber + cert.certificateDate + cert.batchCode)}
+                  <div class="register-row-card">
+                    <strong>
+                      {i18n.t(i18n.m.compliance.register.phytoCardHead, {
+                        number: cert.certificateNumber,
                       })}
-                </span>
-                {#if cert.batchId}
-                  <button
-                    class="link-button"
-                    onclick={() => onTrace(cert.batchId!)}
-                  >
-                    {i18n.t(i18n.m.compliance.register.traceBatchCode, {
-                      code: cert.batchCode,
-                    })}
-                  </button>
-                {:else}
-                  <span class="muted">{cert.batchCode}</span>
-                {/if}
+                    </strong>
+                    <span>{cert.plantName}</span>
+                    <span class="muted">
+                      {cert.supplier
+                        ? i18n.t(i18n.m.compliance.register.phytoFromOrigin, {
+                            supplier: cert.supplier,
+                            origin: cert.originCountry,
+                          })
+                        : i18n.t(i18n.m.compliance.register.phytoOrigin, {
+                            origin: cert.originCountry,
+                          })}
+                    </span>
+                    {#if cert.batchId}
+                      <button
+                        class="link-button"
+                        onclick={() => onTrace(cert.batchId!)}
+                      >
+                        {i18n.t(i18n.m.compliance.register.traceBatchCode, {
+                          code: cert.batchCode,
+                        })}
+                      </button>
+                    {:else}
+                      <span class="muted">{cert.batchCode}</span>
+                    {/if}
+                  </div>
+                {/each}
               </div>
             {/each}
           </div>
@@ -954,27 +1021,37 @@
         </div>
       {:else}
         <div class="narrow-only stack">
-          {#each register.examinations as row (row.id)}
-            <div class="register-row-card">
-              <strong>
-                {row.trayCode
-                  ? i18n.t(i18n.m.compliance.register.examCardHeadTray, {
-                      at: momentLabel(row.examinedAt),
-                      code: row.trayCode,
-                    })
-                  : `${momentLabel(row.examinedAt)}`}
-              </strong>
-              <span>{row.findings}</span>
-              <span class="muted">
-                {i18n.t(i18n.m.compliance.register.by, {
-                  examinedBy: row.examinedBy,
-                })} · {row.batchCodes.length > 0
-                  ? i18n.t(i18n.m.compliance.register.batchesInTheTray, {
-                      kind: examinationKindLabel(row.kind, row.forPassport),
-                      batchCodes: row.batchCodes.join(", "),
-                    })
-                  : `${examinationKindLabel(row.kind, row.forPassport)}.`}
-              </span>
+          {#each examsByDay as group (group.day)}
+            <div class="register-day-group stack tight">
+              <h3 class="register-day-heading">
+                <span>{dayLabel(group.day)}</span>
+                {#if group.items.length > 1}
+                  <span class="register-count-pill">{group.items.length}</span>
+                {/if}
+              </h3>
+              {#each group.items as row (row.id)}
+                <div class="register-row-card">
+                  <strong>
+                    {row.trayCode
+                      ? i18n.t(i18n.m.compliance.register.examCardHeadTray, {
+                          at: examTime(row.examinedAt),
+                          code: row.trayCode,
+                        })
+                      : examTime(row.examinedAt)}
+                  </strong>
+                  <span>{row.findings}</span>
+                  <span class="muted">
+                    {i18n.t(i18n.m.compliance.register.by, {
+                      examinedBy: row.examinedBy,
+                    })} · {row.batchCodes.length > 0
+                      ? i18n.t(i18n.m.compliance.register.batchesInTheTray, {
+                          kind: examinationKindLabel(row.kind, row.forPassport),
+                          batchCodes: row.batchCodes.join(", "),
+                        })
+                      : `${examinationKindLabel(row.kind, row.forPassport)}.`}
+                  </span>
+                </div>
+              {/each}
             </div>
           {/each}
         </div>
@@ -1258,6 +1335,14 @@
     padding: 1rem 1.15rem;
   }
 
+  .register-toolbar-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.65rem 1rem;
+  }
+
   .register-presets {
     align-items: center;
   }
@@ -1339,6 +1424,10 @@
     .register-toolbar {
       gap: 0.45rem;
       padding: 0.6rem 0.7rem;
+    }
+
+    .register-toolbar-top {
+      display: contents;
     }
 
     /* The spans share the width, so all three stay on one line. */
@@ -1472,12 +1561,27 @@
     margin-top: 0.35rem;
   }
 
+  .register-day-group {
+    gap: 0.45rem;
+  }
+
+  .register-day-heading {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    margin: 0.15rem 0 0;
+    color: var(--muted);
+    font-size: 0.86rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+  }
+
   .register-row-card {
     display: grid;
     gap: 0.25rem;
     min-width: 0;
     overflow-wrap: anywhere;
-    padding: 0.85rem 0.95rem;
+    padding: 0.75rem 0.9rem;
     border: 1px solid var(--line);
     border-radius: var(--radius);
     background: var(--surface-subtle);

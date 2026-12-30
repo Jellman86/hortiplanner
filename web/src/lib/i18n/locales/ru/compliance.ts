@@ -316,7 +316,7 @@ export const compliance = {
     noIssuedTitle: "За эти даты паспорта не выдавались.",
     noIssuedBody: "Здесь появятся паспорта, выданные на лоток или отгрузку.",
     openConsignments: "Открыть отгрузки",
-    issuedCardHead: "{day}: {qty}, получатель {to}",
+    issuedCardHead: "{qty}, получатель {to}",
     notUsedBadge: "Не использован",
     markedNotUsedPlain: "Отмечен как неиспользованный {day}: {reason}",
     markedNotUsedBy: "Отмечен как неиспользованный {day} ({by}): {reason}",
@@ -333,14 +333,14 @@ export const compliance = {
     noReceivedTitle: "За эти даты паспорта не поступали.",
     noReceivedBody:
       "Записывайте паспорт растений поставщика на лотке или в хранилище семян, когда приходят купленные растения или семена, на которые он нужен.",
-    receivedCardHead: "{day}: от {supplier}",
+    receivedCardHead: "От {supplier}",
     receivedStatusBy: "{status}. Запись: {by}.",
     recordedBy: "Запись: {by}",
     registrationNumber: "Регистрация {number}",
     phytoHeading: "Фитосанитарные сертификаты (прямой импорт)",
     phytoNote:
       "Фитосанитарные сертификаты прямого импорта, хранятся вместе с полученными паспортами для проверок APHA. Это сертификаты, а не британские паспорта растений.",
-    phytoCardHead: "{day}: фитосанитарный сертификат {number}",
+    phytoCardHead: "Фитосанитарный сертификат {number}",
     phytoFromOrigin: "От {supplier} · Происхождение {origin}",
     phytoOrigin: "Происхождение {origin}",
     holdsLabel: "Фитосанитарные карантины",
@@ -645,7 +645,10 @@ export const compliance = {
     notSentIntro:
       "Отгрузки, отменённые до отправки. Они не считаются отправленными, а паспорта с отметкой «Не использован» остаются в фитосанитарном реестре.",
     plantsNeverWentTag: "растения не отправлены",
-    empty: "Отгрузок пока не записано.",
+    emptyTitle: "Отгрузок пока нет.",
+    emptyBody:
+      "Запишите отгрузку, когда отправляете растения другой компании или почтой, чтобы выдать для них UK Plant Passport.",
+    recordFirstConsignment: "Записать первую отгрузку",
     noSearchMatches: "По этому запросу отгрузок не найдено.",
     recordedOnByThisConsignmentNo:
       "Записано {notSentAt}, автор: {notSentBy}. Причина: {notSentReason} Эта отгрузка больше не считается отправленной или без паспорта.",

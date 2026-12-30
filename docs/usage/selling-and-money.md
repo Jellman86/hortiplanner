@@ -70,7 +70,7 @@ Put in one total for the day from your till or card reader.
 
 The amount and the day you saved show at the top of **Money**. If they're wrong, press **Undo** and put them in again.
 
-To remove takings you put in earlier, find them under **Recent takings**, press **Void**, then **OK**.
+To remove takings you put in earlier, find them under **Recent takings**, press **Void**, then **OK**. On a phone, **Recent takings** sits near the top of **Money**, right below the totals.
 
 ## See how the money is going
 

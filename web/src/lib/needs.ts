@@ -244,13 +244,74 @@ export function alertMeta(alert: Alert): AlertVisualMeta {
 }
 
 /**
- * The items to show on Record work: jobs due and stopped backups are left out there, because Record work shows them
- * itself, as the jobs to tick off and the red card about the backups.
+ * Alert keys already summarised in Record work's plant health compliance bar, so the owner isn't shown the same
+ * passport duties twice on the same screen.
  */
-export function forRecordWork(alerts: Alert[]): Alert[] {
-  return alerts.filter(
-    (alert) => alert.kind !== "JobsDue" && alert.kind !== "BackupsStopped",
-  );
+export function complianceCoveredAlertKeys(
+  items: ReadonlyArray<{ id?: string | null; kind?: string | null }>,
+): Set<string> {
+  const covered = new Set<string>();
+  for (const item of items) {
+    if (
+      item.id === "reg-missing" ||
+      item.id === "auth-unconfirmed" ||
+      item.id === "auth-confirm-legacy"
+    ) {
+      covered.add("OperatorRegistrationMissing:Problem");
+    } else if (item.id === "auth-overdue") {
+      covered.add("Authorisation:Problem");
+    } else if (item.kind === "Hold" || item.id?.startsWith("hold-")) {
+      covered.add("PlantHealthHold");
+    } else if (item.kind === "ConsignmentPassport") {
+      covered.add("ConsignmentPassportMissing");
+    } else if (item.kind === "ReceivedPassport") {
+      covered.add("SeedPassportMissing");
+    } else if (item.kind === "BotanicalNames") {
+      covered.add("BotanicalNamesMissing");
+    } else if (item.kind === "Xylella") {
+      covered.add("XylellaChecksMissing");
+    } else if (item.kind === "Provenance") {
+      covered.add("BatchProvenanceGap");
+    }
+  }
+  return covered;
+}
+
+/** Alert keys already summarised in Record work's staff plant health bar. */
+export function staffComplianceCoveredAlertKeys(health: {
+  activeHolds: ReadonlyArray<unknown>;
+  duePlacesCount: number | string;
+}): Set<string> {
+  const covered = new Set<string>();
+  if (health.activeHolds.length > 0) covered.add("PlantHealthHold");
+  if (Number(health.duePlacesCount) > 0) covered.add("CropHealthCheckDue");
+  return covered;
+}
+
+/** Empty covered-alert set, kept outside Svelte components so lint stays clean. */
+export const noCoveredAlerts: ReadonlySet<string> = new Set();
+
+/**
+ * The items to show on Record work: jobs due, stopped backups, and any plant health duties already summarised in the
+ * compliance bar are left out here, because Record work already shows them in their own cards.
+ */
+export function forRecordWork(
+  alerts: Alert[],
+  coveredByComplianceBar?: ReadonlySet<string>,
+): Alert[] {
+  return alerts.filter((alert) => {
+    if (alert.kind === "JobsDue" || alert.kind === "BackupsStopped") {
+      return false;
+    }
+    if (
+      coveredByComplianceBar &&
+      (coveredByComplianceBar.has(alert.kind) ||
+        coveredByComplianceBar.has(`${alert.kind}:${alert.level}`))
+    ) {
+      return false;
+    }
+    return true;
+  });
 }
 
 /**

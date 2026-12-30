@@ -768,9 +768,7 @@ test("the owner sets up the nursery and staff can sign in", async ({
 
   // Sending plants to a business says a passport is needed, and there's nothing counted to send yet.
   await openManage(page, "Consignments");
-  await expect(
-    page.getByText("No consignments have been recorded yet."),
-  ).toBeVisible();
+  await expect(page.getByText("There are no consignments yet.")).toBeVisible();
   await button(page, "Send plants").click();
   await expect(page.getByText("A passport is needed.")).toBeVisible();
   await button(page, "To a home gardener in person").click();

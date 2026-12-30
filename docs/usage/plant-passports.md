@@ -202,6 +202,8 @@ The register lists every passport you've made or received, and every check you'v
 2. Choose the dates. It starts with **Last 3 years**.
 3. Press **Print the register**, or press **Download as a spreadsheet (CSV)** beside one of the lists.
 
+On a phone, entries in each section are grouped by day.
+
 ### Follow a batch from start to finish
 
 1. Open **Plant health register** and press **Trace a batch**.

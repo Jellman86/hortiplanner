@@ -1,5 +1,6 @@
 <script lang="ts">
   import { describePage } from "../../lib/pageContext.svelte";
+  import EmptyState from "../EmptyState.svelte";
   import HubNav from "../HubNav.svelte";
   import PageHeader from "../PageHeader.svelte";
   import { crumbs } from "../../lib/crumbs.svelte";
@@ -274,10 +275,21 @@
   </main>
 {:else}
   <main>
-    <PageHeader title={i18n.m.places.climate.climate} />
+    <PageHeader title={i18n.m.places.climate.climate}>
+      {#snippet extra()}
+        {#if onOpenSensors && places.length > 0}
+          <button type="button" class="secondary" onclick={onOpenSensors}>
+            <Settings size={16} aria-hidden="true" />
+            {i18n.m.places.climate.manageSensors}
+          </button>
+        {/if}
+      {/snippet}
+    </PageHeader>
     <HubNav page="climate" />
     <p class="muted">
-      {i18n.m.places.climate.thisShowsHowWarmAndDamp}
+      {onOpenSensors
+        ? i18n.m.places.climate.thisShowsHowWarmAndDampOwner
+        : i18n.m.places.climate.thisShowsHowWarmAndDamp}
     </p>
     {#if loader.loading}
       <Loading text={i18n.m.places.climate.loadingClimateReadings} />
@@ -289,19 +301,16 @@
       {/if}
       {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
       {#if places.length === 0}
-        <div class="card stack tight">
-          <p class="note-empty muted">
-            {i18n.m.places.climate.thereAreNoSensorsYetAdd}
-          </p>
-          {#if onOpenSensors}
-            <div>
-              <button type="button" class="secondary" onclick={onOpenSensors}>
-                <Settings size={16} aria-hidden="true" />
-                {i18n.m.places.climate.setUpSensors}
-              </button>
-            </div>
-          {/if}
-        </div>
+        <EmptyState
+          icon={Thermometer}
+          title={i18n.m.places.climate.emptyTitle}
+          body={onOpenSensors
+            ? i18n.m.places.climate.emptyBodyOwner
+            : i18n.m.places.climate.emptyBodyStaff}
+          actionLabel={onOpenSensors ? i18n.m.places.climate.setUpSensors : ""}
+          actionIcon={Settings}
+          onAction={onOpenSensors}
+        />
       {/if}
       <div class="stack">
         {#each places as place (place.locationId)}

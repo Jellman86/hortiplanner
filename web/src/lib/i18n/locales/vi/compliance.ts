@@ -292,7 +292,7 @@ export const compliance = {
     noIssuedTitle: "Không cấp hộ chiếu nào trong thời gian này.",
     noIssuedBody: "Hộ chiếu bạn cấp cho khay hoặc lô giao hàng sẽ hiện ở đây.",
     openConsignments: "Mở lô giao hàng",
-    issuedCardHead: "{day}: {qty} đến {to}",
+    issuedCardHead: "{qty} đến {to}",
     notUsedBadge: "Không dùng",
     markedNotUsedPlain: "Đánh dấu không dùng ngày {day}: {reason}",
     markedNotUsedBy: "{by} đánh dấu không dùng ngày {day}: {reason}",
@@ -309,14 +309,14 @@ export const compliance = {
     noReceivedTitle: "Không nhận hộ chiếu nào trong thời gian này.",
     noReceivedBody:
       "Hãy ghi hộ chiếu thực vật của nhà cung cấp vào khay hoặc Kho hạt giống khi nhận cây mua về hoặc hạt giống thuộc diện quản lý.",
-    receivedCardHead: "{day}: từ {supplier}",
+    receivedCardHead: "Từ {supplier}",
     receivedStatusBy: "{status}. {by} ghi nhận.",
     recordedBy: "{by} ghi nhận",
     registrationNumber: "Đăng ký {number}",
     phytoHeading: "Giấy chứng nhận kiểm dịch thực vật (nhập khẩu trực tiếp)",
     phytoNote:
       "Giấy chứng nhận kiểm dịch thực vật của hàng nhập khẩu trực tiếp, lưu cùng hộ chiếu đã nhận cho thanh tra APHA. Đây là giấy chứng nhận, không phải hộ chiếu thực vật Vương quốc Anh.",
-    phytoCardHead: "{day}: giấy chứng nhận kiểm dịch thực vật {number}",
+    phytoCardHead: "Giấy chứng nhận kiểm dịch thực vật {number}",
     phytoFromOrigin: "Từ {supplier} · Xuất xứ {origin}",
     phytoOrigin: "Xuất xứ {origin}",
     holdsLabel: "Tạm giữ kiểm dịch thực vật",
@@ -607,7 +607,10 @@ export const compliance = {
     notSentIntro:
       "Các lô giao hàng bị hủy trước khi gửi. Chúng không tính là đã gửi, và hộ chiếu được đánh dấu không dùng vẫn nằm trong sổ kiểm dịch thực vật.",
     plantsNeverWentTag: "cây chưa từng đi",
-    empty: "Chưa ghi lô giao hàng nào.",
+    emptyTitle: "Chưa có lô giao hàng nào.",
+    emptyBody:
+      "Hãy ghi một lô giao hàng khi gửi cây cho doanh nghiệp khác hoặc qua bưu điện để cấp UK Plant Passport.",
+    recordFirstConsignment: "Ghi lô giao hàng đầu tiên",
     noSearchMatches: "Không có lô giao hàng nào khớp.",
     recordedOnByThisConsignmentNo:
       "{notSentBy} ghi ngày {notSentAt}: {notSentReason} Lô giao hàng này không còn tính là đã gửi hoặc thiếu hộ chiếu.",

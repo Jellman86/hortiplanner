@@ -4,6 +4,7 @@ import {
   announcement,
   badgeText,
   bellName,
+  complianceCoveredAlertKeys,
   forRecordWork,
   isSetupNotice,
   isUrgent,
@@ -60,6 +61,44 @@ describe("Record work", () => {
         (item) => item.kind,
       ),
     ).toEqual(["NotCountedLong"]);
+  });
+
+  it("deduplicates passport duties already covered by the compliance bar while keeping other reminders", () => {
+    const covered = complianceCoveredAlertKeys([
+      { id: "hold-1", kind: "Hold" },
+      { id: "reg-missing", kind: "Registration" },
+      { id: "auth-overdue", kind: "Registration" },
+      { id: "consignment-1", kind: "ConsignmentPassport" },
+      { id: "received-seed-1", kind: "ReceivedPassport" },
+      { id: "botanical-names", kind: "BotanicalNames" },
+      { id: "xylella-growing", kind: "Xylella" },
+      { id: "legal-provenance", kind: "Provenance" },
+    ]);
+
+    const remaining = forRecordWork(
+      [
+        { ...alert("PlantHealthHold"), level: "Problem" },
+        { ...alert("OperatorRegistrationMissing"), level: "Problem" },
+        { ...alert("OperatorRegistrationMissing"), level: "Soon" },
+        { ...alert("Authorisation"), level: "Problem" },
+        { ...alert("Authorisation"), level: "Soon" },
+        { ...alert("ConsignmentPassportMissing"), level: "Problem" },
+        { ...alert("SeedPassportMissing"), level: "Soon" },
+        { ...alert("BotanicalNamesMissing"), level: "Soon" },
+        { ...alert("XylellaChecksMissing"), level: "Soon" },
+        { ...alert("BatchProvenanceGap"), level: "Tidy" },
+        { ...alert("CropHealthCheckDue"), level: "Soon" },
+        { ...alert("InvoicesOverdue"), level: "Soon" },
+      ],
+      covered,
+    );
+
+    expect(remaining.map((a) => `${a.kind}:${a.level}`)).toEqual([
+      "OperatorRegistrationMissing:Soon",
+      "Authorisation:Soon",
+      "CropHealthCheckDue:Soon",
+      "InvoicesOverdue:Soon",
+    ]);
   });
 });
 

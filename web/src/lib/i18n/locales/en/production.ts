@@ -1557,6 +1557,9 @@ export const production = {
     traceBtn: "Trace",
     noCuttingsRecorded: "No cuttings have been taken from it yet.",
     emptyNone: "There are no mother plants yet.",
+    emptyBody:
+      "Add the stock plants you take cuttings from, so every batch of cuttings traces back to its mother plant.",
+    addFirstMotherPlant: "Add your first mother plant",
     motherPlantsNoun: "mother plants",
   },
   trace: {

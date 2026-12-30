@@ -351,7 +351,7 @@ describe("Batch G screen & code review fixes (points 2, 3, 14, 25–30)", () => 
       }),
       moreCrumb,
     );
-    expect(jobsBack?.label).toBe("Record work");
+    expect(jobsBack?.label).toBe("More");
   });
 
   it("point 25: Purchases phone sort keeps the chosen option and reorders the list", async () => {

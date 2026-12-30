@@ -405,8 +405,10 @@ export const buying = {
     invoices: "счета",
     noInvoicesMatchWhatYoureLooking: "Нет счетов, подходящих под запрос.",
     showAll: "Показать все",
-    thereAreNoInvoicesYetWrite:
-      "Счетов пока нет. Напишите счёт, когда продадите растения компании, которая платит позже.",
+    emptyTitle: "Счетов покупателям пока нет.",
+    emptyBody:
+      "Напишите счёт, когда продадите растения компании, которая платит позже.",
+    writeFirstInvoice: "Выписать первый счёт",
     standard: "Стандартная, {standard}%",
     reduced: "Сниженная, {reduced}%",
     creditNote2: "Кредит-нота",
@@ -726,8 +728,10 @@ export const buying = {
     deleteCustomer: "Удалить клиента",
     findACustomer: "Найти клиента",
     namePhoneOrEmail: "Название, телефон или почта",
-    thereAreNoCustomersYetAdd:
-      "Клиентов пока нет. Добавьте компании, которым выставляете счета.",
+    emptyTitle: "Клиентов пока нет.",
+    emptyBody:
+      "Добавьте компании, которым вы выставляете счета или выдаёте UK Plant Passport.",
+    addFirstCustomer: "Добавить первого клиента",
     noCustomersMatchThatSearch: "Нет клиентов, подходящих под запрос.",
     vat: "НДС {vatNumber}",
     customers2: "клиенты",

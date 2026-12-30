@@ -81,10 +81,16 @@ export const places = {
     highest: "Höchster Wert",
     thisShowsHowWarmAndDamp:
       "Hier siehst du, wie warm und feucht es an jedem Standort ist, nach den Werten der Sensoren. Der Inhaber fügt Sensoren unter Einstellungen, Sensoren hinzu.",
+    thisShowsHowWarmAndDampOwner:
+      "Hier siehst du, wie warm und feucht es an jedem Standort ist, nach den Werten der Sensoren.",
     loadingClimateReadings: "Klimawerte werden geladen…",
-    thereAreNoSensorsYetAdd:
-      "Es gibt noch keine Sensoren. Füge Sensoren für Temperatur und Luftfeuchte hinzu, um die Bedingungen in deinen Kulturflächen zu verfolgen.",
+    emptyTitle: "Es gibt noch keine Sensoren.",
+    emptyBodyOwner:
+      "Füge Sensoren für Temperatur und Luftfeuchte hinzu, um die Bedingungen in deinen Kulturflächen zu verfolgen.",
+    emptyBodyStaff:
+      "Sobald der Inhaber Sensoren eingerichtet hat, erscheinen hier Temperatur und Luftfeuchte für jede Kulturfläche.",
     setUpSensors: "Sensoren einrichten",
+    manageSensors: "Sensoren verwalten",
     todayTo: "Heute {lowestTemperature} bis {highestTemperature}",
     theLastReadingWas: "Letzte Messung {age}",
     read: "Gemessen {age}",

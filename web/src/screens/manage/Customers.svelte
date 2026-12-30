@@ -1,5 +1,7 @@
 <script lang="ts">
+  import Contact from "@lucide/svelte/icons/contact";
   import Pencil from "@lucide/svelte/icons/pencil";
+  import Plus from "@lucide/svelte/icons/plus";
   import Trash2 from "@lucide/svelte/icons/trash-2";
   import { untrack, onMount } from "svelte";
   import { api } from "../../api/client";
@@ -10,6 +12,7 @@
   import type { Column } from "../../lib/table";
   import { attempt, optional, type Schemas } from "../../lib/types";
   import DataTable from "../DataTable.svelte";
+  import EmptyState from "../EmptyState.svelte";
   import FormFooter from "../FormFooter.svelte";
   import FormPanel from "../FormPanel.svelte";
   import HubNav from "../HubNav.svelte";
@@ -382,11 +385,18 @@
       />
     {/if}
 
-    {#if filtered.length === 0}
+    {#if customers.length === 0}
+      <EmptyState
+        icon={Contact}
+        title={i18n.m.buying.customers.emptyTitle}
+        body={i18n.m.buying.customers.emptyBody}
+        actionLabel={!formOpen ? i18n.m.buying.customers.addFirstCustomer : ""}
+        actionIcon={Plus}
+        onAction={openAdd}
+      />
+    {:else if filtered.length === 0}
       <p class="note-empty muted">
-        {customers.length === 0
-          ? i18n.m.buying.customers.thereAreNoCustomersYetAdd
-          : i18n.m.buying.customers.noCustomersMatchThatSearch}
+        {i18n.m.buying.customers.noCustomersMatchThatSearch}
       </p>
     {:else}
       <div class="wide-only">

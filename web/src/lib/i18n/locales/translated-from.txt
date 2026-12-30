@@ -439,6 +439,7 @@ auth.signIn.wrongNameOrPassword e7b5e500
 auth.signIn.wrongPassword 19017850
 auth.signIn.yourNameLabel 3a0663bd
 buying.customers.addACustomer 833c1b39
+buying.customers.addFirstCustomer dd608367
 buying.customers.addThisCustomer d1ae2f40
 buying.customers.added 76147930
 buying.customers.address 700560f3
@@ -451,6 +452,8 @@ buying.customers.deleteCustomer 8112bc46
 buying.customers.deletePermanentlyTheyHaveNoInvoices 96eb1c9f
 buying.customers.deleted 0c7abd07
 buying.customers.email 43352167
+buying.customers.emptyBody c796dce5
+buying.customers.emptyTitle 6176a2e1
 buying.customers.findACustomer 11dedde3
 buying.customers.forgetContactDetails 8a3a468e
 buying.customers.forgetSAddressEmailAndPhone 15a47628
@@ -467,7 +470,6 @@ buying.customers.saveChanges 61efb279
 buying.customers.savedChangesTo de7554e3
 buying.customers.thatCustomerCouldntBeDeletedJust c82648a1
 buying.customers.theCustomerListCouldntBeLoaded e1715917
-buying.customers.thereAreNoCustomersYetAdd 955c9341
 buying.customers.theresAlreadyACustomerWithThat 08f47bf6
 buying.customers.thisCustomerHasInvoicesConsignmentsOr fe9f6183
 buying.customers.thoseContactDetailsCouldntBeForgotten 406cbb92
@@ -531,6 +533,8 @@ buying.invoices.description 66de7a09
 buying.invoices.displaySeedSavingAndPersonalUse 4229a697
 buying.invoices.doesntHaveAnAddressSavedYet acc0b489
 buying.invoices.dontChangeAnyTraysCount 66bfc872
+buying.invoices.emptyBody 436b15be
+buying.invoices.emptyTitle c0dcb0f8
 buying.invoices.findInvoices 88b09e62
 buying.invoices.fromThePlantListOptional 4c5c22a0
 buying.invoices.goBack 628e5a9e
@@ -606,7 +610,6 @@ buying.invoices.thePlantsCouldntGoBackIn 5f589dfd
 buying.invoices.thePlantsWouldGoBackTo 275685bd
 buying.invoices.theVatRatesChangedWhileYou 8a4efe99
 buying.invoices.theVatSettingsCouldntBeReloaded 32076378
-buying.invoices.thereAreNoInvoicesYetWrite b929ee0b
 buying.invoices.thesePlantsAreOnAPlant bf896edb
 buying.invoices.thesePlantsNeedAPlantPassport ecd07e69
 buying.invoices.thesePlantsNeedAUkPlant 64dc4efd
@@ -622,6 +625,7 @@ buying.invoices.vat 0f0066c4
 buying.invoices.vatRates 804fb837
 buying.invoices.whatYouveWrittenIsKeptFor 622353b5
 buying.invoices.whichTrayAreTheseFrom db3915f6
+buying.invoices.writeFirstInvoice eedaabd2
 buying.invoices.youNeedACustomerBeforeYou e32f819e
 buying.invoices.yourAphaPlantHealthRegistrationNumber 4d7377af
 buying.purchaseCorrection.aBatchHasJustBeenStarted cccba94e
@@ -1092,7 +1096,8 @@ compliance.consignments.dateWithPassportHint 5d1cab13
 compliance.consignments.detailLoadError 2bb611cc
 compliance.consignments.detailSummary 05114a2f
 compliance.consignments.doesntTakeOffTray e6d5625e
-compliance.consignments.empty de2c3978
+compliance.consignments.emptyBody 68df6133
+compliance.consignments.emptyTitle cf1de124
 compliance.consignments.findingsLabel 02ff2f4a
 compliance.consignments.findingsPlaceholder f35df6d2
 compliance.consignments.goingOn 47f1e052
@@ -1203,6 +1208,7 @@ compliance.consignments.recipientMismatchOne 2629ee89
 compliance.consignments.recipientNameLabel 0fe07306
 compliance.consignments.recipientNamePlaceholder 4c82e359
 compliance.consignments.recordConsignment 14ee0e06
+compliance.consignments.recordFirstConsignment de868d64
 compliance.consignments.recordWhatWasDone eaa44f3d
 compliance.consignments.recorded 04c2e389
 compliance.consignments.recordedAtOnly 1593990e
@@ -1458,7 +1464,7 @@ compliance.register.hideDates f48c61a3
 compliance.register.holdsHelpTopic 5f2cbce6
 compliance.register.holdsLabel 8ef76286
 compliance.register.inSeedStore eae3b25a
-compliance.register.issuedCardHead e6413185
+compliance.register.issuedCardHead a5f741ed
 compliance.register.issuedHelpTopic 7c3ef91e
 compliance.register.loadError a0b5b018
 compliance.register.loading 7cc11fa4
@@ -1485,7 +1491,7 @@ compliance.register.operatorSentences.theNursery dfde43e0
 compliance.register.passportCodes b4d2c1df
 compliance.register.passportsIssued 990aa7fd
 compliance.register.passportsReceived a3b99deb
-compliance.register.phytoCardHead a2f9aec0
+compliance.register.phytoCardHead 89094bc8
 compliance.register.phytoFromOrigin 3674cc1a
 compliance.register.phytoHeading 98770160
 compliance.register.phytoNote aaf61c05
@@ -1496,7 +1502,7 @@ compliance.register.presets.threeYears 9b85c236
 compliance.register.printShort e8320d28
 compliance.register.printWideSuffix 5ec5bd1d
 compliance.register.quickDateRangesAria 2841f122
-compliance.register.receivedCardHead a3ce8b43
+compliance.register.receivedCardHead fc82ec3b
 compliance.register.receivedHelpTopic 408730f4
 compliance.register.receivedStatus.Held 160ba7a4
 compliance.register.receivedStatus.NoLongerValid 05a76c49
@@ -1989,7 +1995,7 @@ help.money.cashCurve 37782528
 help.money.exportCsv 49e7b361
 help.money.spendingMix 1642fec5
 help.money.vatToggle 05476acd
-help.overview.owedToSuppliers 2a935109
+help.overview.owedToSuppliers 9d14692d
 help.overview.plantsGrowing eced629e
 help.overview.readyTrays 499d6aff
 help.overview.traysActive 99af1954
@@ -2018,6 +2024,7 @@ help.sidebar.buying ecb7dc84
 help.sidebar.collapse a19e86a9
 help.sidebar.expand caa0692f
 help.sidebar.home 35c21f3d
+help.sidebar.jobs 7c66cf23
 help.sidebar.money 1ef7b005
 help.sidebar.passports 4defed85
 help.sidebar.places 41213eb5
@@ -2725,6 +2732,7 @@ nav.groups.office 1ce14551
 nav.helpTip.explainAria 4e9521a3
 nav.hubs.buying 46eee64d
 nav.hubs.home 989092b1
+nav.hubs.jobs 4ae6a79d
 nav.hubs.money 423f8cef
 nav.hubs.passports 5668d189
 nav.hubs.places a808d03d
@@ -2777,12 +2785,12 @@ nav.overview.ready 660ec0f4
 nav.overview.regionAria b6a0018e
 nav.overview.showAllToday 6604981e
 nav.overview.showFewerEntries 5c24c80d
+nav.overview.slowToGerminate ba0bdb9f
 nav.overview.slowTrays 6676f886
 nav.overview.slowTraysShown 3f073262
 nav.overview.todayAcrossNursery 0432d5c0
 nav.overview.traysActive 5a431e1d
 nav.overview.unreachable 811959cd
-nav.overview.worthALook b58d1fc7
 nav.pages.climate f519fe74
 nav.pages.consignments c2bba95f
 nav.pages.consumables 7d707cd3
@@ -2924,6 +2932,9 @@ places.climate.climateReadingsCouldntBeLoadedJust f747f200
 places.climate.day 4954229d
 places.climate.dayByDay e2b061a4
 places.climate.daysAgo be4f2a74
+places.climate.emptyBodyOwner 6773069c
+places.climate.emptyBodyStaff d84e725d
+places.climate.emptyTitle 987dcbfb
 places.climate.highest 9487b22f
 places.climate.hoursAgo c969b5a0
 places.climate.howFarBack 2f9adc5f
@@ -2932,6 +2943,7 @@ places.climate.justNow a715ef0f
 places.climate.loadingClimateHistory 428b3ece
 places.climate.loadingClimateReadings 392be805
 places.climate.lowest 5d7dbfdb
+places.climate.manageSensors 40d2a235
 places.climate.minutesAgo fbefaefc
 places.climate.n31Days 5db619ac
 places.climate.n7Days ba4b8279
@@ -2941,8 +2953,8 @@ places.climate.temperature efd604d5
 places.climate.theLastReadingWas 0db9ebc6
 places.climate.theLineIsEachHoursAverage 801e54b4
 places.climate.thereAreNoReadingsYet 7e34cedd
-places.climate.thereAreNoSensorsYetAdd 30f2ea08
 places.climate.thisShowsHowWarmAndDamp e614b496
+places.climate.thisShowsHowWarmAndDampOwner 6f834947
 places.climate.today e7c0775e
 places.climate.todayTo def4eeb1
 places.climateChart.fromTo c3ec8f60
@@ -3335,6 +3347,7 @@ production.lifecycles.traysCount 5ecfc74c
 production.lifecycles.unitCostHeading 848f1678
 production.lifecycles.whereGrowingDesktop d55f7f0d
 production.lifecycles.whereGrowingPhone aeb131b8
+production.mothers.addFirstMotherPlant 4641bdbd
 production.mothers.addMotherPlant 22316113
 production.mothers.addThisMotherPlant 83330cce
 production.mothers.archiveFailed c7a829eb
@@ -3354,6 +3367,7 @@ production.mothers.cuttingsTakenAria 2ed02326
 production.mothers.cuttingsTakenBtn fed8ecaf
 production.mothers.detailLoadFailed 410fc471
 production.mothers.duplicateOrConflictError 1d57379b
+production.mothers.emptyBody 376876e3
 production.mothers.emptyNone deb9e4e3
 production.mothers.helpText 939d1df6
 production.mothers.helpTopic 2695c880
@@ -5215,6 +5229,7 @@ settings.importSpreadsheet.toBringIn.Suppliers b4db11dc
 settings.importSpreadsheet.upTo2000RowsCan 3d0a231b
 settings.importSpreadsheet.whatsInIt 89daf026
 settings.jobs.addAJob 8264b97c
+settings.jobs.addFirstJob 8992eaea
 settings.jobs.addThisJob b7d0650b
 settings.jobs.anywhere 45bdffe0
 settings.jobs.aphaRegistrationCheck30April da42836e
@@ -5227,6 +5242,8 @@ settings.jobs.dayByPerson 4185759f
 settings.jobs.days f691d28a
 settings.jobs.daysOrWeeks b246409e
 settings.jobs.due 5a48223b
+settings.jobs.emptyBody 96e864fd
+settings.jobs.emptyTitle 3ef8561a
 settings.jobs.enterHowOftenThisJobComes 82440cee
 settings.jobs.every db4979a4
 settings.jobs.everyDay 9b1b9086
@@ -5273,7 +5290,6 @@ settings.jobs.stop 705bc0d5
 settings.jobs.stopItWontComeUpAgain 02e66379
 settings.jobs.stopTheJob 255efe21
 settings.jobs.thatJobCouldntBeStoppedJust 8bddd17e
-settings.jobs.thereAreNoJobsYet 38bef81a
 settings.jobs.waterHouse1 7be943d7
 settings.jobs.weeks b59e6a6a
 settings.jobs.what 0815494f
@@ -5933,6 +5949,7 @@ settings.staff.loadingStaff fa5ff465
 settings.staff.makeAnOwnerTheyWillBe b6bbccd5
 settings.staff.makeOwner a175cabc
 settings.staff.markAsLeft 1c91fc21
+settings.staff.moreOptionsForAria 466c0c8a
 settings.staff.name 0fe07306
 settings.staff.newPasswordAtLeastCharacters 9ed316b0
 settings.staff.newPin 7592e0ea

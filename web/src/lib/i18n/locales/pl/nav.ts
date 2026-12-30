@@ -27,6 +27,7 @@ export const nav = {
   },
   hubs: {
     home: "Zapisz pracę",
+    jobs: "Zadania",
     production: "Produkcja",
     seedStock: "Magazyn nasion",
     plants: "Rośliny",
@@ -185,7 +186,7 @@ export const nav = {
     ready: "gotowe",
     owedToSuppliers: "do zapłaty dostawcom",
     plantsAtEachStage: "Rośliny na każdym etapie",
-    worthALook: "Warto sprawdzić",
+    slowToGerminate: "Wolno kiełkują",
     slowTrays: {
       one: "{count} wysiana skrzynka nie wykiełkowała po {days} dniach.",
       few: "{count} wysiane skrzynki nie wykiełkowały po {days} dniach.",

@@ -3,6 +3,7 @@ export const help = {
     brand:
       "Wróć do Zapisz pracę, aby zeskanować etykietę lub odnotować zadanie.",
     home: "Zeskanuj skrzynkę lub miejsce i zobacz, co jest dziś do zrobienia.",
+    jobs: "Zarządzaj powtarzalnymi zadaniami w szkółce i sprawdzaj, kto je odhaczył.",
     production:
       "Śledź każdą partię od torebki nasion lub sadzonki, przez siew, uprawę i przesadzanie, aż po gotowe rośliny.",
     "seed-stock":
@@ -60,7 +61,7 @@ export const help = {
       "Otwórz Skrzynki i praca zbiorcza, aby przeglądać, przenosić i aktualizować aktywne skrzynki oraz grupy doniczek.",
     readyTrays: "Zobacz skrzynki oznaczone jako gotowe do sprzedaży.",
     owedToSuppliers:
-      "Otwórz Finanse, aby sprawdzić niezapłacone faktury od dostawców i oznaczyć je jako zapłacone.",
+      "Otwiera „Faktury od dostawców” z filtrem niezapłaconych, aby sprawdzić je i oznaczyć jako opłacone.",
   },
   hubPages: {
     production:

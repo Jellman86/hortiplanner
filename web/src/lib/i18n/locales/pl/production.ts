@@ -1618,6 +1618,9 @@ export const production = {
     traceBtn: "Prześledź",
     noCuttingsRecorded: "Nie pobrano z niej jeszcze żadnych sadzonek.",
     emptyNone: "Nie ma jeszcze roślin matecznych.",
+    emptyBody:
+      "Dodaj rośliny mateczne, z których pobierasz sadzonki, aby każdą partię sadzonek można było powiązać z jej rośliną mateczną.",
+    addFirstMotherPlant: "Dodaj pierwszą roślinę mateczną",
     motherPlantsNoun: "rośliny mateczne",
   },
   trace: {

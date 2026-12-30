@@ -308,7 +308,7 @@ export const compliance = {
     noIssuedBody:
       "Los pasaportes que emitas para una bandeja o un envío aparecerán aquí.",
     openConsignments: "Abrir envíos",
-    issuedCardHead: "{day}: {qty} a {to}",
+    issuedCardHead: "{qty} a {to}",
     notUsedBadge: "No usado",
     markedNotUsedPlain: "Marcado como no usado el {day}: {reason}",
     markedNotUsedBy: "Marcado como no usado el {day} por {by}: {reason}",
@@ -325,14 +325,14 @@ export const compliance = {
     noReceivedTitle: "No se recibió ningún pasaporte en estas fechas.",
     noReceivedBody:
       "Registra el pasaporte fitosanitario del proveedor en la bandeja o en el Almacén de semillas cuando lleguen plantas compradas o semillas reguladas.",
-    receivedCardHead: "{day}: de {supplier}",
+    receivedCardHead: "De {supplier}",
     receivedStatusBy: "{status}. Registrado por {by}.",
     recordedBy: "Registrado por {by}",
     registrationNumber: "Registro {number}",
     phytoHeading: "Certificados fitosanitarios (importación directa)",
     phytoNote:
       "Certificados fitosanitarios de importación directa, guardados junto a los pasaportes recibidos para las inspecciones de APHA. Son certificados, no pasaportes fitosanitarios británicos.",
-    phytoCardHead: "{day}: certificado fitosanitario {number}",
+    phytoCardHead: "Certificado fitosanitario {number}",
     phytoFromOrigin: "De {supplier} · Origen {origin}",
     phytoOrigin: "Origen {origin}",
     holdsLabel: "Retenciones fitosanitarias",
@@ -637,7 +637,10 @@ export const compliance = {
     notSentIntro:
       "Envíos cancelados antes de salir. No cuentan como enviados, y los pasaportes marcados como no usados se quedan en el registro fitosanitario.",
     plantsNeverWentTag: "las plantas no salieron",
-    empty: "Todavía no hay envíos registrados.",
+    emptyTitle: "Todavía no hay envíos.",
+    emptyBody:
+      "Registra uno cuando envíes plantas a otro negocio o por correo, para poder emitir sus UK Plant Passports.",
+    recordFirstConsignment: "Registrar tu primer envío",
     noSearchMatches: "Ningún envío coincide con esa búsqueda.",
     recordedOnByThisConsignmentNo:
       "Registrado el {notSentAt} por {notSentBy}: {notSentReason} Este envío ya no cuenta como enviado ni como sin pasaporte.",

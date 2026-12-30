@@ -339,6 +339,7 @@ export const settings = {
     removeTheTune: "Usuń melodię",
     invitationFor: "Zaproszenie dla: {name}",
     inviteByPhone: "Zaproś przez telefon",
+    moreOptionsForAria: "Więcej opcji dla: {name}",
     setPassword: "Ustaw hasło",
     signInByNameOnly: "Logowanie samym imieniem",
     pictureAndTune: "Zdjęcie i melodia",
@@ -1695,8 +1696,10 @@ export const settings = {
     addThisJob: "Dodaj to zadanie",
     stop: "Zakończ: {title}",
     stopTheJob: "Zakończ zadanie",
-    thereAreNoJobsYet:
-      "Nie ma jeszcze zadań. Dodaj to, co robisz regularnie, na przykład podlewanie lub nawożenie. Każde zadanie pojawi się w „Zapisz pracę” w dniu, w którym trzeba je wykonać.",
+    emptyTitle: "Nie ma jeszcze zadań.",
+    emptyBody:
+      "Dodaj to, co robisz regularnie, na przykład podlewanie lub nawożenie. Każde zadanie pojawi się w „Zapisz pracę” w dniu, w którym trzeba je wykonać.",
+    addFirstJob: "Dodaj pierwsze zadanie",
     repeatingJobs2: "Powtarzające się zadania",
     ownerOnly2: "Tylko właściciel",
     nextDue2: "następnie {nextDue} (do zrobienia)",

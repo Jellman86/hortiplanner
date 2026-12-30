@@ -82,10 +82,16 @@ export const places = {
     highest: "Maximum",
     thisShowsHowWarmAndDamp:
       "Ceci montre la chaleur et l'humidité de chaque emplacement, d'après les relevés de ses capteurs. Le propriétaire ajoute les capteurs dans Paramètres, Capteurs.",
+    thisShowsHowWarmAndDampOwner:
+      "Ceci montre la chaleur et l'humidité de chaque emplacement, d'après les relevés de ses capteurs.",
     loadingClimateReadings: "Chargement des relevés du climat…",
-    thereAreNoSensorsYetAdd:
-      "Il n'y a pas encore de capteurs. Ajoutez des capteurs de température et d'humidité pour suivre les conditions de vos zones de culture.",
+    emptyTitle: "Il n'y a pas encore de capteurs.",
+    emptyBodyOwner:
+      "Ajoutez des capteurs de température et d'humidité pour suivre les conditions de vos zones de culture.",
+    emptyBodyStaff:
+      "Dès que le propriétaire aura installé des capteurs, les relevés de température et d'humidité de chaque zone de culture s'afficheront ici.",
     setUpSensors: "Installer des capteurs",
+    manageSensors: "Gérer les capteurs",
     todayTo: "Aujourd'hui, de {lowestTemperature} à {highestTemperature}",
     theLastReadingWas: "Dernier relevé {age}",
     read: "Relevé {age}",

@@ -317,6 +317,7 @@ export const settings = {
     removeTheTune: "Melodie entfernen",
     invitationFor: "Einladung für {name}",
     inviteByPhone: "Per Handy einladen",
+    moreOptionsForAria: "Weitere Optionen für {name}",
     setPassword: "Passwort festlegen",
     signInByNameOnly: "Anmeldung nur mit Namen",
     pictureAndTune: "Bild und Melodie",
@@ -1682,8 +1683,10 @@ export const settings = {
     addThisJob: "Diese Aufgabe hinzufügen",
     stop: "{title} beenden",
     stopTheJob: "Aufgabe beenden",
-    thereAreNoJobsYet:
-      "Es gibt noch keine Aufgaben. Füge hinzu, was du immer wieder tust, zum Beispiel Gießen oder Düngen. Jede Aufgabe erscheint am Tag, an dem sie fällig ist, unter „Arbeit erfassen“.",
+    emptyTitle: "Es gibt noch keine Aufgaben.",
+    emptyBody:
+      "Füge hinzu, was du immer wieder tust, zum Beispiel Gießen oder Düngen. Jede Aufgabe erscheint am Tag, an dem sie fällig ist, unter „Arbeit erfassen“.",
+    addFirstJob: "Erste Aufgabe hinzufügen",
     repeatingJobs2: "Wiederkehrende Aufgaben",
     ownerOnly2: "Nur Inhaber",
     nextDue2: "nächstes Mal {nextDue} (fällig)",

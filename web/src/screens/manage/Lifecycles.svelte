@@ -2025,25 +2025,38 @@
   }
 
   /* After the rules above, which it changes. */
-  @media (max-width: 599px) {
+  @media (max-width: 639.98px) {
+    .lifecycles-screen {
+      gap: 0.65rem;
+    }
+
+    .lifecycles-list {
+      gap: 0.5rem;
+    }
+
     .lifecycle-path {
       display: grid;
       grid-template-columns: repeat(3, auto);
-      gap: 0.3rem 0.25rem;
+      gap: 0.16rem 0.2rem;
+      font-size: 0.72rem;
+      line-height: 1.2;
     }
 
     .lifecycle-path-stop {
       min-width: 0;
+      gap: 0.22rem;
     }
 
     .lifecycle-path-stop + .lifecycle-path-stop::before {
       flex: none;
-      width: 0.75rem;
-      margin: 0 0.2rem 0 0;
+      width: 0.55rem;
+      margin: 0 0.14rem 0 0;
     }
 
     .lifecycle-path-dot {
       flex: none;
+      width: 0.45rem;
+      height: 0.45rem;
     }
 
     .lifecycle-path-stop:nth-child(3n + 1)::before {
@@ -2271,11 +2284,65 @@
     min-width: 0;
   }
 
-  /* A thumbnail beside the name on a phone, so the stage, plants and place all fit above the fold. */
+  /* Tighter batch cards on a phone so more crops fit on screen without endless scrolling. */
   @media (max-width: 639.98px) {
+    .lifecycle-row-card {
+      gap: 0.4rem;
+      padding: 0.6rem 0.75rem;
+    }
+
+    .lifecycle-row-top {
+      gap: 0.3rem 0.45rem;
+    }
+
+    .lifecycle-row-id {
+      gap: 0.5rem;
+    }
+
     .lifecycle-row-card.rich :global(.lifecycle-row-id .plant-thumb) {
-      width: 3rem;
-      height: 3rem;
+      width: 2.4rem;
+      height: 2.4rem;
+      border-radius: 0.5rem;
+    }
+
+    .lifecycle-row-badges {
+      gap: 0.25rem;
+    }
+
+    .lifecycle-badge {
+      padding: 0.1rem 0.48rem;
+      font-size: 0.73rem;
+      line-height: 1.25;
+    }
+
+    .crop-glance {
+      gap: 0.15rem;
+    }
+
+    .crop-now strong:first-child {
+      font-size: 1rem;
+      line-height: 1.25;
+    }
+
+    .crop-where {
+      font-size: 0.84rem;
+      line-height: 1.25;
+    }
+
+    .crop-where :global(svg) {
+      width: 14px;
+      height: 14px;
+      margin-top: 0.12rem;
+    }
+
+    .crop-actions {
+      gap: 0.4rem;
+    }
+
+    .crop-actions .compact-btn {
+      min-height: max(44px, 2.55rem);
+      padding: 0.25rem 0.55rem;
+      font-size: 0.82rem;
     }
   }
 

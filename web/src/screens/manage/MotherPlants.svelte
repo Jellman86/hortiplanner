@@ -1,12 +1,15 @@
 <script lang="ts">
   import Archive from "@lucide/svelte/icons/archive";
   import Pencil from "@lucide/svelte/icons/pencil";
+  import Plus from "@lucide/svelte/icons/plus";
   import Route from "@lucide/svelte/icons/route";
+  import Scissors from "@lucide/svelte/icons/scissors";
   import { crumbs } from "../../lib/crumbs.svelte";
   import { isoDay } from "../../lib/days";
   import { showForm } from "../../lib/showForm";
   import type { Column } from "../../lib/table";
   import DataTable from "../DataTable.svelte";
+  import EmptyState from "../EmptyState.svelte";
   import FormFooter from "../FormFooter.svelte";
   import FormPanel from "../FormPanel.svelte";
   import HubNav from "../HubNav.svelte";
@@ -423,7 +426,16 @@
 
     <section class="stack">
       {#if mothers.length === 0}
-        <p class="note-empty muted">{i18n.m.production.mothers.emptyNone}</p>
+        <EmptyState
+          icon={Scissors}
+          title={i18n.m.production.mothers.emptyNone}
+          body={i18n.m.production.mothers.emptyBody}
+          actionLabel={!formOpen
+            ? i18n.m.production.mothers.addFirstMotherPlant
+            : ""}
+          actionIcon={Plus}
+          onAction={openAdd}
+        />
       {:else}
         <div class="wide-only">
           <DataTable

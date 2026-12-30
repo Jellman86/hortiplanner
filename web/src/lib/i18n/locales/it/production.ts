@@ -1576,6 +1576,9 @@ export const production = {
     traceBtn: "Traccia",
     noCuttingsRecorded: "Da questa pianta non sono ancora state prese talee.",
     emptyNone: "Non ci sono ancora piante madri.",
+    emptyBody:
+      "Aggiungi le piante madre da cui prelevi le talee, così ogni lotto di talee risale alla sua pianta madre.",
+    addFirstMotherPlant: "Aggiungi la tua prima pianta madre",
     motherPlantsNoun: "piante madri",
   },
   trace: {

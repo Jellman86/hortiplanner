@@ -3,6 +3,7 @@ export const help = {
     brand:
       "Volte a Registar trabalho para ler uma etiqueta ou registar uma tarefa.",
     home: "Leia um tabuleiro ou um local e veja o que há para fazer hoje.",
+    jobs: "Gerir as tarefas periódicas do viveiro e ver quem assinalou cada uma como feita.",
     production:
       "Acompanhe cada lote desde o pacote de sementes ou a estaca, passando pela sementeira, o cultivo e o reenvasamento, até às plantas prontas.",
     "seed-stock":
@@ -61,7 +62,7 @@ export const help = {
       "Abra Tabuleiros e trabalho em lote para ver, mover ou atualizar tabuleiros e grupos de vasos ativos.",
     readyTrays: "Veja os tabuleiros marcados como prontos para venda.",
     owedToSuppliers:
-      "Abra Finanças para ver as faturas de fornecedor por pagar e marcá-las como pagas.",
+      "Abre «Faturas de fornecedor» filtrada para as faturas por pagar, para as verificar e marcar como pagas.",
   },
   hubPages: {
     production:
