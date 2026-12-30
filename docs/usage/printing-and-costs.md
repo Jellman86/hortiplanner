@@ -42,6 +42,8 @@ Only the owner can do this, and you only do it once. The printer has to be on th
 7. Choose the roll that's in it, and tick the kinds of label it should print.
 8. Press **Save printer**.
 
+Built-in models cover Zebra, TSC, Citizen, Brother TJ-4020TN and USB printers connected through a Raspberry Pi. On a Brother TJ-4020TN, use ZPL mode over Ethernet and turn tear mode off on the printer if short labels misfeed.
+
 ### Tell Hortiplanner about your label rolls
 
 This makes sure each label fits the roll.

@@ -283,7 +283,7 @@ export const settings = {
       PlaceLabel: "位置标签",
       Invoice: "销售发票",
     },
-    zplZebraCitizenAndPrintersThat: "ZPL：Zebra、Citizen 及兼容打印机",
+    zplZebraCitizenAndPrintersThat: "ZPL：Zebra、Brother、Citizen 及兼容打印机",
     tsplTscAndPrintersThatCopy: "TSPL：TSC 及兼容打印机",
     plantLabels: "植物标签",
     plant: "植物",
@@ -324,6 +324,11 @@ export const settings = {
     aMetalPrinterThatTakes360:
       "金属机身打印机，支持 360 m 碳带和厚插地标牌，兼容 Zebra 语言（ZPL）。",
     citizenClS631: "Citizen CL-S631",
+    brotherTj4020tn203DpiEthernetZpl:
+      "Brother TJ-4020TN（203 dpi，以太网，ZPL）",
+    brotherTj4020tnNote:
+      "这台金属机身工业热转印打印机通过以太网连接，支持 76 mm 或 45 mm 卷芯和 450 m 碳带。它在 ZPL 模式下以 2 到 10 的速度运行；如果短标签走纸异常，请在打印机上关闭撕纸模式。",
+    brotherTj4020tn: "Brother TJ-4020TN",
     usbPrinterViaRaspberryPiP910nd:
       "通过 Raspberry Pi 连接的 USB 打印机（p910nd）",
     connectsAUsbLabelPrinterThrough:

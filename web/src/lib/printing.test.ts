@@ -10,6 +10,7 @@ import {
   numberOrNull,
   presetsToAdd,
   printableKinds,
+  printerPresets,
   printerRequest,
   sampleFitForStock,
   samplesFor,
@@ -268,6 +269,29 @@ describe("printing", () => {
     expect(numberOrNull(0)).toBe(0);
     expect(maxDarknessFor("Tspl")).toBe(15);
     expect(maxDarknessFor("Zpl")).toBe(30);
+  });
+
+  it("provides the Brother TJ-4020TN ZPL 203 dpi preset with expected defaults", () => {
+    const preset = printerPresets.find(
+      (item) => item.id === "brother-tj4020tn-203",
+    );
+    expect(preset).toBeDefined();
+    expect(preset?.label).toBe("Brother TJ-4020TN (203 dpi, Ethernet, ZPL)");
+    expect(preset?.note).toContain("Ethernet");
+    expect(preset?.note).toContain("ZPL");
+    expect(preset?.defaults).toEqual({
+      name: "Brother TJ-4020TN",
+      port: 9100,
+      language: "Zpl",
+      dotsPerInch: 203,
+      printMethod: "ThermalTransfer",
+      mediaType: "Gap",
+      gapMm: 2,
+      darkness: 18,
+      speedIps: 4,
+      maxWidthMm: 104,
+      labels: ["PlantLabel", "ContainerLabel", "PlantPassport"],
+    });
   });
 
   it("offers only the ready-made rolls that aren't added yet", () => {

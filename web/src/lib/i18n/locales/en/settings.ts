@@ -336,7 +336,7 @@ export const settings = {
       Invoice: "trade invoices",
     },
     zplZebraCitizenAndPrintersThat:
-      "ZPL: Zebra, Citizen and printers that copy it",
+      "ZPL: Zebra, Brother, Citizen and printers that copy it",
     tsplTscAndPrintersThatCopy: "TSPL: TSC and printers that copy it",
     plantLabels: "Plant labels",
     plant: "Plant",
@@ -379,6 +379,11 @@ export const settings = {
     aMetalPrinterThatTakes360:
       "A metal printer that takes 360 m ribbons and thick stick-in tags. It speaks Zebra's language (ZPL).",
     citizenClS631: "Citizen CL-S631",
+    brotherTj4020tn203DpiEthernetZpl:
+      "Brother TJ-4020TN (203 dpi, Ethernet, ZPL)",
+    brotherTj4020tnNote:
+      "This industrial metal thermal-transfer printer connects over Ethernet and takes 76 mm or 45 mm rolls with 450 m ribbons. It runs in ZPL mode at speeds from 2 to 10, and you should turn tear mode off on the printer if short labels misfeed.",
+    brotherTj4020tn: "Brother TJ-4020TN",
     usbPrinterViaRaspberryPiP910nd: "USB printer via Raspberry Pi (p910nd)",
     connectsAUsbLabelPrinterThrough:
       "Connects a USB label printer through a Raspberry Pi on port 9100, 9101 or 9102.",
