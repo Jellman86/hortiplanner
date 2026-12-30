@@ -2172,6 +2172,12 @@ namespace Hortiplanner.Api.Data.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("count_not_for_nursery_spending");
 
+                    b.Property<int>("DetailsVersion")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("details_version");
+
                     b.Property<string>("Email")
                         .HasColumnType("text")
                         .HasColumnName("email");
@@ -3325,7 +3331,7 @@ namespace Hortiplanner.Api.Data.Migrations
                         {
                             t.HasCheckConstraint("ck_seed_stock_initial_amount", "initial_amount > 0");
 
-                            t.HasCheckConstraint("ck_seed_stock_origin_country", "origin_country ~ '^[A-Z]{2}$'");
+                            t.HasCheckConstraint("ck_seed_stock_origin_country", "origin_country = '' OR origin_country ~ '^[A-Z]{2}$'");
 
                             t.HasCheckConstraint("ck_seed_stock_own_saved_no_purchase", "NOT (own_saved_seed AND purchase_line_id IS NOT NULL)");
 

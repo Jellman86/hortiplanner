@@ -1039,6 +1039,9 @@ export const settings = {
     theNurserysDetailsHaveBeenSaved: "苗圃の情報を保存しました。",
     aPlantHealthRegistrationNumberIs:
       "植物検疫登録番号がすでに保存されているため、消去しませんでした。ページを再読み込みすると確認できます。",
+    theNurserysDetailsWereChangedOn:
+      "このページを開いている間に別の端末で苗圃の情報が変更されたため、変更は保存されませんでした。最新の情報を再読み込みしてから、もう一度変更してください。",
+    reloadTheLatestDetails: "最新の情報を再読み込み",
     thoseDetailsCouldntBeSaved: "情報を保存できませんでした。",
     theLogoMustBeAPng: "ロゴは2 MB未満のPNGかJPEGの画像にしてください。",
     theNurserysLogoHasBeenUpdated: "苗圃のロゴを更新しました。",

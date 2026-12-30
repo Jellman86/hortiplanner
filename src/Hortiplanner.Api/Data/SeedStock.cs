@@ -33,7 +33,7 @@ internal sealed class SeedStock : IAudited
 
     public DateOnly? SowBy { get; set; }
 
-    public required string OriginCountry { get; set; } = "GB";
+    public required string OriginCountry { get; set; } = string.Empty;
 
     public string? SupplierDocumentRef { get; set; }
 

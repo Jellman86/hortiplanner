@@ -17,12 +17,19 @@ internal static class Sales
         IReadOnlyCollection<Guid> batchIds, HortiplannerDbContext db, (DateOnly From, DateOnly To)? unbatchedWindow,
         CancellationToken cancellationToken)
     {
+        if (batchIds.Count == 0 && unbatchedWindow is null)
+        {
+            return [];
+        }
+
         var invoices = db.Invoices.AsNoTracking()
             .Where(invoice => invoice.Kind == InvoiceKind.Invoice && !db.Invoices.Any(credit => credit.CreditsInvoiceId == invoice.Id));
 
         invoices = unbatchedWindow is { } window
-            ? invoices.Where(invoice => invoice.Lines.Any(line => line.BatchId != null && batchIds.Contains(line.BatchId.Value))
-                || (invoice.IssuedOn >= window.From && invoice.IssuedOn <= window.To && invoice.Lines.Any(line => line.BatchId == null && line.PlantId != null)))
+            ? batchIds.Count == 0
+                ? invoices.Where(invoice => invoice.IssuedOn >= window.From && invoice.IssuedOn <= window.To && invoice.Lines.Any(line => line.BatchId == null && line.PlantId != null))
+                : invoices.Where(invoice => invoice.Lines.Any(line => line.BatchId != null && batchIds.Contains(line.BatchId.Value))
+                    || (invoice.IssuedOn >= window.From && invoice.IssuedOn <= window.To && invoice.Lines.Any(line => line.BatchId == null && line.PlantId != null)))
             : invoices.Where(invoice => invoice.Lines.Any(line => line.BatchId != null && batchIds.Contains(line.BatchId.Value)));
 
         // A line shares in the rounding of its whole invoice, including any lines outside this report.
@@ -42,6 +49,11 @@ internal static class Sales
                     sales.Add(new Sale(line.PlantId, line.BatchId, line.Quantity, new MoneyPair(net + vat[line.Id], net), SaleSource.Invoice));
                 }
             }
+        }
+
+        if (batchIds.Count == 0)
+        {
+            return sales;
         }
 
         var fromTrays = await db.EventLines.AsNoTracking()

@@ -76,7 +76,8 @@ internal static class PurchaseLineUse
             {
                 // Its seed was never put in stock, so it goes in now, as it would have on a new invoice.
                 var matcher = await PlantMatcher.LoadAsync(db, cancellationToken);
-                db.SeedStock.Add(SeedStockAccounting.FromPurchaseLine(purchase, line, matcher, Guid.Parse(user.FindFirstValue(ClaimTypes.NameIdentifier)!)));
+                var passportsOn = await db.IsOnAsync(NurseryFeature.Passports, cancellationToken);
+                db.SeedStock.Add(SeedStockAccounting.FromPurchaseLine(purchase, line, matcher, Guid.Parse(user.FindFirstValue(ClaimTypes.NameIdentifier)!), defaultOriginToGb: passportsOn));
             }
         }
 

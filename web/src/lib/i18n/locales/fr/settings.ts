@@ -1104,6 +1104,9 @@ export const settings = {
       "Les coordonnées de la pépinière ont été enregistrées.",
     aPlantHealthRegistrationNumberIs:
       "Un numéro d'enregistrement phytosanitaire est déjà enregistré, il n'a donc pas été effacé. Rechargez la page pour le voir.",
+    theNurserysDetailsWereChangedOn:
+      "Les coordonnées de la pépinière ont été modifiées sur un autre appareil pendant que cette page était ouverte, vos modifications n'ont donc pas été enregistrées. Rechargez les dernières coordonnées avant de refaire vos modifications.",
+    reloadTheLatestDetails: "Recharger les dernières coordonnées",
     thoseDetailsCouldntBeSaved:
       "Ces informations n'ont pas pu être enregistrées.",
     theLogoMustBeAPng:

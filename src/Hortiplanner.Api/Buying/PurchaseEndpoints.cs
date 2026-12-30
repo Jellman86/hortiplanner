@@ -280,6 +280,7 @@ internal static class PurchaseEndpoints
         CancellationToken cancellationToken)
     {
         var matcher = await PlantMatcher.LoadAsync(db, cancellationToken);
+        var passportsOn = await db.IsOnAsync(NurseryFeature.Passports, cancellationToken);
         foreach (var (seedLine, seedRequest) in seedPairs)
         {
             db.SeedStock.Add(SeedStockAccounting.FromPurchaseLine(
@@ -288,7 +289,8 @@ internal static class PurchaseEndpoints
                 matcher,
                 person,
                 seedRequest.PlantId,
-                seedRequest.SeedStockDescription));
+                seedRequest.SeedStockDescription,
+                defaultOriginToGb: passportsOn));
         }
     }
 

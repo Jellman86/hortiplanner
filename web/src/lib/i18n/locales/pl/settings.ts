@@ -1111,6 +1111,9 @@ export const settings = {
     theNurserysDetailsHaveBeenSaved: "Dane szkółki są zapisane.",
     aPlantHealthRegistrationNumberIs:
       "Numer rejestracji fitosanitarnej jest już zapisany, więc nie został usunięty. Odśwież stronę, aby go zobaczyć.",
+    theNurserysDetailsWereChangedOn:
+      "Dane szkółki zostały zmienione na innym urządzeniu, gdy ta strona była otwarta, więc Twoje zmiany nie zostały zapisane. Wczytaj najnowsze dane, zanim znów wprowadzisz zmiany.",
+    reloadTheLatestDetails: "Wczytaj najnowsze dane",
     thoseDetailsCouldntBeSaved: "Nie udało się zapisać tych danych.",
     theLogoMustBeAPng: "Logo musi być obrazem PNG lub JPEG mniejszym niż 2 MB.",
     theNurserysLogoHasBeenUpdated: "Logo szkółki zostało zmienione.",

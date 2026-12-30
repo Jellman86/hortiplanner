@@ -5539,6 +5539,7 @@ settings.nurseryDetails.plantHealthRegistrationNumber 2fc0b7f6
 settings.nurseryDetails.printedOnEveryInvoiceYouIssue 2b1ae7b7
 settings.nurseryDetails.registerAsAnOperatorGovUk 95ad16e6
 settings.nurseryDetails.registeredForVatSoInvoicesCharge 61cda81c
+settings.nurseryDetails.reloadTheLatestDetails 5ca23440
 settings.nurseryDetails.removeItAndSave a3b91058
 settings.nurseryDetails.removeTheLogo 70ea11b9
 settings.nurseryDetails.removeThePlantHealthRegistrationNumber 3cd9ef39
@@ -5551,6 +5552,7 @@ settings.nurseryDetails.theLogoMustBeAPng 765c0399
 settings.nurseryDetails.theNursery dfde43e0
 settings.nurseryDetails.theNurserysDetailsCouldntBeLoaded 17568932
 settings.nurseryDetails.theNurserysDetailsHaveBeenSaved 1aa79e5b
+settings.nurseryDetails.theNurserysDetailsWereChangedOn 1e637dac
 settings.nurseryDetails.theNurserysLogo d847d7d9
 settings.nurseryDetails.theNurserysLogoHasBeenRemoved 9692b96d
 settings.nurseryDetails.theNurserysLogoHasBeenUpdated 6e6fc714

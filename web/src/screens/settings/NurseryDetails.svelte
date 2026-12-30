@@ -53,9 +53,11 @@
     setsTradeOrDistance: true,
     countNotForNurserySpending: false,
     clearRegistrationNumber: false,
+    version: null,
   });
   let savedRegistrationNumber = $state<string | null>(null);
   let confirmingClearRegistration = $state(false);
+  let staleConflict = $state(false);
   let confirmClearEl = $state<HTMLDivElement>();
   let logoVersion = $state(0);
   // When the plant health authorisation renews, or empty.
@@ -79,6 +81,7 @@
         savedRegistrationNumber = data.registrationNumber?.trim() || null;
         renewsOn = data.authorisationRenewsOn ?? "";
         confirmingClearRegistration = false;
+        staleConflict = false;
       },
       { reset },
     );
@@ -105,6 +108,7 @@
     }
 
     confirmingClearRegistration = false;
+    staleConflict = false;
 
     return attempt(async () => {
       const { error, response } = await api.PUT("/api/settings/nursery", {
@@ -119,8 +123,21 @@
         },
       });
       if (response.ok) {
+        const etag = response.headers?.get("etag");
+        const nextVersion = etag
+          ? Number(etag.replaceAll('"', ""))
+          : Number.NaN;
+        if (Number.isInteger(nextVersion)) {
+          details = { ...details, version: nextVersion };
+        } else if (
+          details.version != null &&
+          Number.isInteger(Number(details.version))
+        ) {
+          details = { ...details, version: Number(details.version) + 1 };
+        }
         saved = i18n.m.settings.nurseryDetails.theNurserysDetailsHaveBeenSaved;
         problem = "";
+        staleConflict = false;
         savedRegistrationNumber = nextReg;
         if (returnToInvoice && onReturnToInvoice) {
           onReturnToInvoice(true);
@@ -128,10 +145,16 @@
       } else {
         saved = "";
         const reason = (error as { problem?: string } | undefined)?.problem;
-        problem =
-          reason === "RegistrationNumberProtected"
-            ? i18n.m.settings.nurseryDetails.aPlantHealthRegistrationNumberIs
-            : i18n.m.settings.nurseryDetails.thoseDetailsCouldntBeSaved;
+        if (reason === "StaleDetails") {
+          staleConflict = true;
+          problem =
+            i18n.m.settings.nurseryDetails.theNurserysDetailsWereChangedOn;
+        } else if (reason === "RegistrationNumberProtected") {
+          problem =
+            i18n.m.settings.nurseryDetails.aPlantHealthRegistrationNumberIs;
+        } else {
+          problem = i18n.m.settings.nurseryDetails.thoseDetailsCouldntBeSaved;
+        }
       }
     }, setProblem);
   };
@@ -446,7 +469,25 @@
               sticky
             />
           {/if}
-          {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
+          {#if staleConflict}
+            <div class="card problem" role="alert">
+              <p>{problem}</p>
+              <button
+                type="button"
+                class="secondary"
+                onclick={() => {
+                  problem = "";
+                  saved = "";
+                  staleConflict = false;
+                  void load();
+                }}
+              >
+                {i18n.m.settings.nurseryDetails.reloadTheLatestDetails}
+              </button>
+            </div>
+          {:else if problem}
+            <p class="problem" role="alert">{problem}</p>
+          {/if}
           {#if saved}<p class="card done" role="status">{saved}</p>{/if}
         </form>
       </section>

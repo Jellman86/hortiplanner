@@ -281,7 +281,7 @@ internal static partial class AssistantTools
             batchCount = item.BatchCount,
             lot,
             sowBy = item.SowBy?.ToString("yyyy-MM", CultureInfo.InvariantCulture),
-            originCountry = item.OriginCountry,
+            originCountry = string.IsNullOrWhiteSpace(item.OriginCountry) ? null : item.OriginCountry,
             ownSavedSeed = item.OwnSavedSeed,
             parentBatchId = item.ParentBatchId,
             parentBatchCode = item.ParentBatchCode,

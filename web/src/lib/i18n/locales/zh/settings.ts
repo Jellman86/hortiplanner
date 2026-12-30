@@ -928,6 +928,9 @@ export const settings = {
     theNurserysDetailsHaveBeenSaved: "苗圃资料已保存。",
     aPlantHealthRegistrationNumberIs:
       "已保存有植物检疫登记号，因此没有清除。请重新加载页面查看。",
+    theNurserysDetailsWereChangedOn:
+      "此页面打开期间，苗圃资料已在另一台设备上修改，因此你的更改未保存。请先重新加载最新资料，然后再重新修改。",
+    reloadTheLatestDetails: "重新加载最新资料",
     thoseDetailsCouldntBeSaved: "无法保存这些资料。",
     theLogoMustBeAPng: "标志必须是小于 2 MB 的 PNG 或 JPEG 图片。",
     theNurserysLogoHasBeenUpdated: "苗圃标志已更新。",

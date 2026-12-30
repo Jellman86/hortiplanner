@@ -592,4 +592,97 @@ public sealed partial class PerformanceQueryTests(PostgresFixture database)
         Assert.Equal(childBatch, activeList[0].GetProperty("id").GetGuid());
         Assert.True(activeList[0].GetProperty("onPlantHealthHold").GetBoolean());
     }
+
+    [Fact]
+    public async Task Money_figures_and_csv_run_in_constant_queries_as_batches_grow()
+    {
+        var recorder = new SqlRecorder();
+        await using var app = await CreateAppAsync(
+            database,
+            configureServices: services => services.ConfigureDbContext<HortiplannerDbContext>(options => options.AddInterceptors(recorder)));
+        using var owner = Client(app);
+        using var key = new TestAuthenticator();
+        await SetUpOwnerAsync(owner, key);
+        await NameNurseryAsync(owner);
+
+        var (plantId, supplierId, customerId, potId) = await SeedMoneyQueryLookupDataAsync(owner);
+        await SeedMoneyQueryBatchesAsync(owner, plantId, supplierId, customerId, potId, count: 3);
+
+        var (moneySmall, csvSmall) = await MeasureMoneyQueriesAsync(owner, recorder);
+
+        await SeedMoneyQueryBatchesAsync(owner, plantId, supplierId, customerId, potId, count: 9);
+
+        var (moneyLarge, csvLarge) = await MeasureMoneyQueriesAsync(owner, recorder);
+
+        Assert.Equal(moneySmall, moneyLarge);
+        Assert.Equal(csvSmall, csvLarge);
+        Assert.True(moneyLarge <= 32, $"Expected constant bulk queries (<= 32) for /api/figures/money with 12 batches, got {moneyLarge}");
+        Assert.True(csvLarge <= 28, $"Expected constant bulk queries (<= 28) for /api/figures/money.csv with 12 batches, got {csvLarge}");
+    }
+
+    private static async Task<(Guid PlantId, Guid SupplierId, Guid CustomerId, Guid PotId)> SeedMoneyQueryLookupDataAsync(HttpClient owner)
+    {
+        var plantId = Json(await PostForTextAsync(owner, "/api/plants", new { commonName = "Lavender", variety = "Hidcote", xylellaHost = false, protectedVariety = false })).GetProperty("id").GetGuid();
+        var supplierId = Json(await PostForTextAsync(owner, "/api/suppliers", new { name = "Hillside Seeds" })).GetProperty("id").GetGuid();
+        var customerId = Json(await PostForTextAsync(owner, "/api/customers", new { name = "Valley Garden Centre", address = "1 High Street" })).GetProperty("id").GetGuid();
+        var potId = Json(await PostForTextAsync(owner, "/api/pot-sizes", new { name = "9cm" })).GetProperty("id").GetGuid();
+        using var allowance = await owner.PutAsJsonAsync(Route($"/api/pot-sizes/{potId}/allowance"), new { costEach = 0.25m, includesVat = true }, Cancellation);
+        Assert.Equal(HttpStatusCode.OK, allowance.StatusCode);
+        return (plantId, supplierId, customerId, potId);
+    }
+
+    private static async Task SeedMoneyQueryBatchesAsync(HttpClient owner, Guid plantId, Guid supplierId, Guid customerId, Guid potId, int count)
+    {
+        var purchasedOn = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-5);
+        var purchaseId = Json(await PostForTextAsync(owner, "/api/purchases", new
+        {
+            supplierId,
+            purchasedOn = purchasedOn.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+            reference = $"BULK-{Guid.NewGuid():N}"[..14],
+            lines = new[]
+            {
+                new { description = "Lavender seed", kind = "Seed", quantity = 20, netCost = 10.00m, vat = 2.00m },
+                new { description = "Lavender plugs", kind = "Plants", quantity = 100, netCost = 20.00m, vat = 4.00m },
+            },
+        })).GetProperty("id").GetGuid();
+        var lines = (await owner.GetFromJsonAsync<JsonElement>(Route($"/api/purchases/{purchaseId}"), Cancellation)).GetProperty("lines").EnumerateArray().ToList();
+        var seedStockId = lines.Single(l => string.Equals(l.GetProperty("kind").GetString(), "Seed", StringComparison.Ordinal)).GetProperty("seedStockId").GetGuid();
+        var boughtLineId = lines.Single(l => string.Equals(l.GetProperty("kind").GetString(), "Plants", StringComparison.Ordinal)).GetProperty("id").GetGuid();
+
+        for (var i = 0; i < count; i++)
+        {
+            object payload = (i % 3) switch
+            {
+                0 => new { eventId = Guid.NewGuid(), occurredAt = DateTimeOffset.UtcNow.AddDays(-2), plantId, quantity = 20, source = "SeedLot", seedStockId, seedStockUsed = 1m, originCountry = "GB", containerKind = "Tray" },
+                1 => new { eventId = Guid.NewGuid(), occurredAt = DateTimeOffset.UtcNow.AddDays(-2), plantId, quantity = 20, source = "BoughtIn", supplierId, purchaseLineId = boughtLineId, originCountry = "GB", containerKind = "Tray" },
+                _ => new { eventId = Guid.NewGuid(), occurredAt = DateTimeOffset.UtcNow.AddDays(-2), plantId, quantity = 20, source = "SeedLot", originCountry = "GB", containerKind = "Tray", costAmount = 3.00m },
+            };
+            var started = Json(await PostForTextAsync(owner, "/api/batches", payload));
+            var (batchId, trayId) = (started.GetProperty("batchId").GetGuid(), started.GetProperty("containerId").GetGuid());
+            Assert.Equal(HttpStatusCode.Created, await PostStatusAsync(owner, $"/api/batches/{batchId}/costs", new { eventId = Guid.NewGuid(), kind = "Other", answer = "Amount", amount = 1.20m, note = "Feed", occurredAt = DateTimeOffset.UtcNow.AddDays(-1) }));
+            var potted = Json(await PostForTextAsync(owner, $"/api/containers/{trayId}/transfer", new { eventId = Guid.NewGuid(), occurredAt = DateTimeOffset.UtcNow.AddDays(-1), type = "PottedOn", batchId, quantity = 10, containerKind = "PotGroup", potSizeId = potId }));
+            var potGroupId = potted.GetProperty("containerId").GetGuid();
+            Assert.Equal(HttpStatusCode.Created, await PostStatusAsync(owner, $"/api/containers/{potGroupId}/sold", new { eventId = Guid.NewGuid(), occurredAt = DateTimeOffset.UtcNow, batchId, quantity = 2, priceEach = 4.00m }));
+            Assert.Equal(HttpStatusCode.Created, await PostStatusAsync(owner, "/api/invoices", new { customerId, lines = new[] { new { description = "Lavender", quantity = 2, unitPrice = 3.50m, vatRate = 0m, plantId, containerId = potGroupId, batchId } } }));
+        }
+    }
+
+    private static async Task<(int MoneyQueries, int CsvQueries)> MeasureMoneyQueriesAsync(HttpClient owner, SqlRecorder recorder)
+    {
+        recorder.Clear();
+        using (var moneyRes = await owner.GetAsync(Route("/api/figures/money?started=All"), Cancellation))
+        {
+            Assert.Equal(HttpStatusCode.OK, moneyRes.StatusCode);
+        }
+
+        var moneyQueries = recorder.Commands.Count;
+
+        recorder.Clear();
+        using (var csvRes = await owner.GetAsync(Route("/api/figures/money.csv?started=All"), Cancellation))
+        {
+            Assert.Equal(HttpStatusCode.OK, csvRes.StatusCode);
+        }
+
+        return (moneyQueries, recorder.Commands.Count);
+    }
 }

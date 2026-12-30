@@ -1095,6 +1095,9 @@ export const settings = {
     theNurserysDetailsHaveBeenSaved: "Die Gärtnereidaten sind gespeichert.",
     aPlantHealthRegistrationNumberIs:
       "Es ist schon eine Registriernummer für Pflanzengesundheit gespeichert, deshalb wurde sie nicht gelöscht. Lade die Seite neu, um sie zu sehen.",
+    theNurserysDetailsWereChangedOn:
+      "Die Gärtnereidaten wurden auf einem anderen Gerät geändert, während diese Seite offen war, deshalb wurden deine Änderungen nicht gespeichert. Lade die aktuellen Daten neu, bevor du deine Änderungen noch einmal machst.",
+    reloadTheLatestDetails: "Aktuelle Daten neu laden",
     thoseDetailsCouldntBeSaved:
       "Diese Angaben konnten nicht gespeichert werden.",
     theLogoMustBeAPng: "Das Logo muss ein PNG- oder JPEG-Bild unter 2 MB sein.",

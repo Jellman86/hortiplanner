@@ -1719,4 +1719,134 @@ public sealed class CostTests(PostgresFixture database)
         Assert.Equal(56.95m, Math.Round(afterPots.GetProperty("pots").GetProperty("cost").GetProperty("withVat").GetDecimal(), 2));
         Assert.Equal(59.44m, Math.Round(afterPots.GetProperty("total").GetProperty("withVat").GetDecimal(), 2));
     }
+
+    [Fact]
+    public async Task Money_figures_and_csv_match_per_batch_costings_across_all_cost_sources()
+    {
+        await using var nursery = await TwoPersonNursery.CreateAsync(database);
+        var (batches, unbatchedPlant) = await SeedDiverseCostingNurseryAsync(nursery);
+
+        await AssertMoneyMatchesPerBatchCostingsAsync(nursery.Owner, batches, unbatchedPlant, registered: false);
+
+        using (var reg = await nursery.Owner.PutAsJsonAsync(Route("/api/settings/nursery"), new { name = "Example Nursery", address = "1 Nursery Lane", vatNumber = "GB123456789", hasLogo = false, vatRegistered = true, paymentTermsDays = 14 }, Cancellation))
+        {
+            Assert.Equal(HttpStatusCode.NoContent, reg.StatusCode);
+        }
+
+        await AssertMoneyMatchesPerBatchCostingsAsync(nursery.Owner, batches, unbatchedPlant, registered: true);
+    }
+
+    private static async Task<(List<Guid> Batches, Guid UnbatchedPlant)> SeedDiverseCostingNurseryAsync(TwoPersonNursery nursery)
+    {
+        await NameNurseryAsync(nursery.Owner);
+        var now = DateTimeOffset.UtcNow;
+        var supplier = Json(await PostForTextAsync(nursery.Owner, "/api/suppliers", new { name = "Moles Wholesale" })).GetProperty("id").GetGuid();
+        var customer = Json(await PostForTextAsync(nursery.Owner, "/api/customers", new { name = "Hilltop", address = "1 High Street" })).GetProperty("id").GetGuid();
+        var plantA = await AddPlantAsync(nursery.Owner, "Lavender");
+        var plantB = await AddPlantAsync(nursery.Owner, "Rosemary");
+        var pot9 = await AddPotSizeAsync(nursery.Owner, "9cm");
+        await SetAllowanceAsync(nursery.Owner, pot9, 0.30m);
+
+        var purchaseId = Json(await PostForTextAsync(nursery.Owner, "/api/purchases", new
+        {
+            supplierId = supplier,
+            purchasedOn = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-6),
+            reference = "CMP-1",
+            lines = new[]
+            {
+                new { description = "Lavender seed", kind = "Seed", quantity = 2, netCost = 6.00m, vat = 1.20m },
+                new { description = "Rosemary plugs", kind = "Plants", quantity = 50, netCost = 10.00m, vat = 2.00m },
+            },
+        })).GetProperty("id").GetGuid();
+        var lines = (await nursery.Owner.GetFromJsonAsync<JsonElement>(Route($"/api/purchases/{purchaseId}"), Cancellation)).GetProperty("lines").EnumerateArray().ToList();
+        var seedStockId = lines.Single(l => string.Equals(l.GetProperty("kind").GetString(), "Seed", StringComparison.Ordinal)).GetProperty("seedStockId").GetGuid();
+        var boughtLineId = lines.Single(l => string.Equals(l.GetProperty("kind").GetString(), "Plants", StringComparison.Ordinal)).GetProperty("id").GetGuid();
+
+        var seedBatch1 = Json(await PostForTextAsync(nursery.Staff, "/api/batches", new { eventId = Guid.NewGuid(), occurredAt = now.AddDays(-5), plantId = plantA, quantity = 30, source = "SeedLot", seedStockId, seedStockUsed = 0.5m, originCountry = "GB", containerKind = "Tray" }));
+        var seedBatch2 = Json(await PostForTextAsync(nursery.Staff, "/api/batches", new { eventId = Guid.NewGuid(), occurredAt = now.AddDays(-4), plantId = plantA, quantity = 60, source = "SeedLot", seedStockId, seedStockUsed = 1m, originCountry = "GB", containerKind = "Tray" }));
+        var (bought1, bought1Tray) = await StartAsync(nursery.Staff, plantB, "BoughtIn", 20, boughtLineId, supplier);
+        var (bought2, _) = await StartAsync(nursery.Staff, plantB, "BoughtIn", 30, boughtLineId, supplier);
+        var (manual, manualTray) = await SowAsync(nursery, 40, 4.80m, now.AddDays(-5));
+        Assert.Equal(HttpStatusCode.Created, await AddCostAsync(nursery.Owner, manual, Cost(kind: "Other", amount: 2.40m, note: "Feed", occurredAt: now.AddDays(-3))));
+        await PotOnAsync(nursery.Staff, manualTray, manual, 20, pot9, now.AddDays(-2));
+        await LoseAsync(nursery.Staff, manualTray, manual, 5, now.AddDays(-1));
+        var (cuttings, cuttingsTray) = await StartAsync(nursery.Staff, plantA, "Cuttings", 16);
+        await PotOnAsync(nursery.Staff, cuttingsTray, cuttings, 10, pot9, now.AddDays(-1));
+        var (uncounted, _) = await SowAsync(nursery, 0, 3.00m, now.AddDays(-3), "Unknown");
+        var (unanswered, _) = await StartAsync(nursery.Staff, plantB);
+        var (notKnown, _) = await StartAsync(nursery.Staff, plantB);
+        await AddCostAsync(nursery.Owner, notKnown, Cost(answer: "NotKnown", amount: null));
+
+        var seedBatch1Id = seedBatch1.GetProperty("batchId").GetGuid();
+        var seedBatch1Tray = seedBatch1.GetProperty("containerId").GetGuid();
+        await SellAsync(nursery.Staff, seedBatch1Tray, seedBatch1Id, 4, 3.60m);
+        await SellAsync(nursery.Staff, bought1Tray, bought1, 2, null);
+        await PostForTextAsync(nursery.Owner, "/api/invoices", new
+        {
+            customerId = customer,
+            lines = new object[]
+            {
+                new { description = "Lavender", quantity = 3, unitPrice = 4.00m, vatRate = 0m, plantId = plantA, containerId = seedBatch1Tray, batchId = seedBatch1Id },
+                new { description = "Lavender loose", quantity = 2, unitPrice = 5.00m, vatRate = 0m, plantId = plantA },
+            },
+        });
+
+        return ([seedBatch1Id, seedBatch2.GetProperty("batchId").GetGuid(), bought1, bought2, manual, cuttings, uncounted, unanswered, notKnown], plantA);
+    }
+
+    private static async Task AssertMoneyMatchesPerBatchCostingsAsync(HttpClient owner, List<Guid> batches, Guid unbatchedPlant, bool registered)
+    {
+        var costings = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
+        foreach (var batchId in batches)
+        {
+            var costing = await CostingAsync(owner, batchId);
+            costings[costing.GetProperty("traceabilityCode").GetString()!] = costing;
+        }
+
+        var money = await MoneyAsync(owner);
+        var unbatched = Pair(PlantNamed(money, unbatchedPlant).GetProperty("unbatched"));
+        var expectedTakenWith = costings.Values.Sum(c => c.GetProperty("takings").GetProperty("total").GetProperty("withVat").GetDecimal()) + unbatched.WithVat;
+        var expectedTakenBefore = costings.Values.Sum(c => c.GetProperty("takings").GetProperty("total").GetProperty("beforeVat").GetDecimal()) + unbatched.BeforeVat;
+        var expectedSpentWith = costings.Values.Where(c => c.GetProperty("total").ValueKind == JsonValueKind.Object).Sum(c => c.GetProperty("total").GetProperty("withVat").GetDecimal());
+        var expectedSpentBefore = costings.Values.Where(c => c.GetProperty("total").ValueKind == JsonValueKind.Object).Sum(c => c.GetProperty("total").GetProperty("beforeVat").GetDecimal());
+        var expectedLostWith = costings.Values.Where(c => c.GetProperty("perPlant").GetProperty("lostValue").ValueKind == JsonValueKind.Object).Sum(c => c.GetProperty("perPlant").GetProperty("lostValue").GetProperty("withVat").GetDecimal());
+        var expectedLostBefore = costings.Values.Where(c => c.GetProperty("perPlant").GetProperty("lostValue").ValueKind == JsonValueKind.Object).Sum(c => c.GetProperty("perPlant").GetProperty("lostValue").GetProperty("beforeVat").GetDecimal());
+
+        var totals = money.GetProperty("totals");
+        Assert.Equal((expectedTakenWith, expectedTakenBefore), Pair(totals.GetProperty("taken")));
+        Assert.Equal((expectedSpentWith, expectedSpentBefore), Pair(totals.GetProperty("spent")));
+        Assert.Equal((expectedLostWith, expectedLostBefore), Pair(totals.GetProperty("lost")));
+
+        var csvLines = (await owner.GetStringAsync(Route("/api/figures/money.csv?started=All"), Cancellation)).TrimStart('\uFEFF').Split("\r\n", StringSplitOptions.RemoveEmptyEntries);
+        var header = csvLines[0].Split(',');
+        int Col(string name) => Array.IndexOf(header, name);
+        Assert.Equal(batches.Count + 1, csvLines.Length);
+        foreach (var cells in csvLines.Skip(1).Select(line => line.Split(',')))
+        {
+            var costing = costings[cells[Col("Batch")]];
+            var total = costing.GetProperty("total");
+            var expectedTotalWith = total.ValueKind == JsonValueKind.Object ? Format2(total.GetProperty("withVat").GetDecimal()) : string.Empty;
+            var expectedTotalBefore = total.ValueKind == JsonValueKind.Object ? Format2(total.GetProperty("beforeVat").GetDecimal()) : string.Empty;
+            Assert.Equal(expectedTotalWith, cells[Col("Total cost with VAT")]);
+            Assert.Equal(expectedTotalBefore, cells[Col("Total cost before VAT")]);
+
+            var takings = costing.GetProperty("takings").GetProperty("total");
+            if (total.ValueKind == JsonValueKind.Object)
+            {
+                var profit = registered
+                    ? takings.GetProperty("beforeVat").GetDecimal() - total.GetProperty("beforeVat").GetDecimal()
+                    : takings.GetProperty("withVat").GetDecimal() - total.GetProperty("withVat").GetDecimal();
+                Assert.Equal(Format2(profit), cells[Col("Profit")]);
+                Assert.Equal(registered ? "Before VAT" : "With VAT", cells[Col("Profit worked out")]);
+            }
+            else
+            {
+                Assert.Equal(string.Empty, cells[Col("Profit")]);
+            }
+        }
+    }
+
+    private static decimal Round2(decimal value) => Math.Round(value, 2, MidpointRounding.AwayFromZero);
+
+    private static string Format2(decimal value) => Round2(value).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture);
 }
