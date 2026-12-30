@@ -836,10 +836,11 @@ for (const formFactor of [
 
     // Step 3 (from Seed store skips or goes straight to photos/place) -> keep pressing Next/Skip until Place
     for (let i = 0; i < 3; i++) {
-      const placeSelect = page
-        .locator("label", { hasText: /^Place\b/ })
-        .locator("select");
-      if (await placeSelect.isVisible().catch(() => false)) break;
+      const placeGroup = page.getByRole("group", {
+        name: "Place",
+        exact: true,
+      });
+      if (await placeGroup.isVisible().catch(() => false)) break;
       const skipPhotos = page.getByRole("button", { name: /Skip photos/i });
       if (await skipPhotos.isVisible().catch(() => false)) {
         await skipPhotos.click();

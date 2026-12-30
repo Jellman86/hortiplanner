@@ -484,8 +484,11 @@ describe("Daily nursery recording and trade invoice workflows", () => {
     );
 
     // Clear and pick Lavender to advance to Step 5 and Step 6.
+    // While Sow from Seed store is open, the inline Seed store section in PlantSearch stays hidden so packets aren't duplicated.
     findButton("Change")?.click();
     await settle();
+    expect(host.querySelectorAll(".origin-row")).toHaveLength(1);
+    expect(host.querySelectorAll(".seed-packet-choice")).toHaveLength(0);
     findButton("Sow from Seed store (1)")?.click();
     flushSync();
     findButton(/Lavender 'Munstead'/)?.click();
@@ -765,6 +768,8 @@ describe("Daily nursery recording and trade invoice workflows", () => {
     flushSync();
 
     expect(confirmSpy).not.toHaveBeenCalled();
+    // Strictly one in-app confirmation panel exists in the entire DOM (not duplicated across wide/narrow layouts).
+    expect(host.querySelectorAll(".invoice-cancel-confirm")).toHaveLength(1);
     expect(findButton("Keep this invoice", narrow)).toBeTruthy();
     const confirmCancel = findButton("Yes, cancel invoice 0007", narrow);
     expect(confirmCancel).toBeTruthy();

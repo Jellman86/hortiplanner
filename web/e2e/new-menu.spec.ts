@@ -103,6 +103,7 @@ test("the health check wizard, from + New to saved", async ({ page }) => {
   await page.getByLabel(/Bench 3/).check();
   await page.getByLabel(/Bay A/).check();
   await page.getByRole("button", { name: "Next" }).click();
+  await page.getByRole("button", { name: "Change C000102" }).click();
   await page
     .getByRole("group", { name: "What you found on C000102" })
     .getByRole("button", { name: "Minor problem" })

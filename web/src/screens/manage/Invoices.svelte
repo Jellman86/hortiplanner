@@ -168,7 +168,10 @@
   let lines = $state<DraftLine[]>([]);
   let problem = $state("");
   let returnedNurseryNotice = $state(false);
-  let confirmingCancelId = $state<string | null>(null);
+  let confirmingCancel = $state<{
+    id: string;
+    surface: "wide" | "narrow";
+  } | null>(null);
   let cancellingInvoice = $state(false);
   // The invoice just issued, or the credit note just made and the invoice it cancelled.
   let issued = $state<{
@@ -821,15 +824,15 @@
       await load();
     }, setProblem);
 
-  function askCredit(invoice: InvoiceSummary) {
+  function askCredit(invoice: InvoiceSummary, surface: "wide" | "narrow") {
     problem = "";
-    confirmingCancelId = invoice.id;
+    confirmingCancel = { id: invoice.id, surface };
     void tick().then(() => {
-      const visible = Array.from(
-        document.querySelectorAll<HTMLElement>(".invoice-cancel-confirm"),
-      ).find((el) => el.getClientRects().length > 0);
-      visible?.scrollIntoView({ behavior: "smooth", block: "nearest" });
-      visible?.focus({ preventScroll: true });
+      const card = document.querySelector<HTMLElement>(
+        ".invoice-cancel-confirm",
+      );
+      card?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      card?.focus({ preventScroll: true });
     });
   }
 
@@ -862,8 +865,8 @@
                 ? i18n.m.buying.invoices.itsPlantsWouldGoBackTo
                 : i18n.m.buying.invoices.thePlantsCouldntGoBackIn;
         if (response.ok) {
-          confirmingCancelId = null;
-          moreInvoiceId = null;
+          confirmingCancel = null;
+          moreInvoice = null;
         }
         await load();
       } finally {
@@ -923,7 +926,9 @@
   }
 
   let shownCount = $state(25);
-  let moreInvoiceId = $state<string | null>(null);
+  let moreInvoice = $state<{ id: string; surface: "wide" | "narrow" } | null>(
+    null,
+  );
   let writeHeading = $state<HTMLHeadingElement>();
 
   $effect(() => {
@@ -1010,7 +1015,15 @@
   </div>
 {/snippet}
 
-{#snippet rowActions(invoice: InvoiceSummary)}
+{#snippet wideRowActions(invoice: InvoiceSummary)}
+  {@render rowActions(invoice, "wide")}
+{/snippet}
+
+{#snippet rowActions(invoice: InvoiceSummary, surface: "wide" | "narrow")}
+  {@const moreOpen =
+    moreInvoice?.id === invoice.id && moreInvoice.surface === surface}
+  {@const confirmOpen =
+    confirmingCancel?.id === invoice.id && confirmingCancel.surface === surface}
   <a
     class="small-button"
     href="/api/invoices/{invoice.id}/pdf"
@@ -1034,24 +1047,23 @@
     <button
       type="button"
       class="link-button"
-      aria-expanded={moreInvoiceId === invoice.id}
+      aria-expanded={moreOpen}
       aria-label={i18n.t(i18n.m.buying.invoices.moreOptionsForInvoice, {
         number: invoiceNumber(invoice.number),
       })}
       onclick={() => {
-        const closing = moreInvoiceId === invoice.id;
-        moreInvoiceId = closing ? null : invoice.id;
-        if (closing && confirmingCancelId === invoice.id) {
-          confirmingCancelId = null;
+        moreInvoice = moreOpen ? null : { id: invoice.id, surface };
+        if (moreOpen && confirmOpen) {
+          confirmingCancel = null;
         }
       }}
     >
       {i18n.m.common.more}
       <ChevronDown size={16} aria-hidden="true" />
     </button>
-    {#if moreInvoiceId === invoice.id}
+    {#if moreOpen}
       <div class="invoice-more-actions">
-        {#if confirmingCancelId === invoice.id}
+        {#if confirmOpen}
           <div
             class="card caution stack tight invoice-cancel-confirm"
             role="alert"
@@ -1081,7 +1093,7 @@
                 class="secondary"
                 disabled={cancellingInvoice}
                 onclick={() => {
-                  confirmingCancelId = null;
+                  confirmingCancel = null;
                 }}
               >
                 {i18n.m.buying.invoices.keepThisInvoice}
@@ -1095,7 +1107,7 @@
             aria-label={i18n.t(i18n.m.buying.invoices.cancelInvoice, {
               number: invoiceNumber(invoice.number),
             })}
-            onclick={() => askCredit(invoice)}
+            onclick={() => askCredit(invoice, surface)}
           >
             <Ban size={16} aria-hidden="true" />{i18n.m.buying.invoices
               .cancelTheInvoice}
@@ -1619,7 +1631,7 @@
             key={(row) => row.id}
             caption={i18n.m.buying.invoices.invoicesAndCreditNotes}
             limit={shownCount}
-            actions={rowActions}
+            actions={wideRowActions}
           />
         </div>
         <div class="narrow-only">
@@ -1642,7 +1654,7 @@
                     invoice,
                   )}
                 </span>
-                <div class="row">{@render rowActions(invoice)}</div>
+                <div class="row">{@render rowActions(invoice, "narrow")}</div>
               </div>
             {/each}
           </div>

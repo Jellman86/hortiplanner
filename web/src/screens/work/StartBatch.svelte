@@ -1121,7 +1121,8 @@
       chosenStock ||
       chosenInvoiceLine ||
       cuttingsMode ||
-      alreadyGrowingMode
+      alreadyGrowingMode ||
+      originTab === "seed-stock"
     ) {
       return [];
     }
