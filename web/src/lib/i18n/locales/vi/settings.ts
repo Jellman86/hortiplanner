@@ -310,7 +310,8 @@ export const settings = {
       PlaceLabel: "nhãn vị trí",
       Invoice: "hóa đơn bán hàng",
     },
-    zplZebraCitizenAndPrintersThat: "ZPL: Zebra, Citizen và máy in tương thích",
+    zplZebraCitizenAndPrintersThat:
+      "ZPL: Zebra, Brother, Citizen và máy in tương thích",
     tsplTscAndPrintersThatCopy: "TSPL: TSC và máy in tương thích",
     plantLabels: "Nhãn cây",
     plant: "Cây trồng",
@@ -354,6 +355,11 @@ export const settings = {
     aMetalPrinterThatTakes360:
       "Máy in kim loại dùng ruy băng 360 m và thẻ cắm dày. Hiểu ngôn ngữ của Zebra (ZPL).",
     citizenClS631: "Citizen CL-S631",
+    brotherTj4020tn203DpiEthernetZpl:
+      "Brother TJ-4020TN (203 dpi, Ethernet, ZPL)",
+    brotherTj4020tnNote:
+      "Máy in truyền nhiệt công nghiệp vỏ kim loại này kết nối qua Ethernet, dùng cuộn lõi 76 mm hoặc 45 mm cùng ruy băng 450 m. Máy chạy ở chế độ ZPL với tốc độ từ 2 đến 10; hãy tắt chế độ xé nhãn trên máy in nếu nhãn ngắn bị kéo lệch.",
+    brotherTj4020tn: "Brother TJ-4020TN",
     usbPrinterViaRaspberryPiP910nd: "Máy in USB qua Raspberry Pi (p910nd)",
     connectsAUsbLabelPrinterThrough:
       "Kết nối máy in nhãn USB qua Raspberry Pi ở cổng 9100, 9101 hoặc 9102.",

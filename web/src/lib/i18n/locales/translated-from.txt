@@ -5726,6 +5726,9 @@ settings.printing.benchPrinterPi 82f851e9
 settings.printing.blackMarkOnTheBacking aa480820
 settings.printing.bluepoint5134MmPotStickers a7252874
 settings.printing.bluepoint9825MmStickIn de69bcaf
+settings.printing.brotherTj4020tn 3d8c2a34
+settings.printing.brotherTj4020tn203DpiEthernetZpl e104adb2
+settings.printing.brotherTj4020tnNote 3b179c66
 settings.printing.checkThatEveryPartFromA d6e7763b
 settings.printing.checkThatEveryPlantIsListed de4c9cd1
 settings.printing.checkThatTheNameAndPrice d348acd5
@@ -5814,7 +5817,7 @@ settings.printing.zebraZt230 5b9d2540
 settings.printing.zebraZt230203DpiEthernet cb3fd86e
 settings.printing.zebraZt230Zt410300DpiEthernet 74a083fa
 settings.printing.zebraZt300Dpi 803f0bda
-settings.printing.zplZebraCitizenAndPrintersThat a29ca986
+settings.printing.zplZebraCitizenAndPrintersThat b1e246f2
 settings.privacy.aYearAfterYouLastAdd d2e69df3
 settings.privacy.askHortiplannerUsesAnOutside 9f3cc041
 settings.privacy.backupsCanHoldOlderCopies b285d7bf

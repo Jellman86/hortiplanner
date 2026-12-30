@@ -371,7 +371,7 @@ export const settings = {
       Invoice: "счета покупателям",
     },
     zplZebraCitizenAndPrintersThat:
-      "ZPL: Zebra, Citizen и совместимые принтеры",
+      "ZPL: Zebra, Brother, Citizen и совместимые принтеры",
     tsplTscAndPrintersThatCopy: "TSPL: TSC и совместимые принтеры",
     plantLabels: "Этикетки растений",
     plant: "Растение",
@@ -415,6 +415,11 @@ export const settings = {
     aMetalPrinterThatTakes360:
       "Металлический принтер для лент 360 м и толстых втыкаемых этикеток. Понимает язык Zebra (ZPL).",
     citizenClS631: "Citizen CL-S631",
+    brotherTj4020tn203DpiEthernetZpl:
+      "Brother TJ-4020TN (203 dpi, Ethernet, ZPL)",
+    brotherTj4020tnNote:
+      "Этот промышленный термотрансферный принтер в металлическом корпусе подключается по Ethernet и работает с рулонами на втулке 76 мм или 45 мм и лентами 450 м. Он работает в режиме ZPL на скорости от 2 до 10; отключите режим отрыва на принтере, если короткие этикетки подаются со сбоем.",
+    brotherTj4020tn: "Brother TJ-4020TN",
     usbPrinterViaRaspberryPiP910nd: "USB-принтер через Raspberry Pi (p910nd)",
     connectsAUsbLabelPrinterThrough:
       "Подключает USB-принтер этикеток через Raspberry Pi на порту 9100, 9101 или 9102.",

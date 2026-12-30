@@ -386,6 +386,30 @@ export const printerPresets: PrinterPreset[] = [
     },
   },
   {
+    id: "brother-tj4020tn-203",
+    get label() {
+      return i18n.m.settings.printing.brotherTj4020tn203DpiEthernetZpl;
+    },
+    get note() {
+      return i18n.m.settings.printing.brotherTj4020tnNote;
+    },
+    defaults: {
+      get name() {
+        return i18n.m.settings.printing.brotherTj4020tn;
+      },
+      port: 9100,
+      language: "Zpl",
+      dotsPerInch: 203,
+      printMethod: "ThermalTransfer",
+      mediaType: "Gap",
+      gapMm: 2,
+      darkness: 18,
+      speedIps: 4,
+      maxWidthMm: 104,
+      labels: ["PlantLabel", "ContainerLabel", "PlantPassport"],
+    },
+  },
+  {
     id: "pi-bridge",
     get label() {
       return i18n.m.settings.printing.usbPrinterViaRaspberryPiP910nd;

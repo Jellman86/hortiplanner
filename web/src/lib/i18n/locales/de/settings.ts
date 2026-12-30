@@ -348,7 +348,7 @@ export const settings = {
       Invoice: "Kundenrechnungen",
     },
     zplZebraCitizenAndPrintersThat:
-      "ZPL: Zebra, Citizen und kompatible Drucker",
+      "ZPL: Zebra, Brother, Citizen und kompatible Drucker",
     tsplTscAndPrintersThatCopy: "TSPL: TSC und kompatible Drucker",
     plantLabels: "Pflanzenetiketten",
     plant: "Pflanze",
@@ -391,6 +391,11 @@ export const settings = {
     aMetalPrinterThatTakes360:
       "Ein Drucker aus Metall für 360 m Farbband und dicke Steckschilder. Er versteht die Zebra-Sprache (ZPL).",
     citizenClS631: "Citizen CL-S631",
+    brotherTj4020tn203DpiEthernetZpl:
+      "Brother TJ-4020TN (203 dpi, Ethernet, ZPL)",
+    brotherTj4020tnNote:
+      "Dieser industrielle Thermotransferdrucker aus Metall wird per Ethernet angeschlossen und nimmt Rollen mit 76 mm oder 45 mm Kern sowie 450 m Farbband. Er läuft im ZPL-Modus bei Geschwindigkeit 2 bis 10; schalte den Abreißmodus am Drucker aus, falls kurze Etiketten falsch eingezogen werden.",
+    brotherTj4020tn: "Brother TJ-4020TN",
     usbPrinterViaRaspberryPiP910nd: "USB-Drucker über Raspberry Pi (p910nd)",
     connectsAUsbLabelPrinterThrough:
       "Verbindet einen USB-Etikettendrucker über einen Raspberry Pi an Port 9100, 9101 oder 9102.",

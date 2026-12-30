@@ -342,7 +342,7 @@ export const settings = {
       Invoice: "facturas de venta",
     },
     zplZebraCitizenAndPrintersThat:
-      "ZPL: Zebra, Citizen e impresoras compatibles",
+      "ZPL: Zebra, Brother, Citizen e impresoras compatibles",
     tsplTscAndPrintersThatCopy: "TSPL: TSC e impresoras compatibles",
     plantLabels: "Etiquetas de planta",
     plant: "Planta",
@@ -385,6 +385,11 @@ export const settings = {
     aMetalPrinterThatTakes360:
       "Impresora metálica que admite cintas de 360 m y etiquetas gruesas para clavar. Habla el lenguaje de Zebra (ZPL).",
     citizenClS631: "Citizen CL-S631",
+    brotherTj4020tn203DpiEthernetZpl:
+      "Brother TJ-4020TN (203 dpi, Ethernet, ZPL)",
+    brotherTj4020tnNote:
+      "Esta impresora industrial metálica de transferencia térmica se conecta por Ethernet y admite rollos de 76 mm o 45 mm con cintas de 450 m. Funciona en modo ZPL a velocidades de 2 a 10; desactiva el modo de rasgado en la impresora si las etiquetas cortas no avanzan bien.",
+    brotherTj4020tn: "Brother TJ-4020TN",
     usbPrinterViaRaspberryPiP910nd: "Impresora USB con Raspberry Pi (p910nd)",
     connectsAUsbLabelPrinterThrough:
       "Conecta una impresora de etiquetas USB mediante una Raspberry Pi en el puerto 9100, 9101 o 9102.",

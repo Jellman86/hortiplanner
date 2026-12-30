@@ -341,7 +341,7 @@ export const settings = {
       Invoice: "fatture clienti",
     },
     zplZebraCitizenAndPrintersThat:
-      "ZPL: Zebra, Citizen e stampanti compatibili",
+      "ZPL: Zebra, Brother, Citizen e stampanti compatibili",
     tsplTscAndPrintersThatCopy: "TSPL: TSC e stampanti compatibili",
     plantLabels: "Etichette pianta",
     plant: "Pianta",
@@ -384,6 +384,11 @@ export const settings = {
     aMetalPrinterThatTakes360:
       "Stampante in metallo che accetta nastri da 360 m e cartellini spessi da infilare. Parla il linguaggio di Zebra (ZPL).",
     citizenClS631: "Citizen CL-S631",
+    brotherTj4020tn203DpiEthernetZpl:
+      "Brother TJ-4020TN (203 dpi, Ethernet, ZPL)",
+    brotherTj4020tnNote:
+      "Questa stampante industriale in metallo a trasferimento termico si collega via Ethernet e accetta rotoli da 76 mm o 45 mm con nastri da 450 m. Funziona in modalità ZPL a velocità da 2 a 10; disattiva la modalità strappo sulla stampante se le etichette corte scorrono male.",
+    brotherTj4020tn: "Brother TJ-4020TN",
     usbPrinterViaRaspberryPiP910nd:
       "Stampante USB tramite Raspberry Pi (p910nd)",
     connectsAUsbLabelPrinterThrough:

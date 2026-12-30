@@ -320,7 +320,8 @@ export const settings = {
       PlaceLabel: "場所ラベル",
       Invoice: "売上請求書",
     },
-    zplZebraCitizenAndPrintersThat: "ZPL：Zebra、Citizen と互換プリンター",
+    zplZebraCitizenAndPrintersThat:
+      "ZPL：Zebra、Brother、Citizen と互換プリンター",
     tsplTscAndPrintersThatCopy: "TSPL：TSC と互換プリンター",
     plantLabels: "植物ラベル",
     plant: "植物",
@@ -363,6 +364,11 @@ export const settings = {
     aMetalPrinterThatTakes360:
       "360 m のリボンと厚い挿しラベルに対応する金属製プリンター。Zebraの言語（ZPL）を使えます。",
     citizenClS631: "Citizen CL-S631",
+    brotherTj4020tn203DpiEthernetZpl:
+      "Brother TJ-4020TN（203 dpi、Ethernet、ZPL）",
+    brotherTj4020tnNote:
+      "Ethernet で接続する金属製の業務用熱転写プリンターで、76 mm または 45 mm のロールと 450 m のリボンに対応します。ZPL モードで速度 2〜10 で動作し、短いラベルの送りずれが起きる場合はプリンター側のティアモードをオフにしてください。",
+    brotherTj4020tn: "Brother TJ-4020TN",
     usbPrinterViaRaspberryPiP910nd: "Raspberry Pi経由のUSBプリンター（p910nd）",
     connectsAUsbLabelPrinterThrough:
       "USBラベルプリンターをRaspberry Pi経由でポート9100、9101、9102のどれかに接続します。",
