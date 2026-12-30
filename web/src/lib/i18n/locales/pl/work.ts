@@ -416,6 +416,8 @@ export const work = {
       "Listy roślin w internecie są teraz niedostępne, więc widać tylko zapisane rośliny.",
     yourPlants: "Twoje rośliny",
     recentPlants: "Ostatnie rośliny",
+    inYourSeedStore: "W Twoim Magazynie nasion",
+    unlinkedPacketBadge: "Jeszcze niepowiązane z rośliną",
     otherPlants: "Inne rośliny",
     genusOnly: "Tylko rodzaj",
     nothingFound: "Brak wyników dla „{query}”.",
@@ -540,6 +542,13 @@ export const work = {
       Suspected:
         "Podejrzewam groźnego szkodnika lub chorobę podlegające zgłoszeniu",
     },
+    shortChoices: {
+      Clear: "Bez zastrzeżeń",
+      MinorProblem: "Drobny problem",
+      Suspected: "Podejrzenie groźnego szkodnika",
+    },
+    changeTrayAria: "Zmień {code}",
+    needsNoteTag: "Potrzebna notatka",
     everyTrayLegend: "Wszystkie skrzynki naraz",
     everyTrayCaption:
       "Zaznacz tę samą odpowiedź dla każdej skrzynki, a potem zmień te, które się różnią.",
@@ -1493,6 +1502,8 @@ export const work = {
       "Wpisujesz rośliny, które już rosną. Wybierz poniżej roślinę, a potem podaj, ile ich jest i na jakim są etapie.",
     packetSaysPlant:
       "Według torebki to {name}. Wybierz poniżej pasującą roślinę.",
+    unlinkedSeedStockHint:
+      "To opakowanie nasion nie jest jeszcze powiązane z rośliną. Wybierz roślinę poniżej albo dodaj ją ręcznie.",
     plantsLoadFailed:
       "Nie udało się wczytać roślin szkółki. Spróbuj ponownie za chwilę.",
     wikipediaSuggestions:
@@ -1655,6 +1666,11 @@ export const work = {
       "Nie ma jeszcze żadnych miejsc. Poproś właściciela, aby je dodał, albo przejdź dalej i wybierz później.",
     addPlaceNow: "Dodaj miejsce teraz",
     placeLabel: "Miejsce",
+    findPlaceLabel: "Znajdź miejsce",
+    findPlacePlaceholder: "Szklarnia, stół lub zagon…",
+    noMatchingPlaces: "Żadne miejsce nie pasuje do tego wyszukiwania.",
+    placesOrderHint: "Ostatnio używane miejsca są na początku.",
+    backToCheck: "Wróć do sprawdzenia",
     checkIntro:
       "Sprawdź te dane przed rozpoczęciem. Trafią na etykietę i zostaną w zapisie partii.",
     summary: {

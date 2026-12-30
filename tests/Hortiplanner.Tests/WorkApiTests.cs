@@ -838,6 +838,7 @@ public sealed class WorkApiTests(PostgresFixture database)
 
         Assert.Equal(["Neem oil", "Nemasys"], choices.GetProperty("products").EnumerateArray().Select(item => item.GetString()), StringComparer.Ordinal);
         Assert.Equal(["5ml per litre"], choices.GetProperty("doses").EnumerateArray().Select(item => item.GetString()), StringComparer.Ordinal);
+        Assert.Equal(["Bench 1"], choices.GetProperty("areas").EnumerateArray().Select(item => item.GetString()), StringComparer.Ordinal);
     }
 
     private static async Task<JsonElement> PlaceAsync(HttpClient client, Guid id) =>

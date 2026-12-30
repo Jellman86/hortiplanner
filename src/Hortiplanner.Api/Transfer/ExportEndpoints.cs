@@ -317,7 +317,7 @@ internal static class ExportEndpoints
     private static async Task<Sheet> PurchasesAsync(HortiplannerDbContext db, Names names, CancellationToken cancellationToken) =>
         new("purchases", ["Bought", "Supplier", "Reference", "Item", "Quantity", "Cost before VAT", "VAT", "Paid", "Cancelled", "Notes", "Not for the nursery", "Why cancelled", "Pot size id", "Pot size", "Pots received"],
             (await db.Purchases.AsNoTracking().Include(purchase => purchase.Lines).OrderBy(purchase => purchase.PurchasedOn).ToListAsync(cancellationToken))
-                .SelectMany(purchase => purchase.Lines.Select(line => new object?[]
+                .SelectMany(purchase => purchase.Lines.OrderBy(line => line.Position).ThenBy(line => line.Id).Select(line => new object?[]
                 {
                     purchase.PurchasedOn, names.Supplier(purchase.SupplierId), purchase.Reference, line.Description, line.Quantity, line.NetCost, line.Vat, purchase.PaidOn, purchase.VoidedAt != null, purchase.Notes, line.NotForNursery, purchase.VoidReason,
                     line.StockPotSizeId, line.StockPotSizeId is { } pot ? names.PotSizes.GetValueOrDefault(pot) : null, line.PotsReceived,

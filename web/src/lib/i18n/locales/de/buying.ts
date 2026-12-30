@@ -321,6 +321,8 @@ export const buying = {
     moreOptionsForInvoice: "Mehr zu Rechnung {number}",
     cancelInvoice: "Rechnung {number} stornieren",
     cancelTheInvoice: "Rechnung stornieren",
+    yesCancelInvoice: "Ja, Rechnung {number} stornieren",
+    keepThisInvoice: "Diese Rechnung behalten",
     tradeInvoices: "Kundenrechnungen",
     invoiceHasBeenIssued: "Rechnung {number} wurde ausgestellt.",
     openTheCreditNote: "Gutschrift öffnen",
@@ -330,8 +332,9 @@ export const buying = {
     invoiceDetailsCouldntBeLoadedJust:
       "Die Rechnungsangaben konnten gerade nicht geladen werden. Bitte versuch es gleich noch einmal.",
     whatYouveWrittenIsKeptFor:
-      "Was du geschrieben hast, bleibt erhalten, bis du zu den Kundenrechnungen zurückkommst.",
+      "Was du geschrieben hast, bleibt erhalten, und nach dem Speichern der Gärtnereidaten kommst du direkt hierher zurück.",
     goToNurseryDetails: "Zu den Gärtnereidaten",
+    openNurseryDetails: "Gärtnereidaten öffnen",
     youNeedACustomerBeforeYou:
       "Für eine Rechnung brauchst du einen Kunden, und es gibt noch keinen. Füge einen hinzu und komm dann zu den Kundenrechnungen zurück.",
     addACustomer: "Kunden hinzufügen",

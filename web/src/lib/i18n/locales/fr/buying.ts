@@ -319,6 +319,8 @@ export const buying = {
     moreOptionsForInvoice: "Plus d'options pour la facture {number}",
     cancelInvoice: "Annuler la facture {number}",
     cancelTheInvoice: "Annuler la facture",
+    yesCancelInvoice: "Oui, annuler la facture {number}",
+    keepThisInvoice: "Conserver cette facture",
     tradeInvoices: "Factures client",
     invoiceHasBeenIssued: "La facture {number} a été émise.",
     openTheCreditNote: "Ouvrir l'avoir",
@@ -328,8 +330,9 @@ export const buying = {
     invoiceDetailsCouldntBeLoadedJust:
       "Les détails de la facture n'ont pas pu être chargés. Veuillez réessayer dans un instant.",
     whatYouveWrittenIsKeptFor:
-      "Ce que vous avez écrit est gardé jusqu'à votre retour dans Factures client.",
+      "Ce que vous avez écrit est gardé, et l'enregistrement des Coordonnées de la pépinière vous ramène directement ici.",
     goToNurseryDetails: "Aller aux Coordonnées de la pépinière",
+    openNurseryDetails: "Ouvrir les Coordonnées de la pépinière",
     youNeedACustomerBeforeYou:
       "Il faut un client pour rédiger une facture, et il n'y en a pas encore. Ajoutez-en un, puis revenez aux Factures client.",
     addACustomer: "Ajouter un client",

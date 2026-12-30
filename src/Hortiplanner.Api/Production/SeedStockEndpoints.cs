@@ -194,16 +194,24 @@ internal static class SeedStockEndpoints
             query = query.Where(item => item.LocationId != null && within.Contains(item.LocationId.Value));
         }
 
+        List<SeedStock> items;
         if (purchaseId is { } purId)
         {
-            query = query.Where(item => item.PurchaseLineId != null
-                && db.PurchaseLines.Any(line => line.Id == item.PurchaseLineId && line.PurchaseId == purId));
+            items = await (
+                from item in query
+                join line in db.PurchaseLines.AsNoTracking() on item.PurchaseLineId equals line.Id
+                where line.PurchaseId == purId
+                orderby line.Position, line.Id, item.Description
+                select item
+            ).ToListAsync(cancellationToken);
         }
-
-        var items = await query
-            .OrderByDescending(item => item.CreatedAt)
-            .ThenBy(item => item.Description)
-            .ToListAsync(cancellationToken);
+        else
+        {
+            items = await query
+                .OrderByDescending(item => item.CreatedAt)
+                .ThenBy(item => item.Description)
+                .ToListAsync(cancellationToken);
+        }
 
         var showCosts = CanSeeCosts(user);
         var shaped = await ShapeAsync(items, db, showCosts, cancellationToken, redactInvoiceDetails: !showCosts);

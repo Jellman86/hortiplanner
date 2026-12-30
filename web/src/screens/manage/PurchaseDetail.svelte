@@ -29,6 +29,11 @@
   } from "../../lib/assistant.svelte";
   import { dayLabel } from "../../lib/dates";
   import { isoDay } from "../../lib/days";
+  import { cleanInvoiceDescriptionForPlantSearch } from "../../lib/lifecycleBench";
+  import {
+    buildSeedItemPlantDraft,
+    type SeedLinePlantDraft,
+  } from "../../lib/plantCreation";
   import { batchSourceFor } from "../../lib/purchaseLines";
   import {
     isImageReceipt,
@@ -56,6 +61,7 @@
   import AskAboutButton from "../AskAboutButton.svelte";
   import WizardSteps from "../WizardSteps.svelte";
   import PotDelivery from "./PotDelivery.svelte";
+  import QuickPlantCreateModal from "./QuickPlantCreateModal.svelte";
   import SupplyForm from "./SupplyForm.svelte";
   import SupplierBadge from "./SupplierBadge.svelte";
   import { capitalFirst, i18n } from "../../lib/i18n";
@@ -190,6 +196,47 @@
   let seedBusy = $state(false);
   let seedNotice = $state("");
   let seedProblem = $state("");
+  let createPlantSeedId = $state<string | null>(null);
+  let createPlantInitial = $state<SeedLinePlantDraft>({
+    commonName: "",
+    variety: "",
+    botanicalName: "",
+    category: "",
+    vatBand: "Standard",
+  });
+
+  function openCreatePlantForSeed(item: SeedStockItem) {
+    createPlantSeedId = item.id;
+    createPlantInitial = buildSeedItemPlantDraft(
+      item.description,
+      cleanInvoiceDescriptionForPlantSearch(item.description),
+    );
+  }
+
+  function handleSeedPlantCreated(plant: Schemas["PlantResponse"]) {
+    const targetId = createPlantSeedId;
+    plants = [...plants.filter((p) => p.id !== plant.id), plant].sort((a, b) =>
+      plantName(a.commonName, a.variety).localeCompare(
+        plantName(b.commonName, b.variety),
+        "en-GB",
+      ),
+    );
+    if (targetId) {
+      const targetItem = seedItems.find((item) => item.id === targetId);
+      const current = seedDrafts[targetId] ?? {
+        plantId: targetItem?.plantId ?? "",
+        locationId: targetItem?.locationId ?? "",
+      };
+      seedDrafts = {
+        ...seedDrafts,
+        [targetId]: {
+          ...current,
+          plantId: plant.id,
+        },
+      };
+    }
+    createPlantSeedId = null;
+  }
 
   const hasSeedLines = $derived(
     purchase.lines.some((line) => line.kind === "Seed"),
@@ -763,30 +810,41 @@
                   {/if}
                 </div>
                 <div class="seed-check-fields">
-                  <label>
-                    {i18n.m.buying.purchaseDetail.plant}
-                    <select
-                      value={draft.plantId}
-                      onchange={(e) => {
-                        seedDrafts = {
-                          ...seedDrafts,
-                          [item.id]: {
-                            ...draft,
-                            plantId: e.currentTarget.value,
-                          },
-                        };
-                      }}
-                    >
-                      <option value="">
-                        {i18n.m.buying.purchaseDetail.notLinkedYet}
-                      </option>
-                      {#each plants as plant (plant.id)}
-                        <option value={plant.id}>
-                          {plantName(plant.commonName, plant.variety)}
+                  <div class="seed-plant-picker">
+                    <label>
+                      {i18n.m.buying.purchaseDetail.plant}
+                      <select
+                        value={draft.plantId}
+                        onchange={(e) => {
+                          seedDrafts = {
+                            ...seedDrafts,
+                            [item.id]: {
+                              ...draft,
+                              plantId: e.currentTarget.value,
+                            },
+                          };
+                        }}
+                      >
+                        <option value="">
+                          {i18n.m.buying.purchaseDetail.notLinkedYet}
                         </option>
-                      {/each}
-                    </select>
-                  </label>
+                        {#each plants as plant (plant.id)}
+                          <option value={plant.id}>
+                            {plantName(plant.commonName, plant.variety)}
+                          </option>
+                        {/each}
+                      </select>
+                    </label>
+                    <button
+                      type="button"
+                      class="secondary inline-btn seed-create-plant-btn"
+                      disabled={seedBusy}
+                      onclick={() => openCreatePlantForSeed(item)}
+                    >
+                      <Plus size={16} aria-hidden="true" />
+                      {i18n.m.buying.purchases.createNewPlant}
+                    </button>
+                  </div>
                   <label>
                     {i18n.m.buying.purchaseDetail.storedIn}
                     <select
@@ -1280,6 +1338,13 @@
   {/key}
 </div>
 
+<QuickPlantCreateModal
+  open={createPlantSeedId !== null}
+  initial={createPlantInitial}
+  onCreated={handleSeedPlantCreated}
+  onClose={() => (createPlantSeedId = null)}
+/>
+
 <style>
   .voided-banner {
     margin: 0;
@@ -1500,6 +1565,16 @@
   .seed-check-fields {
     display: grid;
     gap: 0.6rem;
+    align-items: start;
+  }
+
+  .seed-plant-picker {
+    display: grid;
+    gap: 0.45rem;
+  }
+
+  .seed-create-plant-btn {
+    justify-self: start;
   }
 
   @media (min-width: 44rem) {

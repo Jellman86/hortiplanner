@@ -217,10 +217,13 @@ internal static class PurchaseCorrections
         };
 
         var moved = new Dictionary<Guid, Guid>();
-        foreach (var line in old.Lines.OrderBy(item => item.Id))
+        var orderedOldLines = old.Lines.OrderBy(item => item.Position).ThenBy(item => item.Id).ToList();
+        for (var index = 0; index < orderedOldLines.Count; index++)
         {
+            var line = orderedOldLines[index];
             var added = new PurchaseLine
             {
+                Position = line.Position > 0 ? line.Position : index + 1,
                 Description = line.Description,
                 Quantity = line.Id == targetLineId ? newQuantity : line.Quantity,
                 NetCost = line.NetCost,
@@ -513,9 +516,10 @@ internal static class PurchaseCorrections
 
         var moved = new Dictionary<Guid, Guid>();
         var requestsByLine = new Dictionary<Guid, CorrectionLine>();
-        foreach (var line in request.Lines)
+        for (var index = 0; index < request.Lines.Count; index++)
         {
-            var added = new PurchaseLine { Description = line.Description.Trim(), Quantity = line.Quantity, NetCost = line.NetCost, Vat = line.Vat, Kind = line.AsLine().ResolvedKind(), NotForNursery = line.NotForNursery };
+            var line = request.Lines[index];
+            var added = new PurchaseLine { Position = index + 1, Description = line.Description.Trim(), Quantity = line.Quantity, NetCost = line.NetCost, Vat = line.Vat, Kind = line.AsLine().ResolvedKind(), NotForNursery = line.NotForNursery };
             corrected.Lines.Add(added);
             requestsByLine[added.Id] = line;
             if (line.ReplacesLineId is { } lineId)

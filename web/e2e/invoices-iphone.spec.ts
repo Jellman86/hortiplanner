@@ -77,6 +77,13 @@ async function standIn(page: Page, overrides: Partial<Server> = {}) {
       return;
     }
 
+    if (path === "/api/settings/nursery" && request.method() === "PUT") {
+      const body = request.postDataJSON() as { vatNumber?: string | null };
+      server.vatNumber = body.vatNumber?.trim() || null;
+      await route.fulfill({ status: 204 });
+      return;
+    }
+
     if (path.endsWith("/credit")) {
       const [cancelled] = server.invoices;
       server.invoices = [
@@ -291,7 +298,7 @@ test("an invoice line about a plant has to say which tray it comes from", async 
 test("a missing VAT number is asked for without losing what was written", async ({
   page,
 }) => {
-  const server = await standIn(page, { vatNumber: null });
+  await standIn(page, { vatNumber: null });
   await openInvoices(page);
   await writeInvoice(page);
   await expect(
@@ -306,8 +313,8 @@ test("a missing VAT number is asked for without losing what was written", async 
   // The rates are there, so nothing says they couldn't be fetched.
   await expect(page.getByText(/couldn't be fetched/)).toHaveCount(0);
 
-  server.vatNumber = "GB123456789";
-  await page.goBack();
+  await page.getByLabel("VAT number").fill("GB123456789");
+  await page.getByRole("button", { name: "Save details" }).click();
   await expect(page.getByLabel("Description")).toHaveValue("Mixed herbs");
   await expect(page.getByLabel("Price each (£)")).toHaveValue("10");
   await expect(page.getByText(/isn't filled in yet/)).toHaveCount(0);
@@ -339,6 +346,10 @@ test("cancelling an invoice names the credit note and the invoice", async ({
     .getByRole("button", { name: /^More/ })
     .click();
   await page.getByRole("button", { name: /Cancel invoice 0007/ }).click();
+  await expect(
+    page.getByText(/Cancel invoice 0007 with a credit note\?/),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Yes, cancel invoice 0007" }).click();
 
   await expect(page.getByRole("status")).toContainText(
     "Credit note 0008 cancels invoice 0007",

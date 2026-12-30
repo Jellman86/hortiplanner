@@ -849,15 +849,10 @@ for (const formFactor of [
     }
 
     // J-12: Place starts on "Not set" until chosen
-    const placeSelect = page
-      .locator("label", { hasText: /^Place\b/ })
-      .locator("select");
-    await expect(placeSelect).toHaveValue("");
-    const benchOption = await placeSelect
-      .locator("option", { hasText: /Bench 1/ })
-      .getAttribute("value");
-    expect(benchOption).toBeTruthy();
-    await placeSelect.selectOption(benchOption!);
+    await expect(
+      page.getByRole("button", { name: "Not set", exact: true }),
+    ).toHaveAttribute("aria-pressed", "true");
+    await page.getByRole("button", { name: /Bench 1/ }).click();
     await page.getByRole("button", { name: "Next", exact: true }).click();
 
     await page

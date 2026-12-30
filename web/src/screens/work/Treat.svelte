@@ -2,6 +2,12 @@
   import { onMount } from "svelte";
   import { api } from "../../api/client";
   import { i18n } from "../../lib/i18n";
+  import {
+    mergeTreatmentChoices,
+    rememberedTreatmentChoices,
+    rememberTreatmentChoices,
+    rememberTreatmentUsed,
+  } from "../../lib/offline";
   import { useScreenWork } from "../../lib/screenWork";
   import { withRecordedDay } from "../../lib/workDays";
   import { lookupTimeoutMs, withTimeout } from "../../lib/timeout";
@@ -43,7 +49,9 @@
   let inspectorWho = $state("");
   let inspectorOn = $state(isoDay(new Date()));
   let inspectorNote = $state("");
-  let choices = $state<Schemas["TreatmentChoices"] | null>(null);
+  let choices = $state<Schemas["TreatmentChoices"]>(
+    rememberedTreatmentChoices(),
+  );
   const screenWork = useScreenWork();
 
   const trayStartDay = $derived(
@@ -101,14 +109,16 @@
   // What's been used before can be chosen rather than typed with wet hands.
   onMount(async () => {
     try {
-      choices =
-        (
-          await withTimeout(lookupTimeoutMs, (signal) =>
-            api.GET("/api/treatments/choices", { signal }),
-          )
-        ).data ?? null;
+      const { data, response } = await withTimeout(lookupTimeoutMs, (signal) =>
+        api.GET("/api/treatments/choices", { signal }),
+      );
+      if (response.ok && data) {
+        choices = rememberTreatmentChoices(
+          mergeTreatmentChoices(data, rememberedTreatmentChoices()),
+        );
+      }
     } catch {
-      choices = null;
+      // Keep locally remembered treatment choices when offline.
     }
   });
 
@@ -160,6 +170,7 @@
     }
 
     if (isRecorded(outcome)) {
+      choices = rememberTreatmentUsed({ product, dose, area });
       onDone(description, outcome.eventId);
     } else {
       problem = outcomeProblem(outcome);

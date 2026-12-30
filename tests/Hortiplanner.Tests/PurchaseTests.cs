@@ -649,4 +649,43 @@ public sealed class PurchaseTests(PostgresFixture database)
         Assert.Equal("image/webp", download.Content.Headers.ContentType?.MediaType);
         Assert.Equal("attachment", download.Content.Headers.ContentDisposition?.DispositionType);
     }
+
+    [Fact]
+    public async Task Purchase_lines_and_seed_stock_keep_the_order_they_were_printed_across_saves_and_corrections()
+    {
+        await using var nursery = await TwoPersonNursery.CreateAsync(database);
+        var supplier = await AddSupplierAsync(nursery.Owner);
+        var purchasedOn = Today.AddDays(-2);
+        string[] descriptions =
+        [
+            "Zinnia 'Benary's Giant' seed", "Ammi majus seed", "Carriage",
+            "Digitalis 'Dalmatian Peach' seed", "Compost 60L", "Cosmos 'Purity' seed",
+            "Basil 'Genovese' seed", "Lobelia 'Crystal Palace' seed", "Labels pack",
+            "Antirrhinum 'Appleblossom' seed", "Sweet pea 'Mammoth' seed", "Delivery surcharge",
+        ];
+        object[] MakeLines(string[] items) => items.Select((description, index) => (object)new
+        {
+            description,
+            quantity = 1,
+            netCost = 2.50m + index,
+            vat = 0m,
+            kind = description.EndsWith("seed", StringComparison.Ordinal) ? "Seed" : "Sundries",
+        }).ToArray();
+
+        async Task AssertPrintedOrderAsync(Guid id, string[] expected)
+        {
+            var single = await nursery.Owner.GetFromJsonAsync<JsonElement>(Route($"/api/purchases/{id}"), Cancellation);
+            Assert.Equal(expected, single.GetProperty("lines").EnumerateArray().Select(line => line.GetProperty("description").GetString()), StringComparer.Ordinal);
+            var seeds = await nursery.Owner.GetFromJsonAsync<JsonElement>(Route($"/api/seed-stock?purchaseId={id}&includeFinished=true"), Cancellation);
+            Assert.Equal(expected.Where(d => d.EndsWith(" seed", StringComparison.Ordinal)).Select(d => d[..^5]), seeds.EnumerateArray().Select(item => item.GetProperty("description").GetString()), StringComparer.Ordinal);
+        }
+
+        var purchaseId = Json(await PostForTextAsync(nursery.Owner, "/api/purchases", Body(supplier, MakeLines(descriptions), purchasedOn))).GetProperty("id").GetGuid();
+        await AssertPrintedOrderAsync(purchaseId, descriptions);
+
+        var reordered = descriptions.Reverse().ToArray();
+        using var reply = await CorrectAsync(nursery.Owner, purchaseId, new { supplierId = supplier, purchasedOn, lines = MakeLines(reordered) });
+        Assert.Equal(HttpStatusCode.Created, reply.StatusCode);
+        await AssertPrintedOrderAsync(Json(await reply.Content.ReadAsStringAsync(Cancellation)).GetProperty("id").GetGuid(), reordered);
+    }
 }

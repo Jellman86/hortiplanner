@@ -942,7 +942,7 @@ test("the owner sets up the nursery and staff can sign in", async ({
   await expectAccessible(page, "New batch: photos");
   await expect(button(page, "Next")).toBeVisible();
   await button(page, "Next").click();
-  await chooser(page, "Place").selectOption({ label: "Greenhouse 2, Bench 1" });
+  await page.getByRole("button", { name: "Greenhouse 2, Bench 1" }).click();
   await button(page, "Next").click();
   await expectAccessible(page, "New batch: place");
 

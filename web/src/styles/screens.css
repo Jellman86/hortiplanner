@@ -62,17 +62,25 @@
   }
 }
 
-/* Checking a new batch: each answer with a way back to change it. */
+/* Checking a new batch: each answer with a styled Change button beside it. */
 .batch-check dd {
   display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
+  flex-wrap: nowrap;
+  align-items: center;
   justify-content: space-between;
-  gap: 0.25rem 0.75rem;
+  gap: 0.45rem 0.75rem;
 }
 
-.batch-check dd .link-button {
-  font-weight: 400;
+.batch-check dd > span {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.batch-check dd > :is(.link-button, .small-button) {
+  flex: 0 0 auto;
+  align-self: center;
+  white-space: nowrap;
 }
 
 .batch-photo-add {

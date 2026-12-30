@@ -389,6 +389,8 @@ export const work = {
       "Hiện không truy cập được danh sách cây trên mạng, nên chỉ hiện các cây đã lưu.",
     yourPlants: "Cây của bạn",
     recentPlants: "Cây gần đây",
+    inYourSeedStore: "Trong Kho hạt giống của bạn",
+    unlinkedPacketBadge: "Chưa liên kết với cây nào",
     otherPlants: "Cây khác",
     genusOnly: "Chỉ chi",
     nothingFound: "Không tìm thấy gì cho “{query}”.",
@@ -493,6 +495,13 @@ export const work = {
       MinorProblem: "Vấn đề nhỏ",
       Suspected: "Tôi nghi có sâu bệnh nghiêm trọng phải khai báo",
     },
+    shortChoices: {
+      Clear: "Không có vấn đề",
+      MinorProblem: "Vấn đề nhỏ",
+      Suspected: "Nghi sâu bệnh nghiêm trọng",
+    },
+    changeTrayAria: "Đổi {code}",
+    needsNoteTag: "Cần ghi chú",
     everyTrayLegend: "Tất cả khay cùng lúc",
     everyTrayCaption:
       "Chọn cùng một câu trả lời cho mọi khay, rồi sửa những khay khác biệt.",
@@ -1278,6 +1287,8 @@ export const work = {
     alreadyGrowingBanner:
       "Bạn đang nhập các cây trồng sẵn. Hãy chọn cây bên dưới, rồi cho biết số lượng và giai đoạn.",
     packetSaysPlant: "Trên gói ghi là {name}. Hãy chọn cây tương ứng bên dưới.",
+    unlinkedSeedStockHint:
+      "Gói hạt giống này chưa liên kết với cây nào. Hãy chọn cây bên dưới hoặc tự thêm cây mới.",
     plantsLoadFailed:
       "Không tải được cây của vườn ươm. Hãy thử lại sau giây lát.",
     wikipediaSuggestions:
@@ -1431,6 +1442,11 @@ export const work = {
       "Chưa có vị trí nào. Hãy nhờ chủ vườn thêm, hoặc tiếp tục và chọn sau.",
     addPlaceNow: "Thêm vị trí ngay",
     placeLabel: "Vị trí",
+    findPlaceLabel: "Tìm vị trí",
+    findPlacePlaceholder: "Nhà kính, giàn ươm hoặc luống trồng…",
+    noMatchingPlaces: "Không có vị trí nào khớp với tìm kiếm này.",
+    placesOrderHint: "Các vị trí dùng gần đây được hiện trước.",
+    backToCheck: "Quay lại kiểm tra",
     checkIntro:
       "Hãy kiểm tra những mục này trước khi bắt đầu. Chúng được in trên nhãn và lưu trong hồ sơ của lô.",
     summary: {

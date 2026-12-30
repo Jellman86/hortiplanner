@@ -1164,6 +1164,9 @@ export const settings = {
     removeTheLogo: "Logo entfernen",
     shownOnInvoicesAndLabels:
       "Diese Angaben stehen auf Rechnungen und Etiketten.",
+    returnToInvoiceNotice:
+      "Sobald du diese Angaben speicherst, kommst du direkt zu deiner Kundenrechnung zurück.",
+    backToTradeInvoice: "Zurück zur Kundenrechnung",
     anOrderTakenOnlineCounts:
       "Eine Bestellung, die online, telefonisch oder per Post kam, zählt mit, auch wenn du sie selbst auslieferst.",
   },

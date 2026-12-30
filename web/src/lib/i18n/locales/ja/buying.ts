@@ -295,6 +295,8 @@ export const buying = {
     moreOptionsForInvoice: "請求書{number}のその他の操作",
     cancelInvoice: "請求書{number}を取り消す",
     cancelTheInvoice: "請求書を取り消す",
+    yesCancelInvoice: "はい、請求書{number}を取り消す",
+    keepThisInvoice: "この請求書を残す",
     tradeInvoices: "売上請求書",
     invoiceHasBeenIssued: "請求書{number}を発行しました。",
     openTheCreditNote: "クレジットノートを開く",
@@ -304,8 +306,9 @@ export const buying = {
     invoiceDetailsCouldntBeLoadedJust:
       "請求書の詳細を読み込めませんでした。少し待ってからもう一度お試しください。",
     whatYouveWrittenIsKeptFor:
-      "入力した内容は、「売上請求書」に戻るまで残ります。",
+      "入力した内容は残ります。苗圃の情報を保存すると、そのままここへ戻ります。",
     goToNurseryDetails: "苗圃の情報へ",
+    openNurseryDetails: "苗圃の情報を開く",
     youNeedACustomerBeforeYou:
       "請求書を作成するには顧客が必要ですが、まだ登録がありません。顧客を追加してから売上請求書に戻って作成してください。",
     addACustomer: "顧客を追加",

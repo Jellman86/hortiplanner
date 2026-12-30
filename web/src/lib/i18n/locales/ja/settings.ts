@@ -1100,6 +1100,9 @@ export const settings = {
     addALogo: "ロゴを追加",
     removeTheLogo: "ロゴを削除",
     shownOnInvoicesAndLabels: "請求書とラベルに表示されます。",
+    returnToInvoiceNotice:
+      "これらの情報を保存すると、そのまま売上請求書に戻ります。",
+    backToTradeInvoice: "売上請求書へ戻る",
     anOrderTakenOnlineCounts:
       "インターネット、電話、郵便で受けた注文は、自分で届ける場合も含みます。",
   },

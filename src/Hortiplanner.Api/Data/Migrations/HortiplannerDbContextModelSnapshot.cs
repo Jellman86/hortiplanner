@@ -2889,6 +2889,10 @@ namespace Hortiplanner.Api.Data.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("not_for_nursery");
 
+                    b.Property<int>("Position")
+                        .HasColumnType("integer")
+                        .HasColumnName("position");
+
                     b.Property<Guid?>("PotCountId")
                         .HasColumnType("uuid")
                         .HasColumnName("pot_count_id");

@@ -108,6 +108,7 @@ for (const [device, size] of [
         page.getByRole("heading", { name: "What did you find?" }),
       ).toBeVisible();
       await shot("findings");
+      await page.getByRole("button", { name: "Change C000101" }).click();
       await page
         .getByRole("group", { name: "What you found on C000101" })
         .getByRole("button", {

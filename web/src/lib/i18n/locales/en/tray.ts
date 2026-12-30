@@ -772,6 +772,7 @@ export const tray = {
     loadFailed:
       "What's growing couldn't be loaded just now. Please try again in a moment.",
     backToProduction: "Back to Production",
+    backToRecordWork: "Back to Record work",
     backToPlace: "Back to {place}",
     thePlace: "the place",
     startNewBatch: "Start a new batch",
@@ -800,7 +801,28 @@ export const tray = {
       "The places couldn't be loaded, so this may not show everything in the chosen place. Please try again.",
     unavailablePlace:
       "That place is no longer in use, so all places are shown.",
-    treatmentHint: "Choose the trays you treated, and then say what you used.",
+    treatmentHint:
+      "Scan a tray or bench label, pick a bench below, or choose trays from the list, then say what you used.",
+    treatmentScanLabel: "Scan a tray or bench label",
+    treatmentScanPlaceholder: "Tray or place code",
+    treatmentScanAdd: "Add to selection",
+    treatmentByPlaceHeading: "Or choose by bench or place",
+    treatmentPlaceChip: "{place} ({count})",
+    treatmentShowAllPlaces: "Show all {count} places",
+    treatmentShowFewerPlaces: "Show fewer places",
+    treatmentAddedTray: "Added {code}.",
+    treatmentTrayAlreadyChosen: "{code} is already chosen.",
+    treatmentTrayNotFound: "No active tray has the label {code}.",
+    treatmentAddedPlace: {
+      one: "Added 1 tray in {place}.",
+      other: "Added {count} trays in {place}.",
+    },
+    treatmentPlaceAlreadyChosen: {
+      one: "The tray in {place} is already chosen.",
+      other: "All {count} trays in {place} are already chosen.",
+    },
+    treatmentPlaceEmpty: "There are no active trays in {place}.",
+    treatmentPlaceNotFound: "No place has the label {code}.",
     choosingHint:
       "Tap or click trays to choose them, then pick what to do with them all below.",
     findTrayLabel: "Find a tray",

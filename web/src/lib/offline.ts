@@ -11,7 +11,10 @@ const keys = {
   potSizes: "hortiplanner.potSizes",
   production: "hortiplanner.production",
   benchCounts: "hortiplanner.benchCounts",
+  treatmentChoices: "hortiplanner.treatmentChoices",
 };
+
+const maxTreatmentChoices = 8;
 
 const maxPotSizes = 200;
 const maxProductionRows = 1500;
@@ -192,3 +195,67 @@ export function rememberProduction(rows: Schemas["ProductionRow"][]) {
 
 export const rememberedProduction = () =>
   readArray<Schemas["ProductionRow"]>(keys.production);
+
+function tidyChoiceList(values: readonly string[] | undefined): string[] {
+  const seen = new Set<string>();
+  const cleaned: string[] = [];
+  for (const raw of values ?? []) {
+    if (typeof raw !== "string") continue;
+    const trimmed = raw.trim();
+    if (!trimmed) continue;
+    const key = trimmed.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    cleaned.push(trimmed);
+    if (cleaned.length >= maxTreatmentChoices) break;
+  }
+  return cleaned;
+}
+
+export function mergeTreatmentChoices(
+  primary: Partial<Schemas["TreatmentChoices"]> | null | undefined,
+  secondary?: Partial<Schemas["TreatmentChoices"]> | null,
+): Schemas["TreatmentChoices"] {
+  return {
+    products: tidyChoiceList([
+      ...(primary?.products ?? []),
+      ...(secondary?.products ?? []),
+    ]),
+    doses: tidyChoiceList([
+      ...(primary?.doses ?? []),
+      ...(secondary?.doses ?? []),
+    ]),
+    areas: tidyChoiceList([
+      ...(primary?.areas ?? []),
+      ...(secondary?.areas ?? []),
+    ]),
+  };
+}
+
+export function rememberedTreatmentChoices(): Schemas["TreatmentChoices"] {
+  const value = read<Partial<Schemas["TreatmentChoices"]>>(
+    keys.treatmentChoices,
+  );
+  return mergeTreatmentChoices(value);
+}
+
+export function rememberTreatmentChoices(
+  choices: Partial<Schemas["TreatmentChoices"]>,
+): Schemas["TreatmentChoices"] {
+  const cleaned = mergeTreatmentChoices(choices);
+  write(keys.treatmentChoices, cleaned);
+  return cleaned;
+}
+
+export function rememberTreatmentUsed(used: {
+  product: string;
+  dose: string;
+  area: string;
+}): Schemas["TreatmentChoices"] {
+  const existing = rememberedTreatmentChoices();
+  return rememberTreatmentChoices({
+    products: [used.product, ...existing.products],
+    doses: [used.dose, ...existing.doses],
+    areas: [used.area, ...existing.areas],
+  });
+}

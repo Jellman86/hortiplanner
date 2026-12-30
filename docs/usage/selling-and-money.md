@@ -39,6 +39,8 @@ Use this when a business will pay you later.
 9. If that's right, press **Issue invoice** again. You can't change the invoice after this. If it isn't right, press **Go back**.
 10. Press **Open the PDF** to print it or send it.
 
+If the nursery's name, address or VAT number is missing, press **Go to Nursery details** (or **Open Nursery details** at the bottom), fill them in and press **Save details**. Hortiplanner brings you straight back to your invoice with everything you wrote still there.
+
 If the plants need a plant passport, you'll see **Make the passport now**. Press it before the plants leave.
 
 ### When the customer pays
@@ -54,7 +56,7 @@ You can't change an invoice once it's issued. Cancel it and write a new one.
 
 1. Open **Trade invoices**.
 2. Press **More** beside the invoice.
-3. Press **Cancel the invoice**, then **OK**.
+3. Press **Cancel the invoice**, check the message on screen, and press the red confirm button to cancel it (or press **Keep this invoice** to leave it as it is).
 4. Press **Open the credit note** and send it to the customer.
 
 A credit note is the paper that says the first invoice no longer counts. The plants go back on the tray.

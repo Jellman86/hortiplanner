@@ -983,6 +983,8 @@ export const settings = {
     addALogo: "添加标志",
     removeTheLogo: "移除标志",
     shownOnInvoicesAndLabels: "这些信息会显示在发票和标签上。",
+    returnToInvoiceNotice: "保存这些资料后，系统会直接带您回到销售发票。",
+    backToTradeInvoice: "返回销售发票",
     anOrderTakenOnlineCounts:
       "通过网络、电话或信函接的订单也算，即使由您亲自送货。",
   },

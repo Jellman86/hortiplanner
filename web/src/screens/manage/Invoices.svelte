@@ -75,6 +75,8 @@
     initialUnpaidOnly = false,
     onNewCustomer,
     onOpenNurseryDetails,
+    nurseryDetailsSaved = false,
+    onClearNurseryDetailsSaved,
     onOpenPlant,
     onMakePassport,
   }: {
@@ -85,6 +87,8 @@
     onNewCustomer?: () => void;
     /** Opens Settings, Nursery details, where the VAT number and APHA registration are kept. */
     onOpenNurseryDetails?: () => void;
+    nurseryDetailsSaved?: boolean;
+    onClearNurseryDetailsSaved?: () => void;
     /** Opens Plants on a plant missing its botanical name. */
     onOpenPlant?: (plantId: string) => void;
     /** Opens Consignments prefilled with this invoice's plants so the passport can be made straight away. */
@@ -163,6 +167,9 @@
   let notes = $state("");
   let lines = $state<DraftLine[]>([]);
   let problem = $state("");
+  let returnedNurseryNotice = $state(false);
+  let confirmingCancelId = $state<string | null>(null);
+  let cancellingInvoice = $state(false);
   // The invoice just issued, or the credit note just made and the invoice it cancelled.
   let issued = $state<{
     id: string;
@@ -453,6 +460,10 @@
   );
 
   onMount(async () => {
+    if (nurseryDetailsSaved) {
+      returnedNurseryNotice = true;
+      onClearNurseryDetailsSaved?.();
+    }
     await load();
     if (loader.loaded && !writing && startNew && canWriteInvoice) {
       start(false);
@@ -780,6 +791,7 @@
     writing = false;
     pendingDraftRates = null;
     activeWritingSession = 0;
+    returnedNurseryNotice = false;
     if (stepOf<boolean>("invoiceWriting")) {
       replaceSteps({
         invoiceWriting: null,
@@ -809,45 +821,55 @@
       await load();
     }, setProblem);
 
-  const credit = (invoice: InvoiceSummary) => {
-    if (
-      !confirm(
-        i18n.t(i18n.m.buying.invoices.cancelInvoiceWithACreditNote, {
-          number: invoiceNumber(invoice.number),
-        }),
-      )
-    ) {
-      return;
-    }
+  function askCredit(invoice: InvoiceSummary) {
+    problem = "";
+    confirmingCancelId = invoice.id;
+    void tick().then(() => {
+      const visible = Array.from(
+        document.querySelectorAll<HTMLElement>(".invoice-cancel-confirm"),
+      ).find((el) => el.getClientRects().length > 0);
+      visible?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      visible?.focus({ preventScroll: true });
+    });
+  }
 
-    return attempt(async () => {
-      const { data, response, error } = await api.POST(
-        "/api/invoices/{id}/credit",
-        { params: { path: { id: invoice.id } } },
-      );
-      const why = (error as { problem?: string } | undefined)?.problem;
+  const confirmCredit = (invoice: InvoiceSummary) =>
+    attempt(async () => {
+      cancellingInvoice = true;
+      try {
+        const { data, response, error } = await api.POST(
+          "/api/invoices/{id}/credit",
+          { params: { path: { id: invoice.id } } },
+        );
+        const why = (error as { problem?: string } | undefined)?.problem;
 
-      // Whatever was said about the last invoice issued is out of date now.
-      issued =
-        response.ok && data
-          ? {
-              id: data.id,
-              number: Number(data.number),
-              cancels: invoice.number,
-            }
-          : null;
-      problem = response.ok
-        ? ""
-        : why === "AlreadyCredited"
-          ? i18n.m.buying.invoices.thatInvoiceAlreadyHasACredit
-          : why === "SeedOnly"
-            ? i18n.m.buying.invoices.thePlantsWouldGoBackTo
-            : why === "PlantsOnSite"
-              ? i18n.m.buying.invoices.itsPlantsWouldGoBackTo
-              : i18n.m.buying.invoices.thePlantsCouldntGoBackIn;
-      await load();
+        // Whatever was said about the last invoice issued is out of date now.
+        issued =
+          response.ok && data
+            ? {
+                id: data.id,
+                number: Number(data.number),
+                cancels: invoice.number,
+              }
+            : null;
+        problem = response.ok
+          ? ""
+          : why === "AlreadyCredited"
+            ? i18n.m.buying.invoices.thatInvoiceAlreadyHasACredit
+            : why === "SeedOnly"
+              ? i18n.m.buying.invoices.thePlantsWouldGoBackTo
+              : why === "PlantsOnSite"
+                ? i18n.m.buying.invoices.itsPlantsWouldGoBackTo
+                : i18n.m.buying.invoices.thePlantsCouldntGoBackIn;
+        if (response.ok) {
+          confirmingCancelId = null;
+          moreInvoiceId = null;
+        }
+        await load();
+      } finally {
+        cancellingInvoice = false;
+      }
     }, setProblem);
-  };
   const passportBlockers = $derived.by(() => {
     if (!isOn("Passports"))
       return {
@@ -1016,25 +1038,69 @@
       aria-label={i18n.t(i18n.m.buying.invoices.moreOptionsForInvoice, {
         number: invoiceNumber(invoice.number),
       })}
-      onclick={() =>
-        (moreInvoiceId = moreInvoiceId === invoice.id ? null : invoice.id)}
+      onclick={() => {
+        const closing = moreInvoiceId === invoice.id;
+        moreInvoiceId = closing ? null : invoice.id;
+        if (closing && confirmingCancelId === invoice.id) {
+          confirmingCancelId = null;
+        }
+      }}
     >
       {i18n.m.common.more}
       <ChevronDown size={16} aria-hidden="true" />
     </button>
     {#if moreInvoiceId === invoice.id}
       <div class="invoice-more-actions">
-        <button
-          type="button"
-          class="secondary destructive"
-          aria-label={i18n.t(i18n.m.buying.invoices.cancelInvoice, {
-            number: invoiceNumber(invoice.number),
-          })}
-          onclick={() => credit(invoice)}
-        >
-          <Ban size={16} aria-hidden="true" />{i18n.m.buying.invoices
-            .cancelTheInvoice}
-        </button>
+        {#if confirmingCancelId === invoice.id}
+          <div
+            class="card caution stack tight invoice-cancel-confirm"
+            role="alert"
+            tabindex="-1"
+          >
+            <p>
+              {i18n.t(i18n.m.buying.invoices.cancelInvoiceWithACreditNote, {
+                number: invoiceNumber(invoice.number),
+              })}
+            </p>
+            <div class="row invoice-cancel-confirm-actions">
+              <button
+                type="button"
+                class="danger"
+                disabled={cancellingInvoice}
+                onclick={() => void confirmCredit(invoice)}
+              >
+                <Ban size={16} aria-hidden="true" />
+                {cancellingInvoice
+                  ? i18n.m.common.saving
+                  : i18n.t(i18n.m.buying.invoices.yesCancelInvoice, {
+                      number: invoiceNumber(invoice.number),
+                    })}
+              </button>
+              <button
+                type="button"
+                class="secondary"
+                disabled={cancellingInvoice}
+                onclick={() => {
+                  confirmingCancelId = null;
+                }}
+              >
+                {i18n.m.buying.invoices.keepThisInvoice}
+              </button>
+            </div>
+          </div>
+        {:else}
+          <button
+            type="button"
+            class="secondary destructive"
+            aria-label={i18n.t(i18n.m.buying.invoices.cancelInvoice, {
+              number: invoiceNumber(invoice.number),
+            })}
+            onclick={() => askCredit(invoice)}
+          >
+            <Ban size={16} aria-hidden="true" />{i18n.m.buying.invoices
+              .cancelTheInvoice}
+          </button>
+        {/if}
       </div>
     {/if}
   {/if}
@@ -1098,6 +1164,11 @@
           onRetry={() => void loadFormLookups()}
         />
       {:else}
+        {#if returnedNurseryNotice && !missing}
+          <p class="card done" role="status">
+            {i18n.m.settings.nurseryDetails.theNurserysDetailsHaveBeenSaved}
+          </p>
+        {/if}
         {#if missing}
           <div class="card caution stack tight" role="status">
             <p>{missing}</p>
@@ -1483,7 +1554,20 @@
         quiet={!canWriteInvoice || customers.length === 0}
         summary={canWriteInvoice && chosenCustomer ? issueSummary : undefined}
         confirming={asking ? issueQuestion : undefined}
-      />
+      >
+        {#snippet extra()}
+          {#if canWriteInvoice && customers.length > 0 && !busy && sellerBlocked && onOpenNurseryDetails}
+            <button
+              type="button"
+              class="secondary"
+              onclick={() => leaveFor(onOpenNurseryDetails)}
+            >
+              {i18n.m.buying.invoices.openNurseryDetails}
+              <ArrowRight size={16} aria-hidden="true" />
+            </button>
+          {/if}
+        {/snippet}
+      </FormFooter>
     </form>
   {:else if loader.loading}
     <Loading text={i18n.m.buying.invoices.loadingInvoices} />
@@ -1675,5 +1759,28 @@
     flex: 1 1 100%;
     padding-top: 0.45rem;
     border-top: 1px solid var(--line);
+  }
+
+  .invoice-cancel-confirm {
+    white-space: normal;
+    text-align: left;
+  }
+
+  .invoice-cancel-confirm:focus {
+    outline: none;
+  }
+
+  .invoice-cancel-confirm p {
+    margin: 0;
+  }
+
+  .invoice-cancel-confirm-actions {
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  .wide-only .invoice-cancel-confirm {
+    max-width: 24rem;
+    margin-left: auto;
   }
 </style>

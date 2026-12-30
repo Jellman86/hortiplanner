@@ -399,6 +399,8 @@ export const work = {
       "オンラインの植物一覧に接続できないため、保存済みの植物だけを表示しています。",
     yourPlants: "登録済みの植物",
     recentPlants: "最近の植物",
+    inYourSeedStore: "種子庫の中",
+    unlinkedPacketBadge: "まだ植物に紐づいていません",
     otherPlants: "ほかの植物",
     genusOnly: "属名のみ",
     nothingFound: "「{query}」は見つかりませんでした。",
@@ -502,6 +504,13 @@ export const work = {
       MinorProblem: "軽微な問題",
       Suspected: "報告義務のある重大な病害虫の疑いがある",
     },
+    shortChoices: {
+      Clear: "問題なし",
+      MinorProblem: "軽い問題",
+      Suspected: "重大な病害虫の疑い",
+    },
+    changeTrayAria: "{code} を変更",
+    needsNoteTag: "メモが必要",
     everyTrayLegend: "すべてのトレイをまとめて",
     everyTrayCaption:
       "すべてのトレイに同じ結果を付けてから、違うものだけ変えます。",
@@ -1287,6 +1296,8 @@ export const work = {
     alreadyGrowingBanner:
       "すでに栽培中の植物を登録します。下で植物を選び、数と段階を入力してください。",
     packetSaysPlant: "種袋の表示は {name} です。下で合う植物を選んでください。",
+    unlinkedSeedStockHint:
+      "この種子袋はまだ植物に紐づいていません。下で植物を選ぶか、手入力で追加してください。",
     plantsLoadFailed:
       "苗圃の植物を読み込めませんでした。少し待ってからもう一度お試しください。",
     wikipediaSuggestions:
@@ -1442,6 +1453,11 @@ export const work = {
       "場所がまだありません。オーナーに追加を頼むか、このまま進んであとで選んでください。",
     addPlaceNow: "場所を今追加",
     placeLabel: "場所",
+    findPlaceLabel: "場所を探す",
+    findPlacePlaceholder: "温室、ベンチ、花壇など…",
+    noMatchingPlaces: "一致する場所がありません。",
+    placesOrderHint: "最近使った場所から順に表示しています。",
+    backToCheck: "確認へ戻る",
     checkIntro:
       "始める前に確認してください。ラベルに印刷され、ロットの記録に残ります。",
     summary: {

@@ -6,12 +6,17 @@
   import { i18n } from "../../lib/i18n";
   import { manyTraysResult } from "../../lib/manyTrays";
   import {
+    mergeTreatmentChoices,
     rememberContainers,
     rememberPlaces,
+    rememberTreatmentChoices,
+    rememberTreatmentUsed,
     rememberedContainers,
     rememberedPlaces,
     rememberedProduction,
+    rememberedTreatmentChoices,
   } from "../../lib/offline";
+  import { lookupTimeoutMs, withTimeout } from "../../lib/timeout";
   import { useScreenWork } from "../../lib/screenWork";
   import type { Schemas } from "../../lib/types";
   import {
@@ -28,6 +33,7 @@
   let {
     trays,
     startWith,
+    suggestedAreas = [],
     busy = $bindable(false),
     onDone,
     onLabels,
@@ -35,6 +41,8 @@
     onKeepOnly,
   }: {
     startWith?: "treat";
+    /** Place names for the chosen trays/benches, offered under Area treated alongside earlier areas. */
+    suggestedAreas?: string[];
     /** `sown` is true only when every row for the tray is still at the Sown stage. `forSale` is false if any batch is not for sale. */
     trays: {
       id: string;
@@ -68,6 +76,9 @@
   let mappNumber = $state("");
   let dose = $state("");
   let area = $state("");
+  let treatmentChoices = $state<Schemas["TreatmentChoices"]>(
+    rememberedTreatmentChoices(),
+  );
   let noteText = $state("");
   let lossReason = $state<Schemas["LossReason"]>(lossReasons[0].reason);
   let lossNote = $state("");
@@ -83,19 +94,24 @@
   });
 
   onMount(async () => {
-    try {
-      const { data, response } = await api.GET("/api/locations");
-      if (response.ok && data) {
-        rememberPlaces(data);
-        places = workPlaces(data);
-        placesFromDevice = false;
-      } else {
-        places = workPlaces(rememberedPlaces());
-        placesFromDevice = true;
-      }
-    } catch {
+    const [locationsRes, choicesRes] = await Promise.all([
+      api.GET("/api/locations").catch(() => null),
+      withTimeout(lookupTimeoutMs, (signal) =>
+        api.GET("/api/treatments/choices", { signal }),
+      ).catch(() => null),
+    ]);
+    if (locationsRes?.response.ok && locationsRes.data) {
+      rememberPlaces(locationsRes.data);
+      places = workPlaces(locationsRes.data);
+      placesFromDevice = false;
+    } else {
       places = workPlaces(rememberedPlaces());
       placesFromDevice = true;
+    }
+    if (choicesRes?.response.ok && choicesRes.data) {
+      treatmentChoices = rememberTreatmentChoices(
+        mergeTreatmentChoices(choicesRes.data, rememberedTreatmentChoices()),
+      );
     }
     placeId = places[0]?.id ?? "";
   });
@@ -313,6 +329,12 @@
   );
   const someSown = $derived(trays.some((tray) => tray.sown));
   const place = $derived(places.find((item) => item.id === placeId));
+  const areaChoices = $derived(
+    mergeTreatmentChoices(
+      { areas: suggestedAreas },
+      { areas: treatmentChoices.areas },
+    ).areas,
+  );
   const lossReasonLabel = $derived(
     lossReasons.find((item) => item.reason === lossReason)?.label ?? lossReason,
   );
@@ -447,6 +469,21 @@
       {i18n.m.work.manyTrays.productLabel}
       <input bind:value={product} autocomplete="off" disabled={busy} />
     </label>
+    {#if treatmentChoices.products.length > 0}
+      <div class="choice-row" aria-label={i18n.m.tray.treat.productsUsedAria}>
+        {#each treatmentChoices.products as choice (choice)}
+          <button
+            type="button"
+            class="secondary"
+            disabled={busy}
+            aria-pressed={product === choice}
+            onclick={() => (product = choice)}
+          >
+            {choice}
+          </button>
+        {/each}
+      </div>
+    {/if}
     <label>
       {i18n.m.work.manyTrays.mappLabel}
       <input
@@ -461,33 +498,75 @@
       {i18n.m.work.manyTrays.doseLabel}
       <input bind:value={dose} autocomplete="off" disabled={busy} />
     </label>
+    {#if treatmentChoices.doses.length > 0}
+      <div class="choice-row" aria-label={i18n.m.tray.treat.dosesUsedAria}>
+        {#each treatmentChoices.doses as choice (choice)}
+          <button
+            type="button"
+            class="secondary"
+            disabled={busy}
+            aria-pressed={dose === choice}
+            onclick={() => (dose = choice)}
+          >
+            {choice}
+          </button>
+        {/each}
+      </div>
+    {/if}
     <label>
       {i18n.m.work.manyTrays.areaTreatedLabel}
       <input bind:value={area} autocomplete="off" disabled={busy} />
     </label>
+    {#if areaChoices.length > 0}
+      <div class="choice-row" aria-label={i18n.m.tray.treat.areasUsedAria}>
+        {#each areaChoices as choice (choice)}
+          <button
+            type="button"
+            class="secondary"
+            disabled={busy}
+            aria-pressed={area === choice}
+            onclick={() => (area = choice)}
+          >
+            {choice}
+          </button>
+        {/each}
+      </div>
+    {/if}
     <p class="muted">{i18n.m.work.manyTrays.plantsAutoRecorded}</p>
     <div class="row">
       <button
         disabled={busy || !product.trim() || !dose.trim() || !area.trim()}
-        onclick={() =>
-          forEachTray(
+        onclick={() => {
+          const usedProduct = product.trim();
+          const usedDose = dose.trim();
+          const usedArea = area.trim();
+          const usedMapp = mappNumber.trim();
+          void forEachTray(
             (id) =>
               work.treat(id, {
-                product: product.trim(),
-                dose: dose.trim(),
-                area: area.trim(),
-                ...(mappNumber.trim() ? { mappNumber: mappNumber.trim() } : {}),
+                product: usedProduct,
+                dose: usedDose,
+                area: usedArea,
+                ...(usedMapp ? { mappNumber: usedMapp } : {}),
               }),
             (labelCode) =>
               i18n.t(i18n.m.work.manyTrays.treatedWaiting, {
                 code: labelCode,
-                product: product.trim(),
+                product: usedProduct,
               }),
             (_n, doneCount) =>
               i18n.plural(i18n.m.work.manyTrays.treatedDone, doneCount, {
-                product: product.trim(),
+                product: usedProduct,
               }),
-          )}
+            () => {
+              treatmentChoices = rememberTreatmentUsed({
+                product: usedProduct,
+                dose: usedDose,
+                area: usedArea,
+              });
+            },
+          );
+        }}
       >
         {i18n.m.work.manyTrays.recordTreatment}
       </button>

@@ -1168,6 +1168,9 @@ export const settings = {
     addALogo: "Добавить логотип",
     removeTheLogo: "Убрать логотип",
     shownOnInvoicesAndLabels: "Они указываются в счетах и на этикетках.",
+    returnToInvoiceNotice:
+      "Как только вы сохраните эти данные, откроется обратно ваш счёт покупателю.",
+    backToTradeInvoice: "Вернуться к счёту покупателю",
     anOrderTakenOnlineCounts:
       "Заказ через интернет, по телефону или по почте тоже считается, даже если вы доставляете его сами.",
   },

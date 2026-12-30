@@ -416,6 +416,8 @@ export const work = {
       "Ahora no podemos acceder a las listas de plantas de internet, así que solo ves las plantas guardadas.",
     yourPlants: "Tus plantas",
     recentPlants: "Plantas recientes",
+    inYourSeedStore: "En tu Almacén de semillas",
+    unlinkedPacketBadge: "Aún sin vincular a una planta",
     otherPlants: "Otras plantas",
     genusOnly: "Solo el género",
     nothingFound: "No se ha encontrado nada para «{query}».",
@@ -530,6 +532,13 @@ export const work = {
       Suspected:
         "Sospecho una plaga o enfermedad grave que es obligatorio notificar",
     },
+    shortChoices: {
+      Clear: "Sin problemas",
+      MinorProblem: "Problema leve",
+      Suspected: "Posible plaga grave",
+    },
+    changeTrayAria: "Cambiar {code}",
+    needsNoteTag: "Hace falta una nota",
     everyTrayLegend: "Todas las bandejas a la vez",
     everyTrayCaption:
       "Da la misma respuesta a todas las bandejas y luego cambia las que sean distintas.",
@@ -1392,6 +1401,8 @@ export const work = {
       "Vas a anotar plantas que ya estás cultivando. Elige abajo la planta y luego di cuántas tienes y en qué fase están.",
     packetSaysPlant:
       "En el sobre pone que es {name}. Elige abajo la planta que corresponde.",
+    unlinkedSeedStockHint:
+      "Este sobre de semillas aún no está vinculado a ninguna planta. Elige su planta abajo o añádela a mano.",
     plantsLoadFailed:
       "No se han podido cargar las plantas de tu vivero. Vuelve a intentarlo en un momento.",
     wikipediaSuggestions:
@@ -1553,6 +1564,11 @@ export const work = {
       "Todavía no hay ubicaciones. Pide al propietario que las añada, o sigue y elige una más tarde.",
     addPlaceNow: "Añadir una ubicación ahora",
     placeLabel: "Ubicación",
+    findPlaceLabel: "Buscar una ubicación",
+    findPlacePlaceholder: "Invernadero, mesa o bancal…",
+    noMatchingPlaces: "Ninguna ubicación coincide con esa búsqueda.",
+    placesOrderHint: "Las ubicaciones usadas hace poco aparecen primero.",
+    backToCheck: "Volver a revisar",
     checkIntro:
       "Revisa estos datos antes de empezar. Van en la etiqueta y se quedan en el registro del lote.",
     summary: {

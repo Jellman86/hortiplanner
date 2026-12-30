@@ -1083,6 +1083,9 @@ export const settings = {
     addALogo: "Thêm logo",
     removeTheLogo: "Bỏ logo",
     shownOnInvoicesAndLabels: "Thông tin này hiện trên hóa đơn và nhãn.",
+    returnToInvoiceNotice:
+      "Ngay khi bạn lưu thông tin này, màn hình sẽ quay thẳng về hóa đơn bán hàng của bạn.",
+    backToTradeInvoice: "Quay lại hóa đơn bán hàng",
     anOrderTakenOnlineCounts:
       "Đơn đặt qua mạng, điện thoại hoặc thư cũng tính, kể cả khi bạn tự giao.",
   },

@@ -409,6 +409,8 @@ export const work = {
       "We can't reach the online plant lists just now, so only saved plants are shown.",
     yourPlants: "Your plants",
     recentPlants: "Recent plants",
+    inYourSeedStore: "In your Seed store",
+    unlinkedPacketBadge: "Not linked to a plant yet",
     otherPlants: "Other plants",
     genusOnly: "Genus only",
     nothingFound: "Nothing found for “{query}”.",
@@ -519,6 +521,13 @@ export const work = {
       MinorProblem: "Minor problem",
       Suspected: "I suspect a serious pest or disease that must be reported",
     },
+    shortChoices: {
+      Clear: "No concerns",
+      MinorProblem: "Minor problem",
+      Suspected: "Suspected serious pest",
+    },
+    changeTrayAria: "Change {code}",
+    needsNoteTag: "Needs a note",
     everyTrayLegend: "Every tray at once",
     everyTrayCaption:
       "Give every tray the same answer, then change any that differ.",
@@ -1369,6 +1378,8 @@ export const work = {
       "Putting in plants you're already growing. Choose the plant below, then say how many you have and what stage they're at.",
     packetSaysPlant:
       "The packet says this is {name}. Choose the matching plant below.",
+    unlinkedSeedStockHint:
+      "This seed packet isn't linked to a plant yet. Choose its plant below, or add it by hand.",
     plantsLoadFailed:
       "Your nursery plants couldn't be loaded just now. Please try again in a moment.",
     wikipediaSuggestions:
@@ -1527,6 +1538,11 @@ export const work = {
       "There are no places set up yet. Ask the owner to add places, or carry on and choose one later.",
     addPlaceNow: "Add a place now",
     placeLabel: "Place",
+    findPlaceLabel: "Find a place",
+    findPlacePlaceholder: "Greenhouse, bench or bed…",
+    noMatchingPlaces: "No places match that search.",
+    placesOrderHint: "Recently used places are shown first.",
+    backToCheck: "Back to check",
     checkIntro:
       "Check these before starting. They go on the label and stay on the batch's record.",
     summary: {

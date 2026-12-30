@@ -298,6 +298,8 @@ export const buying = {
     moreOptionsForInvoice: "Tùy chọn khác cho hóa đơn {number}",
     cancelInvoice: "Hủy hóa đơn {number}",
     cancelTheInvoice: "Hủy hóa đơn",
+    yesCancelInvoice: "Có, hủy hóa đơn {number}",
+    keepThisInvoice: "Giữ lại hóa đơn này",
     tradeInvoices: "Hóa đơn bán hàng",
     invoiceHasBeenIssued: "Đã xuất hóa đơn {number}.",
     openTheCreditNote: "Mở phiếu ghi có",
@@ -307,8 +309,9 @@ export const buying = {
     invoiceDetailsCouldntBeLoadedJust:
       "Không tải được chi tiết hóa đơn. Vui lòng thử lại sau ít phút.",
     whatYouveWrittenIsKeptFor:
-      "Những gì bạn đã viết được giữ lại cho đến khi bạn quay lại Hóa đơn bán hàng.",
+      "Những gì bạn đã viết được giữ lại, và khi lưu Thông tin vườn ươm, bạn sẽ quay thẳng về đây.",
     goToNurseryDetails: "Đến Thông tin vườn ươm",
+    openNurseryDetails: "Mở Thông tin vườn ươm",
     youNeedACustomerBeforeYou:
       "Cần có khách hàng mới viết được hóa đơn, mà hiện chưa có ai. Hãy thêm một khách hàng rồi quay lại Hóa đơn bán hàng.",
     addACustomer: "Thêm khách hàng",

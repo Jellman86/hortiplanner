@@ -1154,6 +1154,9 @@ export const settings = {
     addALogo: "Adicionar um logótipo",
     removeTheLogo: "Remover o logótipo",
     shownOnInvoicesAndLabels: "Aparecem nas faturas e nas etiquetas.",
+    returnToInvoiceNotice:
+      "Assim que guardar estes dados, regressa diretamente à sua fatura de venda.",
+    backToTradeInvoice: "Voltar à fatura de venda",
     anOrderTakenOnlineCounts:
       "Uma encomenda feita pela internet, por telefone ou por correio conta, mesmo que a entregue pessoalmente.",
   },

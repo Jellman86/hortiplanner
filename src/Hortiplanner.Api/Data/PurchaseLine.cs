@@ -6,6 +6,9 @@ internal sealed class PurchaseLine : IAudited
 
     public Guid PurchaseId { get; init; }
 
+    /// <summary>Where the item comes on the supplier invoice, from 1 (0 for lines saved before order was recorded).</summary>
+    public int Position { get; init; }
+
     public required string Description { get; init; }
 
     public int? Quantity { get; init; }

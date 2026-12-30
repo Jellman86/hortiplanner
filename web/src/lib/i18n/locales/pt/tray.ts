@@ -781,6 +781,7 @@ export const tray = {
     loadFailed:
       "Não foi possível carregar o que está em cultivo. Tente de novo daqui a pouco.",
     backToProduction: "Voltar a Produção",
+    backToRecordWork: "Voltar a Registar trabalho",
     backToPlace: "Voltar a {place}",
     thePlace: "o local",
     startNewBatch: "Começar um novo lote",
@@ -809,7 +810,28 @@ export const tray = {
       "Não foi possível carregar os locais, pelo que pode não aparecer tudo no local escolhido. Tente novamente.",
     unavailablePlace:
       "Esse local já não está em uso, pelo que são mostrados todos os locais.",
-    treatmentHint: "Escolha os tabuleiros que tratou e depois diga o que usou.",
+    treatmentHint:
+      "Leia a etiqueta de um tabuleiro ou de uma bancada, escolha uma bancada abaixo ou selecione tabuleiros da lista e diga depois o que usou.",
+    treatmentScanLabel: "Ler a etiqueta de um tabuleiro ou bancada",
+    treatmentScanPlaceholder: "Código do tabuleiro ou local",
+    treatmentScanAdd: "Adicionar à seleção",
+    treatmentByPlaceHeading: "Ou escolher por bancada ou local",
+    treatmentPlaceChip: "{place} ({count})",
+    treatmentShowAllPlaces: "Mostrar todos os {count} locais",
+    treatmentShowFewerPlaces: "Mostrar menos locais",
+    treatmentAddedTray: "{code} adicionado.",
+    treatmentTrayAlreadyChosen: "{code} já está selecionado.",
+    treatmentTrayNotFound: "Nenhum tabuleiro ativo tem a etiqueta {code}.",
+    treatmentAddedPlace: {
+      one: "Adicionado 1 tabuleiro em {place}.",
+      other: "Adicionados {count} tabuleiros em {place}.",
+    },
+    treatmentPlaceAlreadyChosen: {
+      one: "O tabuleiro em {place} já está selecionado.",
+      other: "Todos os {count} tabuleiros em {place} já estão selecionados.",
+    },
+    treatmentPlaceEmpty: "Não há tabuleiros ativos em {place}.",
+    treatmentPlaceNotFound: "Nenhum local tem a etiqueta {code}.",
     choosingHint:
       "Toque ou clique nos tabuleiros para os selecionar e escolha abaixo o que fazer com todos.",
     findTrayLabel: "Procurar um tabuleiro",

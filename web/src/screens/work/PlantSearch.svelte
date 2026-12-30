@@ -13,9 +13,21 @@
     "id" | "commonName" | "variety" | "botanicalName" | "hasPhoto"
   >;
 
+  export type SeedPacketSearchOption = {
+    id: string;
+    title: string;
+    subtitle: string;
+    remaining: string;
+    thumbUrl: string | null;
+    unlinked: boolean;
+    searchText: string;
+  };
+
   let {
     recent,
     onPick,
+    seedPackets = [],
+    onPickSeedPacket,
     label,
     showRecent = true,
     speciesOnly = false,
@@ -24,6 +36,8 @@
   }: {
     recent: Own[];
     onPick: (picked: PickedPlant) => void;
+    seedPackets?: SeedPacketSearchOption[];
+    onPickSeedPacket?: (id: string) => void;
     label?: string;
     showRecent?: boolean;
     speciesOnly?: boolean;
@@ -57,6 +71,24 @@
   const shown = $derived(
     speciesOnly ? [] : anyTyped ? own : showRecent ? recent.slice(0, 6) : [],
   );
+  const matchingPackets = $derived.by(() => {
+    if (speciesOnly || !onPickSeedPacket || seedPackets.length === 0) {
+      return [];
+    }
+    const tokens = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    if (tokens.length === 0) {
+      // If the nursery has no saved plants yet, show up to 6 unlinked seed packets right away.
+      return shown.length === 0
+        ? seedPackets.filter((packet) => packet.unlinked).slice(0, 6)
+        : [];
+    }
+    return seedPackets
+      .filter((packet) => {
+        const haystack = packet.searchText.toLowerCase();
+        return tokens.every((token) => haystack.includes(token));
+      })
+      .sort((a, b) => Number(b.unlinked) - Number(a.unlinked));
+  });
 
   function matches(plant: Own, text: string) {
     return [plant.commonName, plant.variety, plant.botanicalName].some((name) =>
@@ -306,6 +338,39 @@
     </div>
   {/if}
 
+  {#if matchingPackets.length > 0 && onPickSeedPacket}
+    {#if embedded}
+      <p class="plant-search-group-label">
+        {i18n.m.work.plantSearch.inYourSeedStore}
+      </p>
+    {:else}
+      <h2>{i18n.m.work.plantSearch.inYourSeedStore}</h2>
+    {/if}
+    <div class="stack tight appear">
+      {#each matchingPackets as packet (packet.id)}
+        <button
+          type="button"
+          class="secondary seed-packet-choice"
+          onclick={() => onPickSeedPacket(packet.id)}
+        >
+          <PlantThumb url={packet.thumbUrl} />
+          <span class="seed-packet-choice-body">
+            <strong>{packet.title}</strong>
+            {#if packet.subtitle}
+              <span class="seed-packet-choice-sub">{packet.subtitle}</span>
+            {/if}
+            {#if packet.unlinked}
+              <span class="species-rank-pill">
+                {i18n.m.work.plantSearch.unlinkedPacketBadge}
+              </span>
+            {/if}
+          </span>
+          <span class="seed-packet-choice-meta">{packet.remaining}</span>
+        </button>
+      {/each}
+    </div>
+  {/if}
+
   {#if species.length > 0}
     {#if embedded}
       <p class="plant-search-group-label">
@@ -339,7 +404,7 @@
   {/if}
 
   {#if typed && !searching}
-    {#if shown.length === 0 && species.length === 0}
+    {#if shown.length === 0 && species.length === 0 && matchingPackets.length === 0}
       <p class="muted">
         {i18n.t(i18n.m.work.plantSearch.nothingFound, { query: query.trim() })}
       </p>
@@ -376,5 +441,74 @@
     font-weight: 600;
     line-height: 1.3;
     white-space: nowrap;
+  }
+
+  .seed-packet-choice {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.7rem;
+    width: 100%;
+    min-width: 0;
+    padding: 0.65rem 0.8rem;
+    text-align: left;
+  }
+
+  .seed-packet-choice :global(.plant-thumb) {
+    width: 2.5rem;
+    height: 2.5rem;
+    border-radius: 0.45rem;
+  }
+
+  .seed-packet-choice :global(.plant-thumb svg) {
+    width: 1.2rem;
+    height: 1.2rem;
+  }
+
+  .seed-packet-choice-body {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 0.14rem;
+    min-width: 0;
+  }
+
+  .seed-packet-choice-body strong,
+  .seed-packet-choice-sub {
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+
+  .seed-packet-choice-sub {
+    color: var(--muted);
+    font-size: 0.84rem;
+    font-weight: 400;
+  }
+
+  .seed-packet-choice-meta {
+    flex: none;
+    padding: 0.16rem 0.55rem;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--surface-subtle);
+    color: var(--text);
+    font-size: 0.8rem;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  @container page (max-width: 30rem) {
+    .seed-packet-choice {
+      flex-wrap: wrap;
+      gap: 0.4rem 0.7rem;
+    }
+
+    .seed-packet-choice-body {
+      flex-basis: 60%;
+    }
+
+    .seed-packet-choice-meta {
+      margin-left: auto;
+    }
   }
 </style>
