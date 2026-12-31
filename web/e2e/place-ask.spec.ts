@@ -74,7 +74,7 @@ async function pretend(
         spent: { thisMonth: 0.1, inAll: 0.1 },
       },
       "/api/locations": [
-        place(site, "Croft View", "Site", null),
+        place(site, "Example Nursery", "Site", null),
         place(greenhouse, "Greenhouse 2", "Greenhouse", site, [photo]),
       ],
     };

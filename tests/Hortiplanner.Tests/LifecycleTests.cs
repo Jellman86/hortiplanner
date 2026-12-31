@@ -610,8 +610,8 @@ public sealed class LifecycleTests(PostgresFixture database)
     {
         using var response = await owner.PutAsJsonAsync(Route("/api/settings/nursery"), new
         {
-            name = "Croft View",
-            address = "Croft Lane",
+            name = "Example Nursery",
+            address = "Nursery Lane",
             phone = "",
             email = "",
             website = "",

@@ -543,7 +543,7 @@ public sealed class ExternalSignInTests(PostgresFixture database)
     }
 
     private static object Settings(bool enabled = true, string authority = Issuer, string? secret = "a-new-secret") =>
-        new { enabled, authority, clientId = ClientId, clientSecret = secret, displayName = "Croft View", ownerGroup = OwnersGroup };
+        new { enabled, authority, clientId = ClientId, clientSecret = secret, displayName = "Example Nursery", ownerGroup = OwnersGroup };
 
     private static async Task<HttpResponseMessage> SaveAsync(HttpClient owner, object settings) =>
         await owner.PutAsJsonAsync(Route("/api/external-sign-in"), settings, Cancellation);
@@ -572,7 +572,7 @@ public sealed class ExternalSignInTests(PostgresFixture database)
         using var browser = Browser(app);
         var options = await browser.GetFromJsonAsync<JsonElement>(Route("/api/account/external"), Cancellation);
         Assert.True(options.GetProperty("enabled").GetBoolean());
-        Assert.Equal("Croft View", options.GetProperty("name").GetString());
+        Assert.Equal("Example Nursery", options.GetProperty("name").GetString());
         Assert.Equal("/", await GoThroughProviderAsync(browser, provider));
         Assert.Equal("Jo Reed", (await MeAsync(browser)).GetProperty("name").GetString());
     }

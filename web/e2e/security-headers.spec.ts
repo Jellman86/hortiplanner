@@ -110,7 +110,7 @@ async function seedRealNursery(request: APIRequestContext) {
   const detailsRes = await request.put("/api/settings/nursery", {
     data: {
       name: "Meadowbrook Nursery",
-      address: "1 Nursery Lane, Bakewell, DE45 1AA",
+      address: "1 Nursery Lane, Anytown, AB1 2CD",
       registrationNumber: "123456",
       passportAuthorisationStatus: "Yes",
       paymentTermsDays: 30,

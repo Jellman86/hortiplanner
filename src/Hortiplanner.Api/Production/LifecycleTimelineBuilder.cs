@@ -1437,7 +1437,7 @@ internal static class LifecycleTimelineBuilder
             return resolved;
         }
 
-        /// <summary>The place's full path, such as "Croft View, Polytunnel 1, Bench 3", or null if it isn't a live place.</summary>
+        /// <summary>The place's full path, such as "Example Nursery, Polytunnel 1, Bench 3", or null if it isn't a live place.</summary>
         internal string? PathOf(Guid locationId) => byId.ContainsKey(locationId) ? BuildPath(locationId) : null;
 
         internal string? NameOf(Guid locationId) => byId.TryGetValue(locationId, out var row) ? row.Name : null;

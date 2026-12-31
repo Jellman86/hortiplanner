@@ -364,7 +364,7 @@ describe("Desktop and mobile polish (#237 & #128)", () => {
             from: "2026-01-01",
             to: "2026-12-31",
             operator: {
-              nurseryName: "Croft View Nursery",
+              nurseryName: "Example Nursery",
               registrationNumber: "123456",
               passportAuthorisationStatus: "Yes",
               authorisationRenewsOn: "2027-04-01",
@@ -505,7 +505,7 @@ describe("Desktop and mobile polish (#237 & #128)", () => {
       if (path === "/api/settings/nursery") {
         return Promise.resolve({
           data: {
-            name: "Croft View",
+            name: "Example Nursery",
             address: "1 Lane",
             vatRegistered: false,
             paymentTermsDays: 30,

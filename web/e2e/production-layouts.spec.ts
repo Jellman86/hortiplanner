@@ -70,12 +70,12 @@ const crops = [
       {
         locationId: bench,
         name: "Bench 3",
-        path: "Croft View, Polytunnel 1, Bench 3",
+        path: "Example Nursery, Polytunnel 1, Bench 3",
         trays: 2,
         media: {
           locationId: bench,
           locationName: "Bench 3",
-          locationPath: "Croft View, Polytunnel 1, Bench 3",
+          locationPath: "Example Nursery, Polytunnel 1, Bench 3",
           kind: "Bench",
           photoId: benchPhoto,
           photoFromParent: false,
@@ -115,7 +115,7 @@ const crops = [
       {
         locationId: "0193a6f0-0000-7000-8000-0000000000d2",
         name: "Bay A",
-        path: "Croft View, Polytunnel 1, Bench 3, Bay A",
+        path: "Example Nursery, Polytunnel 1, Bench 3, Bay A",
         trays: 1,
         media: null,
       },
@@ -221,18 +221,18 @@ test("Production offers a rich list, cards and a sortable table on a desk", asyn
   const basil = page.getByRole("group", {
     name: "Where Basil 'Genovese' is growing",
   });
-  await expect(basil).toContainText("Croft View › Polytunnel 1 › Bench 3");
+  await expect(basil).toContainText("Example Nursery › Polytunnel 1 › Bench 3");
   await expect(basil).toContainText("2 trays");
   await expect(
     basil.getByRole("img", {
-      name: "Place photo for Croft View, Polytunnel 1, Bench 3",
+      name: "Place photo for Example Nursery, Polytunnel 1, Bench 3",
     }),
   ).toBeVisible();
   // Photos a few centimetres across come as small copies, and the faint one behind the card as a medium one, so the
   // screen stays quick with hundreds of crops. Opening the photo still shows it whole.
   await expect(
     basil.getByRole("img", {
-      name: "Place photo for Croft View, Polytunnel 1, Bench 3",
+      name: "Place photo for Example Nursery, Polytunnel 1, Bench 3",
     }),
   ).toHaveAttribute("src", `/api/catalogue-photos/${benchPhoto}?size=Small`);
   await expect(page.locator(".timeline-place-wash").first()).toHaveAttribute(
@@ -241,12 +241,12 @@ test("Production offers a rich list, cards and a sortable table on a desk", asyn
   );
   await basil
     .getByRole("button", {
-      name: "Enlarge photo of Croft View, Polytunnel 1, Bench 3",
+      name: "Enlarge photo of Example Nursery, Polytunnel 1, Bench 3",
     })
     .click();
   await expect(
     page.getByRole("img", {
-      name: "Full photo of Croft View, Polytunnel 1, Bench 3",
+      name: "Full photo of Example Nursery, Polytunnel 1, Bench 3",
     }),
   ).toHaveAttribute("src", `/api/catalogue-photos/${benchPhoto}`);
   await page.getByRole("button", { name: "Close", exact: true }).click();
@@ -262,7 +262,7 @@ test("Production offers a rich list, cards and a sortable table on a desk", asyn
   await expect(page.locator(".lifecycles-list.card-layout")).toBeVisible();
   await expect(
     basil.getByRole("img", {
-      name: "Place photo for Croft View, Polytunnel 1, Bench 3",
+      name: "Place photo for Example Nursery, Polytunnel 1, Bench 3",
     }),
   ).toBeVisible();
   await expect(
@@ -386,7 +386,7 @@ test("a phone's crop card leads with the stage, the plants and the place", async
     lettuce.getByRole("group", {
       name: "Where Lettuce 'Little Gem' is growing",
     }),
-  ).toHaveText("Croft View › Polytunnel 1 › Bench 3 › Bay A");
+  ).toHaveText("Example Nursery › Polytunnel 1 › Bench 3 › Bay A");
   await expect(lettuce.locator("[aria-current='step']")).toHaveText(/Sown/);
   // The steps keep to three on a line, rather than running into one another.
   const steps = lettuce.locator(".lifecycle-path-stop");

@@ -21,11 +21,11 @@ describe("reading a spreadsheet", () => {
   it("reads quoted cells, commas and line breaks inside them", () => {
     expect(
       readRows(
-        '﻿Name,Address\r\n"Hilltop, Ltd","1 High St\nBakewell"\r\n"Say ""hi""",x\r\n',
+        '﻿Name,Address\r\n"Hilltop, Ltd","1 High St\nAnytown"\r\n"Say ""hi""",x\r\n',
       ),
     ).toEqual([
       ["Name", "Address"],
-      ["Hilltop, Ltd", "1 High St\nBakewell"],
+      ["Hilltop, Ltd", "1 High St\nAnytown"],
       ['Say "hi"', "x"],
     ]);
   });

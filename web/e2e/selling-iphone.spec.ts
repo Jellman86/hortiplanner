@@ -31,7 +31,7 @@ async function standIn(page: Page, off: string[]) {
       "/api/money/summary": { months: [], owed: 0, owedToUs: 0 },
       "/api/where-we-stand": {
         checkedAt: "2026-12-06T09:00:00Z",
-        nurseryName: "Croft View Nursery",
+        nurseryName: "Example Nursery",
         registrationNumber: "123456",
         passportAuthorisationStatus: "Yes",
         authorisationRenewsOn: "2027-04-01",
@@ -44,7 +44,7 @@ async function standIn(page: Page, off: string[]) {
       },
       "/api/passport-register": {
         operator: {
-          nurseryName: "Croft View Nursery",
+          nurseryName: "Example Nursery",
           registrationNumber: "123456",
           authorisationRenewsOn: "2027-04-01",
         },

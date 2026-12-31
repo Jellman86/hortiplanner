@@ -192,7 +192,7 @@ beforeEach(() => {
     if (path === "/api/settings/nursery") {
       return Promise.resolve({
         data: {
-          name: "Croft View",
+          name: "Example Nursery",
           address: "1 Lane",
           vatRegistered: false,
           paymentTermsDays: 30,

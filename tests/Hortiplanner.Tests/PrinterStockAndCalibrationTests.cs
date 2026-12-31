@@ -173,7 +173,7 @@ public sealed class PrinterStockAndCalibrationTests(PostgresFixture database)
             LabelKind.PlantLabel,
             new { plant = "Lavender Hidcote", botanical = "Lavandula angustifolia", care = "Full sun", price = "£4.50" },
             null,
-            new LabelContext(style, "Croft View Nursery", null, null),
+            new LabelContext(style, "Example Nursery", null, null),
             copies: 1,
             Cancellation,
             asPicture: true,

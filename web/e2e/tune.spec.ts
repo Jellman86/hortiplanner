@@ -70,7 +70,7 @@ async function pretendServer(page: Page, signedInAtFirst: boolean) {
       "/api/bench/people": null,
       "/api/setup/status": { needsSetup: false },
       "/api/account/people": [person],
-      "/api/account/external": { enabled: true, name: "Croft View" },
+      "/api/account/external": { enabled: true, name: "Example Nursery" },
       "/api/account/sign-in-mode": { level: "Names", benchNeedsPin: false },
       "/api/backups/status": { known: true, healthy: true },
     };
@@ -102,7 +102,7 @@ test("after the staff login, the tune plays on the first tap back", async ({
 }) => {
   const steps = await pretendServer(page, true);
 
-  // The Croft View link was tapped before leaving for the staff login.
+  // The Example Nursery link was tapped before leaving for the staff login.
   await page.addInitScript(() =>
     sessionStorage.setItem("hortiplanner.tunePending", "1"),
   );

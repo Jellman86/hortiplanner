@@ -58,7 +58,7 @@ export function imagery(key: string | null | undefined): Imagery {
       };
 }
 
-/** A UK postcode in an address, such as "DE4 2AB", or null. */
+/** A UK postcode in an address, such as "AB1 2CD", or null. */
 export function postcodeIn(address: string | null | undefined): string | null {
   const match = /\b([A-Z]{1,2}\d[A-Z\d]?)\s*(\d[A-Z]{2})\b/i.exec(
     address ?? "",

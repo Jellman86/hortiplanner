@@ -151,8 +151,8 @@ public sealed class MoneyTests(PostgresFixture database)
     {
         using var settings = await owner.PutAsJsonAsync(Route("/api/settings/nursery"), new
         {
-            name = "Croft View",
-            address = "Croft Lane",
+            name = "Example Nursery",
+            address = "Nursery Lane",
             vatNumber = registered ? "GB123456789" : null,
             hasLogo = false,
             vatRegistered = registered,

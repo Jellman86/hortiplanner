@@ -85,8 +85,8 @@ test("a new VAT rate is confirmed, kept, and offered on invoices", async ({
         },
       ],
       "/api/settings/nursery": {
-        name: "Croft View",
-        address: "1 Croft Lane",
+        name: "Example Nursery",
+        address: "1 Nursery Lane",
         phone: null,
         email: null,
         website: null,

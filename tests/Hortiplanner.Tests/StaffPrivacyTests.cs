@@ -429,7 +429,7 @@ public sealed class StaffPrivacyTests(PostgresFixture database)
             .GetProperty("id")
             .GetGuid();
 
-        using (var nurseryRes = await nursery.Owner.PutAsJsonAsync(Route("/api/settings/nursery"), new { name = "Croft View", address = "1 Nursery Lane", paymentTermsDays = 30 }, Cancellation))
+        using (var nurseryRes = await nursery.Owner.PutAsJsonAsync(Route("/api/settings/nursery"), new { name = "Example Nursery", address = "1 Nursery Lane", paymentTermsDays = 30 }, Cancellation))
         {
             Assert.Equal(HttpStatusCode.NoContent, nurseryRes.StatusCode);
         }

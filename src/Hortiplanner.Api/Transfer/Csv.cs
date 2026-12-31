@@ -37,7 +37,7 @@ internal static partial class Csv
 
     /// <summary>
     /// A cell a spreadsheet would run as a formula gets an apostrophe. A phone number or a plain number with a sign,
-    /// such as "+44 1629 123456", can't run, so it's left as it is.
+    /// such as "+44 1632 960123", can't run, so it's left as it is.
     /// </summary>
     private static string Defused(string text) =>
         text.Length > 0 && text[0] is '=' or '+' or '-' or '@' or '\t' or '\r' && !PlainNumber().IsMatch(text) ? $"'{text}" : text;

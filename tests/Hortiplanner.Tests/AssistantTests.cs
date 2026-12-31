@@ -572,7 +572,7 @@ public sealed class AssistantTests(PostgresFixture database)
 
         // The owner's renewal is overdue and a job is due: staff are told about the job only.
         var today = DateOnly.FromDateTime(DateTime.Now);
-        using var settings = await nursery.Owner.PutAsJsonAsync(Route("/api/settings/nursery"), new { name = "Croft View", hasLogo = false, vatRegistered = false, paymentTermsDays = 0, authorisationRenewsOn = today.AddDays(-1), setsRenewal = true }, Cancellation);
+        using var settings = await nursery.Owner.PutAsJsonAsync(Route("/api/settings/nursery"), new { name = "Example Nursery", hasLogo = false, vatRegistered = false, paymentTermsDays = 0, authorisationRenewsOn = today.AddDays(-1), setsRenewal = true }, Cancellation);
         settings.EnsureSuccessStatusCode();
         await PostForTextAsync(nursery.Owner, "/api/jobs", new { title = "Water house 1", everyDays = 7, firstDue = today });
 

@@ -4,7 +4,7 @@
 
 ## Why
 
-Steve wants to check the plant health of a whole bench in one go rather than opening each tray, while still noting problems on particular trays. Today a crop health check is recorded tray by tray, and the 14-day reminder clears as soon as any single tray is checked, so the examination log can look current while most trays were never recorded. A bench check records an examination on every tray on the bench.
+The nursery wants to check the plant health of a whole bench in one go rather than opening each tray, while still noting problems on particular trays. Today a crop health check is recorded tray by tray, and the 14-day reminder clears as soon as any single tray is checked, so the examination log can look current while most trays were never recorded. A bench check records an examination on every tray on the bench.
 
 ## What it does
 

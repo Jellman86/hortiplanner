@@ -10,9 +10,9 @@ describe("the places map", () => {
   });
 
   it("finds a postcode in an address", () => {
-    expect(postcodeIn("Croft Lane\nMatlock\nde4 2ab")).toBe("DE4 2AB");
+    expect(postcodeIn("Nursery Lane\nAnytown\nab1 2cd")).toBe("AB1 2CD");
     expect(postcodeIn("SW1A1AA")).toBe("SW1A 1AA");
-    expect(postcodeIn("Croft Lane")).toBeNull();
+    expect(postcodeIn("Nursery Lane")).toBeNull();
     expect(postcodeIn(null)).toBeNull();
   });
 

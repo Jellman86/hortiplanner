@@ -132,7 +132,7 @@ async function standIn(page: Page) {
       ],
       "/api/passport-register": {
         operator: {
-          nurseryName: "Croft View Nursery",
+          nurseryName: "Example Nursery",
           registrationNumber: "123456",
           authorisationRenewsOn: "2027-04-01",
         },

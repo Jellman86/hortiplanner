@@ -18,7 +18,7 @@ public sealed class NurserySettingsTests(PostgresFixture database)
 
         using var initial = await SaveDetailsAsync(nursery.Owner, new
         {
-            name = "Croft View Nursery",
+            name = "Example Nursery",
             address = "12 Lane",
             registrationNumber = "123456",
             vatNumber = "GB123456789",
@@ -42,7 +42,7 @@ public sealed class NurserySettingsTests(PostgresFixture database)
 
         using var spaces = await SaveDetailsAsync(nursery.Owner, new
         {
-            name = "Croft View Nursery",
+            name = "Example Nursery",
             registrationNumber = "   ",
             hasLogo = false,
             vatRegistered = true,
@@ -51,7 +51,7 @@ public sealed class NurserySettingsTests(PostgresFixture database)
         Assert.Equal(HttpStatusCode.Conflict, spaces.StatusCode);
 
         var preserved = await nursery.Owner.GetFromJsonAsync<JsonElement>(Route("/api/settings/nursery"), Cancellation);
-        Assert.Equal("Croft View Nursery", preserved.GetProperty("name").GetString());
+        Assert.Equal("Example Nursery", preserved.GetProperty("name").GetString());
         Assert.Equal("123456", preserved.GetProperty("registrationNumber").GetString());
     }
 
@@ -62,7 +62,7 @@ public sealed class NurserySettingsTests(PostgresFixture database)
 
         using var initial = await SaveDetailsAsync(nursery.Owner, new
         {
-            name = "Croft View Nursery",
+            name = "Example Nursery",
             registrationNumber = "123456",
             hasLogo = false,
             vatRegistered = false,
@@ -72,7 +72,7 @@ public sealed class NurserySettingsTests(PostgresFixture database)
 
         using var updated = await SaveDetailsAsync(nursery.Owner, new
         {
-            name = "Croft View Nursery",
+            name = "Example Nursery",
             registrationNumber = "654321",
             hasLogo = false,
             vatRegistered = false,
@@ -82,7 +82,7 @@ public sealed class NurserySettingsTests(PostgresFixture database)
 
         using var cleared = await SaveDetailsAsync(nursery.Owner, new
         {
-            name = "Croft View Nursery",
+            name = "Example Nursery",
             registrationNumber = (string?)null,
             hasLogo = false,
             vatRegistered = false,
@@ -96,7 +96,7 @@ public sealed class NurserySettingsTests(PostgresFixture database)
 
         using var savedEmpty = await SaveDetailsAsync(nursery.Owner, new
         {
-            name = "Croft View Nursery",
+            name = "Example Nursery",
             registrationNumber = (string?)null,
             hasLogo = false,
             vatRegistered = false,

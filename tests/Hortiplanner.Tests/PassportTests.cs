@@ -18,7 +18,7 @@ public sealed class PassportTests(PostgresFixture database)
 
     private static async Task RegisterAsync(HttpClient owner, string? number)
     {
-        using var response = await owner.PutAsJsonAsync(Route("/api/settings/nursery"), new { name = "Croft View", address = "Croft Lane", phone = "", email = "", website = "", registrationNumber = number, passportAuthorisationStatus = number is null ? null : "Yes", setsAuthorisationStatus = true, hasLogo = false, vatRegistered = false, paymentTermsDays = 30 }, Cancellation);
+        using var response = await owner.PutAsJsonAsync(Route("/api/settings/nursery"), new { name = "Example Nursery", address = "Nursery Lane", phone = "", email = "", website = "", registrationNumber = number, passportAuthorisationStatus = number is null ? null : "Yes", setsAuthorisationStatus = true, hasLogo = false, vatRegistered = false, paymentTermsDays = 30 }, Cancellation);
         response.EnsureSuccessStatusCode();
     }
 
@@ -646,7 +646,7 @@ public sealed class PassportTests(PostgresFixture database)
     {
         using var response = await client.PutAsJsonAsync(Route("/api/settings/nursery"), new
         {
-            name = "Croft View",
+            name = "Example Nursery",
             registrationNumber = "GB 123456",
             passportAuthorisationStatus = "Yes",
             setsAuthorisationStatus = true,

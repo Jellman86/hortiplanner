@@ -286,7 +286,7 @@ test("Lifecycles pipeline and external-spine timeline support lookup, gap filter
             headline: "Potted on into 9cm",
             delta: "64 potted",
             detail: "Batch B000142 · Container C000088 · Tunnel 2",
-            actor: "Scott",
+            actor: "Sam",
             batchId,
             traceabilityCode: "B000142",
             batchIds: [batchId],

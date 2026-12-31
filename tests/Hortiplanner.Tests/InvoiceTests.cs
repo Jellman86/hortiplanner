@@ -16,11 +16,11 @@ public sealed class InvoiceTests(PostgresFixture database)
         Json(await PostForTextAsync(client, path, body)).GetProperty("id").GetGuid();
 
     private static Task<Guid> AddCustomerAsync(HttpClient owner, string name = "Hilltop Garden Centre") =>
-        AddAsync(owner, "/api/customers", new { name, address = "1 High Street\nBakewell", email = "buyer@example.com", phone = "", vatNumber = "" });
+        AddAsync(owner, "/api/customers", new { name, address = "1 High Street\nAnytown", email = "buyer@example.com", phone = "", vatNumber = "" });
 
     private static async Task SetVatAsync(HttpClient owner, bool registered)
     {
-        using var response = await owner.PutAsJsonAsync(Route("/api/settings/nursery"), new { name = "Croft View", address = "Croft Lane", phone = "", email = "", website = "", registrationNumber = "", vatNumber = registered ? "GB123456789" : null, hasLogo = false, vatRegistered = registered, paymentTermsDays = 14 }, Cancellation);
+        using var response = await owner.PutAsJsonAsync(Route("/api/settings/nursery"), new { name = "Example Nursery", address = "Nursery Lane", phone = "", email = "", website = "", registrationNumber = "", vatNumber = registered ? "GB123456789" : null, hasLogo = false, vatRegistered = registered, paymentTermsDays = 14 }, Cancellation);
         response.EnsureSuccessStatusCode();
     }
 
@@ -284,8 +284,8 @@ public sealed class InvoiceTests(PostgresFixture database)
         var invoice = await db.Invoices.Include(invoice => invoice.Lines).SingleAsync(invoice => invoice.Id == id, Cancellation);
         var later = new NurserySettings { NurseryName = "Changed", Address = "Elsewhere", VatNumber = "Different" };
         var document = JsonSerializer.SerializeToElement(Hortiplanner.Api.Selling.InvoiceDocument.Describe(invoice, later, null));
-        Assert.Equal("Croft View", document.GetProperty("seller").GetProperty("name").GetString());
-        Assert.Equal("Croft Lane", document.GetProperty("seller").GetProperty("address")[0].GetString());
+        Assert.Equal("Example Nursery", document.GetProperty("seller").GetProperty("name").GetString());
+        Assert.Equal("Nursery Lane", document.GetProperty("seller").GetProperty("address")[0].GetString());
         Assert.Contains("GB123456789", document.GetProperty("seller").GetProperty("vat").GetString(), StringComparison.Ordinal);
     }
 
