@@ -1555,10 +1555,9 @@
         </div>
       {:else}
         <div class="stack">
-          <div class="row">
+          <div class="segmented two start-choice">
             <button
               type="button"
-              class="secondary compact-btn"
               aria-pressed={noInvoiceKind === "seed"}
               onclick={() => (noInvoiceKind = "seed")}
             >
@@ -1566,7 +1565,6 @@
             </button>
             <button
               type="button"
-              class="secondary compact-btn"
               aria-pressed={noInvoiceKind === "batch"}
               onclick={() => (noInvoiceKind = "batch")}
             >
@@ -2092,7 +2090,7 @@
 
   .origin-options {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 12.5rem), 1fr));
     gap: 0.7rem;
   }
 
@@ -2100,6 +2098,7 @@
     display: flex;
     flex-direction: column;
     align-items: flex-start;
+    justify-content: flex-start;
     text-align: left;
     gap: 0.35rem;
     padding: 0.9rem 1rem;
@@ -2109,6 +2108,47 @@
 
   .origin-option .muted {
     font-weight: 400;
+  }
+
+  .start-choice {
+    max-width: 32rem;
+  }
+
+  /* On a phone the wizard is the whole page, so it needs no card of its own, and each choice is a short row with its
+     icon beside the words. What to do next then comes just below them. */
+  @media (max-width: 639.98px) {
+    .new-lifecycle-wizard {
+      padding: 0;
+      border: 0;
+      background: none;
+      box-shadow: none;
+    }
+
+    .origin-options {
+      gap: 0.5rem;
+    }
+
+    .origin-option {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 0.1rem 0.75rem;
+      align-content: center;
+      padding: 0.65rem 0.85rem;
+    }
+
+    .origin-option:has(> :global(svg)) {
+      grid-template-columns: auto minmax(0, 1fr);
+    }
+
+    .origin-option > :global(svg) {
+      grid-row: 1 / span 2;
+      align-self: center;
+    }
+
+    .origin-option .muted {
+      font-size: 0.88rem;
+      line-height: 1.35;
+    }
   }
 
   /* The chosen option keeps its look when hovered, rather than turning the solid blue of a chosen button. */
@@ -2146,6 +2186,10 @@
   .upload-actions {
     flex-wrap: wrap;
     gap: 0.55rem;
+  }
+
+  .upload-actions > button {
+    flex: 0 1 auto;
   }
 
   @container page (max-width: 38rem) {

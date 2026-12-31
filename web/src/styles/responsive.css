@@ -2542,8 +2542,8 @@ button.place-row.quiet {
   margin: 0.1rem 0 0.75rem;
 }
 
-.hub-nav-shell::before,
-.hub-nav-shell::after {
+:is(.hub-nav-shell, .filter-strip-shell)::before,
+:is(.hub-nav-shell, .filter-strip-shell)::after {
   content: "";
   position: absolute;
   top: 0;
@@ -2555,22 +2555,57 @@ button.place-row.quiet {
   z-index: 2;
 }
 
-.hub-nav-shell::before {
+:is(.hub-nav-shell, .filter-strip-shell)::before {
   left: 0;
   background: linear-gradient(to right, var(--background) 20%, transparent);
 }
 
-.hub-nav-shell::after {
+:is(.hub-nav-shell, .filter-strip-shell)::after {
   right: 0;
   background: linear-gradient(to left, var(--background) 20%, transparent);
 }
 
-.hub-nav-shell.can-scroll-left::before {
+:is(.hub-nav-shell, .filter-strip-shell).can-scroll-left::before {
   opacity: 1;
 }
 
-.hub-nav-shell.can-scroll-right::after {
+:is(.hub-nav-shell, .filter-strip-shell).can-scroll-right::after {
   opacity: 1;
+}
+
+/* Filters, such as a list's stages, on one line that scrolls sideways where they don't all fit. The padding keeps the
+   focus ring and shadow of each from being cut off, and takes up no room. */
+.filter-strip-shell {
+  position: relative;
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* The row reaches a little past its box on each side for that, so the fade does as well. */
+.filter-strip-shell::before {
+  left: -0.3rem;
+}
+
+.filter-strip-shell::after {
+  right: -0.3rem;
+}
+
+.filter-strip {
+  display: flex;
+  max-width: calc(100% + 0.6rem);
+  margin: -0.3rem;
+  padding: 0.3rem;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+
+.filter-strip::-webkit-scrollbar {
+  display: none;
+}
+
+.filter-strip > button {
+  flex: none;
 }
 
 .hub-nav {

@@ -687,6 +687,12 @@
   }
 
   @media (max-width: 640px) {
+    /* The whole form already scrolls on a phone. A second list scrolling inside it would catch the finger. */
+    .species-grid {
+      max-height: none;
+      overflow: visible;
+    }
+
     .quick-plant-grid,
     .quick-plant-grid.three-col {
       grid-template-columns: minmax(0, 1fr);

@@ -138,7 +138,7 @@ const crops = [
   }),
 ];
 
-async function pretend(page: Page) {
+async function pretend(page: Page, list = crops) {
   await page.route("**/api/**", async (route) => {
     const path = new URL(route.request().url()).pathname;
     if (path.startsWith("/api/catalogue-photos/")) {
@@ -164,7 +164,7 @@ async function pretend(page: Page) {
         feature,
         on: true,
       })),
-      "/api/lifecycles": crops,
+      "/api/lifecycles": list,
     };
     await route.fulfill({
       json: Object.hasOwn(data, path) ? data[path] : [],
@@ -427,4 +427,60 @@ test("a phone's crop card leads with the stage, the plants and the place", async
   await expectAccessible(page, "Production on a phone with details open");
   await lettuce.getByRole("button", { name: "Hide the details" }).click();
   await expect(lettuce).not.toContainText("SS299422");
+});
+
+// Looking down the list is how someone sees which crops are further on, so each step has to be in the same place on
+// every card, and no step may be left on a line by itself.
+test("the steps line up from one phone card to the next", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await pretend(page, [
+    ...crops,
+    crop({
+      id: "0193a6f0-0000-7000-8000-000000000004",
+      title: "Heuchera",
+      variety: "Palace Purple",
+      source: "BoughtIn",
+      growingNow: 18,
+      germinatedTotal: 0,
+    }),
+  ]);
+  await page.goto("/");
+  await page
+    .getByRole("navigation", { name: "Phone" })
+    .getByRole("button", { name: "Production", exact: true })
+    .click();
+  await expect(page.locator(".lifecycle-row-card")).toHaveCount(4);
+
+  const dots = () =>
+    page.locator(".lifecycle-path").evaluateAll((paths) =>
+      paths.map((path) =>
+        [...path.querySelectorAll(".lifecycle-path-dot")].map((dot) => {
+          const box = dot.getBoundingClientRect();
+          return {
+            across: Math.round(box.left + box.width / 2),
+            down: Math.round(box.top + box.height / 2),
+          };
+        }),
+      ),
+    );
+
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 844 });
+    const cards = await dots();
+    const sown = cards.filter((card) => card.length === 6);
+    expect(sown).toHaveLength(3);
+    for (const card of sown) {
+      expect(card.map((dot) => dot.across)).toEqual(
+        sown[0].map((dot) => dot.across),
+      );
+      // The second line starts under the first.
+      expect(card[3].across).toBe(card[0].across);
+      expect(card[5].across).toBe(card[2].across);
+    }
+    const four = cards.find((card) => card.length === 4)!;
+    const counts = [...new Set(four.map((dot) => dot.down))].map(
+      (line) => four.filter((dot) => dot.down === line).length,
+    );
+    expect(counts).toEqual(width === 390 ? [4] : [2, 2]);
+  }
 });

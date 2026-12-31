@@ -1,5 +1,5 @@
-// A row of tabs that scrolls sideways when it's wider than the screen. The tab you're on is kept in view, and the edge
-// with more to see fades: the shell around the strip gets `can-scroll-left` and `can-scroll-right` for that.
+// A row of tabs or filters that scrolls sideways when it's wider than the screen. The one you're on is kept in view, and
+// the edge with more to see fades: the shell around the strip gets `can-scroll-left` and `can-scroll-right` for that.
 
 function markEdges(strip: HTMLElement) {
   const max = strip.scrollWidth - strip.clientWidth;
@@ -28,7 +28,9 @@ export function scrollFor(
 }
 
 function revealActive(strip: HTMLElement) {
-  const active = strip.querySelector<HTMLElement>('[aria-current="page"]');
+  const active = strip.querySelector<HTMLElement>(
+    '[aria-current="page"], [aria-pressed="true"]',
+  );
   if (active) {
     const stripBox = strip.getBoundingClientRect();
     const tabBox = active.getBoundingClientRect();
@@ -53,7 +55,8 @@ function revealActive(strip: HTMLElement) {
   markEdges(strip);
 }
 
-/** Put on the strip itself, inside a `.hub-nav-shell`. Pass whatever changes when the open tab or the tabs do. */
+/** Put on the strip itself, inside a `.hub-nav-shell` or a `.filter-strip-shell`. Pass whatever changes when the open
+    tab or the tabs do. */
 export function tabStrip(strip: HTMLElement, tabs?: unknown) {
   // Only passed so Svelte runs `update` when they change.
   void tabs;

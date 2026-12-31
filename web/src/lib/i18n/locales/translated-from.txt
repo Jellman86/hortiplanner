@@ -3206,8 +3206,11 @@ production.lifecycles.badges.detailsCompletePassport d329502a
 production.lifecycles.badges.knowWhereFrom 660a8e42
 production.lifecycles.badges.needsReceivedPassport 595fbeb5
 production.lifecycles.badges.needsSeedPassport 2b0f2603
+production.lifecycles.badges.noSupplierInvoiceYet 219e1f8f
 production.lifecycles.badges.onPlantHealthHold 4188914a
+production.lifecycles.badges.originMissing 3cb52c8c
 production.lifecycles.badges.ownSavedSeed 09ff2982
+production.lifecycles.badges.whereFromNotKnown 03cdcf74
 production.lifecycles.batchesCount c7a61b6f
 production.lifecycles.batchesHeading 4f7f590b
 production.lifecycles.clearFilters 240d53c9
@@ -3240,8 +3243,6 @@ production.lifecycles.emptyFiltered e38fbe65
 production.lifecycles.emptyNone 85a073cb
 production.lifecycles.fewerColumns 48eaf7cd
 production.lifecycles.gaps.addSupplierInvoice b4e988cc
-production.lifecycles.gaps.missingOrigin 18836107
-production.lifecycles.gaps.missingPlant e68949a0
 production.lifecycles.gaps.sayWhereFrom 0b2a67aa
 production.lifecycles.gaps.sayWhichSeedPacket c3ce12dd
 production.lifecycles.germinatedHeading 53432c7f
