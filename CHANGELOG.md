@@ -16,6 +16,7 @@ All notable changes to Hortiplanner are recorded in this file.
 - **Setting up Hortiplanner and accepting an invitation** use normal-sized text and boxes, so there's less to scroll.
 - **Ask Hortiplanner on a phone:** **New conversation** keeps its name at the top. **Open full page** is now below the suggested questions and below your list of conversations.
 - **iPhones held sideways:** the bars, menus and pages keep clear of the camera notch.
+- **The smallest phones:** every word in the bottom bar fits on one line.
 
 ## [0.3.0] - 2026-12-29
 

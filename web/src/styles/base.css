@@ -999,7 +999,7 @@ button:is(.link-button, .small-button):disabled {
 .place-tree {
   display: flex;
   flex-direction: column;
-  gap: 0.35rem;
+  gap: 0.5rem;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -1352,6 +1352,13 @@ button.stat-tile-button:focus-visible {
 
 .stack.tight {
   gap: 0.35rem;
+}
+
+/* Close enough for lines of text, too close for boxes: cards in a tight stack still need air between them. */
+.stack.tight
+  > :is(.card, .form-card, .place-row)
+  + :is(.card, .form-card, .place-row) {
+  margin-top: 0.25rem;
 }
 
 /* Words sit close together in a tight stack, but the buttons under them need air. A list of buttons, and one right
@@ -1733,13 +1740,6 @@ label.tick {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-/* The smallest phones, or a small one zoomed in: labels may wrap rather than push the bar off the screen. */
-@media (max-width: 339px) {
-  .bottom-nav > button > span:last-child {
-    white-space: normal;
-  }
 }
 
 /* What was just done, then its buttons, which wrap beneath it on the right when the card is narrow. */

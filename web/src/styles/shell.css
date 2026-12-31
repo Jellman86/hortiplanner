@@ -194,6 +194,19 @@
   color: var(--primary);
 }
 
+/* The smallest phones, or a small one zoomed in: a longer word takes more of the bar, so none is split or cut short. */
+@media (max-width: 339px) {
+  .bottom-nav > button {
+    flex: 1 1 auto;
+    min-width: 44px;
+  }
+
+  .bottom-nav > button > span:last-child {
+    white-space: normal;
+    overflow-wrap: normal;
+  }
+}
+
 /* Keep all 5 bottom-bar icons and labels visible inside 390px even when browser text is set to 200%. */
 @media (max-width: 19rem) {
   /* The icon and its label stop growing here, so the bar's height does too. */

@@ -2,13 +2,14 @@ import { chromium, type Locator, type Page } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 import { expectAccessible } from "./accessibility";
 import { expect, test } from "./fixtures";
+import { touchingBlocks } from "./touching";
 
 // The everyday screens and every Settings page, with the example data, at a phone, a tablet, a small laptop and four
 // desks: none may scroll sideways, and nothing may stick out past the page's edge.
 // It needs its own example data in each browser. Run with npm run e2e:layout or npm run e2e:layout:webkit.
 // Set LAYOUT_SHOTS to a folder to save a picture of each screen at each width.
 const shots = process.env.LAYOUT_SHOTS;
-const widths = [390, 768, 1024, 1280, 1440, 1512, 1920];
+const widths = [320, 390, 768, 1024, 1280, 1440, 1512, 1920];
 
 async function box(locator: Locator) {
   await expect(locator).toBeVisible();
@@ -29,6 +30,7 @@ test("the screens fit the width of a phone, a tablet and a desk", async ({
 }) => {
   test.setTimeout(600_000);
   const overflowing: string[] = [];
+  const touching: string[] = [];
   const main = page.locator("main");
   const hubOffsets = new Map<string, number>();
 
@@ -263,7 +265,10 @@ test("the screens fit the width of a phone, a tablet and a desk", async ({
           `${name} at ${width}px has ${sticking.join(", ")} past the page's edge`,
         );
       }
-      if (width === 390) {
+      for (const pair of await touchingBlocks(page)) {
+        touching.push(`${name} at ${width}px: ${pair}`);
+      }
+      if (width <= 390) {
         const bar = await page.evaluate(() => {
           const nav = document.querySelector(".bottom-nav");
           return nav ? nav.scrollWidth - nav.clientWidth : 0;
@@ -507,6 +512,7 @@ test("the screens fit the width of a phone, a tablet and a desk", async ({
   await check("settings-adjust-and-test");
 
   expect(overflowing, "screens that don't fit").toEqual([]);
+  expect(touching, "things with no space between them").toEqual([]);
 });
 
 async function ensureLayoutSignedIn(page: Page) {
