@@ -204,15 +204,16 @@ test("the handle that moves a place sits inside its card and leaves room for the
   await pretendNursery(page, { places });
   await openMore(page, "Places");
   const row = page.locator(`[data-place="${bench}"]`);
-  const [card, grip, name] = await Promise.all([
+  const [card, grip, words] = await Promise.all([
     boxOf(row),
     boxOf(row.locator(".grip")),
-    boxOf(row.getByText("Bench A", { exact: true })),
+    boxOf(row.locator(".plant-names")),
   ]);
   expect(grip.x).toBeGreaterThanOrEqual(card.x);
   expect(grip.width).toBeGreaterThanOrEqual(44);
-  // A bench two places down used to start 95px in.
-  expect(name.x - card.x).toBeLessThan(170);
+  // A bench two places down used to start 95px in. This measures where its words begin, not where "Bench A" falls after
+  // "Greenhouse 1", because that depends on how wide the letters are.
+  expect(words.x - card.x).toBeLessThan(56);
   expect(card.x).toBeLessThan(36);
   await noSidewaysScroll(page);
 });
