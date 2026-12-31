@@ -124,7 +124,7 @@
     });
 </script>
 
-<main>
+<main class="own-device">
   <LanguagePicker compact />
   <AppLogo class="hero-logo" size={96} />
   <h1>{i18n.m.auth.setup.heading}</h1>

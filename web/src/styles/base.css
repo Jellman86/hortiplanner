@@ -19,7 +19,8 @@ main {
 
 h1,
 h2,
-h3 {
+h3,
+h4 {
   margin: 0;
   font-family: var(--heading);
   font-weight: 700;
@@ -60,6 +61,12 @@ legend {
   padding: 0;
 }
 
+/* A legend is drawn outside the group's layout, so the group's gap never reaches it: it brings its own space. At this
+   weight a card's heading legend, or a legend with a look of its own, keeps the margin it sets. */
+:where(fieldset.stack, .day-picker) > legend:where(:not(.visually-hidden)) {
+  margin-bottom: 0.4rem;
+}
+
 input:not([type="checkbox"], [type="radio"]),
 select {
   width: 100%;
@@ -98,7 +105,7 @@ select {
 }
 
 /* German joins words together, so one word can be wider than a phone's button. */
-:lang(de) :is(button, .pill, .badge, th, h1, h2, h3) {
+:lang(de) :is(button, .pill, .badge, th, h1, h2, h3, h4) {
   hyphens: auto;
 }
 
@@ -145,10 +152,13 @@ button:disabled {
   box-shadow: none;
 }
 
-button:hover:not(:disabled),
-a.button:hover {
-  border-color: var(--primary-hover);
-  background: var(--primary-hover);
+/* Only where something can hover: a tap would leave the button lit up as if it were still pressed. */
+@media (hover: hover) {
+  button:hover:not(:disabled),
+  a.button:hover {
+    border-color: var(--primary-hover);
+    background: var(--primary-hover);
+  }
 }
 
 /* One of a set that isn't the chosen one looks like any other quiet button. */
@@ -160,12 +170,14 @@ button[aria-pressed="false"] {
   color: var(--text);
 }
 
-button.secondary:hover:not(:disabled),
-a.button.secondary:hover,
-button[aria-pressed="false"]:hover:not(:disabled) {
-  border-color: var(--primary);
-  background: color-mix(in srgb, var(--primary) 8%, var(--surface));
-  color: var(--primary);
+@media (hover: hover) {
+  button.secondary:hover:not(:disabled),
+  a.button.secondary:hover,
+  button[aria-pressed="false"]:hover:not(:disabled) {
+    border-color: var(--primary);
+    background: color-mix(in srgb, var(--primary) 8%, var(--surface));
+    color: var(--primary);
+  }
 }
 
 /* The chosen one of a set wears the flower's blue, so it's never mistaken for
@@ -260,11 +272,23 @@ a {
   display: flex;
   flex-direction: column;
   gap: 0.55rem;
-  padding: 0.95rem 1rem;
+  padding: 0.95rem var(--card-pad);
   border: 1px solid var(--line);
   border-radius: 0.8rem;
   background: var(--surface);
   box-shadow: var(--shadow);
+}
+
+/* The card's own padding is space enough above its heading. */
+.card > :is(h2, h3, h4):first-child {
+  margin-top: 0;
+}
+
+/* A card inside a card has two edges to pay for, so on a phone it gives some of its own inset back to the words. */
+@media (max-width: 639.98px) {
+  :is(.card, .form-card) :is(.card, .form-card):not(.form-footer) {
+    --card-pad: 0.75rem;
+  }
 }
 
 .card.recent {
@@ -506,7 +530,8 @@ a {
 
 .link {
   overflow-wrap: anywhere;
-  font-family: monospace;
+  font-family: var(--font-mono);
+  font-size: 0.82em;
 }
 
 .split,
@@ -630,8 +655,7 @@ button.plant-card:hover:not(:disabled),
   gap: 0.45rem;
 }
 
-.heading-with-help h2,
-.heading-with-help h3 {
+.heading-with-help :is(h2, h3, h4) {
   min-width: 0;
   margin: 0;
 }
@@ -689,10 +713,12 @@ button.plant-card:hover:not(:disabled),
   font-size: 0.875rem;
 }
 
-.chips button:hover:not(:disabled) {
-  border-color: var(--primary);
-  background: color-mix(in srgb, var(--primary) 8%, var(--surface));
-  color: var(--primary);
+@media (hover: hover) {
+  .chips button:hover:not(:disabled) {
+    border-color: var(--primary);
+    background: color-mix(in srgb, var(--primary) 8%, var(--surface));
+    color: var(--primary);
+  }
 }
 
 .chips button[aria-pressed="true"],
@@ -741,6 +767,46 @@ button.plant-card:hover:not(:disabled),
   flex: none;
 }
 
+/* How something stands, such as Paid or Overdue: tinted by what it means, with the words saying it too, so colour
+   never carries it alone. */
+.status-pill {
+  --status: var(--muted);
+
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 0.35rem;
+  max-width: 100%;
+  padding: 0.14rem 0.6rem;
+  border: 1px solid color-mix(in srgb, var(--status) 34%, var(--line));
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--status) 8%, var(--surface));
+  color: var(--status);
+  font-size: 0.8rem;
+  font-weight: 650;
+  line-height: 1.35;
+}
+
+.status-pill > svg {
+  flex: none;
+}
+
+.status-pill.neutral {
+  color: var(--text);
+}
+
+.status-pill.ok {
+  --status: var(--success);
+}
+
+.status-pill.warning {
+  --status: var(--warning);
+}
+
+.status-pill.problem {
+  --status: var(--problem);
+}
+
 textarea {
   width: 100%;
   padding: 0.6rem 0.75rem;
@@ -772,9 +838,10 @@ textarea:focus-visible {
   color: var(--muted);
 }
 
+/* A long name gives way before its answer does, and neither can push the other off the card. */
 .facts {
   display: grid;
-  grid-template-columns: auto 1fr;
+  grid-template-columns: fit-content(45%) minmax(0, 1fr);
   gap: 0;
   margin: 0;
   padding: 0.25rem 0.85rem;
@@ -793,7 +860,7 @@ textarea:focus-visible {
 }
 
 .facts dt {
-  padding-right: 1.25rem;
+  padding-right: 0.85rem;
   color: var(--muted);
 }
 
@@ -838,18 +905,20 @@ label.file-link {
   box-shadow: 0 1px 1px rgb(31 42 27 / 4%);
 }
 
-button.link-button:hover:not(:disabled),
-button.small-button:hover:not(:disabled),
-a.small-button:hover,
-label.file-link:hover {
-  border-color: var(--primary);
-  background: color-mix(in srgb, var(--primary) 10%, var(--surface));
-  color: var(--primary);
-}
+@media (hover: hover) {
+  button.link-button:hover:not(:disabled),
+  button.small-button:hover:not(:disabled),
+  a.small-button:hover,
+  label.file-link:hover {
+    border-color: var(--primary);
+    background: color-mix(in srgb, var(--primary) 10%, var(--surface));
+    color: var(--primary);
+  }
 
-button:is(.link-button, .small-button).danger-link:hover:not(:disabled) {
-  border-color: var(--problem);
-  background: color-mix(in srgb, var(--problem) 8%, var(--surface));
+  button:is(.link-button, .small-button).danger-link:hover:not(:disabled) {
+    border-color: var(--problem);
+    background: color-mix(in srgb, var(--problem) 8%, var(--surface));
+  }
 }
 
 /* With a mouse, a small button is as tidy as the text beside it. A finger keeps the full height above. */
@@ -1283,6 +1352,34 @@ button.stat-tile-button:focus-visible {
 
 .stack.tight {
   gap: 0.35rem;
+}
+
+/* Words sit close together in a tight stack, but the buttons under them need air. A list of buttons, and one right
+   under a legend, which brings its own space, stay as they are. */
+.stack.tight
+  > :is(button, a.button, .row):not(
+    :first-child,
+    legend + *,
+    button + button,
+    .row + .row
+  ) {
+  margin-top: 0.4rem;
+}
+
+/* A smaller action beside or under one part of a page, such as Change on a card. A finger still gets its 44px. */
+button.compact-btn,
+a.compact-btn {
+  width: auto;
+  min-height: 2.5rem;
+  padding: 0.32rem 0.75rem;
+  font-size: 0.875rem;
+}
+
+@media (max-width: 899.98px), (pointer: coarse) {
+  button.compact-btn,
+  a.compact-btn {
+    min-height: max(2.75rem, 44px);
+  }
 }
 
 .caution {
@@ -1800,20 +1897,19 @@ label.tick {
     "history";
 }
 
-/* Single-batch trays put the plant in the heading instead of a separate card, so drop the empty grid track. */
-@media (max-width: 899.98px) {
-  .tray-layout:not(:has(> .tray-details)) {
-    grid-template-areas:
-      "actions"
-      "history";
-  }
+/* Single-batch trays put the plant in the heading instead of a separate card, so drop the empty grid track. Two
+   columns have rules of their own, in shell.css for a desk and responsive.css for a bench station. */
+.tray-layout:not(:has(> .tray-details)) {
+  grid-template-areas:
+    "actions"
+    "history";
+}
 
-  .tray-layout:not(:has(> .tray-details)):has(> .tray-extras) {
-    grid-template-areas:
-      "actions"
-      "extras"
-      "history";
-  }
+.tray-layout:not(:has(> .tray-details)):has(> .tray-extras) {
+  grid-template-areas:
+    "actions"
+    "extras"
+    "history";
 }
 
 .tray-extras h2 {
@@ -1851,6 +1947,11 @@ label.tick {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.6rem;
+}
+
+/* An odd one out runs the full width, rather than leaving a gap beside it. */
+.next-actions > :last-child:nth-child(odd) {
+  grid-column: 1 / -1;
 }
 
 .next-actions button {
@@ -1947,7 +2048,10 @@ label.tick {
   animation: appear 0.3s ease-out;
 }
 
+/* No picture yet: a band that says so, rather than half a phone's screen of nothing. */
 .plant-hero-empty {
+  height: 6rem;
+  aspect-ratio: auto;
   background: var(--line);
   color: var(--muted);
 }
@@ -2034,15 +2138,16 @@ label.tick {
 .form-card {
   min-width: 0;
   margin: 0;
-  padding: 1.1rem;
+  padding: 1.1rem var(--card-pad);
   border: 1px solid var(--line);
   border-radius: 0.8rem;
   background: var(--surface);
   box-shadow: var(--shadow);
 }
 
-/* Floated so a legend lays out like any other heading inside the card. */
-.form-card legend {
+/* Floated so a legend lays out like any other heading inside the card. One that names a few choices, rather than a part
+   of the form, is a field's label and stays one. */
+.form-card legend:where(:not(.field-label)) {
   float: left;
   width: 100%;
   margin-bottom: 0.75rem;
@@ -2052,7 +2157,7 @@ label.tick {
   font-weight: 700;
 }
 
-.form-card legend + * {
+.form-card legend:where(:not(.field-label)) + * {
   clear: both;
 }
 
@@ -2075,6 +2180,23 @@ label.tick {
 
 .form-hint {
   margin-bottom: 0.75rem;
+}
+
+/* Two short fields side by side where there's room, one under the other on a phone. */
+.field-row {
+  display: grid;
+  gap: 0.75rem;
+}
+
+@media (min-width: 40rem) {
+  .field-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .field-row > :is(button, a.button) {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
 }
 
 .field-grid {
@@ -2121,8 +2243,9 @@ label.tick {
   gap: 0.4rem;
 }
 
+/* The note is written on the same white as the card around it: a grey box looks as if it can't be typed in. */
 .note-form textarea {
-  background: var(--background);
+  background: var(--surface);
 }
 
 .plant-note-card {
@@ -2131,14 +2254,15 @@ label.tick {
 
 .note-empty {
   margin: 0;
-  padding: 1.05rem 1.2rem;
+  padding: 1.05rem var(--card-pad);
   border: 1px solid var(--line);
   border-radius: var(--radius);
   background: var(--surface);
   text-align: start;
 }
 
-.card > .note-empty {
+:is(.card, .form-card) > .note-empty,
+.form-card > form > .note-empty {
   padding: 0;
   border: 0;
   background: transparent;
@@ -2396,6 +2520,14 @@ label.tick {
 .pin-pad button {
   min-height: 5rem;
   font-size: 1.5rem;
+}
+
+/* Words among the digits: smaller, so they stay on one line on a phone. */
+.pin-pad button.pin-enter {
+  min-width: 0;
+  padding-inline: 0.35rem;
+  font-size: 1.1rem;
+  line-height: 1.2;
 }
 
 .sidebar,

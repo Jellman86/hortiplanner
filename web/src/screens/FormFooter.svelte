@@ -1,5 +1,6 @@
 <script lang="ts">
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
+  import CircleCheck from "@lucide/svelte/icons/circle-check";
   import type { Snippet } from "svelte";
   import { i18n } from "../lib/i18n";
   import { reveal } from "../lib/reveal";
@@ -23,6 +24,7 @@
     cancelDisabled = false,
     onCancel,
     status = "",
+    saved = "",
     problem = "",
     sticky = true,
     quiet = false,
@@ -47,6 +49,8 @@
     cancelDisabled?: boolean;
     onCancel?: () => void;
     status?: string;
+    /** What was just saved, for a form that stays open. Brought into view, and shown instead of the status. */
+    saved?: string;
     problem?: string;
     sticky?: boolean;
     quiet?: boolean;
@@ -151,6 +155,7 @@
     void sticky;
     void quiet;
     void problem;
+    void saved;
     void status;
     if (!footerEl || !sticky || quiet) {
       floating = false;
@@ -220,6 +225,15 @@
     {#if problem}
       <p class="problem form-footer-status" role="alert" use:reveal={problem}>
         {problem}
+      </p>
+    {:else if saved}
+      <p
+        class="form-footer-status form-footer-saved"
+        role="status"
+        use:reveal={saved}
+      >
+        <CircleCheck size={18} aria-hidden="true" />
+        <span>{saved}</span>
       </p>
     {:else if status}
       <p class="muted form-footer-status" role="status">{status}</p>
@@ -309,7 +323,9 @@
 
   .form-footer.sticky {
     position: sticky;
-    bottom: calc(4.4rem + env(safe-area-inset-bottom));
+    bottom: calc(
+      var(--bottom-nav-height) + 0.4rem + env(safe-area-inset-bottom)
+    );
     z-index: 4;
   }
 
@@ -325,14 +341,9 @@
       --bar-inset: calc(var(--page-inset, 1rem) - 1px);
     }
 
-    :global(.card) > .form-footer,
-    :global(.card > form) > .form-footer {
-      --bar-inset: 1rem;
-    }
-
-    :global(.form-card) > .form-footer,
-    :global(.form-card > form) > .form-footer {
-      --bar-inset: 1.1rem;
+    :global(:is(.card, .form-card)) > .form-footer,
+    :global(:is(.card, .form-card) > form) > .form-footer {
+      --bar-inset: var(--card-pad);
     }
 
     .form-footer.sticky.floating {
@@ -400,6 +411,19 @@
     font-size: 0.92rem;
   }
 
+  .form-footer-saved {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.4rem;
+    color: var(--success);
+    font-weight: 600;
+  }
+
+  .form-footer-saved > :global(svg) {
+    flex: none;
+    margin-top: 0.12em;
+  }
+
   .form-footer-summary {
     display: flex;
     flex-direction: column;
@@ -417,6 +441,14 @@
   .form-footer-actions :global(.secondary),
   .form-footer-actions :global(.danger) {
     flex: 1 1 auto;
+  }
+
+  /* On a phone the main button takes the room that's left, so it's always the largest thing to press. */
+  @media (max-width: 639.98px) {
+    .form-footer-actions:has(> .form-footer-primary) > :global(.secondary) {
+      flex: 0 1 auto;
+      padding-inline: 0.6rem;
+    }
   }
 
   .form-footer.quiet .form-footer-actions :global(button) {
@@ -455,6 +487,10 @@
       flex: 1 1 14rem;
       order: 2;
       text-align: right;
+    }
+
+    .form-footer-saved {
+      justify-content: flex-end;
     }
 
     .form-footer-actions {

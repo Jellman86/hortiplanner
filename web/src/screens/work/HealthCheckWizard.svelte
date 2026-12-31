@@ -396,7 +396,10 @@
             {i18n.m.work.healthCheck.dueHeading}
           </legend>
           <div class="due-heading">
-            <h2 aria-hidden="true">{i18n.m.work.healthCheck.dueHeading}</h2>
+            <!-- The group's legend says this to a screen reader. -->
+            <span class="places-heading" aria-hidden="true">
+              {i18n.m.work.healthCheck.dueHeading}
+            </span>
             {#if due.length > 1}
               <button type="button" class="small-button" onclick={tickDue}>
                 {everyDueTicked
@@ -411,18 +414,23 @@
         </fieldset>
       {/if}
       <div class="card find-places">
-        <ScanInput
-          bind:value={code}
-          inputId="health-place-code"
-          label={i18n.m.work.healthCheck.scanPlaceLabel}
-          placeholder={i18n.m.work.healthCheck.placeCodePlaceholder}
-          touchPlaceholder="P0003"
-          submitLabel={i18n.m.work.healthCheck.addPlaceButton}
-          submitDisabled={!code.trim()}
-          cameraTooltip={helpCopy.home.camera}
-          onSubmit={(value) => scan(value)}
-          onCamera={() => (camera = true)}
-        />
+        {#if camera}
+          <!-- One label closes it: the place is ticked in the list below. -->
+          <Camera continuous onScan={scan} onCancel={() => (camera = false)} />
+        {:else}
+          <ScanInput
+            bind:value={code}
+            inputId="health-place-code"
+            label={i18n.m.work.healthCheck.scanPlaceLabel}
+            placeholder={i18n.m.work.healthCheck.placeCodePlaceholder}
+            touchPlaceholder="P0003"
+            submitLabel={i18n.m.work.healthCheck.addPlaceButton}
+            submitDisabled={!code.trim()}
+            cameraTooltip={helpCopy.home.camera}
+            onSubmit={(value) => scan(value)}
+            onCamera={() => (camera = true)}
+          />
+        {/if}
         <label>
           {i18n.m.work.healthCheck.findPlaceLabel}
           <input
@@ -432,10 +440,6 @@
           />
         </label>
       </div>
-      {#if camera}<Camera
-          onScan={scan}
-          onCancel={() => (camera = false)}
-        />{/if}
       {#if others.length > 0 || dueShown.length === 0}
         <fieldset class="place-options">
           <legend class="visually-hidden">
@@ -444,9 +448,9 @@
               : i18n.m.work.healthCheck.placesLegend}
           </legend>
           {#if dueShown.length > 0}
-            <h2 aria-hidden="true">
+            <span class="places-heading" aria-hidden="true">
               {i18n.m.work.healthCheck.otherPlacesHeading}
-            </h2>
+            </span>
           {/if}
           {#each others as item (item.place.id)}
             {@render placeOption(item, false)}
@@ -638,9 +642,11 @@
     gap: 0.45rem;
   }
 
-  .place-options h2 {
-    margin: 0;
+  .places-heading {
+    font-family: var(--heading);
     font-size: 1.1rem;
+    font-weight: 700;
+    line-height: 1.2;
   }
 
   .due-heading {
@@ -736,7 +742,7 @@
 
   .health-guide-photos {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
     gap: 0.6rem;
   }
 

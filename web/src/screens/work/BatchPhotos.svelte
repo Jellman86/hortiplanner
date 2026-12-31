@@ -255,7 +255,7 @@
     <img src="/api/batch-photos/{viewing.id}" alt={photoCaption(viewing)} />
     <p><strong>{photoCaption(viewing)}</strong></p>
     <div class="row">
-      <button onclick={close}>{i18n.m.common.close}</button>
+      <button class="secondary" onclick={close}>{i18n.m.common.close}</button>
       <AskAboutButton
         about={aboutPhoto(subjectOf, {
           ...askWith,

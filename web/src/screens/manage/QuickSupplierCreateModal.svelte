@@ -282,13 +282,6 @@
     justify-content: flex-start;
   }
 
-  .compact-btn {
-    width: auto;
-    min-height: 2.75rem;
-    padding: 0.35rem 0.75rem;
-    font-size: 0.85rem;
-  }
-
   @media (max-width: 640px) {
     .quick-supplier-actions {
       flex-direction: column;

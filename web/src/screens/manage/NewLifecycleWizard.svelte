@@ -2267,13 +2267,6 @@
     gap: 0.85rem;
   }
 
-  .compact-btn {
-    width: auto;
-    min-height: max(2.75rem, 44px);
-    padding: 0.4rem 0.85rem;
-    font-size: 0.9rem;
-  }
-
   .status-banner,
   .error-banner {
     display: flex;

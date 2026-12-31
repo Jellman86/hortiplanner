@@ -18,6 +18,7 @@
   import { api } from "../../api/client";
   import { expectLoaded } from "../../lib/loadState";
   import { createLoader } from "../../lib/loader.svelte";
+  import FormFooter from "../FormFooter.svelte";
   import LoadError from "../LoadError.svelte";
   import PageHeader from "../PageHeader.svelte";
   import Loading from "./Loading.svelte";
@@ -402,17 +403,10 @@
       />
     {/if}
 
-    {#if busy}<Loading text={i18n.m.common.saving} />{/if}
-
     {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
     {#if notice}<p class="card notice" role="status">{notice}</p>{/if}
 
     {#if moved.length > 0}
-      <p class="card done" role="status">
-        <strong class="done-heading">
-          {summaryHeading}
-        </strong>
-      </p>
       <ol class="timeline">
         {#each moved as item (item.eventId)}
           <li>
@@ -441,7 +435,17 @@
     {/if}
   {/if}
 
-  <button type="button" class="secondary" onclick={finish}>
-    {i18n.m.tray.moveMany.finishedMoving}
-  </button>
+  <!-- Stays in view however many trays have been scanned, and says what's happening without pushing the list about. -->
+  <FormFooter
+    primaryLabel={moved.length > 0 ? i18n.m.tray.moveMany.finishedMoving : ""}
+    onPrimary={finish}
+    secondaryLabel={moved.length > 0 ? "" : i18n.m.tray.moveMany.finishedMoving}
+    onSecondary={finish}
+    status={busy
+      ? i18n.m.common.saving
+      : moved.length > 0
+        ? summaryHeading
+        : ""}
+    quiet={options.length === 0}
+  />
 </main>

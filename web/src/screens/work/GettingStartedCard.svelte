@@ -1040,7 +1040,7 @@
   .getting-started,
   .staff-welcome {
     border-color: var(--accent);
-    background: var(--surface-raised, var(--surface));
+    background: var(--surface-raised);
   }
 
   .getting-started-head {
@@ -1096,7 +1096,7 @@
 
   .getting-started-list > li {
     border: 1px solid var(--line);
-    border-radius: var(--radius-sm, 0.5rem);
+    border-radius: var(--radius-sm);
     background: var(--surface);
     overflow: hidden;
   }
@@ -1138,7 +1138,7 @@
     justify-content: center;
     border-radius: 999px;
     border: 1px solid var(--line);
-    background: var(--surface-raised, var(--surface));
+    background: var(--surface-raised);
     color: var(--muted);
     font-size: 0.82rem;
     font-weight: 700;
@@ -1191,8 +1191,8 @@
     min-height: 44px;
     padding: 0.35rem 0.65rem;
     border: 1px solid var(--line);
-    border-radius: var(--radius-sm, 0.5rem);
-    background: var(--surface-raised, var(--surface));
+    border-radius: var(--radius-sm);
+    background: var(--surface-raised);
     cursor: pointer;
     font-weight: 600;
   }
@@ -1222,5 +1222,41 @@
   .getting-started-foot {
     display: flex;
     justify-content: flex-end;
+  }
+
+  /* On a phone the steps are one list with a line between them, so the page's own work isn't pushed as far down. */
+  @media (max-width: 639.98px) {
+    .getting-started {
+      gap: 0.7rem;
+    }
+
+    .getting-started-head {
+      gap: 0.4rem 0.75rem;
+    }
+
+    .getting-started-list {
+      gap: 0;
+      border: 1px solid var(--line);
+      border-radius: var(--radius-sm);
+      overflow: hidden;
+    }
+
+    .getting-started-list > li {
+      border-width: 0;
+      border-radius: 0;
+    }
+
+    .getting-started-list > li + li {
+      border-top-width: 1px;
+    }
+
+    .step-toggle {
+      min-height: max(44px, 2.75rem);
+      padding: 0.35rem 0.65rem;
+    }
+
+    .step-body {
+      padding: 0.6rem 0.75rem 0.85rem;
+    }
   }
 </style>

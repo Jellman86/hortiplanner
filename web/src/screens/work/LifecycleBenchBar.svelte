@@ -189,7 +189,6 @@
   .lifecycle-bench-bar {
     width: 100%;
     min-width: 0;
-    margin-top: 1rem;
   }
 
   .bench-counted {
@@ -283,7 +282,6 @@
   @container page (min-width: 56rem) {
     .lifecycle-bench-bar {
       order: -1;
-      margin: 0 0 1.35rem;
     }
   }
 </style>

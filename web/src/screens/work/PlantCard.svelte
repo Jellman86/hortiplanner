@@ -2,6 +2,7 @@
   import { describePage } from "../../lib/pageContext.svelte";
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
   import Camera from "@lucide/svelte/icons/camera";
+  import ChevronRight from "@lucide/svelte/icons/chevron-right";
   import Eye from "@lucide/svelte/icons/eye";
   import EyeOff from "@lucide/svelte/icons/eye-off";
   import Sprout from "@lucide/svelte/icons/sprout";
@@ -390,6 +391,19 @@
   describePage(() => ({ page: subject?.title, about: subject, showing: null }));
 </script>
 
+{#snippet growingTray(tray: ProductionRow)}
+  <span class="crop-tray-names">
+    <span class="crop-tray-main">
+      <strong>{tray.labelCode}</strong>
+      <span>{lineAmount(tray)}</span>
+      <span class="crop-tray-stage">{stageLabel(tray.stage)}</span>
+    </span>
+    {#if tray.locationName}
+      <span class="crop-tray-about">{tray.locationName}</span>
+    {/if}
+  </span>
+{/snippet}
+
 <svelte:element
   this={embedded ? "div" : "main"}
   class={embedded ? "stack" : undefined}
@@ -435,22 +449,25 @@
             />
           {/key}
           <div class="plant-hero-actions">
-            <label class="file-link small-button">
-              <Camera size={16} aria-hidden="true" />
-              <span>
-                {photoAction === "upload"
-                  ? i18n.m.work.plantCard.savingPhoto
-                  : card.hasPhoto
-                    ? i18n.m.work.plantCard.changePhoto
-                    : i18n.m.work.plantCard.addPhoto}
-              </span>
-              <input
-                type="file"
-                accept="image/*"
-                disabled={photoBusy}
-                onchange={replaceMainPhoto}
-              />
-            </label>
+            <!-- With no picture at all, Photos below asks for one and what kind it is, so it isn't asked for twice. -->
+            {#if card.hasPhoto || card.speciesPhotoHidden || photoAction === "upload"}
+              <label class="file-link small-button">
+                <Camera size={16} aria-hidden="true" />
+                <span>
+                  {photoAction === "upload"
+                    ? i18n.m.work.plantCard.savingPhoto
+                    : card.hasPhoto
+                      ? i18n.m.work.plantCard.changePhoto
+                      : i18n.m.work.plantCard.addPhoto}
+                </span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  disabled={photoBusy}
+                  onchange={replaceMainPhoto}
+                />
+              </label>
+            {/if}
             {#if card.usingSpeciesPhoto || card.speciesPhotoHidden}
               <button
                 bind:this={speciesPhotoBtn}
@@ -486,6 +503,27 @@
         </div>
 
         <div class="plant-page-aside">
+          <!-- What people open a plant to do comes before what it's like, so it's in reach without scrolling. -->
+          <div class="row plant-start">
+            {#if !embedded && onStartBatch && card.category !== "Sundry"}
+              <button
+                type="button"
+                onclick={() =>
+                  onStartBatch({
+                    plantId: card!.id,
+                    supplierId: "",
+                    quantity: 0,
+                    description: plantName(card!.commonName, card!.variety),
+                    source: "SeedLot",
+                  })}
+              >
+                <Sprout size={16} aria-hidden="true" />
+                {i18n.m.work.plantCard.startBatch}
+              </button>
+            {/if}
+            <AskAboutButton about={subject!} {onAsk} />
+          </div>
+
           {#if facts.length > 0}
             <dl class="facts card">
               {#each facts as fact (fact.key)}
@@ -537,25 +575,20 @@
                     growingTrays.length,
                   )}
                 </strong>
-                <ul class="plain-list stack tight">
+                <ul class="crop-trays">
                   {#each growingTrays.slice(0, 6) as tray (`${tray.containerId}/${tray.batchId}`)}
                     <li>
                       {#if onOpenTray}
                         <button
                           type="button"
-                          class="link-button"
+                          class="crop-tray"
                           onclick={() => onOpenTray(tray.labelCode)}
                         >
-                          {tray.labelCode} · {lineAmount(tray)} · {stageLabel(
-                            tray.stage,
-                          )}{tray.locationName ? ` · ${tray.locationName}` : ""}
+                          {@render growingTray(tray)}
+                          <ChevronRight size={16} aria-hidden="true" />
                         </button>
                       {:else}
-                        <span class="muted">
-                          {tray.labelCode} · {lineAmount(tray)} · {stageLabel(
-                            tray.stage,
-                          )}{tray.locationName ? ` · ${tray.locationName}` : ""}
-                        </span>
+                        {@render growingTray(tray)}
                       {/if}
                     </li>
                   {/each}
@@ -591,23 +624,6 @@
           {/if}
 
           <div class="plant-actions">
-            {#if !embedded && onStartBatch && card.category !== "Sundry"}
-              <button
-                type="button"
-                onclick={() =>
-                  onStartBatch({
-                    plantId: card!.id,
-                    supplierId: "",
-                    quantity: 0,
-                    description: plantName(card!.commonName, card!.variety),
-                    source: "SeedLot",
-                  })}
-              >
-                <Sprout size={16} aria-hidden="true" />
-                {i18n.m.work.plantCard.startBatch}
-              </button>
-            {/if}
-            <AskAboutButton about={subject!} {onAsk} />
             {@render actions?.()}
           </div>
         </div>
@@ -618,6 +634,7 @@
             plant={plantName(card.commonName, card.variety)}
             hasPicture={card.hasPhoto}
             speciesPhotoHidden={card.speciesPhotoHidden}
+            offerAdd={card.hasPhoto || !card.speciesPhotoHidden}
             refreshKey={stripRefreshKey}
             {onAsk}
             onChanged={stripPhotosChanged}
@@ -778,6 +795,11 @@
     flex-wrap: wrap;
     gap: 0.5rem;
     align-items: center;
+  }
+
+  .plant-hero-actions:not(:has(> *)),
+  .plant-start:not(:has(> *)) {
+    display: none;
   }
 
   @media (max-width: 440px) {

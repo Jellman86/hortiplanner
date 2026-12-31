@@ -48,6 +48,17 @@
   let placesFromDevice = $state(false);
   let placesFailed = $state(false);
   let code = $state("");
+  // A long list is quicker to narrow down than to scroll. The scan box still has the keyboard to begin with.
+  const fewEnough = 8;
+  let query = $state("");
+  const shownPlaces = $derived.by(() => {
+    const words = query.trim().toLocaleLowerCase(i18n.locale);
+    return words
+      ? places.filter((place) =>
+          place.label.toLocaleLowerCase(i18n.locale).includes(words),
+        )
+      : places;
+  });
   let scanBox = $state<HTMLInputElement | null>(null);
   let camera = $state(false);
   const cameraAvailable = !!navigator.mediaDevices?.getUserMedia;
@@ -272,8 +283,19 @@
   {#if !busy && needsInspector && !inspectorReady}
     <p class="muted">{i18n.m.tray.move.inspectorPendingHint}</p>
   {/if}
+  {#if places.length > fewEnough}
+    <label class="narrow">
+      {i18n.m.work.healthCheck.findPlaceLabel}
+      <input
+        type="search"
+        autocomplete="off"
+        bind:value={query}
+        placeholder={i18n.m.work.healthCheck.placeNamePlaceholder}
+      />
+    </label>
+  {/if}
   <div class="stack choices">
-    {#each places as place (place.id)}
+    {#each shownPlaces as place (place.id)}
       <button
         class="secondary"
         disabled={busy || !inspectorReady}
@@ -281,6 +303,14 @@
       >
         {place.label}
       </button>
+    {:else}
+      {#if query.trim()}
+        <p class="muted note-empty" role="status">
+          {i18n.t(i18n.m.work.healthCheck.noMatchingPlace, {
+            query: query.trim(),
+          })}
+        </p>
+      {/if}
     {/each}
   </div>
   <FormFooter cancelLabel={i18n.m.common.cancel} {onCancel} quiet />

@@ -2565,13 +2565,6 @@
     overflow-wrap: anywhere;
   }
 
-  .compact-btn {
-    width: auto;
-    min-height: 2.5rem;
-    padding: 0.35rem 0.78rem;
-    font-size: 0.85rem;
-  }
-
   .status-banner,
   .error-banner {
     display: flex;

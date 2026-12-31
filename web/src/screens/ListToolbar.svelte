@@ -132,7 +132,6 @@
     align-items: center;
     flex: 1 1 min(13rem, 100%);
     min-width: 0;
-    max-width: 28rem;
   }
 
   .list-search-box :global(svg) {
@@ -204,7 +203,7 @@
 
     .list-search-box {
       flex: 1 1 15rem;
-      max-width: 24rem;
+      max-width: 28rem;
     }
 
     .list-filters-toggle {

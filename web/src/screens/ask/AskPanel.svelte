@@ -172,7 +172,7 @@
     </h2>
     <div class="ask-panel-actions">
       <button
-        class="link-button"
+        class="link-button ask-panel-new"
         aria-label={i18n.m.ask.newConversation}
         title={i18n.m.ask.newConversation}
         disabled={session.busy}
@@ -204,7 +204,7 @@
         </button>
       {/if}
       <button
-        class="link-button"
+        class="link-button ask-panel-full"
         aria-label={i18n.m.ask.openFullPage}
         title={i18n.m.ask.openFullPage}
         onclick={openFullPage}
@@ -273,6 +273,12 @@
     {/if}
     {#if session.saving && !history}
       <AskKeptNotice {me} onMore={openFullPage} />
+    {/if}
+    {#if history || !session.lines.length || !session.saving}
+      <!-- What questions cost, and what is sent and kept, stay in reach on a phone, whose header has no room for this. -->
+      <button class="link-button ask-panel-full-phone" onclick={openFullPage}>
+        <ArrowUpRight size={16} aria-hidden="true" />{i18n.m.ask.openFullPage}
+      </button>
     {/if}
   </div>
   {#if !history}

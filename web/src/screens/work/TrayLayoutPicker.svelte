@@ -140,7 +140,6 @@
       id={cellsPerTray == null && customCellSize == null
         ? problemId
         : undefined}
-      tabindex="-1"
       aria-describedby={cellsPerTray == null && customCellSize == null
         ? `${id}-cell-size`
         : undefined}
@@ -199,7 +198,6 @@
     role="group"
     aria-label={i18n.m.work.trayLayoutPicker.adjustTraysAria}
     id={used && !used.fits ? problemId : undefined}
-    tabindex="-1"
     aria-describedby={used ? `${id}-used` : undefined}
   >
     <button

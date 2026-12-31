@@ -193,7 +193,7 @@ Each size gets its own label.
 
 1. Find the tray.
 2. Press **Move**.
-3. Scan the label on the new bench, or press the bench in the list.
+3. Scan the label on the new bench, or press the bench in the list. If the list is long, type part of the bench's name under **No label? Find a place** to shorten it.
 
 If you typed the bench's code instead, press **Move here**.
 
@@ -410,7 +410,7 @@ These buttons are on the same page:
 ## Plant photos and growing notes
 
 1. Open **Plants** and press a plant. You can also press **Plant** on a tray's page.
-2. Under the main picture, press **Change photo**. If there's no picture yet, press **Add a photo**.
+2. Under the main picture, press **Change photo**. If the plant has no picture yet, go to **Photos of this plant** and press what your photo will show, such as **Flower** or **Whole plant**.
 3. Take a photo, or choose one from your phone.
 
 Your photo becomes the main picture straight away.
@@ -431,6 +431,6 @@ It can only read your records. It never changes them. It can be wrong, so check 
 
 - **New conversation** starts again.
 - **Your conversations** goes back to an earlier one.
-- **Open full page** shows what your questions cost, and what is sent and kept.
+- **Open full page** shows what your questions cost, and what is sent and kept. On a phone it is below the suggested questions, and below your list of conversations.
 
 On a computer you can press **Ctrl** and **J** together to open or close it. On a Mac, press **⌘** and **J**.

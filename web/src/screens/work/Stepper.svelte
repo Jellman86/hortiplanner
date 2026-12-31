@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { flushSync } from "svelte";
   import { formatNumber, i18n } from "../../lib/i18n";
 
   // Quantities without a keyboard, for wet hands and gloves.
@@ -28,6 +29,7 @@
 
   const id = $props.id();
   let typing = $state(false);
+  let input = $state<HTMLInputElement>();
   const inputLabel = $derived(label ?? i18n.m.tray.stepper.howMany);
 
   const errorText = $derived.by(() => {
@@ -60,13 +62,22 @@
     choose(Math.min(max, Math.max(min, value + by)));
   }
 
+  function typeInstead() {
+    typing = true;
+    // Drawn and chosen within the tap itself: an iPhone only brings its keyboard up for a box focused there and then,
+    // so waiting for the next frame would cost a second tap.
+    flushSync();
+    input?.focus();
+    input?.select();
+  }
+
   function typingInput(event: Event) {
     typing = true;
-    const input = event.currentTarget as HTMLInputElement;
-    const raw = input.value.trim();
+    const box = event.currentTarget as HTMLInputElement;
+    const raw = box.value.trim();
     const count = Number(raw);
     if (
-      input.validity?.badInput ||
+      box.validity?.badInput ||
       !raw ||
       !Number.isInteger(count) ||
       count < min ||
@@ -81,7 +92,13 @@
 
 <div class="stepper">
   {#if invalidEntry == null}
-    <p class="stepper-value" aria-live="polite" data-testid="quantity">
+    <!-- Once the number is in a box to type in, it doesn't need saying twice, but it's still read out as it changes. -->
+    <p
+      class="stepper-value"
+      class:visually-hidden={typing}
+      aria-live="polite"
+      data-testid="quantity"
+    >
       {value}
     </p>
   {/if}
@@ -99,10 +116,26 @@
       +10
     </button>
   </div>
+  {#if presets.length > 0}
+    <div class="row">
+      {#each presets
+        .map( (preset) => (typeof preset === "number" ? { label: String(preset), value: preset } : preset) )
+        .filter((preset) => preset.value <= max) as preset (preset.value)}
+        <button
+          type="button"
+          class="secondary"
+          onclick={() => choose(preset.value)}
+        >
+          {preset.label}
+        </button>
+      {/each}
+    </div>
+  {/if}
   {#if typing || invalidEntry != null}
     <label>
       <span class:visually-hidden={labelHidden}>{inputLabel}</span>
       <input
+        bind:this={input}
         type="number"
         inputmode="numeric"
         {min}
@@ -119,23 +152,8 @@
       </p>
     {/if}
   {:else}
-    <button type="button" class="link-button" onclick={() => (typing = true)}>
+    <button type="button" class="link-button" onclick={typeInstead}>
       {i18n.m.tray.stepper.typeInstead}
     </button>
-  {/if}
-  {#if presets.length > 0}
-    <div class="row">
-      {#each presets
-        .map( (preset) => (typeof preset === "number" ? { label: String(preset), value: preset } : preset) )
-        .filter((preset) => preset.value <= max) as preset (preset.value)}
-        <button
-          type="button"
-          class="secondary"
-          onclick={() => choose(preset.value)}
-        >
-          {preset.label}
-        </button>
-      {/each}
-    </div>
   {/if}
 </div>

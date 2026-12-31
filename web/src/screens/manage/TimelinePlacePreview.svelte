@@ -306,11 +306,4 @@
     object-fit: contain;
     border-radius: calc(var(--radius) * 0.65);
   }
-
-  .compact-btn {
-    width: auto;
-    min-height: 2.25rem;
-    padding: 0.25rem 0.65rem;
-    font-size: 0.84rem;
-  }
 </style>

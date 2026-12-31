@@ -259,6 +259,75 @@ test("held trays come first, then jobs, then the last thing done, and setting up
   await expectAccessible(page, "Record work on a busy day");
 });
 
+for (const width of [390, 768, 1024]) {
+  test(`the sections of Record work keep apart at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await standIn(page, {
+      "/api/jobs": [
+        { id: "due", title: "Check the vents", due: true, daysLate: 0 },
+      ],
+      "/api/alerts": [
+        {
+          kind: "PlantHealthHold",
+          title: "1 tray is on a plant health hold",
+          why: "It can't be sold until it's released.",
+          where: "register",
+          count: 1,
+          level: "Problem",
+        },
+      ],
+      "/api/events/recent": [recent("moved", "Moved", 0)],
+    });
+    await page.goto("/");
+    await expect(page.getByText("Check the vents").first()).toBeVisible();
+    await expect(page.locator(".home-recent .recent").first()).toBeVisible();
+
+    const sections = await page
+      .locator(
+        [
+          "home-header",
+          "home-compliance-wrap",
+          "home-getting-started",
+          "priority-alerts",
+          "daily-tasks",
+          "lifecycle-bench-bar",
+          "home-scanner",
+          "home-launchers",
+          "home-actions",
+          "home-recent",
+          "home-glance",
+        ]
+          .map((name) => `main.record-work .${name}`)
+          .join(", "),
+      )
+      .evaluateAll((elements) =>
+        elements
+          .map((element) => {
+            const { left, right, top, bottom } =
+              element.getBoundingClientRect();
+            return { name: element.className, left, right, top, bottom };
+          })
+          .filter((box) => box.bottom > box.top)
+          .sort((a, b) => a.top - b.top),
+      );
+    expect(sections.length).toBeGreaterThanOrEqual(5);
+
+    // Each section and whichever comes next below it in the same column.
+    const tooClose = sections.flatMap((upper, index) => {
+      const lower = sections
+        .slice(index + 1)
+        .find((box) => box.left < upper.right && box.right > upper.left);
+      const gap = lower ? lower.top - upper.bottom : Infinity;
+      return gap < 10
+        ? [`${upper.name} to ${lower!.name}: ${Math.round(gap)}px`]
+        : [];
+    });
+    expect(tooClose).toEqual([]);
+  });
+}
+
 test("a tray's work comes before its photos, and a hold still stops what it should", async ({
   page,
 }) => {

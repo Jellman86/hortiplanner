@@ -157,19 +157,22 @@
         />
       {/if}
     </div>
-    <div class="stack choices">
+    <div class="stack">
       <p>{i18n.m.tray.lose.why}</p>
-      {#each availableReasons as option (option.reason)}
-        <button
-          class="secondary"
-          disabled={busy ||
-            (line.notCounted && all === null) ||
-            (!line.notCounted && invalidQuantity != null)}
-          onclick={() => record(option.reason, option.label)}
-        >
-          {option.label}
-        </button>
-      {/each}
+      <!-- Two to a row on a phone, so every reason and the plant health note can be seen together. -->
+      <div class="lose-reasons">
+        {#each availableReasons as option (option.reason)}
+          <button
+            class="secondary"
+            disabled={busy ||
+              (line.notCounted && all === null) ||
+              (!line.notCounted && invalidQuantity != null)}
+            onclick={() => record(option.reason, option.label)}
+          >
+            {option.label}
+          </button>
+        {/each}
+      </div>
       {#if onOpenPlantHealth}
         <div class="card caution stack tight">
           <p>{i18n.m.tray.lose.plantHealthHint}</p>
@@ -189,3 +192,17 @@
   </div>
   <FormFooter cancelLabel={i18n.m.common.cancel} {onCancel} quiet />
 </ActionFrame>
+
+<style>
+  .lose-reasons {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr));
+    gap: 0.5rem;
+  }
+
+  .lose-reasons > button {
+    min-width: 0;
+    padding-inline: 0.6rem;
+    line-height: 1.25;
+  }
+</style>

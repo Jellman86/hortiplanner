@@ -310,4 +310,39 @@
     align-self: flex-start;
     margin-left: 2.95rem;
   }
+
+  /* On a phone the title stands beside the icon, and the sentence below has the card's whole width rather than a thin
+     column of its own. */
+  @media (max-width: 639.98px) {
+    .alert-card-head {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      gap: 0.1rem 0.7rem;
+    }
+
+    .alert-card-icon {
+      grid-row: 1 / span 2;
+    }
+
+    .alert-card-copy {
+      display: contents;
+    }
+
+    .alert-card-kicker {
+      align-self: end;
+    }
+
+    .alert-card-copy > strong {
+      grid-column: 2;
+    }
+
+    .alert-card-copy > .muted {
+      grid-column: 1 / -1;
+      margin-top: 0.3rem;
+    }
+
+    .alert-card .link-button {
+      margin-left: 0;
+    }
+  }
 </style>

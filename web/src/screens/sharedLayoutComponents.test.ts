@@ -87,6 +87,32 @@ describe("Shared layout components (Batch G)", () => {
     expect(onCancel).toHaveBeenCalledOnce();
   });
 
+  it("FormFooter says what was saved in place of its status, and a problem comes before both", () => {
+    const target = makeHost();
+    const lines = (words: { saved?: string; problem?: string }) => {
+      const inst = mount(FormFooter, {
+        target,
+        props: {
+          primaryLabel: "Save",
+          onPrimary: vi.fn(),
+          status: "2 things have changed.",
+          ...words,
+        },
+      });
+      flushSync();
+      const said = Array.from(
+        target.querySelectorAll(".form-footer-status"),
+      ).map((line) => [line.getAttribute("role"), line.textContent?.trim()]);
+      unmount(inst);
+      return said;
+    };
+    expect(lines({})).toEqual([["status", "2 things have changed."]]);
+    expect(lines({ saved: "Saved." })).toEqual([["status", "Saved."]]);
+    expect(
+      lines({ saved: "Saved.", problem: "That couldn't be saved." }),
+    ).toEqual([["alert", "That couldn't be saved."]]);
+  });
+
   it("ListToolbar renders search input and sort control in consistent order", () => {
     const target = makeHost();
     const inst = mount(ListToolbar, {

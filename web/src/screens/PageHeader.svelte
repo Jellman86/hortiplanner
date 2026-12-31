@@ -47,14 +47,16 @@
 <header class="page-header">
   <div class="page-header-row">
     <div class="page-header-main">
-      {#if level === 2}
-        <h2 tabindex="-1" bind:this={headingEl}>{title}</h2>
-      {:else}
-        <h1 tabindex="-1" bind:this={headingEl}>{title}</h1>
-      {/if}
-      {#if helpText}
-        <HelpTip topic={helpTopic || title} text={helpText} />
-      {/if}
+      <div class="page-header-title">
+        {#if level === 2}
+          <h2 tabindex="-1" bind:this={headingEl}>{title}</h2>
+        {:else}
+          <h1 tabindex="-1" bind:this={headingEl}>{title}</h1>
+        {/if}
+        {#if helpText}
+          <HelpTip topic={helpTopic || title} text={helpText} />
+        {/if}
+      </div>
       {@render meta?.()}
     </div>
 
@@ -119,7 +121,16 @@
     flex: 1 1 auto;
   }
 
-  .page-header-main :is(h1, h2) {
+  /* The ? stays beside the title, however many lines the title takes, and never drops to a line of its own. */
+  .page-header-title {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .page-header-title :is(h1, h2) {
     margin: 0;
     min-width: 0;
     overflow-wrap: break-word;

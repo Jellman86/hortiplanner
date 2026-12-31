@@ -5,10 +5,19 @@
   --target: 3rem;
   /* The bar along the top, which everything scrolled to or focused stops below. */
   --topbar-height: min(3.5rem, 60px);
+  /* The bar along the bottom, without the iPhone's own home bar beneath it: whatever rests above it adds
+     env(safe-area-inset-bottom) too. */
+  --bottom-nav-height: calc(3.95rem + 1px);
   --sidebar-width: 0px;
   scroll-padding-top: calc(
     var(--topbar-height) + env(safe-area-inset-top) + 1rem
   );
+}
+
+/* Setting up the nursery and accepting an invite: the same sizes the person is about to see once they're in. */
+:root:has(main.own-device) {
+  font-size: 106.25%;
+  --target: 3rem;
 }
 
 /* The bar along the top of every screen: fixed, so it stays put while the page scrolls beneath it, like the bar
@@ -24,7 +33,9 @@
   gap: 0.5rem;
   box-sizing: border-box;
   height: calc(var(--topbar-height) + env(safe-area-inset-top));
-  padding: env(safe-area-inset-top) 0.9rem 0;
+  /* An iPhone on its side has a camera at one edge, and nothing may sit under it. */
+  padding: env(safe-area-inset-top) max(0.9rem, env(safe-area-inset-right)) 0
+    max(0.9rem, env(safe-area-inset-left));
   background: var(--sidebar);
   box-shadow: 0 2px 10px rgb(16 26 19 / 18%);
   color: var(--sidebar-text);
@@ -72,7 +83,14 @@
   .with-sidebar .breadcrumbs {
     --page-inset: 0.9rem;
     max-width: 100%;
-    padding-inline: var(--page-inset);
+  }
+}
+
+@media (max-width: 899.98px) {
+  .with-sidebar main,
+  .with-sidebar .breadcrumbs {
+    padding-inline: max(var(--page-inset, 1rem), env(safe-area-inset-left))
+      max(var(--page-inset, 1rem), env(safe-area-inset-right));
   }
 }
 
@@ -113,7 +131,9 @@
   left: 0;
   z-index: 5;
   display: flex;
-  padding: 0.2rem 0.25rem calc(0.2rem + env(safe-area-inset-bottom));
+  padding: 0.2rem max(0.25rem, env(safe-area-inset-right))
+    calc(0.2rem + env(safe-area-inset-bottom))
+    max(0.25rem, env(safe-area-inset-left));
   border-top: 1px solid var(--line);
   background: color-mix(in srgb, var(--surface) 95%, var(--background));
   box-shadow: 0 -4px 16px rgb(24 38 28 / 8%);
@@ -176,6 +196,11 @@
 
 /* Keep all 5 bottom-bar icons and labels visible inside 390px even when browser text is set to 200%. */
 @media (max-width: 19rem) {
+  /* The icon and its label stop growing here, so the bar's height does too. */
+  :root:has(.with-sidebar) {
+    --bottom-nav-height: calc(max(48px, 42.4px + 0.58rem) + 0.4rem + 1px);
+  }
+
   .bottom-nav {
     gap: 0;
     padding-inline: 0.1rem;
@@ -204,7 +229,9 @@
 }
 
 .with-sidebar main {
-  padding-bottom: calc(5.75rem + env(safe-area-inset-bottom));
+  padding-bottom: calc(
+    var(--bottom-nav-height) + 1.8rem + env(safe-area-inset-bottom)
+  );
 }
 
 .with-sidebar .stepper-value {
@@ -219,11 +246,12 @@
 
   :root:has(.with-sidebar) {
     --topbar-height: min(3.25rem, 56px);
-    --sidebar-width: 15rem;
+    --bottom-nav-height: 0px;
+    --sidebar-width: calc(15rem + env(safe-area-inset-left));
   }
 
   :root:has(.with-sidebar.collapsed) {
-    --sidebar-width: 4.25rem;
+    --sidebar-width: calc(4.25rem + env(safe-area-inset-left));
   }
 
   .with-sidebar {
@@ -235,6 +263,7 @@
   /* On a desk the bar is quiet: warm parchment with a hairline beneath, so it isn't a second sidebar. The
      logo and name are in the sidebar already. */
   .with-sidebar .topbar {
+    padding-left: 0.9rem;
     border-bottom: 1px solid var(--line);
     background: var(--surface-subtle);
     box-shadow: none;
@@ -273,7 +302,8 @@
     flex-direction: column;
     gap: 0.65rem;
     height: 100vh;
-    padding: 0.9rem 0.7rem 0.75rem;
+    padding: 0.9rem 0.7rem max(0.75rem, env(safe-area-inset-bottom))
+      calc(0.7rem + env(safe-area-inset-left));
     overflow-y: auto;
     background: linear-gradient(
       180deg,
@@ -439,7 +469,7 @@
     max-width: var(--page-work);
     margin-inline-start: max(0px, (100% - var(--page-wide)) / 2);
     margin-inline-end: auto;
-    padding: 2rem 2.5rem 3rem;
+    padding: 2rem max(2.5rem, env(safe-area-inset-right)) 3rem 2.5rem;
   }
 
   .with-sidebar main.page-wide {
@@ -450,39 +480,56 @@
     max-width: var(--page-focused);
   }
 
-  .with-sidebar .tray-layout {
-    grid-template-areas:
-      "details actions"
-      "history actions";
-    grid-template-columns: minmax(0, 1fr) clamp(18rem, 42%, 26rem);
-    align-items: start;
-    gap: 1.5rem 2.5rem;
-  }
+  /* Two columns only where the page has room for both. With Ask open beside it on a small desk it doesn't, and one
+     column reads better than two squeezed ones. */
+  @container page (min-width: 44rem) {
+    .with-sidebar .tray-layout {
+      grid-template-areas:
+        "details actions"
+        "history actions";
+      grid-template-columns: minmax(0, 1fr) clamp(18rem, 42%, 26rem);
+      align-items: start;
+      gap: 1.5rem 2.5rem;
+    }
 
-  /* Beside the actions, with any spare height left at the bottom rather than between the parts. */
-  .with-sidebar .tray-layout:has(> .tray-extras) {
-    grid-template-areas:
-      "details actions"
-      "extras actions"
-      "history actions";
-    grid-template-rows: auto auto 1fr;
-  }
+    /* Beside the actions, with any spare height left at the bottom rather than between the parts. */
+    .with-sidebar .tray-layout:has(> .tray-extras) {
+      grid-template-areas:
+        "details actions"
+        "extras actions"
+        "history actions";
+      grid-template-rows: auto auto 1fr;
+    }
 
-  .with-sidebar .tray-actions {
-    position: sticky;
-    top: calc(var(--topbar-height) + env(safe-area-inset-top) + 1.5rem);
-  }
+    .with-sidebar .tray-actions {
+      position: sticky;
+      top: calc(var(--topbar-height) + env(safe-area-inset-top) + 1.5rem);
+    }
 
-  .with-sidebar .plant-layout:not(.single) {
-    display: grid;
-    grid-template-columns: minmax(18rem, 25rem) minmax(0, 1fr);
-    gap: 2.5rem;
-    align-items: start;
-  }
+    .with-sidebar .plant-layout:not(.single) {
+      display: grid;
+      grid-template-columns: minmax(18rem, 25rem) minmax(0, 1fr);
+      gap: 2.5rem;
+      align-items: start;
+    }
 
-  .with-sidebar .plant-side {
-    position: sticky;
-    top: calc(var(--topbar-height) + env(safe-area-inset-top) + 1.5rem);
+    .with-sidebar .plant-side {
+      position: sticky;
+      top: calc(var(--topbar-height) + env(safe-area-inset-top) + 1.5rem);
+    }
+
+    /* A tray whose plant is in the heading has no details card: its first two parts start level, rather than below an
+       empty row and its gap. */
+    .with-sidebar .tray-layout:not(:has(> .tray-details)) {
+      grid-template-areas: "history actions";
+    }
+
+    .with-sidebar .tray-layout:not(:has(> .tray-details)):has(> .tray-extras) {
+      grid-template-areas:
+        "extras actions"
+        "history actions";
+      grid-template-rows: auto 1fr;
+    }
   }
 
   .with-sidebar .note-form button {
@@ -505,11 +552,11 @@
 
 @media (min-width: 900px) and (max-width: 1120px) {
   .with-sidebar main {
-    padding: 1.5rem 1.5rem 2.5rem;
+    padding: 1.5rem max(1.5rem, env(safe-area-inset-right)) 2.5rem 1.5rem;
   }
 
   .with-sidebar .topbar {
-    padding-inline: 0.75rem;
+    padding-inline: 0.75rem max(0.75rem, env(safe-area-inset-right));
   }
 
   .with-sidebar .topbar-tools {
@@ -1034,11 +1081,15 @@ button.new-item {
 }
 
 .new-menu.new-sheet {
+  --sheet-start: max(1rem, env(safe-area-inset-left));
+  --sheet-end: max(1rem, env(safe-area-inset-right));
+
   inset: auto 0 0;
   width: 100%;
   max-width: none;
   max-height: 92dvh;
-  padding: 0 1rem calc(0.9rem + env(safe-area-inset-bottom));
+  padding: 0 var(--sheet-end) calc(0.9rem + env(safe-area-inset-bottom))
+    var(--sheet-start);
   border-width: 1px 0 0;
   border-radius: 1rem 1rem 0 0;
 }
@@ -1052,8 +1103,9 @@ button.new-item {
   position: sticky;
   top: 0;
   z-index: 1;
-  margin: 0 -1rem;
-  padding: 0.6rem 0.6rem 0.4rem 1rem;
+  margin: 0 calc(-1 * var(--sheet-end)) 0 calc(-1 * var(--sheet-start));
+  padding: 0.6rem max(0.6rem, env(safe-area-inset-right)) 0.4rem
+    var(--sheet-start);
   background: var(--surface);
 }
 
@@ -1136,7 +1188,7 @@ dialog.ask-panel:not([open]) {
 .ask-panel-header,
 .ask-panel-footer {
   flex: none;
-  padding: 0.65rem 0.85rem;
+  padding: 0.65rem max(0.85rem, env(safe-area-inset-right)) 0.65rem 0.85rem;
   background: var(--surface);
 }
 
@@ -1184,23 +1236,36 @@ dialog.ask-panel:not([open]) {
   height: 44px;
 }
 
-@media (max-width: 639px) {
-  .ask-panel-actions span,
+.ask-panel-full-phone {
+  align-self: flex-start;
+}
+
+@media (min-width: 640px) {
+  .ask-panel .ask-panel-full-phone {
+    display: none;
+  }
+}
+
+/* On a phone the panel already fills the screen, so the full page is offered at the foot of it rather than by another
+   arrow up here, and New has room for its name. */
+@media (max-width: 639.98px) {
+  .ask-panel-actions .link-button:not(.ask-panel-new) span,
+  .ask-panel-actions .ask-panel-full,
   .ask-panel-header h2 svg {
     display: none;
   }
 
-  .ask-panel-actions .link-button {
+  .ask-panel-actions .link-button:not(.ask-panel-new) {
     padding-inline: 0;
   }
 }
 
 @container ask-panel (width < 365px) {
-  .ask-panel-actions span {
+  .ask-panel-actions .link-button:not(.ask-panel-new) span {
     display: none;
   }
 
-  .ask-panel-actions .link-button {
+  .ask-panel-actions .link-button:not(.ask-panel-new) {
     padding-inline: 0;
   }
 }
@@ -1287,7 +1352,7 @@ dialog.ask-panel:not([open]) {
   min-height: 0;
   overflow: auto;
   overscroll-behavior: contain;
-  padding: 0.85rem;
+  padding: 0.85rem max(0.85rem, env(safe-area-inset-right)) 0.85rem 0.85rem;
   display: flex;
   flex-direction: column;
   gap: 0.85rem;

@@ -309,8 +309,17 @@
     const field =
       target?.querySelector<HTMLElement>('input[aria-invalid="true"]') ??
       target;
-    field?.focus({ preventScroll: true });
-    field?.scrollIntoView({ block: "center" });
+    if (!field) return;
+    if (field.getAttribute("role") === "group") {
+      // Safari gives the focus to a group that can take it whenever a button inside is pressed, and scrolls the group
+      // into view, so the button slides from under the finger and nothing happens. It can only take it from here.
+      field.tabIndex = -1;
+      field.addEventListener("blur", () => field.removeAttribute("tabindex"), {
+        once: true,
+      });
+    }
+    field.focus({ preventScroll: true });
+    field.scrollIntoView({ block: "center" });
   }
 
   function openSize(index: number) {
@@ -631,7 +640,6 @@
   <div
     class="stack count"
     role="group"
-    tabindex="-1"
     id={kind === "Tray" ? `${id}-count-${index}` : `${id}-count`}
     aria-labelledby={`${id}-plants`}
     aria-describedby={warning ? `${id}-warning` : undefined}
@@ -964,7 +972,6 @@
       <div
         class="stack remaining"
         id={`${id}-left`}
-        tabindex="-1"
         role="group"
         aria-labelledby={`${id}-left-question`}
         aria-describedby={missingTrayAnswer ? `${id}-left-hint` : undefined}

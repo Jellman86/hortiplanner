@@ -398,7 +398,7 @@ button.production-row.chosen:hover:not(:disabled) {
   border-radius: 999px;
   background: var(--surface-subtle, var(--surface));
   color: var(--muted);
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: var(--font-mono);
   font-size: 0.78rem;
   font-weight: 600;
   letter-spacing: 0.02em;
@@ -408,12 +408,12 @@ button.production-row.chosen:hover:not(:disabled) {
 .many-trays {
   position: sticky;
   /* Above the phone's bottom bar; at the foot of the page on a desk. */
-  bottom: calc(4.5rem + env(safe-area-inset-bottom));
+  bottom: calc(var(--bottom-nav-height) + 0.5rem + env(safe-area-inset-bottom));
   z-index: 6;
   /* A long form, such as Treatment, scrolls inside itself on a small phone rather than reaching over the bottom bar. */
   max-height: calc(
-    100dvh - var(--topbar-height) - 5.5rem - env(safe-area-inset-top) -
-      env(safe-area-inset-bottom)
+    100dvh - var(--topbar-height) - var(--bottom-nav-height) - 1.5rem -
+      env(safe-area-inset-top) - env(safe-area-inset-bottom)
   );
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -1059,11 +1059,10 @@ button.production-row.chosen:hover:not(:disabled) {
 
 /* On a phone, one compact "< Parent" row replaces both breadcrumbs and the stacked Back button. */
 .breadcrumbs.phone-crumb-bar {
-  padding: 0.2rem 0.9rem 0;
+  padding-block: 0.2rem 0;
 }
 
 .breadcrumbs.phone-crumb-bar + main,
-.breadcrumbs.phone-crumb-bar + .settings-layout,
 .breadcrumbs.phone-crumb-bar + .settings-layout > main {
   padding-top: 0.2rem;
 }
@@ -1073,6 +1072,8 @@ button.production-row.chosen:hover:not(:disabled) {
   align-items: center;
   gap: 0.2rem;
   min-height: max(2.75rem, 44px);
+  /* The arrow is drawn a little way inside its own square, so this puts its point above the start of the title. */
+  margin-inline-start: -0.4rem;
   padding: 0.15rem 0.5rem 0.15rem 0;
   border: 0;
   background: transparent;
@@ -1393,7 +1394,9 @@ button.icon-button:hover:not(:disabled) {
 
 .ask-composer {
   position: sticky;
-  bottom: calc(4.75rem + env(safe-area-inset-bottom));
+  bottom: calc(
+    var(--bottom-nav-height) + 0.75rem + env(safe-area-inset-bottom)
+  );
   z-index: 4;
   display: flex;
   flex-direction: column;
@@ -1546,10 +1549,6 @@ button.scan-camera {
   margin: 0;
   border: 0;
   border-top: 1px solid var(--line);
-}
-
-.home-header {
-  margin-bottom: 1rem;
 }
 
 .home-col-heading {

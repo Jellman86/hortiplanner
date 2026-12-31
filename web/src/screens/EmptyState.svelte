@@ -31,32 +31,33 @@
     {#if body}
       <p class="muted empty-state-body">{body}</p>
     {/if}
-    {#if actionLabel && onAction}
-      <div class="empty-state-action">
-        <button
-          type="button"
-          class="secondary"
-          disabled={actionDisabled}
-          onclick={onAction}
-        >
-          {#if ActionIcon}
-            <ActionIcon size={16} aria-hidden="true" />
-          {/if}
-          {actionLabel}
-        </button>
-      </div>
-    {/if}
   </div>
+  {#if actionLabel && onAction}
+    <div class="empty-state-action">
+      <button
+        type="button"
+        class="secondary"
+        disabled={actionDisabled}
+        onclick={onAction}
+      >
+        {#if ActionIcon}
+          <ActionIcon size={16} aria-hidden="true" />
+        {/if}
+        {actionLabel}
+      </button>
+    </div>
+  {/if}
 </section>
 
 <style>
   .empty-state {
-    display: flex;
-    align-items: flex-start;
-    gap: 0.9rem;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: start;
+    gap: 0.7rem 0.9rem;
     width: 100%;
     max-width: min(100%, var(--page-focused));
-    padding: 1.15rem 1.25rem;
+    padding: 1.15rem var(--card-pad);
     border-style: dashed;
     border-color: color-mix(in srgb, var(--border) 75%, var(--line));
     background: var(--surface-subtle);
@@ -64,7 +65,6 @@
 
   .empty-state-icon {
     display: inline-flex;
-    flex: none;
     align-items: center;
     justify-content: center;
     width: 2.6rem;
@@ -93,10 +93,15 @@
   }
 
   .empty-state-action {
-    margin-top: 0.35rem;
+    grid-column: 2;
   }
 
+  /* On a phone the button runs beneath the picture as well, so its words stay on one line. */
   @media (max-width: 639.98px) {
+    .empty-state-action {
+      grid-column: 1 / -1;
+    }
+
     .empty-state-action > button {
       width: 100%;
     }
@@ -104,8 +109,7 @@
 
   @container page (max-width: 17em) {
     .empty-state {
-      flex-direction: column;
-      gap: 0.65rem;
+      grid-template-columns: minmax(0, 1fr);
     }
   }
 </style>
