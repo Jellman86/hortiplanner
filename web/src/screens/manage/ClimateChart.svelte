@@ -24,7 +24,8 @@
   const margin = { top: 10, right: 10, bottom: 24, left: 40 };
 
   let width = $state(320);
-  let picked = $state<HourPoint | null>(null);
+  let pickedAt = $state<number | null>(null);
+  const picked = $derived(points.find((point) => point.at === pickedAt));
 
   const values = $derived(
     points.flatMap((point) => [
@@ -123,13 +124,16 @@
     const at =
       since +
       ((event.clientX - box.left - margin.left) / plotWidth) * (until - since);
-    picked = points.reduce<HourPoint | null>(
-      (best, point) =>
-        !best || Math.abs(point.at - at) < Math.abs(best.at - at)
-          ? point
-          : best,
-      null,
-    );
+    pickedAt = points.reduce((best, point) =>
+      Math.abs(point.at - at) < Math.abs(best.at - at) ? point : best,
+    ).at;
+  }
+
+  // A finger covers what it's pointing at, so its reading stays after it lifts.
+  function leave(event: PointerEvent) {
+    if (event.pointerType === "mouse") {
+      pickedAt = null;
+    }
   }
 
   const when = (at: number) =>
@@ -159,7 +163,7 @@
       style="--series: {colour}"
       onpointermove={pick}
       onpointerdown={pick}
-      onpointerleave={() => (picked = null)}
+      onpointerleave={leave}
     >
       {#each ticks as tick (tick)}
         <line

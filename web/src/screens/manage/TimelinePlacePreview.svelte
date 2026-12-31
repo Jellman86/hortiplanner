@@ -203,6 +203,12 @@
     opacity: 0.16;
   }
 
+  @media (prefers-color-scheme: dark) {
+    :global(:root:not([data-theme="light"])) .timeline-place-wash {
+      opacity: 0.16;
+    }
+  }
+
   .timeline-place-strip {
     position: relative;
     z-index: 1;
@@ -238,9 +244,9 @@
 
   .place-inset-btn {
     padding: 0;
-    width: 56px;
-    min-height: 42px;
-    height: 42px;
+    width: 64px;
+    min-height: 48px;
+    height: 48px;
     border-radius: calc(var(--radius) * 0.65);
     border: 1px solid var(--line);
     background: var(--surface-subtle);

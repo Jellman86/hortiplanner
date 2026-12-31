@@ -1007,12 +1007,13 @@ button:is(.link-button, .small-button):disabled {
 }
 
 .place-tree li {
-  padding-left: calc(var(--depth, 0) * 1.25rem);
+  margin-left: calc(var(--depth, 0) * 1.25rem);
 }
 
-@media (max-width: 599px) {
+/* On a phone the names need the width more, and each one already says what it's inside. */
+@media (max-width: 639.98px) {
   .place-tree li {
-    padding-left: calc(min(var(--depth, 0), 4) * 0.85rem);
+    margin-left: calc(min(var(--depth, 0), 4) * 0.45rem);
   }
 }
 

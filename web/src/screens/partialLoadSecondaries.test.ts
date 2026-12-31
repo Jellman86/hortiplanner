@@ -118,6 +118,11 @@ describe("Item 8b: Secondary lists and detail reads report partial failures", ()
       );
     });
 
+    // The cost is under the size's More.
+    host
+      .querySelector<HTMLElement>('[aria-label="More options for 9cm"]')!
+      .click();
+    flushSync();
     const setBtn = Array.from(host.querySelectorAll("button")).find((b) =>
       b.textContent?.includes("Set the cost of potting"),
     )!;
@@ -125,7 +130,7 @@ describe("Item 8b: Secondary lists and detail reads report partial failures", ()
     flushSync();
 
     const input = host.querySelector(
-      '.pot-allowance input[inputmode="decimal"]',
+      'form input[inputmode="decimal"]',
     ) as HTMLInputElement;
     input.value = "0.50";
     input.dispatchEvent(new Event("input", { bubbles: true }));

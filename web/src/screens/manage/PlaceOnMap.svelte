@@ -1,4 +1,5 @@
 <script lang="ts">
+  import LocateFixed from "@lucide/svelte/icons/locate-fixed";
   import Pencil from "@lucide/svelte/icons/pencil";
   import Undo2 from "@lucide/svelte/icons/undo-2";
   import type * as Leaflet from "leaflet";
@@ -237,6 +238,7 @@
 
       if (found) {
         map.setView(found, 19);
+        showMap();
       } else {
         problem = key
           ? i18n.t(i18n.m.places.placeOnMap.weCouldntFindTryThePostcode, {
@@ -248,6 +250,13 @@
       }
     }, setProblem);
   };
+
+  /** Once it shows the right spot, a phone goes to the map, past the search for a postcode. A desk has both in view. */
+  function showMap() {
+    if (window.matchMedia("(max-width: 899.98px)").matches) {
+      box?.scrollIntoView({ block: "start" });
+    }
+  }
 
   function whereIAm() {
     map?.locate({ setView: true, maxZoom: 19, enableHighAccuracy: true });
@@ -307,6 +316,8 @@
   }
 
   onMount(() => {
+    // The button that opens this is well down a place's page, and this one starts with what's being drawn.
+    window.scrollTo(0, 0);
     let stopped = false;
     let stopNaming: (() => void) | undefined;
 
@@ -361,6 +372,8 @@
       map.on("locationerror", () => {
         problem = i18n.m.places.placeOnMap.thisDeviceDidntSayWhereIt;
       });
+
+      map.on("locationfound", showMap);
 
       map.on("pm:drawstart", (event) => {
         drawnCorners = 0;
@@ -417,6 +430,14 @@
         startDrawing();
       }
 
+      // Unless they've already moved down the page themselves.
+      if (
+        (own || around || onPicture || others.getLayers().length > 0) &&
+        window.scrollY === 0
+      ) {
+        showMap();
+      }
+
       ready = true;
     }, setProblem);
 
@@ -434,7 +455,38 @@
   });
 </script>
 
+<!-- In the order it's done: find the spot, draw on the map, then finish. A desk puts the map beside the rest. -->
 <div class="place-map">
+  <section class="form-card stack place-map-find">
+    <div class="stack tight">
+      <h2 class="form-heading">
+        {i18n.t(i18n.m.places.placeOnMap.whereIs, { name: place.name })}
+      </h2>
+      <p class="muted">{kindLabel(place.kind)}</p>
+    </div>
+    {#if onPicture}
+      <p class="muted">
+        {i18n.m.places.placeOnMap.thisIsTheNurserysOwnPicture}
+      </p>
+    {:else}
+      <form class="row" onsubmit={find}>
+        <label class="grow">
+          {key
+            ? i18n.m.places.placeOnMap.findTheAddressOrPostcode
+            : i18n.m.places.placeOnMap.findAPostcode}
+          <input bind:value={search} autocomplete="street-address" />
+        </label>
+        <button type="submit" class="secondary">
+          {i18n.m.places.placeOnMap.findIt}
+        </button>
+      </form>
+      <button type="button" class="link-button" onclick={whereIAm}>
+        <LocateFixed size={16} aria-hidden="true" />{i18n.m.places.placeOnMap
+          .goToWhereIAm}
+      </button>
+    {/if}
+  </section>
+
   <div
     class="place-map-canvas"
     bind:this={box}
@@ -444,12 +496,10 @@
     })}
   ></div>
 
-  <aside class="place-map-panel stack">
-    <div class="form-card stack">
-      <h2 class="form-heading">
-        {i18n.t(i18n.m.places.placeOnMap.whereIs, { name: place.name })}
-      </h2>
-      <p class="muted">{kindLabel(place.kind)}</p>
+  <section class="form-card stack place-map-draw">
+    <!-- On a phone this stays in reach at the foot of the screen, so putting a corner right never means scrolling past
+         a map that takes every swipe. -->
+    <div class="stack place-map-bar">
       {#if problem}
         <p class="problem" role="alert">{problem}</p>
         {#if staleChunk}
@@ -465,27 +515,6 @@
         {/if}
       {/if}
 
-      {#if onPicture}
-        <p class="muted">
-          {i18n.m.places.placeOnMap.thisIsTheNurserysOwnPicture}
-        </p>
-      {:else}
-        <form class="row" onsubmit={find}>
-          <label class="grow">
-            {key
-              ? i18n.m.places.placeOnMap.findTheAddressOrPostcode
-              : i18n.m.places.placeOnMap.findAPostcode}
-            <input bind:value={search} autocomplete="street-address" />
-          </label>
-          <button type="submit" class="secondary">
-            {i18n.m.places.placeOnMap.findIt}
-          </button>
-        </form>
-        <button class="secondary" onclick={whereIAm}>
-          {i18n.m.places.placeOnMap.goToWhereIAm}
-        </button>
-      {/if}
-
       {#if mode === "drawing"}
         <p>
           {i18n.t(i18n.m.places.placeOnMap.zoomInThenTapEachCorner, {
@@ -493,10 +522,11 @@
           })}
         </p>
         <div class="row">
-          <button disabled={!ready} onclick={finishDrawing}>
+          <button type="button" disabled={!ready} onclick={finishDrawing}>
             {i18n.m.places.placeOnMap.finish}
           </button>
           <button
+            type="button"
             class="secondary"
             disabled={!ready || drawnCorners === 0}
             onclick={undoLastCorner}
@@ -504,40 +534,53 @@
             <Undo2 size={16} aria-hidden="true" />{i18n.m.places.placeOnMap
               .undoLastCorner}
           </button>
-          <button class="secondary" disabled={!ready} onclick={startDrawing}>
-            {i18n.m.places.placeOnMap.startAgain}
-          </button>
         </div>
       {:else if mode === "editing"}
         <p>
           {i18n.m.places.placeOnMap.dragACornerToMoveIt}
         </p>
-        <button disabled={busy} onclick={save}>
-          {i18n.m.places.placeOnMap.saveTheOutline}
-        </button>
+        <div class="row">
+          <button type="button" disabled={busy} onclick={save}>
+            {i18n.m.places.placeOnMap.saveTheOutline}
+          </button>
+        </div>
       {:else}
         <p>{i18n.m.places.placeOnMap.isThatTheRightShape}</p>
         <div class="row">
-          <button disabled={busy} onclick={save}>
+          <button type="button" disabled={busy} onclick={save}>
             {i18n.m.places.placeOnMap.saveTheOutline}
           </button>
-          <button class="secondary" onclick={startEditing}>
+          <button type="button" class="secondary" onclick={startEditing}>
             {i18n.m.places.placeOnMap.adjustCorners}
           </button>
         </div>
-        <button class="link-button" onclick={startDrawing}>
+      {/if}
+    </div>
+
+    <div class="row place-map-rest">
+      {#if mode === "drawing"}
+        <button
+          type="button"
+          class="link-button"
+          disabled={!ready}
+          onclick={startDrawing}
+        >
+          {i18n.m.places.placeOnMap.startAgain}
+        </button>
+      {:else if mode === "drawn"}
+        <button type="button" class="link-button" onclick={startDrawing}>
           <Pencil size={16} aria-hidden="true" />{i18n.m.places.placeOnMap
             .drawItAgain}
         </button>
       {/if}
-
-      <button class="link-button" onclick={onSkip}>{skipLabel}</button>
+      <button type="button" class="link-button" onclick={onSkip}>
+        {skipLabel}
+      </button>
     </div>
-
     {#if !satellite && !onPicture}
       <p class="muted">
         {i18n.m.places.placeOnMap.thisIsAStreetMapFor}
       </p>
     {/if}
-  </aside>
+  </section>
 </div>

@@ -22,6 +22,17 @@ All notable changes to Hortiplanner are recorded in this file.
 - **Suppliers and customers:** press a phone number to ring it, or an email address to write to it.
 - **New trade invoice and Add a supplier invoice** put the quantity beside the price on a phone, so there's less to scroll.
 
+### Growing
+
+- **Production on a phone** lines up the steps from crop to crop, so you can see which are further on. What's missing from a crop now reads as a fact, such as **No supplier invoice yet**, so it no longer looks like a button.
+- **Drawing a place on the map** keeps **Finish** and **Undo last corner** on screen with the map on a phone.
+- **Seed store** shows **In stock**, **Needs checking** and **Finished** without opening **Filters**. Press a packet's name to open its details, where the buttons you rarely need are now under **More**.
+- **Pot sizes** put **Count** first. The cost of potting, photos and **Rename** are under **More**.
+- **Jobs** that are due today or late say so beside their name.
+- **Plants** are listed by name, 25 at a time.
+- **Places** have more room for their names on a phone, with the handle for moving one inside its card.
+- **Climate** charts keep the reading on screen when you lift your finger.
+
 ### Buying, selling and plant passports
 
 - **Easier to see what needs doing:** **Not paid**, **Overdue** and **Went without a passport** stand out in the lists.

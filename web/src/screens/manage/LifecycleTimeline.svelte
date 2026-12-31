@@ -1386,7 +1386,8 @@
               {#if summary.ownSavedSeed}
                 {i18n.m.production.timeline.savedFromOwnPlants}
                 {#if summary.parentBatchId && summary.parentBatchCode}
-                  <span aria-hidden="true"> · </span>{#if onOpenLifecycle}
+                  <span aria-hidden="true">·</span>
+                  {#if onOpenLifecycle}
                     <button
                       type="button"
                       class="secondary compact-btn"
@@ -1420,19 +1421,18 @@
                 {summary.supplierName}
               {/if}
               {#if summary.purchaseReference}
-                <span aria-hidden="true"> · </span>{i18n.t(
-                  i18n.m.production.lifecycles.invoiceRef,
-                  { ref: summary.purchaseReference },
-                )}{/if}
+                <span aria-hidden="true">·</span>
+                {i18n.t(i18n.m.production.lifecycles.invoiceRef, {
+                  ref: summary.purchaseReference,
+                })}{/if}
               {#if summary.sourceReference}
-                <span aria-hidden="true"> · </span>{i18n.t(
-                  i18n.m.production.lifecycles.lotRef,
-                  { ref: summary.sourceReference },
-                )}{/if}
+                <span aria-hidden="true">·</span>
+                {i18n.t(i18n.m.production.lifecycles.lotRef, {
+                  ref: summary.sourceReference,
+                })}{/if}
               {#if summary.originCountry}
-                <span aria-hidden="true"> · </span>{originCountryWords(
-                  summary.originCountry,
-                )}{/if}
+                <span aria-hidden="true">·</span>
+                {originCountryWords(summary.originCountry)}{/if}
             </p>
           </div>
         </div>
@@ -1638,6 +1638,7 @@
 
       <ol
         class="lifecycle-milestone-rail"
+        class:four={stops.length === 4}
         aria-label={i18n.m.production.timeline.milestoneRailLabel}
         style:--stops={stops.length}
       >
@@ -3264,6 +3265,11 @@
     .lifecycle-milestone-rail {
       grid-template-columns: repeat(min(3, var(--stops)), minmax(0, 1fr));
       row-gap: 0.75rem;
+    }
+
+    /* Two and two, rather than three and one left over. */
+    .lifecycle-milestone-rail.four {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 
     .lifecycle-milestone-rail::before {

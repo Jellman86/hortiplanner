@@ -820,9 +820,6 @@ test("set-aside seed stock hides link and cost buttons while manually discarded 
   await page.goto("/");
   await page.getByRole("button", { name: "More", exact: true }).click();
   await page.getByRole("button", { name: "Seed store", exact: true }).click();
-  const seedFilters = page.getByRole("button", { name: /^Filters/ });
-  await expect(seedFilters).toBeVisible();
-  await seedFilters.click();
   await page.getByRole("button", { name: /^Finished/ }).click();
 
   // Set-aside lot: shows the set-aside explanation, hides Link and Set cost.
@@ -839,12 +836,13 @@ test("set-aside seed stock hides link and cost buttons while manually discarded 
   await expect(
     page.getByRole("button", { name: "Say where it came from" }),
   ).toHaveCount(0);
+  const more = page.getByRole("button", { name: /^More options for/ });
+  await more.click();
+  await expect(page.getByRole("button", { name: "See history" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Set cost" })).toHaveCount(0);
 
   // Manually discarded lot: does NOT say taken out of stock because of a purchase change, keeps Link and Set cost.
   await page.getByRole("button", { name: "Back to Seed store" }).click();
-  await expect(seedFilters).toBeVisible();
-  await seedFilters.click();
   await page.getByRole("button", { name: /^Finished/ }).click();
   const manualCard = page.locator(".stock-card", {
     hasText: "Manually Discarded Basil Seed",
@@ -855,6 +853,7 @@ test("set-aside seed stock hides link and cost buttons while manually discarded 
   await expect(
     page.getByRole("button", { name: "Say where it came from" }),
   ).toBeVisible();
+  await more.click();
   await expect(page.getByRole("button", { name: "Set cost" })).toBeVisible();
 });
 
@@ -946,14 +945,12 @@ test("on a phone Open lifecycle matches the width of adjacent action buttons in 
   await page.goto("/");
   await page.getByRole("button", { name: "More", exact: true }).click();
   await page.getByRole("button", { name: "Seed store", exact: true }).click();
-  const seedFilters = page.getByRole("button", { name: /^Filters/ });
-  await expect(seedFilters).toBeVisible();
-  await seedFilters.click();
   await page.getByRole("button", { name: /^Finished/ }).click();
   const card = page.locator(".stock-card", { hasText: "Removed Tomato Seed" });
   await card.getByRole("button", { name: "More", exact: true }).click();
   await page.getByRole("button", { name: "Open details" }).click();
 
+  await page.getByRole("button", { name: /^More options for/ }).click();
   const editBtn = page.getByRole("button", { name: "Edit details" });
   const lifecycleBtn = page.getByRole("button", { name: "See history" });
   const purchaseBtn = page.getByRole("button", {

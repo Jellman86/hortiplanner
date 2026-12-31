@@ -106,12 +106,13 @@ In a hurry? Once you've entered what the packet is and how much there is, press 
 ## Look after the Seed store
 
 1. Open **Seed store**.
-2. Type in the search box to find a packet, or press **Filters**.
+2. Type in the search box to find a packet, or press **Needs checking** to see the ones with something to put right.
 
 Each packet shows how much is left and when to sow it by.
 
 - To sow it, press **Sow from this**.
-- For everything else, press **More**. Then press **Open details**.
+- To see its details, press its name.
+- For everything else, press **More**.
 
 ![The Seed store. Each packet shows how much is left, with buttons called Sow from this and More.](../images/seed-store-desktop-light.png)
 
@@ -132,7 +133,7 @@ If you sowed from a packet without saying how much, Hortiplanner can't know what
 2. Press **Confirm how much is left**.
 3. Put in how much there is, and press **Save balance**.
 
-If you've spilt some, or found more, press **Adjust stock** instead. When it's empty, press **Mark packet finished**.
+If you've spilt some, or found more, press **More** and then **Adjust stock** instead. When it's empty, press **Mark packet finished**.
 
 ### Packet photos
 
@@ -162,7 +163,7 @@ Only the owner can do this. It gives the seed its cost.
 
 To work out what your plants cost, say what one pot costs to fill:
 
-1. Press **Set the cost of potting**.
+1. Press **More** under the size, then **Set the cost of potting**.
 2. Add up the pot, its compost and its label, and type that in.
 3. Press **Save the cost of potting**.
 

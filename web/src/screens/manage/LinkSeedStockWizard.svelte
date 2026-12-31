@@ -392,38 +392,32 @@
             {i18n.m.production.seedStock.linkWizard.step3Heading}
           </h3>
           <dl class="facts">
-            <div>
-              <dt>{i18n.m.production.seedStock.linkWizard.factSeedPacket}</dt>
-              <dd>{stockItem.description}</dd>
-            </div>
+            <dt>{i18n.m.production.seedStock.linkWizard.factSeedPacket}</dt>
+            <dd>{stockItem.description}</dd>
             {#if selectedPurchase}
-              <div>
-                <dt>
-                  {i18n.m.production.seedStock.linkWizard.factSupplierInvoice}
-                </dt>
-                <dd>
-                  {selectedPurchase.supplierName} · {dayLabel(
-                    selectedPurchase.purchasedOn,
-                  )}
-                  {selectedPurchase.reference
-                    ? ` · ${selectedPurchase.reference}`
-                    : ""}
-                </dd>
-              </div>
+              <dt>
+                {i18n.m.production.seedStock.linkWizard.factSupplierInvoice}
+              </dt>
+              <dd>
+                {selectedPurchase.supplierName} · {dayLabel(
+                  selectedPurchase.purchasedOn,
+                )}
+                {selectedPurchase.reference
+                  ? ` · ${selectedPurchase.reference}`
+                  : ""}
+              </dd>
             {/if}
             {#if selectedLine}
-              <div>
-                <dt>{i18n.m.production.seedStock.linkWizard.factSeedLine}</dt>
-                <dd>
-                  {i18n.t(
-                    i18n.m.production.seedStock.linkWizard.seedLineSummary,
-                    {
-                      description: selectedLine.description,
-                      net: money(Number(selectedLine.netCost)),
-                    },
-                  )}
-                </dd>
-              </div>
+              <dt>{i18n.m.production.seedStock.linkWizard.factSeedLine}</dt>
+              <dd>
+                {i18n.t(
+                  i18n.m.production.seedStock.linkWizard.seedLineSummary,
+                  {
+                    description: selectedLine.description,
+                    net: money(Number(selectedLine.netCost)),
+                  },
+                )}
+              </dd>
             {/if}
           </dl>
           <label class="checkbox-row">

@@ -139,10 +139,9 @@
 <form class="stack adjust-form" onsubmit={saveAdjustment}>
   {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
 
-  <div class="row">
+  <div class="segmented two adjust-direction">
     <button
       type="button"
-      class="secondary compact-btn"
       aria-pressed={direction === "add"}
       onclick={() => (direction = "add")}
     >
@@ -150,7 +149,6 @@
     </button>
     <button
       type="button"
-      class="secondary compact-btn"
       aria-pressed={direction === "remove"}
       onclick={() => (direction = "remove")}
     >
@@ -294,6 +292,10 @@
     padding-top: 0.6rem;
     border-top: 1px solid var(--line);
     gap: 0.65rem;
+  }
+
+  .adjust-direction {
+    max-width: 24rem;
   }
 
   .adjust-grid {

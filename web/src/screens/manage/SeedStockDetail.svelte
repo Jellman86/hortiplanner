@@ -9,6 +9,7 @@
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
   import ArrowUpDown from "@lucide/svelte/icons/arrow-up-down";
   import Check from "@lucide/svelte/icons/check";
+  import ChevronDown from "@lucide/svelte/icons/chevron-down";
   import CheckCircle2 from "@lucide/svelte/icons/check-circle-2";
   import Flower2 from "@lucide/svelte/icons/flower-2";
   import GitCommitVertical from "@lucide/svelte/icons/git-commit-vertical";
@@ -216,6 +217,8 @@
   // Edit details state
   let editing = $state(false);
   let showAdjustForm = $state(false);
+  // The jobs that come up now and then, such as putting the count right or opening the invoice.
+  let moreOpen = $state(false);
   let linkingInvoice = $state(false);
   let editFormEl = $state<HTMLFormElement>();
   let adjustSectionEl = $state<HTMLElement>();
@@ -778,11 +781,11 @@
             <h1 tabindex="-1" bind:this={headingEl}>
               {item.plantName ?? item.description}
             </h1>
-            <span class="status-pill" class:active class:finished={!active}>
+            <span class="status-pill {active ? 'ok' : 'neutral'}">
               {seedStatusLabel(item.status)}
             </span>
             {#if item.ownSavedSeed}
-              <span class="status-pill active">
+              <span class="status-pill ok">
                 {i18n.m.production.seedStock.rows.ownSavedPill}
               </span>
             {/if}
@@ -796,7 +799,7 @@
           {#if reasons.length > 0}
             <div class="reason-pills">
               {#each reasons as reason (reason)}
-                <span class="check-pill">{reason}</span>
+                <span class="status-pill warning">{reason}</span>
               {/each}
             </div>
           {/if}
@@ -850,7 +853,7 @@
     {/if}
 
     <div class="detail-actions-wrap">
-      <div class="detail-actions detail-actions-primary">
+      <div class="detail-actions">
         {#if active}
           <button
             type="button"
@@ -892,81 +895,6 @@
             </button>
           {/if}
         {/if}
-        <button
-          type="button"
-          class="secondary"
-          disabled={busy}
-          aria-expanded={editing}
-          onclick={openEdit}
-        >
-          <Pencil size={16} aria-hidden="true" />
-          {i18n.m.production.seedStock.detail.editDetails}
-        </button>
-        {#if item.plantId && onOpenPlant}
-          <button
-            type="button"
-            class="secondary"
-            disabled={busy}
-            onclick={() => onOpenPlant(item.plantId!)}
-            use:tooltip={helpCopy.seedStock.plantInfo}
-          >
-            <Flower2 size={16} aria-hidden="true" />
-            {i18n.m.production.seedStock.rows.plantInfo}
-          </button>
-        {/if}
-        {#if onOpenLifecycle}
-          <button
-            type="button"
-            class="secondary"
-            disabled={busy}
-            onclick={() => onOpenLifecycle({ kind: "seed-stock", id: item.id })}
-            use:tooltip={helpCopy.seedStock.openLifecycle}
-          >
-            <GitCommitVertical size={16} aria-hidden="true" />
-            {i18n.m.production.seedStock.rows.seeHistory}
-          </button>
-        {/if}
-        <span class="detail-ask-slot">
-          <AskAboutButton about={subject} {onAsk} />
-        </span>
-      </div>
-
-      <div class="detail-actions detail-actions-secondary">
-        {#if item.status !== "Discarded" && !hasClosingAdjustment}
-          <button
-            type="button"
-            class="secondary"
-            disabled={busy}
-            aria-expanded={showAdjustForm}
-            onclick={toggleAdjustForm}
-          >
-            <ArrowUpDown size={16} aria-hidden="true" />
-            {i18n.m.production.timeline.editAdjustStock}
-          </button>
-        {/if}
-        {#if isOwner && isOn("Costs") && !item.setAside && (!item.purchaseLineId || item.financialVoided)}
-          <button
-            type="button"
-            class="secondary"
-            aria-expanded={showCostForm}
-            onclick={toggleCostForm}
-          >
-            <PoundSterling size={16} aria-hidden="true" />
-            {item.costAnswer
-              ? i18n.m.production.seedStock.detail.changeCost
-              : i18n.m.production.seedStock.detail.setCost}
-          </button>
-        {/if}
-        {#if isOwner && item.purchaseId && onOpenPurchase}
-          <button
-            type="button"
-            class="secondary"
-            onclick={() => onOpenPurchase(item.purchaseId!)}
-          >
-            <ReceiptText size={16} aria-hidden="true" />
-            {i18n.m.production.timeline.editOpenPurchase}
-          </button>
-        {/if}
         {#if isOwner && !item.ownSavedSeed && !item.setAside && (!item.purchaseLineId || item.financialVoided)}
           <button
             type="button"
@@ -979,7 +907,98 @@
             {i18n.m.production.lifecycles.gaps.sayWhereFrom}
           </button>
         {/if}
+        <button
+          type="button"
+          class="secondary"
+          disabled={busy}
+          aria-expanded={editing}
+          onclick={openEdit}
+        >
+          <Pencil size={16} aria-hidden="true" />
+          {i18n.m.production.seedStock.detail.editDetails}
+        </button>
+        <button
+          type="button"
+          class="secondary"
+          aria-expanded={moreOpen}
+          aria-label={i18n.t(
+            i18n.m.production.consumables.moreOptionsAriaLabel,
+            { name: names.title },
+          )}
+          onclick={() => (moreOpen = !moreOpen)}
+        >
+          {i18n.m.common.more}
+          <ChevronDown size={16} aria-hidden="true" />
+        </button>
       </div>
+
+      {#if moreOpen}
+        <div class="detail-actions">
+          {#if item.status !== "Discarded" && !hasClosingAdjustment}
+            <button
+              type="button"
+              class="secondary"
+              disabled={busy}
+              aria-expanded={showAdjustForm}
+              onclick={toggleAdjustForm}
+            >
+              <ArrowUpDown size={16} aria-hidden="true" />
+              {i18n.m.production.timeline.editAdjustStock}
+            </button>
+          {/if}
+          {#if isOwner && isOn("Costs") && !item.setAside && (!item.purchaseLineId || item.financialVoided)}
+            <button
+              type="button"
+              class="secondary"
+              aria-expanded={showCostForm}
+              onclick={toggleCostForm}
+            >
+              <PoundSterling size={16} aria-hidden="true" />
+              {item.costAnswer
+                ? i18n.m.production.seedStock.detail.changeCost
+                : i18n.m.production.seedStock.detail.setCost}
+            </button>
+          {/if}
+          {#if isOwner && item.purchaseId && onOpenPurchase}
+            <button
+              type="button"
+              class="secondary"
+              onclick={() => onOpenPurchase(item.purchaseId!)}
+            >
+              <ReceiptText size={16} aria-hidden="true" />
+              {i18n.m.production.timeline.editOpenPurchase}
+            </button>
+          {/if}
+          {#if item.plantId && onOpenPlant}
+            <button
+              type="button"
+              class="secondary"
+              disabled={busy}
+              onclick={() => onOpenPlant(item.plantId!)}
+              use:tooltip={helpCopy.seedStock.plantInfo}
+            >
+              <Flower2 size={16} aria-hidden="true" />
+              {i18n.m.production.seedStock.rows.plantInfo}
+            </button>
+          {/if}
+          {#if onOpenLifecycle}
+            <button
+              type="button"
+              class="secondary"
+              disabled={busy}
+              onclick={() =>
+                onOpenLifecycle({ kind: "seed-stock", id: item.id })}
+              use:tooltip={helpCopy.seedStock.openLifecycle}
+            >
+              <GitCommitVertical size={16} aria-hidden="true" />
+              {i18n.m.production.seedStock.rows.seeHistory}
+            </button>
+          {/if}
+          <span class="detail-ask-slot">
+            <AskAboutButton about={subject} {onAsk} />
+          </span>
+        </div>
+      {/if}
     </div>
 
     {#if linkingInvoice && isOwner}
@@ -1489,27 +1508,27 @@
       <div class="section-head">
         <h2>{i18n.m.production.seedStock.detail.receivedPassportHeading}</h2>
         {#if item.ownSavedSeed}
-          <span class="status-pill active">
+          <span class="status-pill ok">
             {i18n.m.production.seedStock.rows.ownSavedPill}
           </span>
         {:else if item.phytosanitaryCertificateNumber}
-          <span class="status-pill active">
+          <span class="status-pill ok">
             {i18n.m.production.seedStock.detail.phytoCertificatePill}
           </span>
         {:else if item.hasValidPassport}
-          <span class="status-pill active">
+          <span class="status-pill ok">
             {i18n.m.production.seedStock.rows.passportKeptPill}
           </span>
         {:else if item.passportRequirement === "Required"}
-          <span class="check-pill">
+          <span class="status-pill warning">
             {i18n.m.production.seedStock.detail.passportNeededPill}
           </span>
         {:else if item.passportRequirement === "NeedsReview"}
-          <span class="kind-pill">
+          <span class="status-pill neutral">
             {i18n.m.production.seedStock.detail.checkIfNeededPill}
           </span>
         {:else}
-          <span class="kind-pill">
+          <span class="status-pill neutral">
             {i18n.m.production.seedStock.detail.notNormallyNeededPill}
           </span>
         {/if}
@@ -1576,7 +1595,9 @@
                   })}
                 </p>
               </div>
-              <span class="kind-pill">{receivedStatus(passport.status)}</span>
+              <span class="status-pill neutral">
+                {receivedStatus(passport.status)}
+              </span>
             </li>
           {/each}
         </ul>
@@ -2091,15 +2112,6 @@
     align-items: center;
   }
 
-  .detail-actions-secondary {
-    padding-top: 0.65rem;
-    border-top: 1px dashed var(--line);
-  }
-
-  .detail-actions-secondary button {
-    font-size: 0.88rem;
-  }
-
   .detail-ask-slot {
     margin-left: auto;
     display: inline-flex;
@@ -2221,7 +2233,7 @@
     }
 
     .detail-ask-slot,
-    .detail-actions-primary > button:first-child,
+    .detail-actions > button:not(.secondary),
     .detail-actions button.detail-action-wide {
       flex: 1 1 100%;
     }
@@ -2256,37 +2268,6 @@
     display: grid;
     place-items: center;
     flex-shrink: 0;
-  }
-
-  .status-pill,
-  .check-pill,
-  .kind-pill {
-    display: inline-flex;
-    align-items: center;
-    padding: 0.18rem 0.55rem;
-    border-radius: 999px;
-    font-size: 0.8rem;
-    font-weight: 600;
-    white-space: nowrap;
-  }
-
-  .status-pill.active {
-    border: 1px solid color-mix(in srgb, var(--success) 45%, var(--line));
-    background: color-mix(in srgb, var(--success) 12%, var(--surface));
-    color: var(--text);
-  }
-
-  .status-pill.finished,
-  .kind-pill {
-    border: 1px solid var(--line);
-    background: var(--surface);
-    color: var(--muted);
-  }
-
-  .check-pill {
-    border: 1px solid color-mix(in srgb, var(--warning) 55%, var(--line));
-    background: color-mix(in srgb, var(--warning) 14%, var(--surface));
-    color: var(--text);
   }
 
   .invoice-sync-box {

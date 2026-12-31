@@ -562,9 +562,11 @@ button.production-row.chosen:hover:not(:disabled) {
 /* Climate: a card for each place, and its charts. */
 .climate-card {
   display: grid;
+  align-content: start;
+  justify-content: stretch;
   gap: 0.35rem;
   justify-items: start;
-  padding: 0.85rem 1rem;
+  padding: 0.85rem var(--card-pad);
   border: 1px solid var(--line);
   border-radius: 0.75rem;
   background: var(--surface);
@@ -621,7 +623,7 @@ button.production-row.chosen:hover:not(:disabled) {
 
 .climate-chart .tick {
   fill: var(--muted);
-  font-size: 11px;
+  font-size: 12.5px;
   text-anchor: end;
 }
 
@@ -671,6 +673,13 @@ button.production-row.chosen:hover:not(:disabled) {
   transform: translateX(-50%);
   pointer-events: none;
   white-space: nowrap;
+}
+
+/* The padding makes the line tall enough to press, and the margin takes it back from the card. */
+.day-table > summary {
+  margin-block: -0.6rem;
+  padding-block: 0.6rem;
+  cursor: pointer;
 }
 
 .climate-table {

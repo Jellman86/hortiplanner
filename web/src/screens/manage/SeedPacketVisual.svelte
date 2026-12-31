@@ -71,7 +71,10 @@
           />
         </span>
         <span class="packet-sleeve" aria-hidden="true">
-          <span class="packet-title">{printedName}</span>
+          <!-- In a list the name is already beside the packet, and too small to read here. -->
+          {#if size !== "row"}
+            <span class="packet-title">{printedName}</span>
+          {/if}
           <span class="packet-rule"></span>
         </span>
       </span>

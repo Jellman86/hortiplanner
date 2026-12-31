@@ -42,6 +42,7 @@
     type SeedStockItem,
   } from "../../lib/seedStock";
   import { helpCopy } from "../../lib/helpCopy";
+  import { tabStrip } from "../../lib/tabStrip";
   import { attempt, optional, type Schemas } from "../../lib/types";
   import { listWords } from "../../lib/familyTree";
   import {
@@ -188,9 +189,7 @@
     }),
   );
   const pagedVisible = $derived(visible.slice(0, shownCount));
-  const activeFilters = $derived(
-    (filter !== "in-stock" ? 1 : 0) + (locationFilter ? 1 : 0),
-  );
+  const activeFilters = $derived(locationFilter ? 1 : 0);
   const chosen = $derived(
     visible.filter(
       (item) => selected.includes(item.id) && isActiveSeedStock(item),
@@ -1209,21 +1208,82 @@
       {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
 
       {#if notice}<p class="card done" role="status">{notice}</p>{/if}
-      <ListToolbar
-        bind:query
-        searchLabel={i18n.m.production.seedStock.searchLabel}
-        searchPlaceholder={i18n.m.production.seedStock.searchPlaceholder}
-        activeFilterCount={activeFilters}
-      >
-        {#snippet filters()}
+      {#if items.length > 0}
+        <ListToolbar
+          bind:query
+          searchLabel={i18n.m.production.seedStock.searchLabel}
+          searchPlaceholder={i18n.m.production.seedStock.searchPlaceholder}
+          activeFilterCount={activeFilters}
+        >
+          {#snippet filters()}
+            {#if locations.length > 0}
+              <label class="place-filter">
+                <span class="visually-hidden">
+                  {i18n.m.production.seedStock.filterPlaceLabel}
+                </span>
+                <select
+                  bind:value={locationFilter}
+                  onchange={() => (selected = [])}
+                >
+                  <option value="">
+                    {i18n.m.production.lifecycles.allPlaces}
+                  </option>
+                  {#each locations as loc (loc.id)}
+                    <option value={loc.id}>{loc.path ?? loc.name}</option>
+                  {/each}
+                </select>
+              </label>
+            {/if}
+
+            <div class="options">
+              <label class="grouping">
+                {i18n.m.production.seedStock.groupByLabel}
+                <select
+                  value={by}
+                  onchange={(e) => {
+                    preference = e.currentTarget.value as SeedGrouping;
+                    saveSeedPreference("group", preference);
+                  }}
+                >
+                  {#each groupChoices as option (option)}<option value={option}>
+                      {seedGroupLabel(option)}
+                    </option>{/each}
+                </select>
+              </label>
+              <div
+                class="segmented"
+                role="group"
+                aria-label={i18n.m.production.lifecycles.layoutGroupLabel}
+              >
+                {#each productionLayouts.filter((o) => o.layout !== "table") as option (option.layout)}
+                  <button
+                    type="button"
+                    aria-pressed={cards === (option.layout === "cards")}
+                    onclick={() => {
+                      cards = option.layout === "cards";
+                      saveSeedPreference("layout", option.layout);
+                    }}
+                  >
+                    {option.label}
+                  </button>
+                {/each}
+              </div>
+              <HelpTip
+                topic={i18n.m.production.seedStock.layoutHelpTopic}
+                text={helpCopy.seedStock.layout}
+              />
+            </div>
+          {/snippet}
+        </ListToolbar>
+        <div class="filter-strip-shell">
           <div
-            class="filter-pills"
+            class="filter-strip"
+            use:tabStrip={filter}
             role="group"
             aria-label={i18n.m.production.seedStock.filterGroupLabel}
           >
             <button
               type="button"
-              class={filter === "in-stock" ? "" : "secondary"}
               aria-pressed={filter === "in-stock"}
               onclick={() => showFilter("in-stock")}
             >
@@ -1233,7 +1293,6 @@
             </button>
             <button
               type="button"
-              class={filter === "needs-checking" ? "" : "secondary"}
               aria-pressed={filter === "needs-checking"}
               onclick={() => showFilter("needs-checking")}
             >
@@ -1243,7 +1302,6 @@
             </button>
             <button
               type="button"
-              class={filter === "finished" ? "" : "secondary"}
               aria-pressed={filter === "finished"}
               onclick={() => showFilter("finished")}
             >
@@ -1252,66 +1310,8 @@
               })}
             </button>
           </div>
-
-          {#if locations.length > 0}
-            <label class="place-filter">
-              <span class="visually-hidden">
-                {i18n.m.production.seedStock.filterPlaceLabel}
-              </span>
-              <select
-                bind:value={locationFilter}
-                onchange={() => (selected = [])}
-              >
-                <option value="">
-                  {i18n.m.production.lifecycles.allPlaces}
-                </option>
-                {#each locations as loc (loc.id)}
-                  <option value={loc.id}>{loc.path ?? loc.name}</option>
-                {/each}
-              </select>
-            </label>
-          {/if}
-
-          <div class="options">
-            <label class="grouping">
-              {i18n.m.production.seedStock.groupByLabel}
-              <select
-                value={by}
-                onchange={(e) => {
-                  preference = e.currentTarget.value as SeedGrouping;
-                  saveSeedPreference("group", preference);
-                }}
-              >
-                {#each groupChoices as option (option)}<option value={option}>
-                    {seedGroupLabel(option)}
-                  </option>{/each}
-              </select>
-            </label>
-            <div
-              class="segmented"
-              role="group"
-              aria-label={i18n.m.production.lifecycles.layoutGroupLabel}
-            >
-              {#each productionLayouts.filter((o) => o.layout !== "table") as option (option.layout)}
-                <button
-                  type="button"
-                  aria-pressed={cards === (option.layout === "cards")}
-                  onclick={() => {
-                    cards = option.layout === "cards";
-                    saveSeedPreference("layout", option.layout);
-                  }}
-                >
-                  {option.label}
-                </button>
-              {/each}
-            </div>
-            <HelpTip
-              topic={i18n.m.production.seedStock.layoutHelpTopic}
-              text={helpCopy.seedStock.layout}
-            />
-          </div>
-        {/snippet}
-      </ListToolbar>
+        </div>
+      {/if}
       {#if filter === "needs-checking"}
         <p class="muted">{helpCopy.seedStock.needsChecking}</p>
       {/if}
@@ -1395,47 +1395,26 @@
     width: auto;
   }
 
-  .inline-btn,
-  .filter-pills button {
+  .inline-btn {
     width: auto;
   }
 
-  .filter-pills {
-    display: inline-flex;
-    flex-wrap: wrap;
-    gap: 0.25rem;
-    max-width: 100%;
-    padding: 0.25rem;
-    border: 1px solid var(--line);
-    border-radius: 0.72rem;
-    background: var(--track);
+  .filter-strip {
+    gap: 0.45rem;
   }
 
-  .filter-pills button {
-    padding: 0.35rem 0.75rem;
+  .filter-strip button {
+    width: auto;
     min-height: 2.5rem;
-    border: 1px solid transparent;
-    border-radius: 0.5rem;
-    background: transparent;
-    box-shadow: none;
-    color: var(--muted);
-    font-size: 0.88rem;
-    font-weight: 600;
+    padding: 0.32rem 0.78rem;
+    border-radius: 999px;
+    font-size: 0.875rem;
   }
 
-  .filter-pills button:hover:not(:disabled) {
-    border-color: transparent;
-    background: color-mix(in srgb, var(--surface) 60%, transparent);
-    color: var(--text);
-  }
-
-  .filter-pills button[aria-pressed="true"],
-  .filter-pills button[aria-pressed="true"]:hover:not(:disabled) {
-    border-color: var(--accent);
-    background: var(--accent);
-    box-shadow: 0 1px 3px rgb(24 38 28 / 12%);
-    color: var(--on-accent);
-    font-weight: 700;
+  @media (max-width: 899.98px), (pointer: coarse) {
+    .filter-strip button {
+      min-height: max(2.75rem, 44px);
+    }
   }
 
   .place-filter {
@@ -1473,12 +1452,6 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   @container page (max-width:32rem) {
-    .filter-pills {
-      width: 100%;
-    }
-    .filter-pills button {
-      flex: 1 1 auto;
-    }
     .place-filter {
       flex: 1 1 100%;
     }

@@ -270,10 +270,15 @@
     margin: 0;
     padding: 0;
   }
+  /* The row is the card, so the handle sits inside it and doesn't take width of its own beside the place. */
   li {
     display: flex;
     align-items: stretch;
     min-width: 0;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--surface);
+    box-shadow: var(--shadow);
   }
   li :global(img) {
     -webkit-user-drag: none;
@@ -282,13 +287,22 @@
     user-select: none;
     -webkit-user-select: none;
   }
-  li :global(.place-row) {
-    min-width: 0;
+  li :global(:is(.place-row, .inside-place)) {
     flex: 1;
+    min-width: 0;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
   }
-  li.site :global(.place-row) {
+  li:has(.grip) :global(:is(.place-row, .inside-place)) {
+    padding-left: 0.15rem;
+  }
+  li.site {
     background: var(--track);
-    border-color: var(--line);
+  }
+  li:has(:global(.place-row.quiet)) {
+    background: transparent;
+    box-shadow: none;
   }
   .grip {
     touch-action: none;
@@ -296,7 +310,8 @@
     color: var(--muted);
     align-self: stretch;
     height: auto;
-    width: 2.1rem;
+    width: auto;
+    min-width: max(2.75rem, 44px);
     flex: none;
     padding: 0;
     background: transparent;
@@ -306,40 +321,28 @@
   .grip:active {
     cursor: grabbing;
   }
-  .grip:hover {
-    background: var(--accent-surface);
-    color: var(--accent-text);
+  @media (pointer: fine) and (min-width: 900px) {
+    .grip {
+      min-width: 2.1rem;
+    }
+  }
+  @media (hover: hover) {
+    li:hover {
+      border-color: var(--primary);
+    }
+    .grip:hover {
+      background: var(--accent-surface);
+      color: var(--accent-text);
+    }
   }
   .dragging {
     opacity: 0.6;
   }
+  li.target {
+    outline: 2px solid var(--accent);
+    background: var(--accent-surface);
+  }
   li.target :global(button) {
-    background: var(--accent-surface);
     color: var(--accent-text);
-    outline: 2px solid var(--accent);
-  }
-  .inside-grid li {
-    border-radius: var(--radius);
-    border: 1px solid var(--line);
-    background: var(--surface);
-    box-shadow: var(--shadow);
-  }
-  .inside-grid li :global(.inside-place) {
-    border: 0;
-    box-shadow: none;
-    background: transparent;
-  }
-  .inside-grid li:has(.grip) :global(.inside-place) {
-    padding-left: 0;
-  }
-  .inside-grid li:hover {
-    border-color: var(--primary);
-  }
-  .inside-grid li.target {
-    outline: 2px solid var(--accent);
-    background: var(--accent-surface);
-  }
-  .inside-grid li.target :global(button) {
-    outline: none;
   }
 </style>

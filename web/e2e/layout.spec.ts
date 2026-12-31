@@ -69,6 +69,7 @@ test("the screens fit the width of a phone, a tablet and a desk", async ({
             "batch",
             "jobs",
             "costs-to-fill-in",
+            "climate",
           ].includes(name)
         ? 92
         : 76;

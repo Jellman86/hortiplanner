@@ -160,6 +160,7 @@ test("the owner sets up the nursery and staff can sign in", async ({
   await button(page, "Add this pot size").click();
   await expect(page.getByText("9cm", { exact: true })).toBeVisible();
   await expect(page.getByText("These haven't been counted yet.")).toBeVisible();
+  await button(page, "More options for 9cm").click();
   await page.getByLabel("Add a photo").setInputFiles({
     name: "pot.png",
     mimeType: "image/png",
@@ -287,6 +288,8 @@ test("the owner sets up the nursery and staff can sign in", async ({
   ).toBeVisible();
   await expect(button(page, "Finish")).toBeEnabled();
   const canvas = page.locator(".place-map-canvas");
+  // Nothing says where it is yet, so the page starts at the search and they move down to the map themselves.
+  await canvas.evaluate((map) => map.scrollIntoView());
   const area = (await canvas.boundingBox())!;
   for (const [x, y] of [
     [0.3, 0.3],
