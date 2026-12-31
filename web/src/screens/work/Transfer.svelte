@@ -5,6 +5,7 @@
   import Trash2 from "@lucide/svelte/icons/trash-2";
   import { onMount, tick, untrack } from "svelte";
   import { api } from "../../api/client";
+  import { focusGroup } from "../../lib/focusGroup";
   import { formatNumber, i18n } from "../../lib/i18n";
   import {
     rememberPlaces,
@@ -311,14 +312,10 @@
       target;
     if (!field) return;
     if (field.getAttribute("role") === "group") {
-      // Safari gives the focus to a group that can take it whenever a button inside is pressed, and scrolls the group
-      // into view, so the button slides from under the finger and nothing happens. It can only take it from here.
-      field.tabIndex = -1;
-      field.addEventListener("blur", () => field.removeAttribute("tabindex"), {
-        once: true,
-      });
+      focusGroup(field, { preventScroll: true });
+    } else {
+      field.focus({ preventScroll: true });
     }
-    field.focus({ preventScroll: true });
     field.scrollIntoView({ block: "center" });
   }
 

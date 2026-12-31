@@ -43,6 +43,9 @@ test("the screens fit the width of a phone, a tablet and a desk", async ({
       ? 48
       : [
             "record-work",
+            "needs-a-look",
+            "missing-details",
+            "trays-and-bulk-work",
             "figures",
             "production",
             "seed-store",
@@ -320,6 +323,17 @@ test("the screens fit the width of a phone, a tablet and a desk", async ({
   await expect(page.getByRole("heading", { name: "Recent" })).toBeVisible();
   await check("record-work");
 
+  await page
+    .getByRole("button", { name: /^Needs a look, \d/ })
+    .first()
+    .click();
+  await expect(
+    page.getByRole("heading", { name: "Needs a look" }),
+  ).toBeVisible();
+  await check("needs-a-look");
+  await page.getByRole("button", { name: /^Missing details/ }).click();
+  await check("missing-details");
+
   // Each place in the sidebar, then the other pages in its row: the screen's name is the page's.
   const row = (hub: string, name: string) =>
     page.getByRole("navigation", { name: hub }).getByRole("button", { name });
@@ -365,6 +379,10 @@ test("the screens fit the width of a phone, a tablet and a desk", async ({
 
   await sidebar(page, "Production").click();
   await page.getByRole("button", { name: "Trays & bulk work" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Trays & bulk work", exact: true }),
+  ).toBeVisible();
+  await check("trays-and-bulk-work");
   await page.getByRole("button", { name: "Start a new batch" }).click();
   await expect(page.locator("main h1").first()).toBeVisible();
   await check("new-batch");

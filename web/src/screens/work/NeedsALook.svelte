@@ -343,6 +343,13 @@
     line-height: 1.2;
   }
 
+  /* On the narrowest phones the longer name takes the room it needs. */
+  @container page (max-width: 21rem) {
+    .needs-tabs.two {
+      grid-template-columns: minmax(0, 1fr) auto;
+    }
+  }
+
   @container page (max-width: 26rem) {
     .needs-tabs button {
       gap: 0.3rem;
