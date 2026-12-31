@@ -362,8 +362,6 @@
     onSelect={(n) => moveStep(n - 1)}
   />
 
-  {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
-
   {#if step === 0}
     {#if !editing}
       <div class="stack tight">
@@ -653,6 +651,7 @@
     onBack={step > 0 ? () => moveStep(step - 1) : undefined}
     cancelLabel={i18n.m.common.cancel}
     {onCancel}
+    {problem}
   />
 </form>
 
@@ -661,10 +660,6 @@
     scroll-margin-top: calc(
       var(--topbar-height) + env(safe-area-inset-top) + 1rem
     );
-  }
-
-  .wizard-head h2:focus {
-    outline: none;
   }
 
   .first-day {
@@ -716,10 +711,12 @@
     font-weight: 400;
   }
 
-  .preset-card.selected {
+  .preset-card.selected,
+  .preset-card.selected:hover:not(:disabled) {
     border-color: var(--accent);
     box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 20%, transparent);
     background: color-mix(in srgb, var(--accent) 7%, var(--surface));
+    color: var(--text);
   }
 
   .preset-card span {

@@ -24,6 +24,7 @@
   import LoadError from "../LoadError.svelte";
   import Loading from "../work/Loading.svelte";
   import ConfirmSignIn from "./ConfirmSignIn.svelte";
+  import SaveResult from "./SaveResult.svelte";
 
   let {
     me,
@@ -381,10 +382,10 @@
 </script>
 
 <main>
-  <PageHeader title={i18n.m.account.heading} />
-  <p class="muted">
-    {i18n.t(i18n.m.nav.settings.signedInAs, { name: me.name })}
-  </p>
+  <PageHeader
+    title={i18n.m.account.heading}
+    subtitle={i18n.t(i18n.m.nav.settings.signedInAs, { name: me.name })}
+  />
 
   <div class="split even">
     <section class="stack">
@@ -428,12 +429,7 @@
               {i18n.m.account.removePicture}
             </button>
           {/if}
-          {#if pictureProblem}<p class="problem" role="alert">
-              {pictureProblem}
-            </p>{/if}
-          {#if pictureSaved}<p class="card done" role="status">
-              {pictureSaved}
-            </p>{/if}
+          <SaveResult problem={pictureProblem} saved={pictureSaved} />
         </section>
       {/if}
     </section>
@@ -461,9 +457,7 @@
               />
               {i18n.m.account.playTuneLabel}
             </label>
-            {#if tuneProblem}<p class="problem" role="alert">
-                {tuneProblem}
-              </p>{/if}
+            <SaveResult problem={tuneProblem} />
             <p class="muted">
               {me.isOwner
                 ? i18n.m.account.tuneOwnerHint
@@ -520,12 +514,7 @@
                 onCancel={() => (passwordChallenge = null)}
               />
             {/if}
-            {#if passwordProblem}<p class="problem" role="alert">
-                {passwordProblem}
-              </p>{/if}
-            {#if passwordSaved}<p class="card done" role="status">
-                {passwordSaved}
-              </p>{/if}
+            <SaveResult problem={passwordProblem} saved={passwordSaved} />
           </div>
 
           {#if settings.externalSignInName}
@@ -560,12 +549,7 @@
                 onCancel={() => (passkeyChallenge = null)}
               />
             {/if}
-            {#if passkeyProblemMsg}<p class="problem" role="alert">
-                {passkeyProblemMsg}
-              </p>{/if}
-            {#if passkeySaved}<p class="card done" role="status">
-                {passkeySaved}
-              </p>{/if}
+            <SaveResult problem={passkeyProblemMsg} saved={passkeySaved} />
           </div>
 
           {#if isOn("BenchStations")}
@@ -596,12 +580,7 @@
                   onCancel={() => (pinChallenge = null)}
                 />
               {/if}
-              {#if pinProblemMsg}<p class="problem" role="alert">
-                  {pinProblemMsg}
-                </p>{/if}
-              {#if pinSaved}<p class="card done" role="status">
-                  {pinSaved}
-                </p>{/if}
+              <SaveResult problem={pinProblemMsg} saved={pinSaved} />
             </div>
           {/if}
         </section>
@@ -619,9 +598,7 @@
               ? i18n.m.account.signingOut
               : i18n.m.account.signOutEverywhereButton}
           </button>
-          {#if signOutEverywhereProblem}<p class="problem" role="alert">
-              {signOutEverywhereProblem}
-            </p>{/if}
+          <SaveResult problem={signOutEverywhereProblem} />
         </section>
       {/if}
     </section>

@@ -683,7 +683,7 @@ test("the owner sets up the nursery and staff can sign in", async ({
   await page.getByLabel("Offer this on the sign-in page").check();
   await page.getByLabel("Provider address").fill("http://not-secure.test");
   await page.getByLabel("Client ID").fill("hortiplanner");
-  await button(page, "Save").click();
+  await button(page, "Save staff login").click();
   await expect(page.getByRole("alert")).toContainText("https address");
   await expectAccessible(page, "Signing in, refused");
   await leaveManage(page);

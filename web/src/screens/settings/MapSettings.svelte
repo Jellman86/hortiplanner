@@ -12,6 +12,7 @@
   import LoadError from "../LoadError.svelte";
   import Loading from "../work/Loading.svelte";
   import { i18n } from "../../lib/i18n";
+  import SaveResult from "./SaveResult.svelte";
 
   // What places are drawn on: Esri's satellite pictures with a key, a street map without, or the nursery's own
   // picture, such as an aerial photo or a plan.
@@ -28,10 +29,17 @@
   let pictureChangedAt = $state<string | null>(null);
   let busy = $state(false);
   let mapKey = $state("");
-  let problem = $state("");
-  let saved = $state("");
+  // Each card says how its own change went.
+  type Card = "key" | "picture";
+  let answer = $state<{ card: Card; problem?: string; saved?: string } | null>(
+    null,
+  );
 
-  const setProblem = (message: string) => (problem = message);
+  const setKeyProblem = (problem: string) =>
+    (answer = { card: "key", problem });
+  const setPictureProblem = (problem: string) =>
+    (answer = { card: "picture", problem });
+  const pictureSaved = (saved: string) => (answer = { card: "picture", saved });
 
   async function load(reset = false) {
     await loader.run(
@@ -66,40 +74,45 @@
       }
 
       busy = true;
+      answer = null;
 
       try {
         const response = await fetch("/api/settings/map/picture", {
           method: "PUT",
           body: await shrinkPhoto(file, pictureSide),
         });
-        problem = response.ok
-          ? ""
-          : i18n.m.settings.mapSettings.thatPictureCouldntBeUsedUse;
-        saved = response.ok
-          ? i18n.m.settings.mapSettings.thePictureHasBeenSavedAnd
-          : "";
+        if (response.ok) {
+          pictureSaved(i18n.m.settings.mapSettings.thePictureHasBeenSavedAnd);
+        } else {
+          setPictureProblem(
+            i18n.m.settings.mapSettings.thatPictureCouldntBeUsedUse,
+          );
+        }
         await load();
       } finally {
         busy = false;
       }
-    }, setProblem);
+    }, setPictureProblem);
 
   const usePicture = (use: boolean) =>
     attempt(async () => {
-      problem = "";
+      answer = null;
       const { response } = await api.PUT("/api/settings/map/use-picture", {
         body: { use },
       });
       if (!response.ok) {
-        saved = "";
-        problem = i18n.m.settings.mapSettings.thatChangeCouldntBeSavedJust;
+        setPictureProblem(
+          i18n.m.settings.mapSettings.thatChangeCouldntBeSavedJust,
+        );
         return;
       }
-      saved = use
-        ? i18n.m.settings.mapSettings.placesAreDrawnOnYourPicture
-        : i18n.m.settings.mapSettings.placesAreDrawnOnTheMap;
+      pictureSaved(
+        use
+          ? i18n.m.settings.mapSettings.placesAreDrawnOnYourPicture
+          : i18n.m.settings.mapSettings.placesAreDrawnOnTheMap,
+      );
       await load();
-    }, setProblem);
+    }, setPictureProblem);
 
   const removePicture = () => {
     if (!confirm(i18n.m.settings.mapSettings.removeThePicturePlacesDrawnOn)) {
@@ -107,16 +120,17 @@
     }
 
     return attempt(async () => {
-      problem = "";
+      answer = null;
       const { response } = await api.DELETE("/api/settings/map/picture");
       if (!response.ok) {
-        saved = "";
-        problem = i18n.m.settings.mapSettings.thePictureCouldntBeRemovedJust;
+        setPictureProblem(
+          i18n.m.settings.mapSettings.thePictureCouldntBeRemovedJust,
+        );
         return;
       }
-      saved = i18n.m.settings.mapSettings.thePictureHasBeenRemovedSo;
+      pictureSaved(i18n.m.settings.mapSettings.thePictureHasBeenRemovedSo);
       await load();
-    }, setProblem);
+    }, setPictureProblem);
   };
 
   onMount(() => void load());
@@ -125,28 +139,31 @@
     event?.preventDefault();
 
     return attempt(async () => {
+      answer = null;
       const { response } = await api.PUT("/api/settings/map", {
         body: { imageryKey: key },
       });
-      saved = response.ok
-        ? key
-          ? i18n.m.settings.mapSettings.theSatelliteKeyHasBeenSaved
-          : i18n.m.settings.mapSettings.theSatelliteKeyHasBeenRemoved
-        : "";
-      problem = response.ok
-        ? ""
-        : i18n.m.settings.mapSettings.thatDoesntLookLikeAnEsri;
+      if (response.ok) {
+        answer = {
+          card: "key",
+          saved: key
+            ? i18n.m.settings.mapSettings.theSatelliteKeyHasBeenSaved
+            : i18n.m.settings.mapSettings.theSatelliteKeyHasBeenRemoved,
+        };
+      } else {
+        setKeyProblem(i18n.m.settings.mapSettings.thatDoesntLookLikeAnEsri);
+      }
       mapKey = "";
       await load();
-    }, setProblem);
+    }, setKeyProblem);
   };
 </script>
 
 <main>
-  <PageHeader title={i18n.m.settings.mapSettings.map} />
-  <p class="muted">
-    {i18n.m.settings.mapSettings.thisSetsThePictureBehindThe}
-  </p>
+  <PageHeader
+    title={i18n.m.settings.mapSettings.map}
+    subtitle={i18n.m.settings.mapSettings.thisSetsThePictureBehindThe}
+  />
 
   {#if loader.loading}
     <Loading text={i18n.m.settings.mapSettings.loadingMapSettings} />
@@ -156,9 +173,6 @@
     {#if loader.reloadFailed}
       <LoadError message={loader.problem} onRetry={() => void load()} />
     {/if}
-    {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
-    {#if saved}<p class="card done" role="status">{saved}</p>{/if}
-
     <p class={hasMapKey || onPicture ? "backup-ok" : ""} role="status">
       {onPicture
         ? i18n.m.settings.mapSettings.placesAreDrawnOnYourOwn
@@ -235,6 +249,9 @@
             {i18n.m.settings.mapSettings.pasteAnEsriApiKeyAbove}
           </p>
         {/if}
+        {#if answer?.card === "key"}
+          <SaveResult problem={answer.problem} saved={answer.saved} />
+        {/if}
       </form>
 
       <div class="form-card stack">
@@ -295,6 +312,9 @@
             <Trash2 size={16} aria-hidden="true" />{i18n.m.settings.staff
               .removeThePicture}
           </button>
+        {/if}
+        {#if answer?.card === "picture"}
+          <SaveResult problem={answer.problem} saved={answer.saved} />
         {/if}
       </div>
     </div>

@@ -15,6 +15,8 @@
 
   let about = $state<Schemas["About"] | null>(null);
   let problem = $state("");
+  // On a phone the list of parts is longer than the rest of the page, so it starts with the first few.
+  let allParts = $state(false);
 
   onMount(
     () =>
@@ -218,7 +220,7 @@
           {i18n.m.account.about.readNotices}
           <ExternalLink size={16} aria-hidden="true" />
         </a>
-        <ul class="credits">
+        <ul class="credits" class:all={allParts}>
           {#each parts as part (part.name)}
             <li>
               <strong>{part.name}</strong>
@@ -231,6 +233,15 @@
             </li>
           {/each}
         </ul>
+        {#if !allParts}
+          <button
+            type="button"
+            class="link-button mobile-only"
+            onclick={() => (allParts = true)}
+          >
+            {i18n.t(i18n.m.common.showAll, { total: parts.length })}
+          </button>
+        {/if}
       </div>
     </section>
   </div>
@@ -239,3 +250,11 @@
     {i18n.m.common.back}
   </button>
 </main>
+
+<style>
+  @media (max-width: 899.98px) {
+    .credits:not(.all) li:nth-child(n + 5) {
+      display: none;
+    }
+  }
+</style>

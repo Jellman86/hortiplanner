@@ -1,9 +1,11 @@
 <script lang="ts">
+  import { onMount } from "svelte";
   import { api } from "../../api/client";
   import {
     readCredentialProblem,
     type CredentialChallenge,
   } from "../../lib/credentialCheck";
+  import { reveal } from "../../lib/reveal";
   import { attempt } from "../../lib/types";
   import { i18n } from "../../lib/i18n";
 
@@ -20,6 +22,23 @@
   let password = $state("");
   let problem = $state("");
   let busy = $state(false);
+  let cardEl = $state<HTMLDivElement>();
+  let cameFrom: Element | null = null;
+
+  // It opens under a long form, so it comes into view by itself with the cursor ready in the password box.
+  onMount(() => {
+    cameFrom = document.activeElement;
+    if (!cardEl) return;
+    reveal(cardEl, challenge.reason);
+    cardEl.querySelector("input")?.focus({ preventScroll: true });
+  });
+
+  function cancel() {
+    onCancel();
+    if (cameFrom instanceof HTMLElement && cameFrom.isConnected) {
+      cameFrom.focus({ preventScroll: true });
+    }
+  }
 
   const setProblem = (message: string) => (problem = message);
 
@@ -73,13 +92,13 @@
   }
 </script>
 
-<div class="card caution stack tight" role="alert">
+<div class="card caution stack tight" role="alert" bind:this={cardEl}>
   {#if challenge.reason === "PersonalSignInRequired"}
     <p>
       {i18n.m.settings.confirmSignIn.youSignedInByTappingYour2}
     </p>
     <div>
-      <button type="button" class="secondary" onclick={onCancel}>
+      <button type="button" class="secondary" onclick={cancel}>
         {i18n.m.common.close}
       </button>
     </div>
@@ -110,7 +129,7 @@
           type="button"
           class="secondary"
           disabled={busy}
-          onclick={onCancel}
+          onclick={cancel}
         >
           {i18n.m.common.cancel}
         </button>
@@ -121,7 +140,7 @@
       {i18n.m.settings.confirmSignIn.itsMoreThanTenMinutesSince2}
     </p>
     <div>
-      <button type="button" class="secondary" onclick={onCancel}>
+      <button type="button" class="secondary" onclick={cancel}>
         {i18n.m.common.close}
       </button>
     </div>

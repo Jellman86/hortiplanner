@@ -49,10 +49,7 @@
   </div>
 {:else}
   <section class="form-card stack language-picker-section">
-    <h2 class="form-heading language-picker-heading">
-      <Globe size={19} aria-hidden="true" />
-      <span>{i18n.m.common.language.heading}</span>
-    </h2>
+    <h2 class="form-heading">{i18n.m.common.language.heading}</h2>
     <p class="muted">{i18n.m.common.language.hint}</p>
     <label>
       {i18n.m.common.language.label}
@@ -71,12 +68,6 @@
 {/if}
 
 <style>
-  .language-picker-heading {
-    display: flex;
-    align-items: center;
-    gap: 0.45rem;
-  }
-
   .language-picker-inline {
     display: flex;
     flex-direction: column;

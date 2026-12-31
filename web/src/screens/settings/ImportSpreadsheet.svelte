@@ -10,12 +10,11 @@
     type ImportField,
   } from "../../lib/spreadsheet";
   import { attempt, type Schemas } from "../../lib/types";
-  import { formatList, i18n } from "../../lib/i18n";
+  import { formatList, formatNumber, i18n } from "../../lib/i18n";
+  import SaveResult from "./SaveResult.svelte";
 
   // Plants, suppliers or customers brought in from a spreadsheet saved as CSV. Its columns are matched to
   // Hortiplanner's, every row is checked, and nothing is saved while any row has a problem.
-  let { onDone }: { onDone: (message: string) => void } = $props();
-
   type Kind = Schemas["ImportKind"];
 
   const kinds: { kind: Kind; label: string }[] = [
@@ -52,6 +51,10 @@
   let result = $state<Schemas["ImportResult"] | null>(null);
   let busy = $state(false);
   let problem = $state("");
+  let saved = $state("");
+  // A spreadsheet can have hundreds of rows to put right. The first few show what's wrong with it.
+  const problemsStart = 20;
+  let allProblems = $state(false);
 
   const setProblem = (message: string) => (problem = message);
 
@@ -89,6 +92,7 @@
   function choose(next: Kind) {
     kind = next;
     result = null;
+    saved = "";
     leftOut = [];
     const kindFields =
       catalogue.find((item) => item.kind === next)?.fields ?? [];
@@ -110,6 +114,7 @@
     }
 
     problem = "";
+    saved = "";
     result = null;
     leftOut = [];
     const all = readRows(decodeSpreadsheet(await file.arrayBuffer()));
@@ -132,6 +137,9 @@
   const send = (save: boolean) =>
     attempt(async () => {
       busy = true;
+      problem = "";
+      saved = "";
+      allProblems = false;
 
       try {
         const { data, response } = await api.POST("/api/import/{kind}", {
@@ -147,12 +155,10 @@
               : "";
 
           if (data.saved) {
-            onDone(
-              i18n.plural(
-                i18n.m.settings.importSpreadsheet.broughtIn[kind],
-                data.adding,
-                { file: fileName },
-              ),
+            saved = i18n.plural(
+              i18n.m.settings.importSpreadsheet.broughtIn[kind],
+              data.adding,
+              { file: fileName },
             );
             header = [];
             body = [];
@@ -192,7 +198,7 @@
     <legend class="field-label">
       {i18n.m.settings.importSpreadsheet.whatsInIt}
     </legend>
-    <div class="segmented">
+    <div class="segmented import-kinds">
       {#each kinds as item (item.kind)}
         <button
           type="button"
@@ -286,7 +292,7 @@
     {/if}
   {/if}
 
-  {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
+  <SaveResult {problem} {saved} />
 
   {#if result && !result.saved}
     <div class="card stack tight" role="status">
@@ -308,7 +314,7 @@
       </p>
       {#if result.problems.length > 0}
         <ul class="plain-list">
-          {#each result.problems as item (item.row)}
+          {#each allProblems ? result.problems : result.problems.slice(0, problemsStart) as item (item.row)}
             <li>
               <strong>
                 {i18n.t(i18n.m.settings.importSpreadsheet.row, {
@@ -319,6 +325,17 @@
             </li>
           {/each}
         </ul>
+        {#if !allProblems && result.problems.length > problemsStart}
+          <button
+            type="button"
+            class="link-button"
+            onclick={() => (allProblems = true)}
+          >
+            {i18n.t(i18n.m.common.showAll, {
+              total: formatNumber(result.problems.length, i18n.locale),
+            })}
+          </button>
+        {/if}
         <p class="muted">
           {i18n.m.settings.importSpreadsheet.putThemRightInTheSpreadsheet}
         </p>

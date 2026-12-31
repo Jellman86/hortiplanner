@@ -11,6 +11,7 @@
   import LoadError from "../LoadError.svelte";
   import Loading from "../work/Loading.svelte";
   import ConfirmSignIn from "./ConfirmSignIn.svelte";
+  import SaveResult from "./SaveResult.svelte";
   import { i18n } from "../../lib/i18n";
 
   // How much signing in the nursery wants. Only Hortiplanner's own sign-in is affected.
@@ -18,7 +19,12 @@
     i18n.m.settings.signInLevel.signInSettingsCouldntBeLoaded,
   );
   let level = $state<Schemas["SignInLevel"] | null>(null);
+  // The radio that's pressed, which goes back to the saved one when a change is refused or called off.
+  let picked = $state<Schemas["SignInLevel"] | null>(null);
+  // The choice last pressed, which is where its answer is shown.
+  let answering = $state<Schemas["SignInLevel"] | null>(null);
   let problem = $state("");
+  let saved = $state("");
   let pendingLevel = $state<{
     level: Schemas["SignInLevel"];
     challenge: CredentialChallenge;
@@ -83,6 +89,7 @@
           await api.GET("/api/staff/sign-in-settings"),
           i18n.m.settings.signInLevel.signInSettingsCouldntBeLoaded,
         ).level;
+        picked = level;
       },
       { reset },
     );
@@ -92,9 +99,10 @@
 
   const saveLevel = (chosen: Schemas["SignInLevel"]) =>
     attempt(async () => {
-      const previous = level;
       problem = "";
-      level = chosen;
+      saved = "";
+      answering = chosen;
+      picked = chosen;
       try {
         const { error, response } = await api.PUT(
           "/api/staff/sign-in-settings",
@@ -104,19 +112,21 @@
         );
         const challenge = readCredentialChallenge(response, error);
         if (challenge) {
-          level = previous;
+          picked = level;
           pendingLevel = { level: chosen, challenge };
           return;
         }
         if (!response.ok) {
           pendingLevel = null;
-          level = previous;
+          picked = level;
           problem = i18n.m.settings.signInLevel.thatSignInSettingCouldntBe;
           return;
         }
         pendingLevel = null;
+        level = chosen;
+        saved = i18n.m.settings.externalSignIn.savedThisAppliesStraightAway;
       } catch (error) {
-        level = previous;
+        picked = level;
         throw error;
       }
       await load();
@@ -132,7 +142,7 @@
           : i18n.m.settings.signInLevel.letStaffSignInByTapping,
       )
     ) {
-      void load();
+      picked = level;
       return;
     }
 
@@ -149,27 +159,14 @@
   {:else if loader.reloadFailed}
     <LoadError message={loader.problem} onRetry={() => void load()} />
   {/if}
-  {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
-  {#if pendingLevel}
-    <ConfirmSignIn
-      challenge={pendingLevel.challenge}
-      onConfirmed={async () => {
-        const nextChoice = pendingLevel?.level;
-        pendingLevel = null;
-        if (nextChoice) {
-          await saveLevel(nextChoice);
-        }
-      }}
-      onCancel={() => (pendingLevel = null)}
-    />
-  {/if}
   <div class="stack">
     {#each levels as option (option.level)}
-      <label class="level-choice" class:chosen={level === option.level}>
+      <label class="level-choice" class:chosen={picked === option.level}>
         <input
           type="radio"
           name="sign-in-level"
-          checked={level === option.level}
+          value={option.level}
+          bind:group={picked}
           disabled={level === null || !loader.loaded}
           onchange={() => setLevel(option.level)}
         />
@@ -178,9 +175,22 @@
           <span class="muted">{option.detail}</span>
         </span>
       </label>
+      {#if answering === option.level}
+        <SaveResult {problem} {saved} />
+      {/if}
+      {#if pendingLevel?.level === option.level}
+        <ConfirmSignIn
+          challenge={pendingLevel.challenge}
+          onConfirmed={async () => {
+            pendingLevel = null;
+            await saveLevel(option.level);
+          }}
+          onCancel={() => (pendingLevel = null)}
+        />
+      {/if}
     {/each}
+    <p class="muted">
+      {i18n.m.settings.signInLevel.yourOwnAccountAlwaysNeedsYour}
+    </p>
   </div>
-  <p class="muted credit">
-    {i18n.m.settings.signInLevel.yourOwnAccountAlwaysNeedsYour}
-  </p>
 </fieldset>

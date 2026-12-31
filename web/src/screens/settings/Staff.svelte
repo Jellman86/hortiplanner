@@ -24,6 +24,8 @@
   import PageHeader from "../PageHeader.svelte";
   import Loading from "../work/Loading.svelte";
   import ConfirmSignIn from "./ConfirmSignIn.svelte";
+  import CopyButton from "./CopyButton.svelte";
+  import SaveResult from "./SaveResult.svelte";
   import { i18n } from "../../lib/i18n";
 
   let { onBack, onSigningIn }: { onBack: () => void; onSigningIn: () => void } =
@@ -77,7 +79,6 @@
   let myId = $state("");
   let inviteQr = $state("");
   let inviteQrProblem = $state("");
-  let copied = $state(false);
   const canShare = typeof navigator.share === "function";
 
   async function loadInviteQr(current: string) {
@@ -106,7 +107,6 @@
     const current = link;
     inviteQr = "";
     inviteQrProblem = "";
-    copied = false;
 
     if (current) {
       void loadInviteQr(current);
@@ -123,15 +123,6 @@
       // They closed the share sheet.
     }
   }
-
-  async function copyLink() {
-    try {
-      await navigator.clipboard.writeText(link);
-      copied = true;
-    } catch {
-      copied = false;
-    }
-  }
   let changingPinFor = $state<string | null>(null);
   let newPin = $state("");
   let settingPasswordFor = $state<string | null>(null);
@@ -141,6 +132,7 @@
   let confirmingOwnerFor = $state<string | null>(null);
   let savingOwnerId = $state<string | null>(null);
   let moreFor = $state<string | null>(null);
+  let leftOpen = $state(false);
   const activeOwnersCount = $derived(
     staff.filter((member) => !member.archived && member.isOwner).length,
   );
@@ -157,8 +149,12 @@
     i18n.m.settings.staff.aPasswordMustBeAtLeast,
   );
 
-  const setCardProblem = (id: string) => (message: string) => {
-    cardProblem = message ? { id, text: message } : null;
+  /** For one person's card. Asked for as each change starts, so the last answer goes before the next one comes. */
+  const setCardProblem = (id: string) => {
+    cardNotice = null;
+    return (message: string) => {
+      cardProblem = message ? { id, text: message } : null;
+    };
   };
 
   async function load(reset = false) {
@@ -699,7 +695,16 @@
       });
 
       if (response.ok) {
+        moreFor = null;
         await load();
+        // Their card has moved down to the people who have left, so that's where the answer is.
+        leftOpen = true;
+        cardNotice = {
+          id: member.id,
+          text: i18n.t(i18n.m.settings.staff.hasBeenMarkedAsLeft, {
+            name: member.name,
+          }),
+        };
       } else if (response.status === 409) {
         cardProblem = {
           id: member.id,
@@ -780,9 +785,21 @@
     }, setCardProblem(member.id));
 </script>
 
+{#snippet answer(member: Member)}
+  <SaveResult
+    problem={cardProblem?.id === member.id ? cardProblem.text : ""}
+    saved={cardNotice?.id === member.id ? cardNotice.text : ""}
+  />
+{/snippet}
+
 <main class="page-wide">
   <PageHeader
     title={i18n.m.settings.staff.staff}
+    subtitle={loader.loaded
+      ? i18n.t(i18n.m.settings.staff.youCanChangeThisForThe, {
+          level: levels[level],
+        })
+      : ""}
     actionLabel={!loader.failed ? i18n.m.settings.staff.addAPerson : ""}
     actionDisabled={!loader.loaded}
     actionHidden={addOpen}
@@ -798,11 +815,6 @@
     {#if loader.reloadFailed}
       <LoadError message={loader.problem} onRetry={() => void load()} />
     {/if}
-    <p class="muted">
-      {i18n.t(i18n.m.settings.staff.youCanChangeThisForThe, {
-        level: levels[level],
-      })}
-    </p>
     <div>
       <button class="link-button" onclick={onSigningIn}>
         <ArrowRight size={16} aria-hidden="true" />{i18n.m.settings.staff
@@ -810,7 +822,7 @@
       </button>
     </div>
 
-    {#if addNotice}<p class="card done" role="status">{addNotice}</p>{/if}
+    <SaveResult saved={addNotice} />
 
     <FormPanel
       bind:open={addOpen}
@@ -887,9 +899,7 @@
             onCancel={() => (addChallenge = null)}
           />
         {/if}
-        {#if addProblem}<p class="problem" role="alert">
-            {addProblem}
-          </p>{/if}
+        <SaveResult problem={addProblem} />
       </div>
     </FormPanel>
 
@@ -951,11 +961,10 @@
                       {i18n.m.settings.staff.share}
                     </button>
                   {/if}
-                  <button class="secondary" onclick={copyLink}>
-                    {copied
-                      ? i18n.m.settings.staff.copied
-                      : i18n.m.settings.staff.copyLink}
-                  </button>
+                  <CopyButton
+                    text={link}
+                    label={i18n.m.settings.staff.copyLink}
+                  />
                 </div>
               </div>
             {/if}
@@ -1198,7 +1207,7 @@
                   {#if member.id !== myId}
                     <button
                       type="button"
-                      class="secondary destructive"
+                      class="secondary destructive staff-left"
                       onclick={() => archive(member)}
                     >
                       {i18n.m.settings.staff.markAsLeft}
@@ -1252,18 +1261,13 @@
                 onCancel={() => (pendingCheck = null)}
               />
             {/if}
-            {#if cardProblem?.id === member.id}
-              <p class="problem" role="alert">{cardProblem.text}</p>
-            {/if}
-            {#if cardNotice?.id === member.id}
-              <p class="card done" role="status">{cardNotice.text}</p>
-            {/if}
+            {@render answer(member)}
           </div>
         {/each}
       </div>
 
       {#if staff.some((member) => member.archived)}
-        <details class="archived">
+        <details class="archived" bind:open={leftOpen}>
           <summary>{i18n.m.settings.staff.peopleWhoHaveLeft}</summary>
           {#each staff.filter((member) => member.archived) as member (member.id)}
             <div class="card stack tight">
@@ -1302,12 +1306,7 @@
                   onCancel={() => (pendingCheck = null)}
                 />
               {/if}
-              {#if cardProblem?.id === member.id}
-                <p class="problem" role="alert">{cardProblem.text}</p>
-              {/if}
-              {#if cardNotice?.id === member.id}
-                <p class="card done" role="status">{cardNotice.text}</p>
-              {/if}
+              {@render answer(member)}
             </div>
           {/each}
         </details>
@@ -1347,6 +1346,10 @@
     align-self: flex-start;
   }
 
+  .archived > .card + .card {
+    margin-top: 0.75rem;
+  }
+
   .archived-person-row {
     display: flex;
     flex-wrap: wrap;
@@ -1375,6 +1378,7 @@
   .staff-primary-actions {
     flex-wrap: wrap;
     gap: 0.5rem;
+    margin-top: 0.35rem;
   }
 
   .staff-more-toggle[aria-expanded="true"] :global(svg) {
@@ -1382,10 +1386,10 @@
   }
 
   .staff-more-panel {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.45rem;
-    padding-top: 0.65rem;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr));
+    gap: 0.5rem;
+    padding-top: 0.75rem;
     border-top: 1px solid var(--line);
   }
 
@@ -1393,5 +1397,12 @@
     min-width: 0;
     padding: 0.35rem 0.72rem;
     font-size: 0.88rem;
+  }
+
+  /* Away from the everyday choices, on a line of its own. */
+  .staff-more-panel > .staff-left {
+    grid-column: 1 / -1;
+    justify-self: start;
+    margin-top: 0.5rem;
   }
 </style>

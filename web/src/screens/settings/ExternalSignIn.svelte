@@ -12,6 +12,7 @@
   import LoadError from "../LoadError.svelte";
   import Loading from "../work/Loading.svelte";
   import ConfirmSignIn from "./ConfirmSignIn.svelte";
+  import CopyButton from "./CopyButton.svelte";
   import { i18n } from "../../lib/i18n";
 
   // Single sign-on through the nursery's OpenID Connect provider, such as Authentik.
@@ -147,7 +148,7 @@
     {#if loader.reloadFailed}
       <LoadError message={loader.problem} onRetry={() => void load()} />
     {/if}
-    <form class="stack" onsubmit={save}>
+    <form class="stack" onsubmit={save} oninput={() => (saved = "")}>
       <label class="tick">
         <input type="checkbox" bind:checked={enabled} />
         {i18n.m.settings.externalSignIn.offerThisOnTheSignIn}
@@ -192,6 +193,12 @@
           {i18n.m.settings.externalSignIn.addThisToTheApplicationAt}
         </p>
         <p class="link" data-testid="redirect-uri">{settings.redirectUri}</p>
+        <div class="row">
+          <CopyButton
+            text={settings.redirectUri}
+            label={i18n.m.settings.sensors.copyThis}
+          />
+        </div>
       </div>
 
       {#if settings.fromDeployment}
@@ -199,14 +206,13 @@
           {i18n.m.settings.externalSignIn.theseComeFromTheServersSettings}
         </p>
       {/if}
-      {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
-      {#if saved}<p class="muted" role="status">{saved}</p>{/if}
 
       <FormFooter
-        primaryLabel={i18n.m.common.save}
+        primaryLabel={i18n.m.settings.externalSignIn.saveStaffLogin}
         primaryType="submit"
-        primaryDisabled={busy}
-        sticky
+        saving={busy}
+        {problem}
+        {saved}
       />
     </form>
     {#if saveChallenge}

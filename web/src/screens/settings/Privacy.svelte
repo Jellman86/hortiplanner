@@ -39,8 +39,10 @@
 </script>
 
 <main>
-  <PageHeader title={words.yourDataAndPrivacy} />
-  <p class="muted">{words.whatHortiplannerKeepsAboutYou}</p>
+  <PageHeader
+    title={words.yourDataAndPrivacy}
+    subtitle={words.whatHortiplannerKeepsAboutYou}
+  />
 
   <section class="form-card">
     <!-- The headings are repeated beside each answer: read out on a desk, and shown on a phone. -->

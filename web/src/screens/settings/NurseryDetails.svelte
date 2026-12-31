@@ -10,11 +10,13 @@
   import { helpCopy } from "../../lib/helpCopy";
   import { expectLoaded } from "../../lib/loadState";
   import { createLoader } from "../../lib/loader.svelte";
+  import { focusGroup } from "../../lib/reveal";
   import { attempt, type Schemas } from "../../lib/types";
   import DayPicker from "../DayPicker.svelte";
   import FormFooter from "../FormFooter.svelte";
   import LoadError from "../LoadError.svelte";
   import Loading from "../work/Loading.svelte";
+  import SaveResult from "./SaveResult.svelte";
   import VatRatesCard from "./VatRatesCard.svelte";
   import { i18n } from "../../lib/i18n";
 
@@ -64,6 +66,7 @@
   let renewsOn = $state("");
   let problem = $state("");
   let saved = $state("");
+  let saving = $state(false);
   let logoProblem = $state("");
   let logoSaved = $state("");
 
@@ -102,13 +105,16 @@
       confirmingClearRegistration = true;
       void tick().then(() => {
         confirmClearEl?.scrollIntoView({ behavior: "smooth", block: "center" });
-        confirmClearEl?.focus({ preventScroll: true });
+        focusGroup(confirmClearEl);
       });
       return;
     }
 
     confirmingClearRegistration = false;
     staleConflict = false;
+    problem = "";
+    saved = "";
+    saving = true;
 
     return attempt(async () => {
       const { error, response } = await api.PUT("/api/settings/nursery", {
@@ -156,8 +162,16 @@
           problem = i18n.m.settings.nurseryDetails.thoseDetailsCouldntBeSaved;
         }
       }
-    }, setProblem);
+    }, setProblem).finally(() => (saving = false));
   };
+
+  /** After somebody else changed the details on another device: their version replaces what's typed here. */
+  function reloadLatest() {
+    problem = "";
+    saved = "";
+    staleConflict = false;
+    void load();
+  }
 
   const chooseLogo = (event: Event) => {
     const input = event.currentTarget as HTMLInputElement;
@@ -207,12 +221,12 @@
 </script>
 
 <main>
-  <PageHeader title={i18n.m.settings.nurseryDetails.nurseryDetails} />
-  <p class="muted">
-    {isOn("Passports")
+  <PageHeader
+    title={i18n.m.settings.nurseryDetails.nurseryDetails}
+    subtitle={isOn("Passports")
       ? i18n.m.settings.nurseryDetails.theseAreShownOnInvoicesLabels
       : i18n.m.settings.nurseryDetails.shownOnInvoicesAndLabels}
-  </p>
+  />
 
   {#if returnToInvoice && onReturnToInvoice}
     <div class="card notice stack tight" role="status">
@@ -240,37 +254,90 @@
     {/if}
     <div class="split even">
       <section>
-        <form class="form-card stack" onsubmit={(event) => saveDetails(event)}>
-          <h2 class="form-heading">
-            {i18n.m.settings.nurseryDetails.theNursery}
-          </h2>
-          <label>
-            {i18n.m.settings.nurseryDetails.name}
-            <input bind:value={details.name} />
-          </label>
-          <p class="muted setting-hint">
-            {i18n.m.settings.nurseryDetails.soleTradersShouldIncludeTheirOwn}
-          </p>
-          <label>
-            {i18n.m.settings.nurseryDetails.address}
-            <textarea bind:value={details.address} rows="3"></textarea>
-          </label>
-          <div class="field-grid">
+        <form
+          class="detail-cards"
+          onsubmit={(event) => saveDetails(event)}
+          oninput={() => (saved = "")}
+        >
+          <div class="form-card stack">
+            <h2 class="form-heading">
+              {i18n.m.settings.nurseryDetails.theNursery}
+            </h2>
             <label>
-              {i18n.m.settings.nurseryDetails.phone}
-              <input bind:value={details.phone} inputmode="tel" />
+              {i18n.m.settings.nurseryDetails.name}
+              <input bind:value={details.name} />
             </label>
+            <p class="muted setting-hint">
+              {i18n.m.settings.nurseryDetails.soleTradersShouldIncludeTheirOwn}
+            </p>
             <label>
-              {i18n.m.settings.nurseryDetails.email}
-              <input bind:value={details.email} type="email" />
+              {i18n.m.settings.nurseryDetails.address}
+              <textarea bind:value={details.address} rows="3"></textarea>
+            </label>
+            <div class="field-grid">
+              <label>
+                {i18n.m.settings.nurseryDetails.phone}
+                <input bind:value={details.phone} inputmode="tel" />
+              </label>
+              <label>
+                {i18n.m.settings.nurseryDetails.email}
+                <input bind:value={details.email} type="email" />
+              </label>
+            </div>
+            <label>
+              {i18n.m.settings.nurseryDetails.website}
+              <input bind:value={details.website} />
             </label>
           </div>
-          <label>
-            {i18n.m.settings.nurseryDetails.website}
-            <input bind:value={details.website} />
-          </label>
-          <div class="field-grid">
-            {#if isOn("Passports")}
+
+          <div class="form-card stack">
+            <h2 class="form-heading">{i18n.m.nav.pages.money}</h2>
+            <label>
+              {i18n.m.settings.nurseryDetails.vatNumber}
+              <input bind:value={details.vatNumber} />
+            </label>
+            <label class="tick">
+              <input type="checkbox" bind:checked={details.vatRegistered} />
+              {i18n.m.settings.nurseryDetails.registeredForVatSoInvoicesCharge}
+            </label>
+            <label>
+              {i18n.m.settings.nurseryDetails.daysCustomersHaveToPay}
+              <input
+                type="number"
+                min="0"
+                max="365"
+                bind:value={details.paymentTermsDays}
+              />
+            </label>
+            <label>
+              {i18n.m.settings.nurseryDetails.howCustomersShouldPayYouOptional}
+              <textarea
+                bind:value={details.paymentDetails}
+                rows="3"
+                maxlength="1000"
+                placeholder={i18n.m.settings.nurseryDetails
+                  .accountNameSortCodeAndAccount}></textarea>
+            </label>
+            <p class="muted setting-hint">
+              {i18n.m.settings.nurseryDetails.printedOnEveryInvoiceYouIssue}
+            </p>
+            <label class="tick">
+              <input
+                type="checkbox"
+                bind:checked={details.countNotForNurserySpending}
+              />
+              {i18n.m.settings.nurseryDetails.countSpendingOnItemsThatArent}
+            </label>
+            <p class="muted setting-hint">
+              {helpCopy.terms.countNotForNurserySpending}
+            </p>
+          </div>
+
+          {#if isOn("Passports")}
+            <div class="form-card stack">
+              <h2 class="form-heading">
+                {i18n.m.settings.features.plantPassports}
+              </h2>
               <label>
                 {i18n.m.settings.nurseryDetails.plantHealthRegistrationNumber}
                 <input
@@ -278,162 +345,121 @@
                   oninput={() => (confirmingClearRegistration = false)}
                 />
               </label>
-            {/if}
-            <label>
-              {i18n.m.settings.nurseryDetails.vatNumber}
-              <input bind:value={details.vatNumber} />
-            </label>
-          </div>
-          <label class="tick">
-            <input type="checkbox" bind:checked={details.vatRegistered} />
-            {i18n.m.settings.nurseryDetails.registeredForVatSoInvoicesCharge}
-          </label>
-          <label>
-            {i18n.m.settings.nurseryDetails.daysCustomersHaveToPay}
-            <input
-              type="number"
-              min="0"
-              max="365"
-              bind:value={details.paymentTermsDays}
-            />
-          </label>
-          <label>
-            {i18n.m.settings.nurseryDetails.howCustomersShouldPayYouOptional}
-            <textarea
-              bind:value={details.paymentDetails}
-              rows="3"
-              maxlength="1000"
-              placeholder={i18n.m.settings.nurseryDetails
-                .accountNameSortCodeAndAccount}></textarea>
-          </label>
-          <p class="muted setting-hint">
-            {i18n.m.settings.nurseryDetails.printedOnEveryInvoiceYouIssue}
-          </p>
-          <label class="tick">
-            <input
-              type="checkbox"
-              bind:checked={details.countNotForNurserySpending}
-            />
-            {i18n.m.settings.nurseryDetails.countSpendingOnItemsThatArent}
-          </label>
-          <p class="muted setting-hint">
-            {helpCopy.terms.countNotForNurserySpending}
-          </p>
-          {#if isOn("Passports")}
-            <fieldset class="stack tight">
-              <legend class="field-label">
-                {i18n.m.settings.nurseryDetails.doYouSellPlantsToBusinesses}
-              </legend>
-              <p class="muted setting-hint">
-                {i18n.m.settings.nurseryDetails.anOrderTakenOnlineCounts}
-              </p>
-              <label class="tick">
-                <input
-                  type="radio"
-                  name="sells-trade"
-                  checked={details.sellsTradeOrDistance === true}
-                  onchange={() => (details.sellsTradeOrDistance = true)}
-                />
-                {i18n.m.settings.nurseryDetails.yesToBusinessesByPostCourier}
-              </label>
-              <label class="tick">
-                <input
-                  type="radio"
-                  name="sells-trade"
-                  checked={details.sellsTradeOrDistance === false}
-                  onchange={() => (details.sellsTradeOrDistance = false)}
-                />
-                {i18n.m.settings.nurseryDetails.noOnlyInPersonToHome}
-              </label>
-            </fieldset>
-
-            <fieldset class="stack tight">
-              <legend class="field-label">
-                {i18n.m.settings.nurseryDetails.areYouAuthorisedByAphaTo}
-              </legend>
-              <p class="muted setting-hint">
-                {i18n.m.settings.nurseryDetails.inEnglandAndWalesThisIs}
-              </p>
-              <label class="tick">
-                <input
-                  type="radio"
-                  name="passport-auth-status"
-                  value="Yes"
-                  bind:group={details.passportAuthorisationStatus}
-                />
-                {i18n.m.settings.nurseryDetails.yesAphaHasAuthorisedUsTo}
-              </label>
-              <label class="tick">
-                <input
-                  type="radio"
-                  name="passport-auth-status"
-                  value="NotYet"
-                  bind:group={details.passportAuthorisationStatus}
-                />
-                {i18n.m.settings.nurseryDetails.notYet}
-              </label>
-              <label class="tick">
-                <input
-                  type="radio"
-                  name="passport-auth-status"
-                  value="NotSure"
-                  bind:group={details.passportAuthorisationStatus}
-                />
-                {i18n.m.settings.nurseryDetails.imNotSure}
-              </label>
-              {#if details.passportAuthorisationStatus !== "Yes"}
-                <p class="card caution">
-                  {i18n.m.settings.nurseryDetails
-                    .hortiplannerWontIssueUkPlantPassports}
+              <fieldset class="stack tight">
+                <legend class="field-label">
+                  {i18n.m.settings.nurseryDetails.doYouSellPlantsToBusinesses}
+                </legend>
+                <p class="muted setting-hint">
+                  {i18n.m.settings.nurseryDetails.anOrderTakenOnlineCounts}
                 </p>
-              {/if}
-              <div class="row">
-                <a
-                  class="small-button"
-                  href="https://www.gov.uk/guidance/register-as-a-professional-operator-to-issue-plant-passports"
-                  target="_blank"
-                  rel="noopener"
-                >
-                  <ExternalLink size={15} aria-hidden="true" />
-                  {i18n.m.settings.nurseryDetails.registerAsAnOperatorGovUk}
-                </a>
-                <a
-                  class="small-button"
-                  href="https://www.gov.uk/guidance/issuing-plant-passports-to-trade-plants-in-great-britain"
-                  target="_blank"
-                  rel="noopener"
-                >
-                  <ExternalLink size={15} aria-hidden="true" />
-                  {i18n.m.settings.nurseryDetails.issuingPassportsGuideGovUk}
-                </a>
-              </div>
-            </fieldset>
+                <label class="tick">
+                  <input
+                    type="radio"
+                    name="sells-trade"
+                    checked={details.sellsTradeOrDistance === true}
+                    onchange={() => (details.sellsTradeOrDistance = true)}
+                  />
+                  {i18n.m.settings.nurseryDetails.yesToBusinessesByPostCourier}
+                </label>
+                <label class="tick">
+                  <input
+                    type="radio"
+                    name="sells-trade"
+                    checked={details.sellsTradeOrDistance === false}
+                    onchange={() => (details.sellsTradeOrDistance = false)}
+                  />
+                  {i18n.m.settings.nurseryDetails.noOnlyInPersonToHome}
+                </label>
+              </fieldset>
 
-            <DayPicker
-              bind:value={renewsOn}
-              label={i18n.m.settings.nurseryDetails
-                .plantHealthAuthorisationRenewsOn}
-              max={null}
-              quickChoices="none"
-            />
-            {#if renewsOn}
-              <button
-                type="button"
-                class="link-button"
-                onclick={() => (renewsOn = "")}
-              >
-                {i18n.m.settings.nurseryDetails.noRenewalDate}
-              </button>
-            {/if}
-            <p class="muted">
-              {i18n.m.settings.nurseryDetails
-                .hortiplannerRemindsYouSixWeeksBefore}
-            </p>
+              <fieldset class="stack tight">
+                <legend class="field-label">
+                  {i18n.m.settings.nurseryDetails.areYouAuthorisedByAphaTo}
+                </legend>
+                <p class="muted setting-hint">
+                  {i18n.m.settings.nurseryDetails.inEnglandAndWalesThisIs}
+                </p>
+                <label class="tick">
+                  <input
+                    type="radio"
+                    name="passport-auth-status"
+                    value="Yes"
+                    bind:group={details.passportAuthorisationStatus}
+                  />
+                  {i18n.m.settings.nurseryDetails.yesAphaHasAuthorisedUsTo}
+                </label>
+                <label class="tick">
+                  <input
+                    type="radio"
+                    name="passport-auth-status"
+                    value="NotYet"
+                    bind:group={details.passportAuthorisationStatus}
+                  />
+                  {i18n.m.settings.nurseryDetails.notYet}
+                </label>
+                <label class="tick">
+                  <input
+                    type="radio"
+                    name="passport-auth-status"
+                    value="NotSure"
+                    bind:group={details.passportAuthorisationStatus}
+                  />
+                  {i18n.m.settings.nurseryDetails.imNotSure}
+                </label>
+                {#if details.passportAuthorisationStatus !== "Yes"}
+                  <p class="card caution">
+                    {i18n.m.settings.nurseryDetails
+                      .hortiplannerWontIssueUkPlantPassports}
+                  </p>
+                {/if}
+                <div class="row">
+                  <a
+                    class="small-button"
+                    href="https://www.gov.uk/guidance/register-as-a-professional-operator-to-issue-plant-passports"
+                    target="_blank"
+                    rel="noopener"
+                  >
+                    <ExternalLink size={15} aria-hidden="true" />
+                    {i18n.m.settings.nurseryDetails.registerAsAnOperatorGovUk}
+                  </a>
+                  <a
+                    class="small-button"
+                    href="https://www.gov.uk/guidance/issuing-plant-passports-to-trade-plants-in-great-britain"
+                    target="_blank"
+                    rel="noopener"
+                  >
+                    <ExternalLink size={15} aria-hidden="true" />
+                    {i18n.m.settings.nurseryDetails.issuingPassportsGuideGovUk}
+                  </a>
+                </div>
+              </fieldset>
+
+              <DayPicker
+                bind:value={renewsOn}
+                label={i18n.m.settings.nurseryDetails
+                  .plantHealthAuthorisationRenewsOn}
+                max={null}
+                quickChoices="none"
+              />
+              {#if renewsOn}
+                <button
+                  type="button"
+                  class="link-button"
+                  onclick={() => (renewsOn = "")}
+                >
+                  {i18n.m.settings.nurseryDetails.noRenewalDate}
+                </button>
+              {/if}
+              <p class="muted">
+                {i18n.m.settings.nurseryDetails
+                  .hortiplannerRemindsYouSixWeeksBefore}
+              </p>
+            </div>
           {/if}
+
           {#if confirmingClearRegistration}
             <div
               bind:this={confirmClearEl}
-              tabindex="-1"
               class="card caution stack tight"
               role="alert"
             >
@@ -464,31 +490,16 @@
             </div>
           {:else}
             <FormFooter
-              primaryLabel={i18n.m.settings.nurseryDetails.saveDetails}
-              primaryType="submit"
-              sticky
+              primaryLabel={staleConflict
+                ? i18n.m.settings.nurseryDetails.reloadTheLatestDetails
+                : i18n.m.settings.nurseryDetails.saveDetails}
+              primaryType={staleConflict ? "button" : "submit"}
+              onPrimary={reloadLatest}
+              {saving}
+              {problem}
+              {saved}
             />
           {/if}
-          {#if staleConflict}
-            <div class="card problem" role="alert">
-              <p>{problem}</p>
-              <button
-                type="button"
-                class="secondary"
-                onclick={() => {
-                  problem = "";
-                  saved = "";
-                  staleConflict = false;
-                  void load();
-                }}
-              >
-                {i18n.m.settings.nurseryDetails.reloadTheLatestDetails}
-              </button>
-            </div>
-          {:else if problem}
-            <p class="problem" role="alert">{problem}</p>
-          {/if}
-          {#if saved}<p class="card done" role="status">{saved}</p>{/if}
         </form>
       </section>
 
@@ -526,10 +537,7 @@
                 .nurseryDetails.removeTheLogo}
             </button>
           {/if}
-          {#if logoProblem}<p class="problem" role="alert">
-              {logoProblem}
-            </p>{/if}
-          {#if logoSaved}<p class="card done" role="status">{logoSaved}</p>{/if}
+          <SaveResult problem={logoProblem} saved={logoSaved} />
         </div>
 
         <VatRatesCard vatRegistered={details.vatRegistered} />
@@ -541,3 +549,11 @@
     {i18n.m.common.back}
   </button>
 </main>
+
+<style>
+  .detail-cards {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+  }
+</style>

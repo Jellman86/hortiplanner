@@ -245,6 +245,7 @@ textarea:focus-visible {
 /* A new screen's heading takes focus so reading starts there. It isn't a control,
    so it gets no ring. */
 h1[tabindex="-1"]:focus,
+h2[tabindex="-1"]:focus,
 form[tabindex="-1"]:focus {
   outline: none;
 }
@@ -2203,12 +2204,13 @@ label.tick {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
   gap: 0.75rem;
+  /* A label long enough to wrap keeps its box level with the others. */
+  align-items: end;
 }
 
 /* A number and its unit stay side by side. */
 .field-grid.pair {
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  align-items: end;
 }
 
 .tick-row {
@@ -2435,7 +2437,7 @@ label.tick {
 
 /* On the narrowest phones each answer takes a row of its own, so "Leave uncounted" isn't broken in two. */
 @media (max-width: 22rem) {
-  .segmented.left-in-tray {
+  .segmented:is(.left-in-tray, .import-kinds) {
     grid-template-columns: minmax(0, 1fr);
   }
 }
