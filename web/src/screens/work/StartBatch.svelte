@@ -3610,10 +3610,15 @@
           {@render tag("variety")}
           <input bind:value={variety} oninput={() => forget("variety")} />
         </label>
-        <button onclick={next}>{i18n.m.common.next}</button>
-        <button class="secondary" onclick={() => (picked = null)}>
-          {i18n.m.work.startBatch.chooseDifferentPlant}
-        </button>
+        <FormFooter
+          primaryLabel={i18n.m.common.next}
+          onPrimary={next}
+          secondaryLabel={i18n.m.work.startBatch.chooseDifferentPlant}
+          onSecondary={() => (picked = null)}
+          cancelLabel={i18n.m.common.cancel}
+          {onCancel}
+          sticky={!embedded}
+        />
       {:else if stage === 2}
         <p class="muted">{chosenName}</p>
         {#if matchingSeedStock.length > 0}
@@ -4534,6 +4539,16 @@
     min-width: 0;
     padding: 0.5rem 0.75rem;
     font-size: 0.9rem;
+  }
+
+  /* One under another on a phone, the icons and the words each start on the same line. */
+  @container page (max-width: 36rem) {
+    .origin-buttons > button {
+      flex-basis: 100%;
+      justify-content: flex-start;
+      gap: 0.65rem;
+      text-align: start;
+    }
   }
 
   .origin-panel {

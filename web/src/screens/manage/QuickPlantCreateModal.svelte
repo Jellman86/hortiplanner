@@ -686,13 +686,6 @@
     justify-content: flex-start;
   }
 
-  .compact-btn {
-    width: auto;
-    min-height: 2.4rem;
-    padding: 0.3rem 0.7rem;
-    font-size: 0.85rem;
-  }
-
   @media (max-width: 640px) {
     .quick-plant-grid,
     .quick-plant-grid.three-col {

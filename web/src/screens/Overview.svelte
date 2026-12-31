@@ -229,7 +229,7 @@
 
     {#if rows.length > 0}
       <div class="card">
-        <h2>{i18n.m.nav.overview.plantsAtEachStage}</h2>
+        <h2 class="form-heading">{i18n.m.nav.overview.plantsAtEachStage}</h2>
         <BarList
           rows={stageBars}
           caption={i18n.m.nav.overview.plantsAtEachStage}
@@ -239,7 +239,7 @@
 
     {#if slow.length > 0}
       <div class="card">
-        <h2>{i18n.m.nav.overview.slowToGerminate}</h2>
+        <h2 class="form-heading">{i18n.m.nav.overview.slowToGerminate}</h2>
         <ul class="attention">
           {#if slow.length > 0}
             <li>
@@ -274,7 +274,7 @@
     {/if}
 
     <div class="card">
-      <h2>{i18n.m.nav.overview.todayAcrossNursery}</h2>
+      <h2 class="form-heading">{i18n.m.nav.overview.todayAcrossNursery}</h2>
       {#each expanded ? today : today.slice(0, 3) as action (action.id)}
         <p>
           {describeRecent(action)}<span class="muted">

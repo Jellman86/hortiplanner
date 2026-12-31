@@ -10,6 +10,7 @@
   import { plantThumbUrl } from "../../lib/photo";
   import {
     insideName,
+    stageTotals,
     totalsWords,
     trayAmount,
     type Crop,
@@ -39,6 +40,8 @@
 
   const fewest = 5;
   const name = $derived(plantName(crop.commonName, crop.variety));
+  // With everything at one stage, the head gives the number and each tray its stage, so a third line would only repeat them.
+  const severalStages = $derived(stageTotals(crop.rows).length > 1);
   const more = $derived(crop.trays.length - fewest);
   let all = $state(false);
   const shown = $derived(all ? crop.trays : crop.trays.slice(0, fewest));
@@ -74,10 +77,12 @@
   </button>
 
   <div class="crop-body">
-    <StageTotals
-      rows={crop.rows}
-      label={i18n.t(i18n.m.work.cropCard.stageTotalsAria, { name })}
-    />
+    {#if severalStages}
+      <StageTotals
+        rows={crop.rows}
+        label={i18n.t(i18n.m.work.cropCard.stageTotalsAria, { name })}
+      />
+    {/if}
 
     <ul class="crop-trays">
       {#each shown as tray (tray.id)}

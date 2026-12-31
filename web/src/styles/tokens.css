@@ -3,12 +3,14 @@
    The two dark blocks must stay identical.
 
    Sign-in screens and bench stations keep the large sizes below, for gloved
-   hands; signed-in phones and desks get tighter ones further down. */
+   hands; signed-in phones and desks get tighter ones further down, and so do
+   setting up and accepting an invite, done once on a person's own device. */
 :root {
   color-scheme: light;
   --background: #f5f2e9;
   --surface: #fffdf8;
   --surface-subtle: #faf8f2;
+  --surface-raised: #ffffff;
   --track: #ebe6d9;
   --callout-warm: #fcf8ee;
   --callout-warm-border: #dfd3bc;
@@ -67,6 +69,12 @@
   --shadow-lift: 0 2px 6px rgb(24 38 28 / 9%), 0 6px 16px rgb(24 38 28 / 6%);
   --target: 4rem;
   --radius: 0.625rem;
+  --radius-sm: 0.5rem;
+  /* The space from a card's edge to its words, one inset for every kind of card. A card inside a card has less of it
+     on a phone: see base.css. */
+  --card-pad: 1rem;
+  /* The phone's bar along the bottom. Bench stations and desks have none: shell.css sets it for signed-in phones. */
+  --bottom-nav-height: 0px;
   /* One task, a split workspace, or a dashboard with room for wide data. */
   --page-focused: 48rem;
   --page-work: 76rem;
@@ -74,6 +82,7 @@
   /* A card in a grid gets no narrower than this when there is room. */
   --card-min: 16rem;
   --heading: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  --font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, monospace;
   font-family:
     system-ui,
     -apple-system,
@@ -135,6 +144,7 @@
     --background: #101913;
     --surface: #19261d;
     --surface-subtle: #142018;
+    --surface-raised: #1f2e24;
     --track: #121c15;
     --callout-warm: #221e17;
     --callout-warm-border: #483b2a;
@@ -199,6 +209,7 @@
   --background: #101913;
   --surface: #19261d;
   --surface-subtle: #142018;
+  --surface-raised: #1f2e24;
   --track: #121c15;
   --callout-warm: #221e17;
   --callout-warm-border: #483b2a;

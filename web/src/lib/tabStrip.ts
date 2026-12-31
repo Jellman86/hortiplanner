@@ -16,7 +16,8 @@ export function scrollFor(
   tab: { left: number; right: number; first: boolean; last: boolean },
   strip: { scrollLeft: number; width: number; max: number },
 ): number {
-  const pad = 28;
+  // The fade at each edge is 2.5rem wide, about 42px, so a tab has to stop further in than that to be read.
+  const pad = 48;
   if (strip.max <= 1 || tab.first) return 0;
   if (tab.last) return strip.max;
   if (tab.left < strip.scrollLeft + pad) return Math.max(0, tab.left - pad);
@@ -66,10 +67,20 @@ export function tabStrip(strip: HTMLElement, tabs?: unknown) {
   };
 
   strip.addEventListener("scroll", onScroll, { passive: true });
+  // Turning a phone or opening Ask beside the page can push the open tab out of view. Only a new width brings it back:
+  // somebody scrolling along the tabs themselves is left alone.
+  let width = strip.clientWidth;
   const watcher =
     typeof ResizeObserver === "undefined"
       ? null
-      : new ResizeObserver(() => markEdges(strip));
+      : new ResizeObserver(() => {
+          if (strip.clientWidth === width) {
+            markEdges(strip);
+            return;
+          }
+          width = strip.clientWidth;
+          revealActive(strip);
+        });
   watcher?.observe(strip);
   reveal();
 

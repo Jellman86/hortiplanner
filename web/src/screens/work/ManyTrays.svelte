@@ -1,7 +1,7 @@
 <script lang="ts">
   import FileText from "@lucide/svelte/icons/file-text";
   import Trash2 from "@lucide/svelte/icons/trash-2";
-  import { onMount } from "svelte";
+  import { onMount, tick } from "svelte";
   import { api } from "../../api/client";
   import { i18n } from "../../lib/i18n";
   import { manyTraysResult } from "../../lib/manyTrays";
@@ -85,6 +85,16 @@
   let confirmingLoss = $state(false);
   let problem = $state("");
   const screenWork = useScreenWork();
+  let panel = $state<HTMLElement>();
+  /** Where the list was before a form took over the page, so Cancel goes back to the trays being looked at. */
+  let listAt: number | null = null;
+
+  const filling = $derived(
+    doing === "move" ||
+      doing === "treat" ||
+      doing === "note" ||
+      doing === "lost",
+  );
 
   const selectionKey = $derived(trays.map((tray) => tray.id).join(","));
 
@@ -116,10 +126,30 @@
     placeId = places[0]?.id ?? "";
   });
 
-  function cancelDoing() {
+  /** On a phone a form stands at the end of the page rather than pinned over it, so the page goes to it. */
+  async function start(next: Exclude<Doing, null>) {
+    doing = next;
+    expanded = true;
+    confirmingLoss = false;
+    problem = "";
+    listAt = null;
+    await tick();
+    if (!filling || !panel || getComputedStyle(panel).position === "sticky") {
+      return;
+    }
+    listAt = window.scrollY;
+    panel.scrollIntoView?.({ block: "start" });
+  }
+
+  async function cancelDoing() {
     doing = null;
     confirmingLoss = false;
     problem = "";
+    if (listAt === null) return;
+    const top = listAt;
+    listAt = null;
+    await tick();
+    window.scrollTo(0, top);
   }
 
   async function forEachTray(
@@ -327,6 +357,10 @@
   const allForSale = $derived(
     trays.length > 0 && trays.every((tray) => tray.forSale !== false),
   );
+  /** The one that's most likely wanted next stands out, and the rest stay quiet beside it. */
+  const likeliest = $derived<Doing>(
+    allSown ? "germinated" : allForSale ? "ready" : "move",
+  );
   const someSown = $derived(trays.some((tray) => tray.sown));
   const place = $derived(places.find((item) => item.id === placeId));
   const areaChoices = $derived(
@@ -341,7 +375,9 @@
 </script>
 
 <section
+  bind:this={panel}
   class="many-trays form-card stack"
+  class:filling
   class:collapsed={!expanded && !doing && !problem}
   aria-label={i18n.m.work.manyTrays.sectionAria}
 >
@@ -354,16 +390,14 @@
         <button
           type="button"
           disabled={busy}
-          onclick={() => {
-            doing = "treat";
-            expanded = true;
-          }}
+          onclick={() => void start("treat")}
         >
           {i18n.m.common.next}
         </button>
       {:else}
         <button
           class="many-trays-toggle mobile-only"
+          class:secondary={expanded}
           aria-expanded={expanded}
           aria-controls="many-trays-actions"
           onclick={() => (expanded = !expanded)}
@@ -676,38 +710,32 @@
   {:else if startWith !== "treat"}
     <div class="many-trays-actions" id="many-trays-actions">
       {#if allSown}
-        <button onclick={() => (doing = "germinated")}>
+        <button onclick={() => void start("germinated")}>
           {i18n.m.work.manyTrays.actionButtons.germinated}
         </button>
       {/if}
       {#if allForSale}
-        <button onclick={() => (doing = "ready")}>
+        <button
+          class:secondary={likeliest !== "ready"}
+          onclick={() => void start("ready")}
+        >
           {i18n.m.work.manyTrays.actionButtons.markReady}
         </button>
       {/if}
-      <button onclick={() => (doing = "move")}>
+      <button
+        class:secondary={likeliest !== "move"}
+        onclick={() => void start("move")}
+      >
         {i18n.m.work.manyTrays.actionButtons.move}
       </button>
-      <button onclick={() => (doing = "treat")}>
+      <button class="secondary" onclick={() => void start("treat")}>
         {i18n.m.work.manyTrays.actionButtons.treated}
       </button>
-      <button
-        onclick={() => {
-          doing = "note";
-          problem = "";
-        }}
-      >
+      <button class="secondary" onclick={() => void start("note")}>
         <FileText size={16} aria-hidden="true" />
         {i18n.m.work.manyTrays.actionButtons.note}
       </button>
-      <button
-        class="secondary"
-        onclick={() => {
-          doing = "lost";
-          confirmingLoss = false;
-          problem = "";
-        }}
-      >
+      <button class="secondary destructive" onclick={() => void start("lost")}>
         <Trash2 size={16} aria-hidden="true" />
         {i18n.m.work.manyTrays.actionButtons.lost}
       </button>
@@ -735,6 +763,16 @@
 </section>
 
 <style>
+  /* On a phone a form leaves the bottom of the screen and takes its place at the end of the page. Pinned there, the
+     keyboard would cover the button that saves it, with no way to scroll to it. */
+  @media (max-width: 899.98px) {
+    .many-trays.filling {
+      position: static;
+      max-height: none;
+      overflow: visible;
+    }
+  }
+
   .many-trays .many-trays-actions {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }

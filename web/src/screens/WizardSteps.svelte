@@ -102,7 +102,7 @@
           current,
           total: items.length,
         })}
-      </span><span class="visually-hidden">
+      </span><span class="wizard-stepper-caption-title">
         : {currentItem.title}
       </span>
     </p>
@@ -119,6 +119,8 @@
   .wizard-stepper-list {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr));
+    /* Every row as tall as the tallest, so a name that takes two lines doesn't leave its neighbours short. */
+    grid-auto-rows: 1fr;
     gap: 0.45rem;
     list-style: none;
     margin: 0;
@@ -131,6 +133,7 @@
   }
 
   .wizard-stepper-item {
+    display: flex;
     min-width: 0;
   }
 
@@ -156,7 +159,7 @@
     cursor: pointer;
     background: var(--surface);
     color: var(--text);
-    box-shadow: var(--shadow-sm, 0 1px 2px rgba(24, 34, 24, 0.08));
+    box-shadow: var(--shadow);
   }
 
   .wizard-stepper-done-digit {
@@ -219,7 +222,30 @@
     font-weight: 600;
   }
 
+  /* The steps above carry their names wherever there's room for them, so here it's only read out. A phone shows
+     numbers alone, and this says which step you're on. */
+  @media (min-width: 40rem) {
+    .wizard-stepper-caption-title {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+  }
+
+  @media (pointer: coarse) {
+    .wizard-stepper-chip {
+      min-height: max(2.65rem, 44px);
+    }
+  }
+
   @media (max-width: 39.99rem) {
+    .wizard-stepper-caption-title {
+      color: var(--text);
+    }
+
     .wizard-stepper-list {
       display: flex;
       flex-wrap: nowrap;
@@ -232,7 +258,7 @@
 
     .wizard-stepper-chip {
       justify-content: center;
-      min-height: 2.4rem;
+      min-height: max(2.6rem, 44px);
       padding: 0.4rem 0.35rem;
     }
 

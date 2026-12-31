@@ -141,18 +141,13 @@
 
   .saving-status {
     position: sticky;
-    bottom: 4.75rem;
+    /* Clear of the phone's bottom bar and the iPhone's home bar beneath it. */
+    bottom: calc(var(--bottom-nav-height) + 1rem + env(safe-area-inset-bottom));
     z-index: 2;
     flex-direction: row;
     align-items: center;
     padding: 0.65rem 0.95rem;
     margin: 0;
-    color: var(--ink);
-  }
-
-  @media (min-width: 900px) {
-    .saving-status {
-      bottom: 1rem;
-    }
+    color: var(--text);
   }
 </style>

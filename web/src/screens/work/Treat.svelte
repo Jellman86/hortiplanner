@@ -306,7 +306,6 @@
     <label>
       {i18n.m.tray.treat.areaLabel} <input bind:value={area} required />
     </label>
-    <p class="muted">{i18n.m.tray.treat.plantsRecordedAutomatically}</p>
     {#if choices?.areas.length}
       <div class="choice-row" aria-label={i18n.m.tray.treat.areasUsedAria}>
         {#each choices.areas as choice (choice)}
@@ -321,10 +320,12 @@
         {/each}
       </div>
     {/if}
+    <p class="muted">{i18n.m.tray.treat.plantsRecordedAutomatically}</p>
     <FormFooter
       primaryType="submit"
       primaryLabel={i18n.m.common.done}
       primaryDisabled={!canRecord}
+      saving={busy}
       cancelLabel={i18n.m.common.cancel}
       {onCancel}
       status={!busy && staffHeld && (!staffCanRecordEarlier || !datedBeforeHold)

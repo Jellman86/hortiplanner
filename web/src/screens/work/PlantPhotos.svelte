@@ -31,6 +31,7 @@
     plant,
     hasPicture,
     speciesPhotoHidden = false,
+    offerAdd = true,
     refreshKey = 0,
     onAsk,
     onChanged,
@@ -42,6 +43,8 @@
     hasPicture: boolean;
     /** Whether the online species fallback picture is currently hidden. */
     speciesPhotoHidden?: boolean;
+    /** Whether to ask for a photo here, rather than beside the picture above, so the page never asks twice. */
+    offerAdd?: boolean;
     /** Incremented when the hero control uploads a new main photo so this list reloads in step. */
     refreshKey?: number;
     /** Asks Ask Hortiplanner about a photo, when this person can ask. */
@@ -354,7 +357,7 @@
     </ol>
   {/if}
 
-  {#if !unreachable}
+  {#if !unreachable && offerAdd}
     <fieldset class="stack tight batch-photo-add">
       <legend class="field-label">{i18n.m.work.plantPhotos.addLegend}</legend>
       <!-- Small buttons, one tap each: what kind of photo it is goes with it. -->
@@ -507,7 +510,9 @@
     </p>
     <div class="row">
       <!-- svelte-ignore a11y_autofocus -->
-      <button onclick={close} autofocus>{i18n.m.common.close}</button>
+      <button class="secondary" onclick={close} autofocus>
+        {i18n.m.common.close}
+      </button>
       <AskAboutButton
         about={aboutPhoto(plant, {
           plantId,

@@ -319,11 +319,4 @@
     border: 1px solid var(--line);
     background: var(--surface-subtle);
   }
-
-  .compact-btn {
-    width: auto;
-    min-height: 2.35rem;
-    padding: 0.3rem 0.7rem;
-    font-size: 0.85rem;
-  }
 </style>

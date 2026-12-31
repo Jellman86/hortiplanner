@@ -4,8 +4,8 @@
    (.page-wide). Notices and introductions sit at the focused width, lined up with the page's left edge.
 
    Buttons: on a phone a page's buttons run the width of the screen, easy to hit with a thumb. On a desk a button is
-   as wide as its words, except in a narrow column of controls, where they line up. Links that act as buttons never
-   grow. */
+   as wide as its words, except in a narrow column of controls, where they line up. On a tablet the one button in a
+   card is as wide as its words too, rather than 700px across. Links that act as buttons never grow. */
 .menu-grid {
   display: flex;
   flex-direction: column;
@@ -17,6 +17,30 @@
   .with-sidebar .menu-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .with-sidebar
+    :is(
+      .card,
+      .form-card,
+      :is(.card, .form-card) :is(.stack, form, section, fieldset, .line)
+    ):not(.choices, .scan-code-form)
+    > :is(button, a.button):not(
+      .plant-card,
+      .place-row,
+      .climate-card,
+      .ask-card,
+      .menu-item,
+      .photo-strip-item,
+      .sort-button,
+      .pill-button,
+      .link-button,
+      .small-button,
+      .back,
+      .icon-button
+    ) {
+    align-self: flex-start;
+    min-width: min(100%, 12rem);
   }
 }
 
@@ -350,6 +374,17 @@ button.secondary.destructive:hover:not(:disabled) {
     grid-template-rows: auto auto 1fr;
   }
 
+  .bench-layout .tray-layout:not(:has(> .tray-details)) {
+    grid-template-areas: "history actions";
+  }
+
+  .bench-layout .tray-layout:not(:has(> .tray-details)):has(> .tray-extras) {
+    grid-template-areas:
+      "extras actions"
+      "history actions";
+    grid-template-rows: auto 1fr;
+  }
+
   .bench-layout .tray-actions {
     position: sticky;
     top: 1rem;
@@ -384,6 +419,14 @@ button:disabled:is(.link-button, .back, .danger-link):hover {
   background: transparent;
   color: var(--muted);
   text-decoration: none;
+}
+
+/* In a row of buttons, one that can't be pressed just now keeps its box: the row doesn't change shape while something
+   saves, and it still reads as a button. */
+:is(.row, .form-footer, .list-toolbar, .many-trays)
+  button:disabled:is(.link-button, .danger-link) {
+  border-color: var(--line);
+  background: color-mix(in srgb, var(--line) 60%, var(--surface));
 }
 
 /* Each purchase's actions as one line of small buttons, wrapping when the column is narrow. */
@@ -1350,7 +1393,9 @@ button.link-button.ftree-leaf:focus-visible {
 @container page (36rem <= width < 56rem) {
   .plant-page {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-template-areas: "hero aside" "photos photos" "read read" "wide wide";
+    /* The photos follow the picture down its own column, and any spare height goes below them. */
+    grid-template-rows: auto 1fr;
+    grid-template-areas: "hero aside" "photos aside" "read read" "wide wide";
     column-gap: 1.5rem;
   }
 }
@@ -1410,23 +1455,27 @@ button.link-button.ftree-leaf:focus-visible {
   color: var(--muted);
 }
 
-/* Let the scanner lead on a phone. Keep the nursery totals above the work on a desk. */
+/* Let the scanner lead on a phone. Keep the nursery totals above the work on a desk. The space between sections is
+   this gap alone, on every width: main is the page container itself, so no @container page rule can reach it. */
 main.record-work {
   container: page / inline-size;
   display: flex;
   flex-direction: column;
-  gap: 0;
+  gap: 1rem;
+}
+@media (min-width: 900px) {
+  main.record-work {
+    gap: 1.25rem;
+  }
 }
 .record-work .home-header {
   order: -4;
 }
 .record-work .home-compliance-wrap {
   order: -3;
-  margin-bottom: 0.75rem;
 }
 .record-work .home-getting-started {
   order: -2;
-  margin-bottom: 0.75rem;
 }
 .record-work .home-compliance-wrap:not(:has(> *)),
 .record-work .home-getting-started:not(:has(> *)) {
@@ -1481,15 +1530,6 @@ main.record-work {
   /* On a person's own phone: greeting and active banners, then the scanner card first before compliance, holds,
      getting started, the day's jobs and the last work to repeat. Starting something is on + New as well, and the
      owner's setting up and bench summary wait below. */
-  .with-sidebar main.record-work {
-    gap: 0.85rem;
-  }
-  .with-sidebar main.record-work .home-header,
-  .with-sidebar main.record-work .home-compliance-wrap,
-  .with-sidebar main.record-work .home-getting-started,
-  .with-sidebar main.record-work .lifecycle-bench-bar {
-    margin: 0;
-  }
   .with-sidebar .split.home {
     display: contents;
   }
@@ -1740,6 +1780,39 @@ main.record-work {
   border-radius: 0.8rem;
 }
 
+/* On a phone the name has the whole line, and Rename sits beneath it beside where the place is. */
+@media (max-width: 639.98px) {
+  .place-title {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.1rem 0.85rem;
+  }
+
+  .place-title:has(> .plant-thumb) {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+
+  .place-title > .plant-thumb {
+    grid-row: 1 / span 2;
+  }
+
+  .place-title > .plant-title {
+    display: contents;
+  }
+
+  .place-title > .plant-title > h1 {
+    grid-column: 1 / -1;
+  }
+
+  .place-title:has(> .plant-thumb) > .plant-title > h1 {
+    grid-column: 2 / -1;
+  }
+
+  .place-title > .plant-title > p {
+    align-self: center;
+  }
+}
+
 .place-rename-trigger {
   width: auto;
   min-height: 2.5rem;
@@ -1818,7 +1891,8 @@ main.record-work {
   list-style: none;
 }
 
-/* A place's buttons, two to a row where they fit. One left over runs the full width. */
+/* A place's buttons, two to a row where they fit. One left over keeps to its own column: the last is Stop using or
+   Delete, which shouldn't be the largest. */
 .place-buttons {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr));
@@ -1831,10 +1905,6 @@ main.record-work {
   font-size: 0.94rem;
   line-height: 1.25;
   text-wrap: balance;
-}
-
-.place-buttons > button:last-child:nth-child(odd) {
-  grid-column: 1 / -1;
 }
 
 /* The actions stand one to a line, beside the figures on a desk and across a phone, so none wraps its words. */
@@ -1903,6 +1973,8 @@ button.crop-head {
   gap: 0.75rem;
   margin: -1px -1px 0;
   width: calc(100% + 2px);
+  /* Every other button stops at its container's width, which would leave this one's edge beside the card's own. */
+  max-width: none;
   padding: 0.6rem 0.7rem;
   border-radius: 0.8rem 0.8rem 0 0;
   background: var(--surface-subtle);
@@ -3144,15 +3216,39 @@ button.place-row.quiet {
   }
 }
 
-/* Small buttons are a full 44px tall to tap on a phone. */
-@media (max-width: 899.98px) {
+/* Small buttons are a full 44px tall to tap, on a phone and on a tablet wide enough for the desk's layout. */
+@media (max-width: 899.98px), (pointer: coarse) {
   .chips button,
   .segmented button,
   .card.recent .row button,
   .alert-card-footer .alert-card-action,
   .place-page-main .section-head > button,
   .place-rename-trigger {
-    min-height: 2.75rem;
+    min-height: max(2.75rem, 44px);
+  }
+}
+
+/* The desk's tidy rows are too short for a finger on an iPad held sideways. */
+@media (min-width: 900px) and (pointer: coarse) {
+  .sidebar button,
+  .settings-nav button,
+  .with-sidebar .hub-nav button,
+  .with-sidebar .hub-nav:is(.tray-tabs, .purchase-tabs) button {
+    min-height: 44px;
+  }
+
+  .with-sidebar .topbar :is(button, a.button) {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  /* The heading's own padding gives way, so the row of headings is hardly taller. */
+  .data-table th:has(> .sort-button) {
+    padding-block: 0;
+  }
+
+  .data-table button.sort-button {
+    min-height: 44px;
   }
 }
 

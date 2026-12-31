@@ -2162,17 +2162,6 @@
     color: var(--text);
   }
 
-  .field-row {
-    display: grid;
-    gap: 0.75rem;
-  }
-
-  @media (min-width: 40rem) {
-    .field-row {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-  }
-
   .section-head {
     display: flex;
     flex-wrap: wrap;

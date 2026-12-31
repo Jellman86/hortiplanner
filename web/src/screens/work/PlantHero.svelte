@@ -32,7 +32,7 @@
   {#if url && failedUrl !== url}
     <img src={url} alt="" onerror={() => (failedUrl = url)} />
   {:else}
-    <span class="plant-hero-empty"><Flower2 size={56} /></span>
+    <span class="plant-hero-empty"><Flower2 size={36} /></span>
   {/if}
   {#if caption}<figcaption class="muted credit">
       {caption}

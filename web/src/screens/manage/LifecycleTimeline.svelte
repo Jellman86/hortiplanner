@@ -3742,19 +3742,12 @@
   }
 
   .lifecycle-delta {
-    font-family: var(--font-mono, ui-monospace, monospace);
+    font-family: var(--font-mono);
     font-size: 0.8rem;
     padding: 0.18rem 0.5rem;
     border-radius: 0.35rem;
     border: 1px solid var(--line);
     background: var(--surface-subtle);
-  }
-
-  .compact-btn {
-    width: auto;
-    min-height: 2.5rem;
-    padding: 0.32rem 0.72rem;
-    font-size: 0.85rem;
   }
 
   .lifecycle-event-detail {
@@ -3825,10 +3818,10 @@
 
   .error-banner {
     padding: 0.65rem 0.85rem;
-    border: 1px solid var(--danger, var(--warning));
+    border: 1px solid var(--callout-problem-border);
     border-radius: var(--radius);
     background: var(--surface);
-    color: var(--danger, var(--text));
+    color: var(--problem);
     margin: 0;
   }
 

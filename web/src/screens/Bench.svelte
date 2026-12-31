@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Delete from "@lucide/svelte/icons/delete";
   import { playTune, unlockTune } from "../lib/tune";
   import { api } from "../api/client";
   import { clearAllPurchaseDrafts } from "../lib/purchaseDraft";
@@ -123,10 +124,14 @@
         onclick={() => (pin = pin.slice(0, -1))}
         aria-label={i18n.m.auth.bench.deleteLastDigit}
       >
-        ⌫
+        <Delete size={30} aria-hidden="true" />
       </button>
       <button class="secondary" onclick={() => press(0)}>0</button>
-      <button onclick={submit} disabled={busy || pin.length < minPinLength}>
+      <button
+        class="pin-enter"
+        onclick={submit}
+        disabled={busy || pin.length < minPinLength}
+      >
         {i18n.m.auth.bench.signInButton}
       </button>
     </div>

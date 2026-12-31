@@ -2829,7 +2829,7 @@
             class:desktop-only={recent.length === 0}
           >
             {#if recent.length > 0}
-              <h2>{i18n.m.home.recent.heading}</h2>
+              <h2 class="home-col-heading">{i18n.m.home.recent.heading}</h2>
               {#each recentEntriesShown as entry (entry.key)}
                 {#if entry.kind === "single"}
                   {@const action = entry.action}

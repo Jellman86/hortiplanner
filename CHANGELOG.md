@@ -4,6 +4,19 @@ All notable changes to Hortiplanner are recorded in this file.
 
 ## [Unreleased]
 
+### Phones and tablets
+
+- **Record work** has space between its sections on phones, tablets and small laptops, where they used to touch.
+- **Lost needs less scrolling.** The reasons are two to a row, and **Half** and **All** sit straight under the plus and minus buttons.
+- **Type a number instead** brings up the keyboard with one tap.
+- **A plant's page starts with Start a batch**, and its trays are listed the same way as on a place's page. A plant with no picture is asked for one once, under **Photos of this plant**.
+- **Moving a tray:** if there are more than eight places, you can type part of a name to shorten the list.
+- **Move trays** keeps **Finished moving** and the number of trays moved at the bottom of the screen.
+- **Trays & bulk work:** forms for several trays open in the page on a phone, so the keyboard no longer covers the button that saves.
+- **Setting up Hortiplanner and accepting an invitation** use normal-sized text and boxes, so there's less to scroll.
+- **Ask Hortiplanner on a phone:** **New conversation** keeps its name at the top. **Open full page** is now below the suggested questions and below your list of conversations.
+- **iPhones held sideways:** the bars, menus and pages keep clear of the camera notch.
+
 ## [0.3.0] - 2026-12-29
 
 ### Before you update from v0.2.0
