@@ -68,6 +68,7 @@ export const settings = {
     onlyOnesThatReadPhotos: "Tylko te, które odczytują zdjęcia",
     readsPhotos: "{item} · odczytuje zdjęcia",
     noModelsMatchThat: "Żaden model nie pasuje.",
+    models: "modele",
     spentByEachPerson: "Wydatki każdej osoby",
     inAll: "Razem {inAll}",
     nobodyHasAskedAnythingYet: "Nikt jeszcze o nic nie pytał.",
@@ -345,6 +346,7 @@ export const settings = {
     pictureAndTune: "Zdjęcie i melodia",
     aTuneIsSet: ", melodia ustawiona",
     markAsLeft: "Oznacz odejście",
+    hasBeenMarkedAsLeft: "Oznaczono odejście: {name}.",
     makeOwner: "Nadaj prawa właściciela",
     removeOwnerAccess: "Odbierz prawa właściciela",
     removeOwnerAccessFromTheyWill:
@@ -919,6 +921,7 @@ export const settings = {
     everyoneWillNeedToConnectTheir:
       "Każdy będzie musiał ponownie połączyć swoje logowanie pracownicze, a osoby logujące się tylko w ten sposób mogą stracić dostęp. Kontynuować?",
     staffLogin: "Logowanie pracownicze",
+    saveStaffLogin: "Zapisz logowanie pracownicze",
     thisLetsStaffSignInWith:
       "Pozwala personelowi logować się jednym wspólnym kontem u dostawcy OpenID Connect, na przykład Authentik. Klucze dostępu, hasła i kody PIN wspólnych urządzeń w Hortiplannerze nadal działają.",
     loadingStaffLoginSettings: "Wczytywanie ustawień logowania pracowniczego…",
@@ -944,7 +947,7 @@ export const settings = {
     min100MmRem: "min(100%, {width}mm, {value}rem)",
     preview: "Podgląd",
     dragLinesOnThisOrUse:
-      "Przeciągaj wiersze na etykiecie ({stockFormLabel}) albo użyj listy poniżej, aby je pokazywać, ukrywać i przestawiać.",
+      "Użyj listy poniżej, aby pokazywać, ukrywać i przestawiać wiersze, albo przeciągaj je na etykiecie ({stockFormLabel}).",
     thisLayoutIsFixedByApha:
       "Ten układ jest ustalony przepisami APHA, żeby części od A do E były czytelne i oddzielne.",
     thisIsHowTheLabelWill: "Tak etykieta będzie wyglądać na rolce.",
@@ -968,7 +971,6 @@ export const settings = {
       "Przenieś końcówkę na drugą stronę (z prawej na lewą)",
     itemsOnThisLabelTopTo: "Dane na tej etykiecie, od góry do dołu",
     hidden: "Ukryte",
-    hide: "Ukryj: {fieldLabel}",
     show: "Pokaż: {fieldLabel}",
     moveUp: "Przesuń w górę: {fieldLabel}",
     moveDown: "Przesuń w dół: {fieldLabel}",
@@ -1572,6 +1574,7 @@ export const settings = {
     setUpThisDevice: "Skonfiguruj to urządzenie",
     nameForThisDevice: "Nazwa tego urządzenia",
     makeThisASharedDevice: "Zrób z tego wspólne urządzenie",
+    noSharedDevicesYet: "Nie ma jeszcze żadnego wspólnego urządzenia.",
   },
   vatRatesCard: {
     theVatRatesCouldntBeFetched:

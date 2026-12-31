@@ -67,6 +67,7 @@ export const settings = {
     onlyOnesThatReadPhotos: "Só os que leem fotografias",
     readsPhotos: "{item} · lê fotografias",
     noModelsMatchThat: "Nenhum modelo corresponde.",
+    models: "modelos",
     spentByEachPerson: "Gasto por pessoa",
     inAll: "{inAll} no total",
     nobodyHasAskedAnythingYet: "Ainda ninguém perguntou nada.",
@@ -320,6 +321,7 @@ export const settings = {
     pictureAndTune: "Fotografia e som",
     aTuneIsSet: ", som definido",
     markAsLeft: "Marcar saída",
+    hasBeenMarkedAsLeft: "A saída de {name} ficou marcada.",
     makeOwner: "Tornar proprietário",
     removeOwnerAccess: "Retirar acesso de proprietário",
     removeOwnerAccessFromTheyWill:
@@ -892,6 +894,7 @@ export const settings = {
     everyoneWillNeedToConnectTheir:
       "Todos terão de voltar a ligar o seu acesso da equipa, e quem só entra dessa forma pode ficar sem acesso. Continuar?",
     staffLogin: "Acesso da equipa",
+    saveStaffLogin: "Guardar o acesso da equipa",
     thisLetsStaffSignInWith:
       "Permite à equipa iniciar sessão com um acesso comum de um fornecedor OpenID Connect, como o Authentik. As chaves de acesso, palavras-passe e PIN de dispositivos partilhados do Hortiplanner continuam a funcionar.",
     loadingStaffLoginSettings: "A carregar as definições do acesso da equipa…",
@@ -917,7 +920,7 @@ export const settings = {
     min100MmRem: "min(100%, {width}mm, {value}rem)",
     preview: "Pré-visualização",
     dragLinesOnThisOrUse:
-      "Arraste as linhas na etiqueta ({stockFormLabel}) ou use a lista em baixo para as mostrar, ocultar e reordenar.",
+      "Use a lista em baixo para mostrar, ocultar e reordenar as linhas, ou arraste-as na etiqueta ({stockFormLabel}).",
     thisLayoutIsFixedByApha:
       "Este formato está fixado pelas regras da APHA, para que as partes A a E fiquem claras e separadas.",
     thisIsHowTheLabelWill: "É assim que a etiqueta vai ficar no rolo.",
@@ -941,7 +944,6 @@ export const settings = {
       "Mudar a ponta de lado (da direita para a esquerda)",
     itemsOnThisLabelTopTo: "Dados desta etiqueta, de cima para baixo",
     hidden: "Oculto",
-    hide: "Ocultar {fieldLabel}",
     show: "Mostrar {fieldLabel}",
     moveUp: "Subir {fieldLabel}",
     moveDown: "Descer {fieldLabel}",
@@ -1554,6 +1556,7 @@ export const settings = {
     setUpThisDevice: "Configurar este dispositivo",
     nameForThisDevice: "Nome para este dispositivo",
     makeThisASharedDevice: "Fazer deste um dispositivo partilhado",
+    noSharedDevicesYet: "Ainda não há nenhum dispositivo partilhado.",
   },
   vatRatesCard: {
     theVatRatesCouldntBeFetched:

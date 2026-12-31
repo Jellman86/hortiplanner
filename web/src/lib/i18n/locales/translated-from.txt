@@ -4989,6 +4989,7 @@ settings.assistantSettings.itHasSpentWithNoLimit 161d4808
 settings.assistantSettings.key cd1ac90c
 settings.assistantSettings.loadingAiAssistantSettings 11ba9432
 settings.assistantSettings.model 8285e8fa
+settings.assistantSettings.models 1471d28b
 settings.assistantSettings.noKeyHasBeenAddedYet 266666ed
 settings.assistantSettings.noModelsMatchThat 6bed8bfc
 settings.assistantSettings.nobodyHasAskedAnythingYet fc32e288
@@ -5151,6 +5152,7 @@ settings.externalSignIn.nameOnTheButton e79a7264
 settings.externalSignIn.offerThisOnTheSignIn 2dcf956f
 settings.externalSignIn.providerAddress fb360a14
 settings.externalSignIn.redirectAddress e6ae0e11
+settings.externalSignIn.saveStaffLogin 2698a207
 settings.externalSignIn.savedThisAppliesStraightAway 94b0e3d0
 settings.externalSignIn.staffLogin 0d9092f0
 settings.externalSignIn.staffLoginSettingsCouldntBeLoaded 0128041c
@@ -5301,7 +5303,7 @@ settings.jobs.whereOptional b303bd1f
 settings.labelCanvasEditor.aSampleAsItWillPrint 869c0c12
 settings.labelCanvasEditor.arrangeTheFields 465e15e1
 settings.labelCanvasEditor.chooseASizeAndBlankEdges aaefb133
-settings.labelCanvasEditor.dragLinesOnThisOrUse 94c2ecec
+settings.labelCanvasEditor.dragLinesOnThisOrUse dcf8074b
 settings.labelCanvasEditor.drawingASample 32c9ab0e
 settings.labelCanvasEditor.exactPrintPreview a00be4cb
 settings.labelCanvasEditor.flipTipSideLeftToRight 65dddb9d
@@ -5309,7 +5311,6 @@ settings.labelCanvasEditor.flipTipSideRightToLeft 1e8102e9
 settings.labelCanvasEditor.fullSunLowWaterHardyH5 8bc6b733
 settings.labelCanvasEditor.header 114f9980
 settings.labelCanvasEditor.hidden 3c2dfe59
-settings.labelCanvasEditor.hide 6aa98d61
 settings.labelCanvasEditor.itemsOnThisLabelTopTo 624ce7a1
 settings.labelCanvasEditor.lavandulaAngustifolia 0e85a0bb
 settings.labelCanvasEditor.lavenderHidcote 5fe4935e
@@ -5943,6 +5944,7 @@ settings.staff.everyoneSignsInByTappingTheir 2916159c
 settings.staff.giveThisPersonAPasswordPasskey b56a3961
 settings.staff.goToSigningIn 567683e6
 settings.staff.hasBeenAdded 60818604
+settings.staff.hasBeenMarkedAsLeft c48dba43
 settings.staff.hasLeftTheirPasswordSharedDevice 8ba27716
 settings.staff.howTheySignIn 7ec9e335
 settings.staff.invitationFor 2ab5554a
@@ -6042,6 +6044,7 @@ settings.stations.loadingSharedDevices 7d3536ab
 settings.stations.makeThisASharedDevice fcb650eb
 settings.stations.makeThisASharedDeviceYoull 270ab3c1
 settings.stations.nameForThisDevice 4b24c0ff
+settings.stations.noSharedDevicesYet 272659b3
 settings.stations.pleaseGiveThisDeviceAName a64f7282
 settings.stations.setUpThisDevice 56bd05ba
 settings.stations.sharedDevices d434bb7f

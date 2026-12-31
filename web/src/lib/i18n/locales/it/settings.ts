@@ -67,6 +67,7 @@ export const settings = {
     onlyOnesThatReadPhotos: "Solo quelli che leggono le foto",
     readsPhotos: "{item} · legge le foto",
     noModelsMatchThat: "Nessun modello corrisponde.",
+    models: "modelli",
     spentByEachPerson: "Spesa per persona",
     inAll: "{inAll} in tutto",
     nobodyHasAskedAnythingYet: "Nessuno ha ancora chiesto nulla.",
@@ -316,6 +317,7 @@ export const settings = {
     pictureAndTune: "Foto e melodia",
     aTuneIsSet: ", melodia impostata",
     markAsLeft: "Segna che non lavora più qui",
+    hasBeenMarkedAsLeft: "Hai segnato che {name} non lavora più qui.",
     makeOwner: "Rendi titolare",
     removeOwnerAccess: "Togli l'accesso da titolare",
     removeOwnerAccessFromTheyWill:
@@ -891,6 +893,7 @@ export const settings = {
     everyoneWillNeedToConnectTheir:
       "Tutti dovranno ricollegare il proprio accesso del personale, e chi entra solo in quel modo potrebbe restare fuori. Continuare?",
     staffLogin: "Accesso del personale",
+    saveStaffLogin: "Salva l'accesso del personale",
     thisLetsStaffSignInWith:
       "Permette al personale di accedere con un unico account di un provider OpenID Connect, come Authentik. Passkey, password e PIN dei dispositivi condivisi di Hortiplanner continuano a funzionare.",
     loadingStaffLoginSettings:
@@ -918,7 +921,7 @@ export const settings = {
     min100MmRem: "min(100%, {width}mm, {value}rem)",
     preview: "Anteprima",
     dragLinesOnThisOrUse:
-      "Trascina le righe sull'etichetta ({stockFormLabel}) o usa l'elenco sotto per mostrarle, nasconderle e riordinarle.",
+      "Usa l'elenco sotto per mostrare, nascondere e riordinare le righe, oppure trascinale sull'etichetta ({stockFormLabel}).",
     thisLayoutIsFixedByApha:
       "Questo layout è fissato dalle regole dell'APHA, così le parti da A a E restano chiare e separate.",
     thisIsHowTheLabelWill: "Ecco come sarà l'etichetta sul rotolo.",
@@ -940,7 +943,6 @@ export const settings = {
     flipTipSideRightToLeft: "Cambia lato alla punta (da destra a sinistra)",
     itemsOnThisLabelTopTo: "Voci di questa etichetta, dall'alto in basso",
     hidden: "Nascosto",
-    hide: "Nascondi {fieldLabel}",
     show: "Mostra {fieldLabel}",
     moveUp: "Sposta su {fieldLabel}",
     moveDown: "Sposta giù {fieldLabel}",
@@ -1549,6 +1551,7 @@ export const settings = {
     setUpThisDevice: "Configura questo dispositivo",
     nameForThisDevice: "Nome per questo dispositivo",
     makeThisASharedDevice: "Fanne un dispositivo condiviso",
+    noSharedDevicesYet: "Non c'è ancora nessun dispositivo condiviso.",
   },
   vatRatesCard: {
     theVatRatesCouldntBeFetched:
