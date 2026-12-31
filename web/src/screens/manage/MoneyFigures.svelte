@@ -408,7 +408,10 @@
     color: var(--muted);
   }
 
-  .tile-label-with-help,
+  .tile-label-with-help :global(.help-tip) {
+    margin-left: 0.2rem;
+  }
+
   .dt-with-help {
     display: inline-flex;
     flex-wrap: wrap;

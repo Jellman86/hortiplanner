@@ -2177,7 +2177,7 @@
   }
 
   .lifecycle-table-plant {
-    min-width: 14.5rem;
+    min-width: 13.5rem;
   }
 
   .lifecycle-table-where {
@@ -2218,7 +2218,7 @@
     display: flex;
     flex-wrap: wrap;
     gap: 0.4rem;
-    min-width: 12rem;
+    min-width: 13rem;
     max-width: 18rem;
   }
 
