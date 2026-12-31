@@ -215,9 +215,9 @@ test("marking all the plants as seed can be undone, and an item's two numbers sh
 
   await button(page, "Mark all plants as seed").click();
   await expect(pressed("Seed")).toHaveCount(2);
-  await expect(
-    page.getByText("The plants are now marked as seed."),
-  ).toBeVisible();
+  await expect(page.locator(".made-seed")).toContainText(
+    "The plants are now marked as seed.",
+  );
 
   await button(page, "Undo").click();
   await expect(pressed("Plants")).toHaveCount(2);

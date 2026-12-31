@@ -397,8 +397,11 @@ test("the owner sets up the nursery and staff can sign in", async ({
   await openManage(page, "Money");
   await page.getByLabel("Amount taken (£)").fill("123.45");
   await button(page, "Save takings").click();
-  await expect(page.getByText("Income: £123.45")).toBeVisible();
-  await expect(page.getByText("Spending: £54.60")).toBeVisible();
+  const thisMonth = page.locator(".ledger-mobile-list li").first();
+  const figure = (label: string) =>
+    thisMonth.locator("dl > div").filter({ hasText: label });
+  await expect(figure("Income")).toContainText("£123.45");
+  await expect(figure("Spending")).toContainText("£54.60");
   await expect(
     page.locator(".stat-tile", { hasText: /don't owe suppliers anything/i }),
   ).toContainText("£0.00");

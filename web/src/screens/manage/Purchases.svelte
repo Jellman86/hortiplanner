@@ -1445,6 +1445,7 @@
 
   function markPlantsAsSeed() {
     markedAsSeed = plantLines.map((line) => line.key);
+    announcement = i18n.m.buying.purchases.plantsMarkedAsSeed;
     for (const line of plantLines) {
       line.kind = "Seed";
       line.kindSuggested = false;
@@ -1459,6 +1460,7 @@
       line.kind = "Plants";
     }
     markedAsSeed = [];
+    announcement = "";
   }
 
   function reset(keepFile = false) {
@@ -2861,23 +2863,19 @@
                       </button>
                     {/if}
                   </div>
-                  <div role="status">
-                    {#if madeSeed.length > 0}
-                      <div class="row made-seed">
-                        <span>
-                          {i18n.m.buying.purchases.plantsMarkedAsSeed}
-                        </span>
-                        <button
-                          type="button"
-                          class="link-button"
-                          onclick={undoMarkAsSeed}
-                        >
-                          <Undo2 size={16} aria-hidden="true" />
-                          {i18n.m.common.undo}
-                        </button>
-                      </div>
-                    {/if}
-                  </div>
+                  {#if madeSeed.length > 0}
+                    <div class="made-seed">
+                      <span>{i18n.m.buying.purchases.plantsMarkedAsSeed}</span>
+                      <button
+                        type="button"
+                        class="link-button"
+                        onclick={undoMarkAsSeed}
+                      >
+                        <Undo2 size={16} aria-hidden="true" />
+                        {i18n.m.common.undo}
+                      </button>
+                    </div>
+                  {/if}
                   <p class="muted purchase-running-total">
                     {#each i18n.pluralParts( i18n.m.buying.purchases.runningTotal, lines.length, { total: money(sums.total) } ) as part, index (index)}{#if part.key === "total"}<strong>
                           {part.text}
@@ -3720,6 +3718,13 @@
   .row-open-btn {
     width: auto;
     padding: 0.35rem 0.75rem;
+  }
+
+  .made-seed {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem 0.75rem;
+    align-items: center;
   }
 
   .form-top-bar button {
