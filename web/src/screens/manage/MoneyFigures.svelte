@@ -138,6 +138,11 @@
     ];
   });
 
+  /** Where the last word starts, so the help button beside it never drops to a line of its own. Chinese and
+      Japanese have no spaces, so there it's the last two characters. */
+  const lastWordAt = (words: string) =>
+    words.includes(" ") ? words.lastIndexOf(" ") + 1 : words.length - 2;
+
   /** What lost plants had cost, "so far" while a batch has no answer. */
   const lostCell = (row: PlantMoney, counts: MoneyFigures["counts"]) =>
     costCell(
@@ -265,11 +270,15 @@
               <strong>{tile.amount}</strong>
               {#if tile.key === "lost"}
                 <span class="tile-label-with-help">
-                  <span>{tile.words}</span>
-                  <HelpTip
-                    topic={i18n.m.money.moneyFigures.lostPlantsValue}
-                    text={helpCopy.terms.lostPlantsValue}
-                  />
+                  {tile.words.slice(0, lastWordAt(tile.words))}<span
+                    class="last-word"
+                  >
+                    {tile.words.slice(lastWordAt(tile.words))}
+                    <HelpTip
+                      topic={i18n.m.money.moneyFigures.lostPlantsValue}
+                      text={helpCopy.terms.lostPlantsValue}
+                    />
+                  </span>
                 </span>
               {:else}
                 <span>{tile.words}</span>
@@ -408,8 +417,8 @@
     color: var(--muted);
   }
 
-  .tile-label-with-help :global(.help-tip) {
-    margin-left: 0.2rem;
+  .last-word {
+    white-space: nowrap;
   }
 
   .dt-with-help {
