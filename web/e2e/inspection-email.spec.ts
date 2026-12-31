@@ -10,7 +10,7 @@ const initialReport = {
   attentionCount: 1,
   actionNeededCount: 2,
   generatedAt: "2026-12-06T10:15:00Z",
-  nurseryName: "Croft View Nursery",
+  nurseryName: "Example Nursery",
   registrationNumber: "123456",
   authorisationRenewsOn: "2027-04-01",
   checks: [
@@ -125,7 +125,7 @@ const initialReport = {
 
 const registerPayload = (from: string, to: string) => ({
   operator: {
-    nurseryName: "Croft View Nursery",
+    nurseryName: "Example Nursery",
     registrationNumber: "123456",
     authorisationRenewsOn: "2027-04-01",
   },
@@ -144,7 +144,7 @@ async function setupMockApi(page: Page) {
     smtpUsername: "mailer@example.test",
     hasPassword: true,
     fromAddress: "nursery@example.test",
-    fromName: "Croft View Nursery",
+    fromName: "Example Nursery",
     configured: true,
     usingEnvironmentFallback: false,
     disabledByEnvironment: false,
@@ -164,8 +164,8 @@ async function setupMockApi(page: Page) {
     knownRecipients: [
       {
         userId: "0193a6f0-0000-7000-8000-0000000000a1",
-        name: "Steve",
-        email: "steve@example.com",
+        name: "Robin",
+        email: "robin@example.com",
       },
     ],
   };
@@ -192,7 +192,7 @@ async function setupMockApi(page: Page) {
       await route.fulfill({
         json: {
           checkedAt: "2026-12-06T10:15:00Z",
-          nurseryName: "Croft View Nursery",
+          nurseryName: "Example Nursery",
           registrationNumber: "123456",
           passportAuthorisationStatus: "Yes",
           authorisationRenewsOn: "2027-04-01",
@@ -260,7 +260,7 @@ async function setupMockApi(page: Page) {
       sentChecklists.push(body);
       const sentAt = "2026-12-06T10:20:00Z";
       const subject =
-        "Croft View Nursery: APHA inspection checklist (3 items to check)";
+        "Example Nursery: APHA inspection checklist (3 items to check)";
       emailSettings = {
         ...emailSettings,
         recentDeliveries: [
@@ -332,7 +332,7 @@ async function setupMockApi(page: Page) {
       const body = request.postDataJSON() as { to: string };
       sentTests.push(body);
       const sentAt = "2026-12-06T10:25:00Z";
-      const subject = "Croft View Nursery: test email from Hortiplanner";
+      const subject = "Example Nursery: test email from Hortiplanner";
       emailSettings = {
         ...emailSettings,
         recentDeliveries: [
@@ -365,7 +365,7 @@ async function setupMockApi(page: Page) {
       sentDigests.push(body);
       const sentAt = "2026-12-06T10:30:00Z";
       const subject =
-        "Croft View Nursery: Hortiplanner alerts and inspection digest";
+        "Example Nursery: Hortiplanner alerts and inspection digest";
       const recipients = emailSettings.digestRecipients ?? "owner@example.test";
       emailSettings = {
         ...emailSettings,
@@ -423,7 +423,7 @@ async function setupMockApi(page: Page) {
 const button = (page: Page, name: string) =>
   page.getByRole("button", { name, exact: true });
 
-test("owner views Where we stand, emails checklist to Steve on a phone, and manages Email & alerts on a desk", async ({
+test("owner views Where we stand, emails checklist to Robin on a phone, and manages Email & alerts on a desk", async ({
   page,
 }) => {
   const captures = await setupMockApi(page);
@@ -450,26 +450,26 @@ test("owner views Where we stand, emails checklist to Steve on a phone, and mana
   ).resolves.toBe(true);
   await expectAccessible(page, "Where we stand on a phone");
 
-  // Open Email this checklist composer and email Steve.
+  // Open Email this checklist composer and email Robin.
   await button(page, "Email this checklist").click();
-  await page.getByLabel("Recipient name (optional)").fill("Steve");
-  await page.getByLabel("Email address(es)").fill("steve@example.com");
+  await page.getByLabel("Recipient name (optional)").fill("Robin");
+  await page.getByLabel("Email address(es)").fill("robin@example.com");
   await page
     .getByLabel("Personal note (optional)")
     .fill("Please check Lavender Hidcote before the inspector arrives.");
 
   await page.getByText("Preview what will be sent").click();
-  await expect(page.getByText("Hi Steve,")).toBeVisible();
+  await expect(page.getByText("Hi Robin,")).toBeVisible();
 
   await button(page, "Send checklist email").click();
   await expect.poll(() => captures.sentChecklists.length).toBe(1);
   expect(captures.sentChecklists[0]).toMatchObject({
-    recipients: ["steve@example.com"],
-    recipientName: "Steve",
+    recipients: ["robin@example.com"],
+    recipientName: "Robin",
     includeOptionalTidying: true,
   });
   await expect(
-    page.getByText(/Inspection checklist emailed to steve@example\.com/),
+    page.getByText(/Inspection checklist emailed to robin@example\.com/),
   ).toBeVisible();
 
   // Switch to desktop and test Settings -> Email & alerts.
@@ -515,18 +515,18 @@ test("owner views Where we stand, emails checklist to Steve on a phone, and mana
     smtpPassword: "new-synthetic-secret",
   });
 
-  await page.getByLabel("Test recipient").fill("steve@example.com");
+  await page.getByLabel("Test recipient").fill("robin@example.com");
   await button(page, "Send test email").click();
   await expect.poll(() => captures.sentTests.length).toBe(1);
   await expect(
-    page.getByText(/Test email sent to steve@example\.com/),
+    page.getByText(/Test email sent to robin@example\.com/),
   ).toBeVisible();
 
   await page
     .getByLabel("Email automatic alerts and inspection summaries")
     .check();
   await button(page, "Daily").click();
-  await page.getByLabel("Digest recipients").fill("steve@example.com");
+  await page.getByLabel("Digest recipients").fill("robin@example.com");
   await button(page, "Save digest settings").click();
   await button(page, "Send digest now").click();
   await expect.poll(() => captures.sentDigests.length).toBe(1);

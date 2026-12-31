@@ -108,12 +108,12 @@ describe("Nursery details concurrency guard", () => {
     apiPutMock.mockResolvedValueOnce({
       response: new Response(null, { status: 204, headers: { ETag: '"3"' } }),
     });
-    setInput(nameInput, "Croft View Nursery");
+    setInput(nameInput, "Example Nursery");
     button("Save details")!.click();
     await settle();
 
     expect(apiPutMock.mock.calls[0]?.[1]).toMatchObject({
-      body: { name: "Croft View Nursery", version: 2 },
+      body: { name: "Example Nursery", version: 2 },
     });
 
     // Second save sends version 3, and another device has already saved version 4 -> 409 StaleDetails.

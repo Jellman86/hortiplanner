@@ -309,7 +309,7 @@ describe("OWN-5: Email and logo actions keep unsaved typing and show results bes
       if (path === "/api/settings/nursery") {
         return Promise.resolve({
           data: {
-            name: "Croft View",
+            name: "Example Nursery",
             address: "1 Lane",
             phone: null,
             email: null,
@@ -409,7 +409,7 @@ describe("U6: Messages appear beside the triggering button or confirm saving a p
       if (path === "/api/settings/nursery") {
         return Promise.resolve({
           data: {
-            name: "Croft View",
+            name: "Example Nursery",
             address: "1 Lane",
             vatRegistered: false,
             paymentTermsDays: 30,

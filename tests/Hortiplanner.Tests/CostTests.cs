@@ -459,7 +459,7 @@ public sealed class CostTests(PostgresFixture database)
     public async Task A_registered_nursery_counts_the_figures_before_VAT()
     {
         await using var nursery = await TwoPersonNursery.CreateAsync(database);
-        using (var response = await nursery.Owner.PutAsJsonAsync(Route("/api/settings/nursery"), new { name = "Croft View", vatNumber = "GB123456789", hasLogo = false, vatRegistered = true, paymentTermsDays = 14 }, Cancellation))
+        using (var response = await nursery.Owner.PutAsJsonAsync(Route("/api/settings/nursery"), new { name = "Example Nursery", vatNumber = "GB123456789", hasLogo = false, vatRegistered = true, paymentTermsDays = 14 }, Cancellation))
         {
             Assert.True(response.IsSuccessStatusCode);
         }
@@ -1136,7 +1136,7 @@ public sealed class CostTests(PostgresFixture database)
         var unregistered = (await SellAsync(nursery.Staff, tray, batch, 1, 3m)).Id;
         Assert.Equal(0m, await SaleVatRateAsync(nursery, unregistered));
 
-        using (var registered = await nursery.Owner.PutAsJsonAsync(Route("/api/settings/nursery"), new { name = "Croft View", vatNumber = "GB123456789", hasLogo = false, vatRegistered = true, paymentTermsDays = 14 }, Cancellation))
+        using (var registered = await nursery.Owner.PutAsJsonAsync(Route("/api/settings/nursery"), new { name = "Example Nursery", vatNumber = "GB123456789", hasLogo = false, vatRegistered = true, paymentTermsDays = 14 }, Cancellation))
         {
             Assert.True(registered.IsSuccessStatusCode);
         }
@@ -1182,7 +1182,7 @@ public sealed class CostTests(PostgresFixture database)
         await using var nursery = await TwoPersonNursery.CreateAsync(database);
         using var settings = await nursery.Owner.PutAsJsonAsync(
             Route("/api/settings/nursery"),
-            new { name = "Croft View", address = "1 Croft Lane", vatRegistered = true, vatNumber = "123456789" },
+            new { name = "Example Nursery", address = "1 Nursery Lane", vatRegistered = true, vatNumber = "123456789" },
             Cancellation);
         settings.EnsureSuccessStatusCode();
         var plant = await AddPlantAsync(nursery.Owner);
@@ -1252,7 +1252,7 @@ public sealed class CostTests(PostgresFixture database)
     public async Task A_credited_invoice_leaves_the_takings_and_a_registered_nurserys_takings_are_before_VAT_too()
     {
         await using var nursery = await TwoPersonNursery.CreateAsync(database);
-        using (var registered = await nursery.Owner.PutAsJsonAsync(Route("/api/settings/nursery"), new { name = "Croft View", address = "1 Lane", vatNumber = "GB123456789", hasLogo = false, vatRegistered = true, paymentTermsDays = 14 }, Cancellation))
+        using (var registered = await nursery.Owner.PutAsJsonAsync(Route("/api/settings/nursery"), new { name = "Example Nursery", address = "1 Lane", vatNumber = "GB123456789", hasLogo = false, vatRegistered = true, paymentTermsDays = 14 }, Cancellation))
         {
             Assert.True(registered.IsSuccessStatusCode);
         }
@@ -1377,7 +1377,7 @@ public sealed class CostTests(PostgresFixture database)
         await using var nursery = await TwoPersonNursery.CreateAsync(database);
         var (lavender, _, _, _) = await WorkedExampleAsync(nursery);
         var before = await MoneyAsync(nursery.Owner);
-        using (var response = await nursery.Owner.PutAsJsonAsync(Route("/api/settings/nursery"), new { name = "Croft View", vatNumber = "GB123456789", hasLogo = false, vatRegistered = true, paymentTermsDays = 14 }, Cancellation))
+        using (var response = await nursery.Owner.PutAsJsonAsync(Route("/api/settings/nursery"), new { name = "Example Nursery", vatNumber = "GB123456789", hasLogo = false, vatRegistered = true, paymentTermsDays = 14 }, Cancellation))
         {
             Assert.True(response.IsSuccessStatusCode);
         }

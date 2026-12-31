@@ -43,7 +43,7 @@ public sealed class ComplianceReviewFixesTests(PostgresFixture database)
         using var settings = await owner.PutAsJsonAsync(Route("/api/settings/nursery"), new
         {
             name = "Example Nursery",
-            address = "1 Nursery Lane\nBakewell",
+            address = "1 Nursery Lane\nAnytown",
             registrationNumber = "123456",
             passportAuthorisationStatus = "Yes",
             setsAuthorisationStatus = true,

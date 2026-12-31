@@ -105,7 +105,7 @@ async function pretend(
         on: true,
       })),
       "/api/locations": [
-        place(site, "Croft View", "Site", null),
+        place(site, "Example Nursery", "Site", null),
         place(bench, "Bench 3", "Bench", site),
         place(bay, "Bay A", "Bay", bench),
       ],

@@ -59,7 +59,7 @@ async function standIn(
       ].map((feature) => ({ feature, on: true })),
       "/api/settings/vat-rates": { standard: 20, reduced: 5, changes: [] },
       "/api/settings/nursery": {
-        name: "Croft View Nursery",
+        name: "Example Nursery",
         address: "1 Nursery Lane",
         vatRegistered: false,
         vatNumber: null,
@@ -235,7 +235,7 @@ async function standIn(
       ],
       "/api/passport-register": {
         operator: {
-          nurseryName: "Croft View Nursery",
+          nurseryName: "Example Nursery",
           registrationNumber: "123456",
           authorisationRenewsOn: "2027-04-01",
         },

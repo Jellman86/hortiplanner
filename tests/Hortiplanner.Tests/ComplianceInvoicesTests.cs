@@ -34,7 +34,7 @@ public sealed class ComplianceInvoicesTests(PostgresFixture database)
         using var settings = await nursery.Owner.PutAsJsonAsync(Route("/api/settings/nursery"), new
         {
             name = "Example Nursery",
-            address = "1 Nursery Lane\nBakewell",
+            address = "1 Nursery Lane\nAnytown",
             vatNumber = "GB123456789",
             vatRegistered = true,
             paymentTermsDays = 30,
@@ -44,7 +44,7 @@ public sealed class ComplianceInvoicesTests(PostgresFixture database)
         var customer = await AddAsync(nursery.Owner, "/api/customers", new
         {
             name = "Hilltop Garden Centre",
-            address = "2 High Street\nMatlock",
+            address = "2 High Street\nAnytown",
             vatNumber = "GB987654321",
         });
 

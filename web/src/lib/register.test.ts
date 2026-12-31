@@ -15,12 +15,12 @@ describe("the plant health register", () => {
   it("says the nursery's registration and authorisation as sentences", () => {
     expect(
       operatorSentences({
-        nurseryName: "Croft View Nursery",
+        nurseryName: "Example Nursery",
         registrationNumber: "123456",
         authorisationRenewsOn: "2027-04-01",
       }),
     ).toEqual([
-      "You told us Croft View Nursery is registered as a plant health professional operator with the number 123456.",
+      "You told us Example Nursery is registered as a plant health professional operator with the number 123456.",
       "You told us its authorisation to issue plant passports renews on 1 April 2027.",
     ]);
   });
@@ -55,7 +55,7 @@ describe("the plant health register", () => {
     expect(
       operatorAuthorisationState(
         {
-          nurseryName: "Croft View Nursery",
+          nurseryName: "Example Nursery",
           registrationNumber: "123456",
           authorisationRenewsOn: "2027-04-01",
         },
@@ -66,7 +66,7 @@ describe("the plant health register", () => {
     expect(
       operatorAuthorisationState(
         {
-          nurseryName: "Croft View Nursery",
+          nurseryName: "Example Nursery",
           registrationNumber: "123456",
           authorisationRenewsOn: "2027-01-10",
         },
@@ -77,7 +77,7 @@ describe("the plant health register", () => {
     expect(
       operatorAuthorisationState(
         {
-          nurseryName: "Croft View Nursery",
+          nurseryName: "Example Nursery",
           registrationNumber: "123456",
           authorisationRenewsOn: "2026-11-01",
         },
@@ -88,7 +88,7 @@ describe("the plant health register", () => {
     expect(
       operatorAuthorisationState(
         {
-          nurseryName: "Croft View Nursery",
+          nurseryName: "Example Nursery",
           registrationNumber: "123456",
           authorisationRenewsOn: null,
         },
@@ -99,7 +99,7 @@ describe("the plant health register", () => {
     expect(
       operatorAuthorisationState(
         {
-          nurseryName: "Croft View Nursery",
+          nurseryName: "Example Nursery",
           registrationNumber: null,
           authorisationRenewsOn: "2027-04-01",
         },

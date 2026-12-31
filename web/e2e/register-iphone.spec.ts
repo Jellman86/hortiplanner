@@ -6,7 +6,7 @@ const batchId = "0193a6f0-0000-7000-8000-0000000000b1";
 
 const register = (from: string, to: string, empty = false) => ({
   operator: {
-    nurseryName: "Croft View Nursery",
+    nurseryName: "Example Nursery",
     registrationNumber: "123456",
     authorisationRenewsOn: "2027-04-01",
   },
@@ -33,9 +33,9 @@ const register = (from: string, to: string, empty = false) => ({
           consignmentNumber: 3,
           packageNumber: 1,
           examinedAt: "2026-11-20T09:15:00Z",
-          examinedBy: "Steve",
+          examinedBy: "Robin",
           findings: "No pests or diseases seen",
-          issuedBy: "Steve",
+          issuedBy: "Robin",
           boughtFrom: "Premier Seeds Direct Ltd",
           supplierPassportCodes: "LOT-77",
         },
@@ -57,7 +57,7 @@ const register = (from: string, to: string, empty = false) => ({
           partD: "NL",
           partE: null,
           status: "UsedUp",
-          recordedBy: "Nicola",
+          recordedBy: "Sam",
         },
       ],
   examinations: empty
@@ -68,7 +68,7 @@ const register = (from: string, to: string, empty = false) => ({
           examinedAt: "2026-11-20T09:15:00Z",
           trayCode: "C000040",
           batchCodes: ["B000012"],
-          examinedBy: "Steve",
+          examinedBy: "Robin",
           findings: "No pests or diseases seen",
           forPassport: true,
         },
@@ -132,7 +132,7 @@ test("the owner shows an inspector the plant health register on a phone", async 
   await expect(button(page, "Update in Nursery details")).toBeVisible();
   await expect(
     page.getByText(
-      "You told us Croft View Nursery is registered as a plant health professional operator with the number 123456.",
+      "You told us Example Nursery is registered as a plant health professional operator with the number 123456.",
     ),
   ).toBeVisible();
   await expect(

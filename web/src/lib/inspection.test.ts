@@ -20,7 +20,7 @@ const sampleReport: InspectionReadinessReport = {
   attentionCount: 2,
   actionNeededCount: 1,
   generatedAt: "2026-12-06T10:00:00Z",
-  nurseryName: "Croft View Nursery",
+  nurseryName: "Example Nursery",
   registrationNumber: "123456",
   authorisationRenewsOn: "2027-04-01",
   passportsOn: true,
@@ -82,21 +82,21 @@ describe("inspection readiness helpers", () => {
   it("parses and deduplicates email lists cleanly", () => {
     expect(
       parseEmailList(
-        "steve@example.com, ALEX@EXAMPLE.COM; steve@example.com\nbad-address",
+        "robin@example.com, ALEX@EXAMPLE.COM; robin@example.com\nbad-address",
       ),
     ).toEqual({
-      valid: ["steve@example.com", "ALEX@EXAMPLE.COM"],
+      valid: ["robin@example.com", "ALEX@EXAMPLE.COM"],
       invalid: ["bad-address"],
     });
   });
 
   it("appends quick-pick recipient emails without duplicating existing ones", () => {
-    expect(appendRecipient("", "steve@example.com")).toBe("steve@example.com");
-    expect(appendRecipient("steve@example.com", "STEVE@example.com")).toBe(
-      "steve@example.com",
+    expect(appendRecipient("", "robin@example.com")).toBe("robin@example.com");
+    expect(appendRecipient("robin@example.com", "ROBIN@example.com")).toBe(
+      "robin@example.com",
     );
-    expect(appendRecipient("steve@example.com", "alex@example.com")).toBe(
-      "steve@example.com, alex@example.com",
+    expect(appendRecipient("robin@example.com", "alex@example.com")).toBe(
+      "robin@example.com, alex@example.com",
     );
   });
 

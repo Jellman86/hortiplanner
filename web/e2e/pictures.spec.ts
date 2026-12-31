@@ -28,7 +28,7 @@ test("your picture stays after leaving My account", async ({ page }) => {
     const data: Record<string, unknown> = {
       "/api/account/me": {
         id: "0193a6f0-0000-7000-8000-0000000000aa",
-        name: "Nicola Powdrill",
+        name: "Alex Green",
         isOwner: false,
         isTeam: false,
         pictureAt,

@@ -147,7 +147,7 @@ public sealed class NeedsALookTests(PostgresFixture database)
     {
         var clock = new TestClock();
         await using var nursery = await TwoPersonNursery.CreateAsync(database, clock: clock);
-        using var settings = await nursery.Owner.PutAsJsonAsync(Route("/api/settings/nursery"), new { name = "Croft View", hasLogo = false, vatRegistered = false, paymentTermsDays = 0, authorisationRenewsOn = Today.AddDays(-1), setsRenewal = true }, Cancellation);
+        using var settings = await nursery.Owner.PutAsJsonAsync(Route("/api/settings/nursery"), new { name = "Example Nursery", hasLogo = false, vatRegistered = false, paymentTermsDays = 0, authorisationRenewsOn = Today.AddDays(-1), setsRenewal = true }, Cancellation);
         settings.EnsureSuccessStatusCode();
         await ReportBackupsAsync(nursery, TimeSpan.FromHours(5));
         await PostForTextAsync(nursery.Owner, "/api/jobs", new { title = "Spray roses", everyDays = 14, firstDue = Today.AddDays(-5) });

@@ -547,7 +547,7 @@ describe("U1: Ten-minute credential expiry shows inline password confirmation an
             smtpUsername: "mailer@example.test",
             hasPassword: true,
             fromAddress: "nursery@example.test",
-            fromName: "Croft View",
+            fromName: "Example Nursery",
             configured: true,
             usingEnvironmentFallback: false,
             disabledByEnvironment: false,

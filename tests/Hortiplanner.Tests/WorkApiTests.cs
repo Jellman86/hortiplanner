@@ -926,14 +926,14 @@ public sealed class WorkApiTests(PostgresFixture database)
     public async Task Staff_see_supplier_names_but_not_their_contact_details()
     {
         await using var scene = await CreateSceneAsync();
-        await PostForTextAsync(scene.Nursery.Owner, "/api/suppliers", new { name = "Hillside Plants", phone = "01629 000000", email = "orders@example.com" });
+        await PostForTextAsync(scene.Nursery.Owner, "/api/suppliers", new { name = "Hillside Plants", phone = "01632 960000", email = "orders@example.com" });
 
         var asStaff = (await scene.Staff.GetFromJsonAsync<JsonElement>(Route("/api/suppliers"), Cancellation)).EnumerateArray().Single();
         var asOwner = (await scene.Nursery.Owner.GetFromJsonAsync<JsonElement>(Route("/api/suppliers"), Cancellation)).EnumerateArray().Single();
 
         Assert.Equal("Hillside Plants", asStaff.GetProperty("name").GetString());
         Assert.Equal(JsonValueKind.Null, asStaff.GetProperty("phone").ValueKind);
-        Assert.Equal("01629 000000", asOwner.GetProperty("phone").GetString());
+        Assert.Equal("01632 960000", asOwner.GetProperty("phone").GetString());
     }
 
     [Fact]

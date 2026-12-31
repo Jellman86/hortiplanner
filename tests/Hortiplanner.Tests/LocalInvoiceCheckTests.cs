@@ -6,7 +6,8 @@ namespace Hortiplanner.Tests;
 
 /// <summary>
 /// Reads real invoices kept outside the repository, when HORTIPLANNER_INVOICE_PDFS lists them (separated by ':'), and
-/// prints what was read. Skipped otherwise. Real invoices are never committed: the repository is public.
+/// prints what was read. HORTIPLANNER_INVOICE_BUYER is the nursery's name as the invoices give it. Skipped otherwise.
+/// Real invoices are never committed: the repository is public.
 /// </summary>
 public sealed class LocalInvoiceCheckTests
 {
@@ -18,9 +19,11 @@ public sealed class LocalInvoiceCheckTests
         var paths = Environment.GetEnvironmentVariable("HORTIPLANNER_INVOICE_PDFS");
         Assert.SkipWhen(string.IsNullOrWhiteSpace(paths), "No local invoices were given.");
 
+        var buyer = Environment.GetEnvironmentVariable("HORTIPLANNER_INVOICE_BUYER") ?? "Example Nursery";
+
         foreach (var path in paths!.Split(':', StringSplitOptions.RemoveEmptyEntries))
         {
-            var draft = InvoiceReconciler.Reconcile(InvoiceReader.Read(File.ReadAllBytes(path), "Croft View"), new VatPercentages(20, 5));
+            var draft = InvoiceReconciler.Reconcile(InvoiceReader.Read(File.ReadAllBytes(path), buyer), new VatPercentages(20, 5));
             TestContext.Current.TestOutputHelper?.WriteLine(JsonSerializer.Serialize(draft, Indented));
             Assert.NotEmpty(draft.Lines);
             Assert.Empty(draft.Warnings);

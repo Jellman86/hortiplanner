@@ -82,11 +82,11 @@ public sealed class JobTests(PostgresFixture database)
     public async Task Alerts_say_why_they_are_there_and_staff_see_only_their_own()
     {
         await using var nursery = await TwoPersonNursery.CreateAsync(database);
-        using var settings = await nursery.Owner.PutAsJsonAsync(Route("/api/settings/nursery"), new { name = "Croft View", hasLogo = false, vatRegistered = false, paymentTermsDays = 30, authorisationRenewsOn = Today.AddDays(10), setsRenewal = true }, Cancellation);
+        using var settings = await nursery.Owner.PutAsJsonAsync(Route("/api/settings/nursery"), new { name = "Example Nursery", hasLogo = false, vatRegistered = false, paymentTermsDays = 30, authorisationRenewsOn = Today.AddDays(10), setsRenewal = true }, Cancellation);
         settings.EnsureSuccessStatusCode();
 
         // An older app saving the details without the renewal date leaves it set.
-        using var older = await nursery.Owner.PutAsJsonAsync(Route("/api/settings/nursery"), new { name = "Croft View", hasLogo = false, vatRegistered = false, paymentTermsDays = 30 }, Cancellation);
+        using var older = await nursery.Owner.PutAsJsonAsync(Route("/api/settings/nursery"), new { name = "Example Nursery", hasLogo = false, vatRegistered = false, paymentTermsDays = 30 }, Cancellation);
         older.EnsureSuccessStatusCode();
         await PostForTextAsync(nursery.Owner, "/api/jobs", new { title = "Spray roses", everyDays = 14, firstDue = Today.AddDays(-5) });
 

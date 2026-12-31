@@ -16,7 +16,7 @@ public sealed class GettingStartedTests(PostgresFixture database)
         using var response = await owner.PutAsJsonAsync(Route("/api/settings/nursery"), new
         {
             name = "Meadowbrook Nursery",
-            address = "1 Lane, Bakewell",
+            address = "1 Lane, Anytown",
             phone = (string?)null,
             email = (string?)null,
             website = (string?)null,

@@ -15,7 +15,7 @@ namespace Hortiplanner.Tests;
 public sealed class InspectionEmailTests(PostgresFixture database)
 {
     private static readonly string[] SampleRecipients = ["a@example.com"];
-    private static readonly string[] SteveRecipient = ["steve@example.com"];
+    private static readonly string[] RobinRecipient = ["robin@example.com"];
     private static readonly string[] ExpectedDeliveryKinds = ["Test", "InspectionReadiness", "AlertDigest"];
 
     private sealed class FakeEmailSender(IConfiguration configuration, EmailSecrets secrets) : IEmailSender
@@ -151,10 +151,10 @@ public sealed class InspectionEmailTests(PostgresFixture database)
                 smtpPassword = "synthetic-password",
                 clearPassword = false,
                 fromAddress = "nursery@example.test",
-                fromName = "Croft View Nursery",
+                fromName = "Example Nursery",
                 digestEnabled = true,
                 digestFrequency = "Daily",
-                digestRecipients = "steve@example.com",
+                digestRecipients = "robin@example.com",
             },
             Cancellation);
         Assert.Equal(HttpStatusCode.NoContent, save.StatusCode);
@@ -162,8 +162,8 @@ public sealed class InspectionEmailTests(PostgresFixture database)
         var settings = await nursery.Owner.GetFromJsonAsync<JsonElement>(Route("/api/settings/email"), Cancellation);
         Assert.True(settings.GetProperty("disabledByEnvironment").GetBoolean());
 
-        Assert.Equal(HttpStatusCode.Conflict, await PostStatusAsync(nursery.Owner, "/api/settings/email/test", new { to = "steve@example.com" }));
-        Assert.Equal(HttpStatusCode.Conflict, await PostStatusAsync(nursery.Owner, "/api/inspection-readiness/email", new { recipients = SteveRecipient }));
+        Assert.Equal(HttpStatusCode.Conflict, await PostStatusAsync(nursery.Owner, "/api/settings/email/test", new { to = "robin@example.com" }));
+        Assert.Equal(HttpStatusCode.Conflict, await PostStatusAsync(nursery.Owner, "/api/inspection-readiness/email", new { recipients = RobinRecipient }));
         Assert.Equal(HttpStatusCode.Conflict, await PostStatusAsync(nursery.Owner, "/api/email/send-digest"));
         Assert.Empty(fake.Sent);
     }
@@ -282,7 +282,7 @@ public sealed class InspectionEmailTests(PostgresFixture database)
         var today = DateOnly.FromDateTime(clock.GetLocalNow().DateTime);
         using var nurseryResp = await nursery.Owner.PutAsJsonAsync(Route("/api/settings/nursery"), new
         {
-            name = "Croft View Nursery",
+            name = "Example Nursery",
             hasLogo = false,
             vatRegistered = false,
             paymentTermsDays = 30,
@@ -424,10 +424,10 @@ public sealed class InspectionEmailTests(PostgresFixture database)
                 smtpPassword = "synthetic-smtp-password",
                 clearPassword = false,
                 fromAddress = "nursery@example.test",
-                fromName = "Croft View Nursery",
+                fromName = "Example Nursery",
                 digestEnabled = true,
                 digestFrequency = "Weekly",
-                digestRecipients = "owner@example.test, steve@example.test",
+                digestRecipients = "owner@example.test, robin@example.test",
             },
             Cancellation);
         Assert.Equal(HttpStatusCode.NoContent, save.StatusCode);
@@ -451,15 +451,15 @@ public sealed class InspectionEmailTests(PostgresFixture database)
                 smtpPassword = (string?)null,
                 clearPassword = false,
                 fromAddress = "nursery@example.test",
-                fromName = "Croft View Nursery",
+                fromName = "Example Nursery",
                 digestEnabled = true,
                 digestFrequency = "Daily",
-                digestRecipients = "steve@example.test",
+                digestRecipients = "robin@example.test",
             },
             Cancellation);
         Assert.Equal(HttpStatusCode.NoContent, updateWithoutPassword.StatusCode);
 
-        Assert.Equal(HttpStatusCode.OK, await PostStatusAsync(nursery.Owner, "/api/settings/email/test", new { to = "steve@example.test" }));
+        Assert.Equal(HttpStatusCode.OK, await PostStatusAsync(nursery.Owner, "/api/settings/email/test", new { to = "robin@example.test" }));
         Assert.Single(fake.Sent);
         Assert.Equal("synthetic-smtp-password", fake.Sent[0].Config.Password);
     }
@@ -502,8 +502,8 @@ public sealed class InspectionEmailTests(PostgresFixture database)
             Route("/api/inspection-readiness/email"),
             new
             {
-                recipients = SteveRecipient,
-                recipientName = "Steve",
+                recipients = RobinRecipient,
+                recipientName = "Robin",
                 note = "Check <tag> & invoice!",
                 includeOptionalTidying = true,
             },
@@ -511,7 +511,7 @@ public sealed class InspectionEmailTests(PostgresFixture database)
         Assert.Equal(HttpStatusCode.OK, checklistResp.StatusCode);
 
         var email = fake.Sent[^1].Message;
-        Assert.StartsWith("Hi Steve,", email.TextBody, StringComparison.Ordinal);
+        Assert.StartsWith("Hi Robin,", email.TextBody, StringComparison.Ordinal);
         Assert.Contains("Needs doing before the inspection", email.TextBody, StringComparison.Ordinal);
         Assert.Contains("Worth tidying up", email.TextBody, StringComparison.Ordinal);
         Assert.Contains("Already in good shape", email.TextBody, StringComparison.Ordinal);
@@ -537,7 +537,7 @@ public sealed class InspectionEmailTests(PostgresFixture database)
     private static async Task VerifyFailureAndPasswordClearAsync(TwoPersonNursery nursery, FakeEmailSender fake)
     {
         fake.NextResult = new EmailSendResult(false, "Simulated SMTP error");
-        using var failedResp = await PostAsync(nursery.Owner, "/api/settings/email/test", new { to = "steve@example.test" });
+        using var failedResp = await PostAsync(nursery.Owner, "/api/settings/email/test", new { to = "robin@example.test" });
         Assert.Equal(HttpStatusCode.BadGateway, failedResp.StatusCode);
 
         using var clearResp = await nursery.Owner.PutAsJsonAsync(
@@ -551,7 +551,7 @@ public sealed class InspectionEmailTests(PostgresFixture database)
                 smtpPassword = (string?)null,
                 clearPassword = true,
                 fromAddress = "nursery@example.test",
-                fromName = "Croft View Nursery",
+                fromName = "Example Nursery",
                 digestEnabled = false,
                 digestFrequency = "Weekly",
                 digestRecipients = (string?)null,
@@ -689,7 +689,7 @@ public sealed class InspectionEmailTests(PostgresFixture database)
         smtpPassword = password,
         clearPassword,
         fromAddress = "nursery@example.test",
-        fromName = "Croft View Nursery",
+        fromName = "Example Nursery",
         digestEnabled = false,
         digestFrequency = "Weekly",
     };

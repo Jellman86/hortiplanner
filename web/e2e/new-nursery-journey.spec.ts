@@ -717,7 +717,7 @@ for (const formFactor of [
 
     // 2. Step 1: Nursery name & address
     await page.getByLabel("Nursery name").fill("Meadowbrook Nursery");
-    await page.getByLabel("Address").fill("1 Lane, Bakewell, DE45 1AA");
+    await page.getByLabel("Address").fill("1 Lane, Anytown, AB1 2CD");
     await page.getByRole("button", { name: "Save name and address" }).click();
     await expect(page.getByText("1 of 6 done")).toBeVisible();
 

@@ -418,7 +418,7 @@ test("the owner sets up the nursery and staff can sign in", async ({
   // Trade sales: a customer, then an invoice that prints as a PDF.
   await openManage(page, "Customers");
   await page.getByLabel("Name", { exact: true }).fill("Hilltop Garden Centre");
-  await page.getByLabel("Address").fill("1 High Street\nBakewell");
+  await page.getByLabel("Address").fill("1 High Street\nAnytown");
   await button(page, "Add this customer").click();
   await expect(
     page

@@ -2,7 +2,7 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 
 const nursery = (vatRegistered: boolean) => ({
-  name: "Croft View",
+  name: "Example Nursery",
   address: null,
   phone: null,
   email: null,

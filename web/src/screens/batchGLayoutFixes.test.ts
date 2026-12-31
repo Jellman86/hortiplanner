@@ -453,86 +453,76 @@ describe("Batch G layout and control fixes", () => {
     );
   });
 
-  it("EmailSettings and WhereWeStand use generic placeholders without Croft View or Steve", async () => {
-    apiGetMock.mockImplementation((path: string) => {
-      if (path === "/api/settings/email") {
-        return Promise.resolve({
-          data: {
-            enabled: false,
-            host: "",
-            port: 587,
-            security: "StartTls",
-            username: "",
-            hasPassword: false,
-            fromAddress: "",
-            fromName: "",
-            recipients: "",
-            sendDailyAlertDigest: false,
-            sendWeeklySummary: false,
-            fromDeployment: false,
-          },
-          response: new Response("{}", { status: 200 }),
-        });
-      }
-      return Promise.resolve({
-        data: {
-          checkedAt: "2026-12-27T07:00:00Z",
-          summary: {
-            level: "Good",
-            headline: "Everything looks up to date",
-            detail: "",
-          },
-          mustDo: [],
-          comingUp: [],
-          goodPractice: [],
-          pastGaps: [],
-          notChecked: [],
-          confirmations: [],
-          emailConfigured: true,
-          emailRecipients: "",
-        },
+  const placeholdersIn = (host: HTMLElement) =>
+    Array.from(
+      host.querySelectorAll<HTMLInputElement>("input[placeholder]"),
+      (input) => input.placeholder,
+    );
+  const addressesIn = (placeholders: string[]) =>
+    placeholders.join(" ").match(/[^\s,]+@[^\s,]+/g) ?? [];
+
+  it("EmailSettings and WhereWeStand only suggest made-up addresses", async () => {
+    apiGetMock.mockImplementation((path: string) =>
+      Promise.resolve({
+        data:
+          path === "/api/settings/email"
+            ? {
+                smtpHost: "",
+                smtpPort: 587,
+                smtpSecurity: "StartTls",
+                smtpUsername: "",
+                hasPassword: false,
+                fromAddress: "",
+                fromName: "",
+                configured: false,
+                usingEnvironmentFallback: false,
+                disabledByEnvironment: false,
+                digestEnabled: false,
+                digestFrequency: "Weekly",
+                digestRecipients: "",
+                lastDigestSentAt: null,
+                recentDeliveries: [],
+                knownRecipients: [],
+              }
+            : {
+                checkedAt: "2026-12-27T07:00:00Z",
+                needsDoingToday: [],
+                comingUp: [],
+                goodPractice: [],
+                declarations: [],
+                pastGaps: [],
+                activeHolds: [],
+              },
         response: new Response("{}", { status: 200 }),
-      });
-    });
+      }),
+    );
 
     const emailHost = makeHost();
     mounted.push(
       mount(EmailSettings, { target: emailHost, props: { onBack: vi.fn() } }),
     );
     await settle();
-    const emailPlaceholders = Array.from(
-      emailHost.querySelectorAll<HTMLInputElement>("input[placeholder]"),
-    )
-      .map((i) => i.placeholder)
-      .join(" ");
-    expect(emailPlaceholders).not.toMatch(/Croft|Steve|steve@/i);
+    const emailPlaceholders = placeholdersIn(emailHost);
+    expect(emailPlaceholders).toContain("Your nursery name");
+    expect(addressesIn(emailPlaceholders)).not.toHaveLength(0);
+    for (const address of addressesIn(emailPlaceholders))
+      expect(address).toMatch(/@example\.com$/);
     unmount(mounted.pop()!);
     emailHost.remove();
 
     const wwsHost = makeHost();
     mounted.push(
-      mount(WhereWeStand, {
-        target: wwsHost,
-        props: {
-          onBack: vi.fn(),
-          onNurseryDetails: vi.fn(),
-          onEmailSettings: vi.fn(),
-          onRegister: vi.fn(),
-          onTreatments: vi.fn(),
-          onConsignments: vi.fn(),
-          onTrace: vi.fn(),
-          onOpenTray: vi.fn(),
-          onHealthCheck: vi.fn(),
-          onNeeds: vi.fn(),
-        },
-      }),
+      mount(WhereWeStand, { target: wwsHost, props: { onBack: vi.fn() } }),
     );
     await settle();
-    const wwsPlaceholders = Array.from(
-      wwsHost.querySelectorAll<HTMLInputElement>("input[placeholder]"),
-    )
-      .map((i) => i.placeholder)
-      .join(" ");
-    expect(wwsPlaceholders).not.toMatch(/Croft|Steve|steve@/i);
+    Array.from(wwsHost.querySelectorAll("button"))
+      .find((button) => button.textContent?.trim() === "Email this checklist")!
+      .click();
+    await settle();
+    const wwsPlaceholders = placeholdersIn(wwsHost);
+    expect(wwsPlaceholders).toContain("e.g. Sam");
+    expect(addressesIn(wwsPlaceholders)).not.toHaveLength(0);
+    for (const address of addressesIn(wwsPlaceholders))
+      expect(address).toMatch(/@example\.com$/);
   });
 });

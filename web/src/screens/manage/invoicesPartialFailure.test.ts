@@ -119,7 +119,7 @@ function mockInvoicesEndpoints(
     if (path === "/api/settings/nursery") {
       return Promise.resolve({
         data: {
-          name: "Croft View Nursery",
+          name: "Example Nursery",
           address: "1 Meadow Lane",
           vatRegistered,
           vatNumber: vatRegistered ? "GB123456789" : null,
@@ -290,7 +290,7 @@ describe("Invoices partial load failures (one endpoint failing at a time)", () =
       if (path === "/api/settings/nursery") {
         return Promise.resolve({
           data: {
-            name: "Croft View Nursery",
+            name: "Example Nursery",
             address: "1 Meadow Lane",
             vatRegistered: true,
             vatNumber: missingVatNumber ? null : "GB123456789",

@@ -31,7 +31,7 @@ function savedSettings(overrides: Record<string, unknown> = {}) {
     smtpUsername: "mailer@example.test",
     hasPassword: true,
     fromAddress: "nursery@example.test",
-    fromName: "Croft View Nursery",
+    fromName: "Example Nursery",
     configured: true,
     usingEnvironmentFallback: false,
     disabledByEnvironment: false,

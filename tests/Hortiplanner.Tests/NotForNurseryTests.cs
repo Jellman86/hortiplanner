@@ -143,7 +143,7 @@ public sealed class NotForNurseryTests(PostgresFixture database)
         Assert.Contains("\"Garlic for the garden\",20.00,4.00,24.00,,No", csv, StringComparison.Ordinal);
         Assert.Contains("\"Chilli Jalapeno\",10.00,0.00,10.00,,Yes", csv, StringComparison.Ordinal);
 
-        using (var counted = await nursery.Owner.PutAsJsonAsync(Route("/api/settings/nursery"), new { name = "Croft View", hasLogo = false, vatRegistered = false, paymentTermsDays = 30, countNotForNurserySpending = true }, Cancellation))
+        using (var counted = await nursery.Owner.PutAsJsonAsync(Route("/api/settings/nursery"), new { name = "Example Nursery", hasLogo = false, vatRegistered = false, paymentTermsDays = 30, countNotForNurserySpending = true }, Cancellation))
         {
             Assert.Equal(HttpStatusCode.NoContent, counted.StatusCode);
         }
@@ -154,7 +154,7 @@ public sealed class NotForNurseryTests(PostgresFixture database)
         Assert.True(summary.GetProperty("countsNotForNursery").GetBoolean());
 
         // An app that doesn't know about the setting leaves it as it is.
-        using (var older = await nursery.Owner.PutAsJsonAsync(Route("/api/settings/nursery"), new { name = "Croft View", hasLogo = false, vatRegistered = false, paymentTermsDays = 30 }, Cancellation))
+        using (var older = await nursery.Owner.PutAsJsonAsync(Route("/api/settings/nursery"), new { name = "Example Nursery", hasLogo = false, vatRegistered = false, paymentTermsDays = 30 }, Cancellation))
         {
             Assert.Equal(HttpStatusCode.NoContent, older.StatusCode);
         }

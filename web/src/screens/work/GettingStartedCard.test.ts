@@ -153,7 +153,7 @@ describe("GettingStartedCard (J-01)", () => {
     const addrInput = host.querySelector<HTMLTextAreaElement>("textarea")!;
     nameInput.value = "Meadowbrook Nursery";
     nameInput.dispatchEvent(new Event("input", { bubbles: true }));
-    addrInput.value = "1 Lane, Bakewell";
+    addrInput.value = "1 Lane, Anytown";
     addrInput.dispatchEvent(new Event("input", { bubbles: true }));
     flushSync();
 
@@ -165,7 +165,7 @@ describe("GettingStartedCard (J-01)", () => {
       expect.objectContaining({
         body: expect.objectContaining({
           name: "Meadowbrook Nursery",
-          address: "1 Lane, Bakewell",
+          address: "1 Lane, Anytown",
           phone: "01234",
         }),
       }),
