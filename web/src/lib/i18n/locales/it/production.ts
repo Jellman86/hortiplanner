@@ -1596,7 +1596,7 @@ export const production = {
     printReport: "Stampa questo rapporto",
     printAgain: "Stampa di nuovo",
     searchLabel: "Lotto, vassoio, pianta, seme, fornitore o cliente",
-    searchPlaceholder: "B000012",
+    searchPlaceholder: "Per esempio, B000012",
     searchHint:
       "Puoi cercare anche con uno qualsiasi dei numeri di registrazione di un fornitore.",
     loadingBatches: "Caricamento dei lotti…",

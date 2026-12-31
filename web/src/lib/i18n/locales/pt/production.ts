@@ -1596,7 +1596,7 @@ export const production = {
     printReport: "Imprimir este relatório",
     printAgain: "Imprimir de novo",
     searchLabel: "Lote, tabuleiro, planta, semente, fornecedor ou cliente",
-    searchPlaceholder: "B000012",
+    searchPlaceholder: "Por exemplo, B000012",
     searchHint:
       "Também pode procurar por qualquer número de registo de um fornecedor.",
     loadingBatches: "A carregar os lotes…",

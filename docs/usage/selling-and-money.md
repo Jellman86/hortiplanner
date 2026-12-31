@@ -48,7 +48,7 @@ If the plants need a plant passport, you'll see **Make the passport now**. Press
 1. Open **Trade invoices**.
 2. Press **Mark paid** beside the invoice.
 
-You can search by invoice number or customer, or press **Not paid** to see only what customers still owe.
+Each invoice is marked **Not paid**, **Overdue** or **Paid**. You can search by invoice number or customer, or press **Not paid** to see only what customers still owe.
 
 ### If an invoice is wrong
 

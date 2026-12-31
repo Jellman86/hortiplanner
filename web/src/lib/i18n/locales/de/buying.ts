@@ -161,6 +161,7 @@ export const buying = {
       "Die MwSt.-Sätze konnten gerade nicht geholt werden. Bitte gib die MwSt. für jeden Posten selbst ein.",
     addAnotherItem: "Weiteren Posten hinzufügen",
     markAllPlantsAsSeed: "Alle Pflanzen als Saatgut markieren",
+    plantsMarkedAsSeed: "Die Pflanzen sind jetzt als Saatgut markiert.",
     checkTheSupplierItemsAndVat:
       "Vergleiche Lieferant, Posten und MwSt.-Aufstellung mit der Rechnung, bevor du diese Lieferantenrechnung speicherst.",
     notChosen: "Nicht gewählt",
@@ -389,8 +390,6 @@ export const buying = {
     numberOrCustomer: "Nummer oder Kunde",
     invoiceStanding: "Stand der Rechnung",
     invoicesAndCreditNotes: "Rechnungen und Gutschriften",
-    creditNote: "Gutschrift {number}: {total}",
-    invoice: "Rechnung {number}: {total}",
     invoices: "Rechnungen",
     noInvoicesMatchWhatYoureLooking: "Keine Rechnung passt zu deiner Suche.",
     showAll: "Alle anzeigen",

@@ -20,7 +20,9 @@
   import { describePage } from "../../lib/pageContext.svelte";
   import { suppliersShowing } from "../../lib/pageShowing";
   import { money } from "../../lib/work";
+  import EmptyState from "../EmptyState.svelte";
   import HubNav from "../HubNav.svelte";
+  import Truck from "@lucide/svelte/icons/truck";
   import ListToolbar from "../ListToolbar.svelte";
   import PageHeader from "../PageHeader.svelte";
   import ShowMore from "../ShowMore.svelte";
@@ -368,11 +370,14 @@
           />
         {/if}
 
-        {#if filteredSuppliers.length === 0}
+        {#if suppliers.length === 0}
+          <EmptyState
+            icon={Truck}
+            title={i18n.m.buying.suppliers.noSuppliersHaveBeenAddedYet}
+          />
+        {:else if filteredSuppliers.length === 0}
           <p class="note-empty muted">
-            {suppliers.length === 0
-              ? i18n.m.buying.suppliers.noSuppliersHaveBeenAddedYet
-              : i18n.m.buying.suppliers.noSuppliersMatchThatSearch}
+            {i18n.m.buying.suppliers.noSuppliersMatchThatSearch}
           </p>
         {:else}
           <div class="supplier-grid">
@@ -473,7 +478,7 @@
   .supplier-grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
-    gap: 0.9rem;
+    gap: 0.75rem;
     align-items: stretch;
   }
 
@@ -590,11 +595,10 @@
   }
 
   .supplier-card-foot {
-    display: flex;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
     gap: 0.35rem 0.75rem;
-    align-items: baseline;
-    justify-content: space-between;
+    align-items: start;
     margin-top: auto;
     padding-top: 0.7rem;
     border-top: 1px solid var(--line);
@@ -606,10 +610,9 @@
   }
 
   .supplier-card-spend {
-    display: inline-flex;
-    gap: 0.45rem;
-    align-items: baseline;
-    margin-left: auto;
+    display: grid;
+    gap: 0.1rem;
+    justify-items: end;
     white-space: nowrap;
     font-variant-numeric: tabular-nums;
   }

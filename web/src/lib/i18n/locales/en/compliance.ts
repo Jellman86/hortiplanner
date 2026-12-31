@@ -660,8 +660,8 @@ export const compliance = {
     sendingPlantsToNorthernIrelandNeeds2:
       "Sending plants to Northern Ireland needs a Northern Ireland Plant Health Label (NIPHL) or phytosanitary certificate.",
     invoice: "Invoice {invoiceNumber}",
-    wentWithoutAPassport: "{packages} · went without a passport",
-    passportsIssued: "{packages} · passports issued",
+    wentWithoutAPassport: "Went without a passport",
+    passportsIssued: "Passports issued",
   },
   passports: {
     problems: {
@@ -741,6 +741,8 @@ export const compliance = {
         "The old certificate stays in your plant health register with your reason.",
       save: "Save the correction",
       remove: "Remove this certificate",
+      removeConfirm:
+        "Remove this certificate? There won't be one on record here until you add another.",
       reasonNeeded: "Say why you're changing or removing this certificate.",
       alreadyRecorded:
         "A certificate is already recorded here. To change it, trace the batch or open the seed packet, then press Correct this certificate.",

@@ -16,6 +16,17 @@ All notable changes to Hortiplanner are recorded in this file.
 - **Setting up Hortiplanner and accepting an invitation** use normal-sized text and boxes, so there's less to scroll.
 - **Ask Hortiplanner on a phone:** **New conversation** keeps its name at the top. **Open full page** is now below the suggested questions and below your list of conversations.
 - **iPhones held sideways:** the bars, menus and pages keep clear of the camera notch.
+- **Plant health register on a phone** now says what's missing or overdue, with its dates, the same as on a computer.
+- **Money, Figures and Costs to fill in:** amounts line up down the page. A phone or an upright tablet shows the five newest takings first, then **Show more**.
+- **Suppliers and customers:** press a phone number to ring it, or an email address to write to it.
+- **New trade invoice and Add a supplier invoice** put the quantity beside the price on a phone, so there's less to scroll.
+
+### Buying, selling and plant passports
+
+- **Easier to see what needs doing:** **Not paid**, **Overdue** and **Went without a passport** stand out in the lists.
+- **Items on a supplier invoice** have one button for the thing you're most likely to do next. The others, such as **Not for the nursery** and **Add to Pot sizes**, are under **More**.
+- **Mark all plants as seed** can be undone, and only shows when an invoice has two or more plant items.
+- **Remove this certificate** asks you first, and sits away from the button that saves.
 
 ## [0.3.0] - 2026-12-29
 

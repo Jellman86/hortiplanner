@@ -160,6 +160,7 @@ export const buying = {
       "Não foi possível obter as taxas de IVA, por isso escreva o IVA de cada artigo.",
     addAnotherItem: "Adicionar outro artigo",
     markAllPlantsAsSeed: "Marcar todas as plantas como sementes",
+    plantsMarkedAsSeed: "As plantas estão agora marcadas como sementes.",
     checkTheSupplierItemsAndVat:
       "Compare o fornecedor, os artigos e o detalhe do IVA com a fatura antes de a guardar.",
     notChosen: "Por escolher",
@@ -385,8 +386,6 @@ export const buying = {
     numberOrCustomer: "Número ou cliente",
     invoiceStanding: "Estado da fatura",
     invoicesAndCreditNotes: "Faturas e notas de crédito",
-    creditNote: "Nota de crédito {number}: {total}",
-    invoice: "Fatura {number}: {total}",
     invoices: "faturas",
     noInvoicesMatchWhatYoureLooking:
       "Nenhuma fatura corresponde ao que procura.",

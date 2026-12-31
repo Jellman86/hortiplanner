@@ -189,6 +189,42 @@ test("the VAT on each item is worked out, adding up to the VAT on the total", as
   ]);
 });
 
+test("marking all the plants as seed can be undone, and an item's two numbers share a row", async ({
+  page,
+}) => {
+  await standIn(page, []);
+  await openPurchases(page);
+  await page
+    .locator("label", { hasText: /^\s*Supplier/ })
+    .locator("select")
+    .selectOption({ label: "Hillside Plants" });
+  await button(page, "Next").click();
+
+  const quantity = (await page.getByLabel("Quantity").boundingBox())!;
+  const cost = (await page
+    .getByLabel("Cost of all of these, before VAT (£)")
+    .boundingBox())!;
+  expect(Math.abs(quantity.y - cost.y)).toBeLessThanOrEqual(2);
+
+  // One plant item has its own Seed button, so the shortcut waits for a second.
+  await expect(button(page, "Mark all plants as seed")).toHaveCount(0);
+  await button(page, "Add another item").click();
+  const pressed = (name: string) =>
+    page.locator(`button[aria-pressed="true"]`, { hasText: name });
+  await expect(pressed("Plants")).toHaveCount(2);
+
+  await button(page, "Mark all plants as seed").click();
+  await expect(pressed("Seed")).toHaveCount(2);
+  await expect(
+    page.getByText("The plants are now marked as seed."),
+  ).toBeVisible();
+
+  await button(page, "Undo").click();
+  await expect(pressed("Plants")).toHaveCount(2);
+  await expect(button(page, "Undo")).toHaveCount(0);
+  await expect(button(page, "Mark all plants as seed")).toBeVisible();
+});
+
 test("without the VAT rates, the VAT is typed in by hand", async ({ page }) => {
   await standIn(page, [], { ratesFail: true });
   await openPurchases(page);

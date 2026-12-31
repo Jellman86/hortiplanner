@@ -202,6 +202,15 @@ async function writeInvoice(page: Page) {
   await page.getByLabel("Price each (£)").fill("10");
 }
 
+/** Invoice 0007 in the phone's list, with its total and where it stands. */
+async function expectInvoiceCard(page: Page) {
+  const card = page
+    .locator(".narrow-only .card")
+    .filter({ hasText: /\b0007 ·/ });
+  await expect(card).toContainText("£12.00");
+  await expect(card.locator(".status-pill")).toBeVisible();
+}
+
 test("an invoice whose reply was lost is never issued twice", async ({
   page,
 }) => {
@@ -225,7 +234,7 @@ test("an invoice whose reply was lost is never issued twice", async ({
   await expect(
     page.getByRole("heading", { name: "Trade invoices", exact: true }),
   ).toBeVisible();
-  await expect(page.getByText("Invoice 0007: £12.00")).toBeVisible();
+  await expectInvoiceCard(page);
   expect(server.sent[0].id).toBe(server.sent[1].id);
   // The server dates it, not the phone.
   expect(server.sent[0].issuedOn).toBeNull();
@@ -242,7 +251,7 @@ test("cancelling after a lost reply shows the invoice that was issued", async ({
   await expect(page.getByRole("alert")).toBeVisible();
   await page.getByRole("button", { name: "Cancel", exact: true }).click();
 
-  await expect(page.getByText("Invoice 0007: £12.00")).toBeVisible();
+  await expectInvoiceCard(page);
 });
 
 test("an invoice line about a plant has to say which tray it comes from", async ({

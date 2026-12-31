@@ -673,8 +673,8 @@ export const compliance = {
     sendingPlantsToNorthernIrelandNeeds2:
       "Für Pflanzen nach Nordirland brauchst du ein nordirisches Pflanzengesundheitsetikett (NIPHL) oder ein Pflanzengesundheitszeugnis.",
     invoice: "Rechnung {invoiceNumber}",
-    wentWithoutAPassport: "{packages} · ohne Pass verschickt",
-    passportsIssued: "{packages} · Pässe ausgestellt",
+    wentWithoutAPassport: "Ohne Pass verschickt",
+    passportsIssued: "Pässe ausgestellt",
   },
   passports: {
     problems: {
@@ -758,6 +758,8 @@ export const compliance = {
         "Das alte Zeugnis bleibt mit deinem Grund im Pflanzengesundheitsregister.",
       save: "Berichtigung speichern",
       remove: "Dieses Zeugnis entfernen",
+      removeConfirm:
+        "Dieses Zeugnis entfernen? Danach ist hier keines mehr eingetragen, bis du ein neues hinzufügst.",
       reasonNeeded: "Gib an, warum du dieses Zeugnis änderst oder entfernst.",
       alreadyRecorded:
         "Hier ist schon ein Zeugnis erfasst. Um es zu ändern, verfolge die Charge oder öffne die Samentüte und tippe dann auf „Dieses Zeugnis berichtigen“.",

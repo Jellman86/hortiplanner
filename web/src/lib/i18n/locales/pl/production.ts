@@ -1637,7 +1637,7 @@ export const production = {
     printReport: "Drukuj ten raport",
     printAgain: "Drukuj ponownie",
     searchLabel: "Partia, skrzynka, roślina, nasiona, dostawca lub klient",
-    searchPlaceholder: "B000012",
+    searchPlaceholder: "Na przykład B000012",
     searchHint:
       "Możesz też szukać po dowolnym numerze rejestracyjnym dostawcy.",
     loadingBatches: "Wczytywanie partii…",

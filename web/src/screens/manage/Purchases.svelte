@@ -16,10 +16,14 @@
   import FileUp from "@lucide/svelte/icons/file-up";
   import Paperclip from "@lucide/svelte/icons/paperclip";
   import Plus from "@lucide/svelte/icons/plus";
+  import ReceiptText from "@lucide/svelte/icons/receipt-text";
   import ScanText from "@lucide/svelte/icons/scan-text";
   import Sparkles from "@lucide/svelte/icons/sparkles";
   import Trash2 from "@lucide/svelte/icons/trash-2";
   import TriangleAlert from "@lucide/svelte/icons/triangle-alert";
+  import Undo2 from "@lucide/svelte/icons/undo-2";
+  import { focusGroup } from "../../lib/focusGroup";
+  import EmptyState from "../EmptyState.svelte";
   import { untrack, onDestroy, onMount, tick } from "svelte";
   import { api } from "../../api/client";
   import { expectLoaded } from "../../lib/loadState";
@@ -260,6 +264,14 @@
   });
 
   let lines = $state<FormLine[]>([emptyLine(20)]);
+  const plantLines = $derived(lines.filter((line) => line.kind === "Plants"));
+  // The plants Mark all plants as seed has just changed, so it can be undone.
+  let markedAsSeed = $state<string[]>([]);
+  const madeSeed = $derived(
+    lines.filter(
+      (line) => line.kind === "Seed" && markedAsSeed.includes(line.key),
+    ),
+  );
   const formHasSeed = $derived(lines.some((line) => line.kind === "Seed"));
   const purchaseSteps = $derived<readonly string[]>(
     editing
@@ -815,7 +827,7 @@
 
   async function focusOutcome() {
     await tick();
-    outcomeElement?.focus();
+    focusGroup(outcomeElement);
   }
 
   async function goToNextUnsure() {
@@ -1431,6 +1443,24 @@
     createPlantLineKey = null;
   }
 
+  function markPlantsAsSeed() {
+    markedAsSeed = plantLines.map((line) => line.key);
+    for (const line of plantLines) {
+      line.kind = "Seed";
+      line.kindSuggested = false;
+      if (!line.seedDetails && line.description.trim()) {
+        void enrichSeedLine(line.key);
+      }
+    }
+  }
+
+  function undoMarkAsSeed() {
+    for (const line of madeSeed) {
+      line.kind = "Plants";
+    }
+    markedAsSeed = [];
+  }
+
   function reset(keepFile = false) {
     cancelRead();
     clearPendingInvoice();
@@ -2031,7 +2061,6 @@
           {#if !progress && readOutcome && outcomeTone}
             <div
               bind:this={outcomeElement}
-              tabindex="-1"
               role={outcomeTone === "problem" ? "alert" : undefined}
               class="card read-notice"
               class:done={outcomeTone === "done"}
@@ -2822,27 +2851,31 @@
                     >
                       {i18n.m.buying.purchases.addAnotherItem}
                     </button>
-                    {#if lines.some((line) => line.kind === "Plants")}
+                    {#if plantLines.length > 1}
                       <button
                         type="button"
-                        class="secondary"
-                        onclick={() => {
-                          for (const line of lines) {
-                            if (line.kind === "Plants") {
-                              line.kind = "Seed";
-                              line.kindSuggested = false;
-                              if (
-                                !line.seedDetails &&
-                                line.description.trim()
-                              ) {
-                                void enrichSeedLine(line.key);
-                              }
-                            }
-                          }
-                        }}
+                        class="link-button"
+                        onclick={markPlantsAsSeed}
                       >
                         {i18n.m.buying.purchases.markAllPlantsAsSeed}
                       </button>
+                    {/if}
+                  </div>
+                  <div role="status">
+                    {#if madeSeed.length > 0}
+                      <div class="row made-seed">
+                        <span>
+                          {i18n.m.buying.purchases.plantsMarkedAsSeed}
+                        </span>
+                        <button
+                          type="button"
+                          class="link-button"
+                          onclick={undoMarkAsSeed}
+                        >
+                          <Undo2 size={16} aria-hidden="true" />
+                          {i18n.m.common.undo}
+                        </button>
+                      </div>
                     {/if}
                   </div>
                   <p class="muted purchase-running-total">
@@ -3136,13 +3169,12 @@
           >
             {#snippet filters()}
               <div
-                class="filter-pills"
+                class="chips"
                 role="group"
                 aria-label={i18n.m.buying.purchases.filterSupplierInvoices}
               >
                 <button
                   type="button"
-                  class="pill-button"
                   aria-pressed={unpaidOnly}
                   onclick={() => (unpaidOnly = !unpaidOnly)}
                 >
@@ -3152,7 +3184,6 @@
                 </button>
                 <button
                   type="button"
-                  class="pill-button"
                   aria-pressed={seedOnly}
                   onclick={() => (seedOnly = !seedOnly)}
                 >
@@ -3165,7 +3196,6 @@
                 {#if voidedPurchases.length > 0}
                   <button
                     type="button"
-                    class="pill-button"
                     aria-pressed={showVoided}
                     onclick={() => (showVoided = !showVoided)}
                   >
@@ -3179,13 +3209,16 @@
           </ListToolbar>
         {/if}
 
-        {#if visiblePurchases.length === 0}
+        {#if purchases.length === 0}
+          <EmptyState
+            icon={ReceiptText}
+            title={i18n.m.buying.purchases.noSupplierInvoicesHaveBeenRecorded}
+          />
+        {:else if visiblePurchases.length === 0}
           <p class="note-empty muted">
             {showVoided
               ? i18n.m.buying.purchases.noVoidedInvoicesMatchTheseFilters
-              : purchases.length === 0
-                ? i18n.m.buying.purchases.noSupplierInvoicesHaveBeenRecorded
-                : i18n.m.buying.purchases.noSupplierInvoicesMatchTheseFilters}
+              : i18n.m.buying.purchases.noSupplierInvoicesMatchTheseFilters}
           </p>
         {:else}
           <div class="narrow-only stack">
@@ -3219,14 +3252,14 @@
                     {purchaseItemSummary(purchase.lines)}
                   </span>
                   {#if purchase.voided}
-                    <span class="status-pill voided">
+                    <span class="status-pill">
                       {i18n.m.buying.purchases.voided2}
                     </span>
                   {:else}
                     <span
                       class="status-pill"
-                      class:paid={!!purchase.paidOn}
-                      class:unpaid={!purchase.paidOn}
+                      class:ok={!!purchase.paidOn}
+                      class:warning={!purchase.paidOn}
                     >
                       {purchase.paidOn
                         ? i18n.t(i18n.m.buying.purchases.paid, {
@@ -3422,14 +3455,14 @@
                       </td>
                       <td class="nowrap">
                         {#if purchase.voided}
-                          <span class="status-pill voided">
+                          <span class="status-pill">
                             {i18n.m.buying.purchases.voided2}
                           </span>
                         {:else}
                           <span
                             class="status-pill"
-                            class:paid={!!purchase.paidOn}
-                            class:unpaid={!purchase.paidOn}
+                            class:ok={!!purchase.paidOn}
+                            class:warning={!purchase.paidOn}
                           >
                             {purchase.paidOn
                               ? i18n.t(i18n.m.buying.purchases.paid, {
@@ -3439,7 +3472,7 @@
                           </span>
                         {/if}
                       </td>
-                      <td class="nowrap">
+                      <td class="nowrap row-open">
                         <button
                           type="button"
                           class="secondary row-open-btn"
@@ -3475,30 +3508,6 @@
     margin: 0;
   }
 
-  .filter-pills {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.45rem;
-  }
-
-  .pill-button {
-    width: auto;
-    min-height: 2.5rem;
-    padding: 0.4rem 0.85rem;
-    border: 1px solid var(--line);
-    border-radius: 999px;
-    background: var(--surface);
-    box-shadow: none;
-    color: var(--text);
-    font-weight: 600;
-  }
-
-  .pill-button[aria-pressed="true"] {
-    border-color: var(--accent);
-    background: var(--accent);
-    color: var(--on-accent);
-  }
-
   .purchase-card {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
@@ -3513,9 +3522,15 @@
   }
 
   .purchase-card:hover:not(:disabled) {
-    border-color: var(--primary);
-    background: color-mix(in srgb, var(--primary) 6%, var(--surface));
+    background: var(--surface);
     color: var(--text);
+  }
+
+  @media (hover: hover) {
+    .purchase-card:hover:not(:disabled) {
+      border-color: var(--primary);
+      background: color-mix(in srgb, var(--primary) 6%, var(--surface));
+    }
   }
 
   .purchase-card-head {
@@ -3591,6 +3606,7 @@
     align-items: center;
     width: auto;
     min-height: 0;
+    margin-inline-start: calc(-0.25rem - 1px);
     padding: 0.15rem 0.25rem;
     border: 1px solid transparent;
     border-radius: var(--radius);
@@ -3618,6 +3634,7 @@
   .items-summary-trigger {
     width: auto;
     min-height: 0;
+    margin-inline-start: calc(-0.45rem - 1px);
     padding: 0.25rem 0.45rem;
     border: 1px solid transparent;
     border-radius: var(--radius);
@@ -3696,57 +3713,13 @@
     font-size: 0.85rem;
   }
 
+  .row-open {
+    text-align: right;
+  }
+
   .row-open-btn {
     width: auto;
     padding: 0.35rem 0.75rem;
-  }
-
-  .status-pill {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.4rem;
-    padding: 0.18rem 0.6rem;
-    border: 1px solid var(--line);
-    border-radius: 999px;
-    background: var(--surface-subtle);
-    color: var(--text);
-    font-size: 0.8rem;
-    font-weight: 600;
-    white-space: nowrap;
-  }
-
-  .status-pill::before {
-    content: "";
-    width: 0.42rem;
-    height: 0.42rem;
-    border-radius: 999px;
-    flex: none;
-  }
-
-  .status-pill.paid {
-    border-color: color-mix(in srgb, var(--success) 32%, var(--line));
-    background: color-mix(in srgb, var(--success) 8%, var(--surface));
-  }
-
-  .status-pill.paid::before {
-    background: var(--success);
-  }
-
-  .status-pill.unpaid {
-    border-color: color-mix(in srgb, var(--warning) 36%, var(--line));
-    background: color-mix(in srgb, var(--warning) 9%, var(--surface));
-  }
-
-  .status-pill.unpaid::before {
-    background: var(--warning);
-  }
-
-  .status-pill.voided {
-    color: var(--muted);
-  }
-
-  .status-pill.voided::before {
-    background: var(--muted);
   }
 
   .form-top-bar button {
@@ -3906,16 +3879,9 @@
 
   .item-numbers-grid {
     display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0.65rem;
-  }
-
-  @media (min-width: 36rem) {
-    .item-numbers-grid {
-      grid-template-columns: minmax(6rem, 0.7fr) minmax(0, 1.3fr);
-      gap: 0.5rem;
-      align-items: end;
-    }
+    grid-template-columns: minmax(6rem, 0.7fr) minmax(0, 1.3fr);
+    gap: 0.5rem;
+    align-items: end;
   }
 
   .item-unit-hint {

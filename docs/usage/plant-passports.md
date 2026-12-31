@@ -78,7 +78,7 @@ When you buy plants, there should be a plant passport on the label or on the tra
 
 If there wasn't one, choose **No, I've asked the supplier for it**. Hortiplanner keeps the date, and the passport stays on your list until it arrives.
 
-Plants you bring in from abroad yourself come with a phytosanitary certificate instead. Choose **Came with a phytosanitary certificate (direct import)** and copy its number and date. If you copied it wrongly, trace the batch or open the seed packet, and press **Correct this certificate**. Put in the right number and date, say why you're changing it, and press **Save the correction**. The old number stays in the register.
+Plants you bring in from abroad yourself come with a phytosanitary certificate instead. Choose **Came with a phytosanitary certificate (direct import)** and copy its number and date. If you copied it wrongly, trace the batch or open the seed packet, and press **Correct this certificate**. Put in the right number and date, say why you're changing it, and press **Save the correction**. The old number stays in the register. If there shouldn't be a certificate at all, say why, press **Remove this certificate**, then **OK**.
 
 Some seed needs a passport as well, such as tomato, pepper, onion, pea and bean seed. For seed, open the packet in the Seed store and press **Record received passport**. Seed you saved from your own plants doesn't need one.
 
@@ -147,7 +147,7 @@ If the plants have a passport, you can only choose a day from when it was issued
 
 ### If plants left without a passport
 
-1. Open **Consignments** and press the one that was missed.
+1. Open **Consignments** and press the one marked **Went without a passport**.
 2. If you put in the wrong date, press **Correct the date sent**.
 3. If the plants never left, press **These plants never went**.
 4. If they did leave, ring APHA on 0300 1000 313 and ask what to do. Then press **Record what was done** and write down what they told you.

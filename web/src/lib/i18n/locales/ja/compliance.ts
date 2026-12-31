@@ -642,8 +642,8 @@ export const compliance = {
     sendingPlantsToNorthernIrelandNeeds2:
       "北アイルランドへ植物を送るには、北アイルランド植物衛生ラベル（NIPHL）または植物検疫証明書が必要です。",
     invoice: "請求書 {invoiceNumber}",
-    wentWithoutAPassport: "{packages} · パスポートなしで出荷",
-    passportsIssued: "{packages} · パスポート発行済み",
+    wentWithoutAPassport: "パスポートなしで出荷",
+    passportsIssued: "パスポート発行済み",
   },
   passports: {
     problems: {
@@ -721,6 +721,8 @@ export const compliance = {
       keptNote: "前の証明書は、入力した理由とともに植物衛生台帳に残ります。",
       save: "訂正を保存",
       remove: "この証明書を取り除く",
+      removeConfirm:
+        "この証明書を取り除きますか？別の証明書を追加するまで、ここには証明書の記録がなくなります。",
       reasonNeeded:
         "この証明書を変更する、または取り除く理由を書いてください。",
       alreadyRecorded:

@@ -2467,7 +2467,7 @@
     font-weight: 600;
   }
 
-  @media (max-width: 899.98px) {
+  @media (max-width: 899.98px), (pointer: coarse) {
     .pill-filter {
       min-height: 2.75rem;
     }

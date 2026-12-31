@@ -1616,7 +1616,7 @@ export const production = {
     printReport: "Imprimer ce rapport",
     printAgain: "Imprimer à nouveau",
     searchLabel: "Lot, plaque, plante, graines, fournisseur ou client",
-    searchPlaceholder: "B000012",
+    searchPlaceholder: "Par exemple, B000012",
     searchHint:
       "Vous pouvez aussi chercher par n'importe quel numéro d'enregistrement d'un fournisseur.",
     loadingBatches: "Chargement des lots…",

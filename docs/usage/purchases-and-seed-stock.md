@@ -52,19 +52,20 @@ This sends that one invoice to the AI company the owner chose. The ordinary **Fi
 
 - When you've paid it, press **Mark paid**.
 - To put something right, press **Change**. Go through the three steps and save.
-- To see the file you uploaded, press **Invoice**. To add one, press **Add a receipt**.
-- To start growing plants from it, press **Start a batch** beside them.
+- To see the file you uploaded, press **Invoice**. On a phone, press **Open PDF** to read it. To add one, press **Add a receipt**.
+- To start growing plants from it, press **Start a batch** beside them. Beside seed, press **Sow from this**.
+- For anything else you can do with an item, press **More** beside it.
 
 To see only what you still owe, press **Filters**, then **Not paid**.
 
-![A supplier's invoice. Mark paid and Change are near the top, and each item below has its own buttons.](../images/supplier-invoice-desktop-light.png)
+![A supplier's invoice. Mark paid and Change are near the top, and each item below has a button and More.](../images/supplier-invoice-desktop-light.png)
 
 ### Things that aren't for the nursery
 
 If an invoice includes something for home, leave it on the invoice so the total still matches. Then say it isn't for the nursery.
 
 1. Open the invoice.
-2. Press **Not for the nursery** beside the item.
+2. Press **More** beside the item, then **Not for the nursery**.
 
 It won't count in what the nursery spends. If you change your mind, press **Count for the nursery**.
 
@@ -171,7 +172,7 @@ Each time you pot plants into that size, their batch is charged that much for ea
 
 1. Put the supplier's invoice in, with the pots as **Sundries**.
 2. Open the invoice.
-3. Press **Add to Pot sizes** beside the pots.
+3. Press **More** beside the pots, then **Add to Pot sizes**.
 4. Choose the size, and say how many pots came. For two boxes of 50, put in 100.
 5. If you had none before, tick **We had no pots of this size before this delivery**.
 6. Press **Add pots to stock**.

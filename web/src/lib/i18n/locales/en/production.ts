@@ -1577,7 +1577,7 @@ export const production = {
     printReport: "Print this report",
     printAgain: "Print again",
     searchLabel: "Batch, tray, plant, seed lot, supplier or customer",
-    searchPlaceholder: "B000012",
+    searchPlaceholder: "For example, B000012",
     searchHint:
       "You can also search by any of a supplier's registration numbers.",
     loadingBatches: "Loading batches…",

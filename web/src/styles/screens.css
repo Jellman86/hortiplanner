@@ -466,9 +466,15 @@ button.production-row.chosen:hover:not(:disabled) {
 
 .consignment-line {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 6rem;
   gap: 0.5rem;
   align-items: end;
+}
+
+/* The tray's name is long, so the number of plants only sits beside it once there is room for both. */
+@container page (min-width: 30rem) {
+  .consignment-line {
+    grid-template-columns: minmax(0, 1fr) 6rem;
+  }
 }
 
 .consignment-line .link-button {
