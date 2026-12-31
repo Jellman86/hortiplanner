@@ -5,7 +5,7 @@
   import { api } from "../../api/client";
   import { expectLoaded } from "../../lib/loadState";
   import { createLoader } from "../../lib/loader.svelte";
-  import { focusGroup } from "../../lib/reveal";
+  import { focusGroup } from "../../lib/focusGroup";
   import { attempt, type Schemas } from "../../lib/types";
   import { rateHistory } from "../../lib/vatRates";
   import { i18n } from "../../lib/i18n";
@@ -127,7 +127,7 @@
 
     confirming = true;
     await tick();
-    focusGroup(question);
+    focusGroup(question, { preventScroll: true });
   }
 
   async function keep() {

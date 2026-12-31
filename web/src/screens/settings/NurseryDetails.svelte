@@ -10,7 +10,7 @@
   import { helpCopy } from "../../lib/helpCopy";
   import { expectLoaded } from "../../lib/loadState";
   import { createLoader } from "../../lib/loader.svelte";
-  import { focusGroup } from "../../lib/reveal";
+  import { focusGroup } from "../../lib/focusGroup";
   import { attempt, type Schemas } from "../../lib/types";
   import DayPicker from "../DayPicker.svelte";
   import FormFooter from "../FormFooter.svelte";
@@ -105,7 +105,7 @@
       confirmingClearRegistration = true;
       void tick().then(() => {
         confirmClearEl?.scrollIntoView({ behavior: "smooth", block: "center" });
-        focusGroup(confirmClearEl);
+        focusGroup(confirmClearEl, { preventScroll: true });
       });
       return;
     }
