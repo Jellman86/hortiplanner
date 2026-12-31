@@ -10,6 +10,7 @@
   import Loading from "../work/Loading.svelte";
   import ClearRecords from "./ClearRecords.svelte";
   import ImportSpreadsheet from "./ImportSpreadsheet.svelte";
+  import SaveResult from "./SaveResult.svelte";
   import { i18n } from "../../lib/i18n";
 
   let { onBack }: { onBack: () => void } = $props();
@@ -50,6 +51,8 @@
   const loadExampleData = () =>
     attempt(async () => {
       loading = true;
+      problem = "";
+      saved = "";
 
       try {
         const { response } = await api.POST("/api/demo/load");
@@ -76,9 +79,6 @@
     {#if loader.reloadFailed}
       <LoadError message={loader.problem} onRetry={() => void load()} />
     {/if}
-    {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
-    {#if saved}<p class="card done" role="status">{saved}</p>{/if}
-
     <div class="split even">
       <section>
         <div class="form-card stack">
@@ -138,12 +138,7 @@
       </section>
 
       <section class="stack">
-        <ImportSpreadsheet
-          onDone={(message) => {
-            saved = message;
-            problem = "";
-          }}
-        />
+        <ImportSpreadsheet />
         {#if demo?.canClear}
           <div class="form-card stack">
             <h2 class="form-heading">
@@ -162,6 +157,7 @@
                   .hortiplannerAlreadyHasPlantsOrBatches}
               </p>
             {/if}
+            <SaveResult {problem} {saved} />
           </div>
 
           <ClearRecords />

@@ -76,7 +76,7 @@ Do this when the printer is new, when you change the roll, or when labels come o
 1. Open **Settings** and press **Labels**.
 2. Press the kind of label, such as **Plant label**.
 3. Choose the size, or the roll it's printed on.
-4. In the list under the picture, use the buttons to show, hide or move each line.
+4. In the list under the picture, tick the lines you want on the label. Use the arrows to move them up or down.
 5. Press **Exact print preview** to see how it will look.
 6. Press the save button at the bottom.
 

@@ -68,6 +68,7 @@ export const settings = {
     onlyOnesThatReadPhotos: "Seulement ceux qui lisent les photos",
     readsPhotos: "{item} · lit les photos",
     noModelsMatchThat: "Aucun modèle ne correspond.",
+    models: "modèles",
     spentByEachPerson: "Dépenses par personne",
     inAll: "{inAll} au total",
     nobodyHasAskedAnythingYet: "Personne n'a encore posé de question.",
@@ -326,6 +327,7 @@ export const settings = {
     pictureAndTune: "Photo et mélodie",
     aTuneIsSet: ", avec une mélodie",
     markAsLeft: "Marquer comme parti",
+    hasBeenMarkedAsLeft: "Le départ de {name} est enregistré.",
     makeOwner: "Rendre propriétaire",
     removeOwnerAccess: "Retirer l'accès propriétaire",
     removeOwnerAccessFromTheyWill:
@@ -906,6 +908,7 @@ export const settings = {
     everyoneWillNeedToConnectTheir:
       "Chacun devra reconnecter son identifiant d'équipe, et ceux qui n'ont que ce moyen de se connecter risquent de perdre l'accès. Continuer ?",
     staffLogin: "Identifiant d'équipe",
+    saveStaffLogin: "Enregistrer l'identifiant d'équipe",
     thisLetsStaffSignInWith:
       "Ceci permet à l'équipe de se connecter avec un identifiant commun d'un fournisseur OpenID Connect, comme Authentik. Les clés d'accès, mots de passe et codes PIN d'appareils partagés de Hortiplanner continuent de fonctionner.",
     loadingStaffLoginSettings:
@@ -933,7 +936,7 @@ export const settings = {
     min100MmRem: "min(100%, {width}mm, {value}rem)",
     preview: "Aperçu",
     dragLinesOnThisOrUse:
-      "Faites glisser les lignes sur l'étiquette ({stockFormLabel}), ou utilisez la liste en dessous pour les afficher, les masquer et les réordonner.",
+      "Utilisez la liste en dessous pour afficher, masquer et réordonner les lignes, ou faites-les glisser sur l'étiquette ({stockFormLabel}).",
     thisLayoutIsFixedByApha:
       "Cette mise en page est fixée par les règles de l'APHA, pour que les parties A à E restent claires et séparées.",
     thisIsHowTheLabelWill:
@@ -956,7 +959,6 @@ export const settings = {
     flipTipSideRightToLeft: "Changer la pointe de côté (de droite à gauche)",
     itemsOnThisLabelTopTo: "Éléments de cette étiquette, de haut en bas",
     hidden: "Masqué",
-    hide: "Masquer {fieldLabel}",
     show: "Afficher {fieldLabel}",
     moveUp: "Monter {fieldLabel}",
     moveDown: "Descendre {fieldLabel}",
@@ -1579,6 +1581,7 @@ export const settings = {
     setUpThisDevice: "Configurer cet appareil",
     nameForThisDevice: "Nom de cet appareil",
     makeThisASharedDevice: "En faire un appareil partagé",
+    noSharedDevicesYet: "Aucun appareil partagé n'est encore configuré.",
   },
   vatRatesCard: {
     theVatRatesCouldntBeFetched:

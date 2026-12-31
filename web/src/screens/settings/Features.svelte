@@ -19,6 +19,7 @@
     setFeature,
     type Feature,
   } from "../../lib/features.svelte";
+  import SaveResult from "./SaveResult.svelte";
   import { onMount } from "svelte";
   import { i18n } from "../../lib/i18n";
 
@@ -42,18 +43,20 @@
   };
 
   let busy = $state<Feature | null>(null);
-  let problem = $state("");
+  /** Why a switch flipped back, said under that switch. */
+  let problem = $state<{ feature: Feature; text: string } | null>(null);
 
   onMount(() => void loadFeatures());
 
   async function toggle(input: HTMLInputElement, feature: Feature) {
     busy = feature;
-    problem = "";
+    problem = null;
 
     try {
-      problem = await setFeature(feature, input.checked);
+      const text = await setFeature(feature, input.checked);
+      if (text) problem = { feature, text };
     } catch {
-      problem = i18n.m.common.offline;
+      problem = { feature, text: i18n.m.common.offline };
     } finally {
       busy = null;
       // Shows what's really saved, whether or not the change went through.
@@ -63,11 +66,10 @@
 </script>
 
 <main>
-  <PageHeader title={i18n.m.settings.features.features} />
-  <p class="muted">
-    {i18n.m.settings.features.switchOffWhatTheNurseryDoesnt}
-  </p>
-  {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
+  <PageHeader
+    title={i18n.m.settings.features.features}
+    subtitle={i18n.m.settings.features.switchOffWhatTheNurseryDoesnt}
+  />
 
   {#each featureGroups as group (group.features[0].feature)}
     <section class="stack tight feature-group">
@@ -106,6 +108,9 @@
                 {/if}
               </span>
             </label>
+            {#if problem?.feature === item.feature}
+              <SaveResult problem={problem.text} />
+            {/if}
           </li>
         {/each}
       </ul>

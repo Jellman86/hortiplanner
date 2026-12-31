@@ -57,6 +57,7 @@ export const settings = {
     onlyOnesThatReadPhotos: "只看能识别照片的",
     readsPhotos: "{item} · 能识别照片",
     noModelsMatchThat: "没有匹配的模型。",
+    models: "个模型",
     spentByEachPerson: "每个人的花费",
     inAll: "共 {inAll}",
     nobodyHasAskedAnythingYet: "还没有人提过问题。",
@@ -259,6 +260,7 @@ export const settings = {
     pictureAndTune: "照片和提示音",
     aTuneIsSet: "，已设置提示音",
     markAsLeft: "标记为已离职",
+    hasBeenMarkedAsLeft: "{name}已标记为离职。",
     makeOwner: "设为负责人",
     removeOwnerAccess: "取消负责人权限",
     removeOwnerAccessFromTheyWill:
@@ -756,6 +758,7 @@ export const settings = {
     everyoneWillNeedToConnectTheir:
       "所有人都需要重新关联员工统一登录，只用这种方式登录的人可能会无法进入。要继续吗？",
     staffLogin: "员工统一登录",
+    saveStaffLogin: "保存员工统一登录",
     thisLetsStaffSignInWith:
       "让员工用 OpenID Connect 登录服务（例如 Authentik）的统一账号登录。Hortiplanner 自己的通行密钥、密码和共用设备 PIN 码仍可照常使用。",
     loadingStaffLoginSettings: "正在加载员工统一登录设置…",
@@ -779,7 +782,7 @@ export const settings = {
     min100MmRem: "min(100%, {width}mm, {value}rem)",
     preview: "预览",
     dragLinesOnThisOrUse:
-      "拖动{stockFormLabel}上的各行，或用下面的列表来显示、隐藏和排序。",
+      "用下面的列表来显示、隐藏和排序各行，也可以在{stockFormLabel}上拖动。",
     thisLayoutIsFixedByApha: "此版式由 APHA 规定，使 A 到 E 各部分清晰分开。",
     thisIsHowTheLabelWill: "标签在标签卷上就是这个样子。",
     previewMode: "预览方式",
@@ -800,7 +803,6 @@ export const settings = {
     flipTipSideRightToLeft: "把尖端换到另一侧（从右到左）",
     itemsOnThisLabelTopTo: "此标签上的内容，从上到下",
     hidden: "已隐藏",
-    hide: "隐藏{fieldLabel}",
     show: "显示{fieldLabel}",
     moveUp: "上移{fieldLabel}",
     moveDown: "下移{fieldLabel}",
@@ -1335,6 +1337,7 @@ export const settings = {
     setUpThisDevice: "设置此设备",
     nameForThisDevice: "此设备的名称",
     makeThisASharedDevice: "设为共用设备",
+    noSharedDevicesYet: "还没有共用设备。",
   },
   vatRatesCard: {
     theVatRatesCouldntBeFetched: "暂时无法获取增值税率。请一分钟后重试。",

@@ -50,6 +50,7 @@
   } from "../../lib/printing";
   import { i18n } from "../../lib/i18n";
   import RollShape from "./RollShape.svelte";
+  import SaveResult from "./SaveResult.svelte";
 
   let {
     printerId,
@@ -424,17 +425,15 @@
 
 {#snippet note(part: Part)}
   {@const said = notes[part]}
-  {#if said?.message}
-    <p
-      class={said.ok ? "card done" : "problem"}
-      role={said.ok ? "status" : "alert"}
-    >
-      {said.message}
-    </p>
+  {#if said}
+    <SaveResult
+      problem={said.ok ? "" : said.message}
+      saved={said.ok ? said.message : ""}
+    />
   {/if}
 {/snippet}
 
-<main class="stack page-wide">
+<main class="page-wide">
   <PageHeader
     title={printer
       ? i18n.t(i18n.m.settings.printerAdjust.adjustAndTest, {
@@ -443,6 +442,9 @@
       : i18n.m.settings.printerAdjust.adjustAndTest2}
     helpTopic={i18n.m.settings.printerAdjust.adjustingAndTestingAPrinter}
     helpText={helpCopy.printing.calibration}
+    subtitle={printer
+      ? i18n.m.settings.printerAdjust.workThroughTheseInOrderWhen
+      : ""}
   />
 
   {#if loader.loading}
@@ -459,10 +461,6 @@
     {#if loader.reloadFailed}
       <LoadError message={loader.problem} onRetry={() => void load()} />
     {/if}
-    <p class="muted">
-      {i18n.m.settings.printerAdjust.workThroughTheseInOrderWhen}
-    </p>
-
     <div class="adjust-grid">
       <section class="card stack" aria-labelledby="adjust-ready">
         <h2 id="adjust-ready">
@@ -1004,6 +1002,8 @@
               <FileText size={16} aria-hidden="true" />
               {i18n.m.settings.printerAdjust.printPrinterConfiguration}
             </button>
+          </div>
+          <div class="buttons remove-part">
             <button
               type="button"
               class="small-button danger-link"
@@ -1115,10 +1115,16 @@
   }
 
   .number-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr));
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
     gap: 0.75rem;
-    align-items: end;
+  }
+
+  /* A box left on a line of its own takes the whole line. */
+  .number-grid > label {
+    flex: 1 1 7rem;
+    min-width: 0;
   }
 
   .speed {
@@ -1135,9 +1141,17 @@
     max-width: 20rem;
   }
 
+  /* Wide enough for the longest choice to be read in the closed box. */
+  .more .field-grid {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  }
+
+  .remove-part {
+    padding-top: 0.9rem;
+    border-top: 1px solid var(--line);
+  }
+
   .more summary {
-    min-height: 0;
-    padding-block: 0.4rem;
     cursor: pointer;
   }
 

@@ -29,6 +29,14 @@ All notable changes to Hortiplanner are recorded in this file.
 - **Mark all plants as seed** can be undone, and only shows when an invoice has two or more plant items.
 - **Remove this certificate** asks you first, and sits away from the button that saves.
 
+### Settings and printing
+
+- **You can see whether it saved.** Every Settings page now says so beside the button you pressed or on the card you changed. A new sensor key or API token comes straight into view, because it's only shown once.
+- **Settings on a phone or tablet** is a menu with one card for each group.
+- **Labels** draws your label at its true shape. Tick a line to show it. On a phone, only **Save** stays at the bottom, so more of the label can be seen.
+- **Nursery details** is split into cards for the nursery, money and plant passports, still with one save.
+- **Long lists start short.** The AI models and the problems found in a spreadsheet show the first few, with a button for the rest.
+
 ## [0.3.0] - 2026-12-29
 
 ### Before you update from v0.2.0

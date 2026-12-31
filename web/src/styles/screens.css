@@ -793,7 +793,7 @@ button.production-row.chosen:hover:not(:disabled) {
 }
 
 /* Settings, Features: a card for each optional part of Hortiplanner, with its switch at the end of its name. */
-.feature-group {
+.feature-group + .feature-group {
   margin-top: 0.75rem;
 }
 
@@ -802,13 +802,20 @@ button.production-row.chosen:hover:not(:disabled) {
   gap: 0.75rem;
 }
 
+/* Cards side by side are the same height, with room under one for what went wrong. */
+.feature-list > li {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
 .feature-switch {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   gap: 0.15rem 0.75rem;
   align-items: center;
   align-content: start;
-  height: 100%;
+  flex: 1;
   cursor: pointer;
 }
 
@@ -1512,8 +1519,12 @@ button.icon-button:hover:not(:disabled) {
   display: flex;
   flex-direction: column;
   gap: 0.4rem;
-  max-height: 28rem;
-  overflow-y: auto;
+}
+
+/* The tick is as tall as the box beside it, so the two read as one line. */
+.model-find .tick {
+  align-self: end;
+  min-height: var(--target);
 }
 
 .model-choice {
@@ -1533,9 +1544,12 @@ button.icon-button:hover:not(:disabled) {
 }
 
 .model-choice input {
-  width: auto;
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
   min-height: 0;
-  margin-top: 0.2rem;
+  margin-top: 0.15rem;
+  accent-color: var(--accent);
 }
 
 /* Record work: scan and find live together in one card, with quick actions in a compact grid beneath. */

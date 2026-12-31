@@ -477,6 +477,26 @@ test("the screens fit the width of a phone, a tablet and a desk", async ({
 
   await sidebar(page, "Settings").click();
   const settings = page.getByRole("navigation", { name: "Settings" });
+  await expect(settings).toBeVisible();
+
+  // A phone and a tablet show a menu instead of the list beside the page.
+  for (const width of [390, 768]) {
+    await page.setViewportSize({ width, height: 844 });
+    const menu = page.locator(".settings-menu");
+    await expect(
+      menu.getByRole("button", { name: "Nursery details" }),
+    ).toBeVisible();
+    const rows = await menu
+      .getByRole("button")
+      .evaluateAll((all) =>
+        all.map((row) => row.getBoundingClientRect().height),
+      );
+    expect(Math.min(...rows), `Settings rows at ${width}px`).toBeGreaterThan(
+      43,
+    );
+  }
+  await check("settings-menu");
+
   for (const item of await settings.getByRole("button").allTextContents()) {
     const name = item.trim();
     if (!name || name === "Sign out") {

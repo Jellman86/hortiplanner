@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Trash2 from "@lucide/svelte/icons/trash-2";
   import { onMount } from "svelte";
   import PageHeader from "../PageHeader.svelte";
   import { api } from "../../api/client";
@@ -8,6 +9,7 @@
   import LoadError from "../LoadError.svelte";
   import Loading from "../work/Loading.svelte";
   import { i18n } from "../../lib/i18n";
+  import SaveResult from "./SaveResult.svelte";
 
   let {
     onBack,
@@ -20,6 +22,8 @@
   let stations = $state<Schemas["StationSummary"][]>([]);
   let name = $state("");
   let problem = $state("");
+  let cardProblem = $state<{ id: string; text: string } | null>(null);
+  const inUse = $derived(stations.filter((station) => !station.revoked));
 
   const setProblem = (message: string) => (problem = message);
 
@@ -70,25 +74,29 @@
       return;
     }
 
+    const setCardProblem = (text: string) =>
+      (cardProblem = { id: station.id, text });
+
     return attempt(async () => {
-      problem = "";
       const { response } = await api.POST("/api/bench/stations/{id}/revoke", {
         params: { path: { id: station.id } },
       });
       if (!response.ok) {
-        problem = i18n.m.settings.stations.thatSharedDeviceCouldntBeRemoved;
+        setCardProblem(
+          i18n.m.settings.stations.thatSharedDeviceCouldntBeRemoved,
+        );
         return;
       }
       await load();
-    }, setProblem);
+    }, setCardProblem);
   };
 </script>
 
 <main>
-  <PageHeader title={i18n.m.settings.stations.sharedDevices} />
-  <p>
-    {i18n.m.settings.stations.aSharedDeviceIsAPhone}
-  </p>
+  <PageHeader
+    title={i18n.m.settings.stations.sharedDevices}
+    subtitle={i18n.m.settings.stations.aSharedDeviceIsAPhone}
+  />
 
   {#if loader.loading}
     <Loading text={i18n.m.settings.stations.loadingSharedDevices} />
@@ -111,18 +119,34 @@
           <button type="submit">
             {i18n.m.settings.stations.makeThisASharedDevice}
           </button>
+          <SaveResult {problem} />
         </form>
       </section>
       <section>
-        {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
-
-        {#each stations.filter((station) => !station.revoked) as station (station.id)}
-          <div class="card">
-            <strong>{station.name}</strong>
-            <button class="secondary" onclick={() => revoke(station)}>
-              {i18n.m.common.remove}
-            </button>
+        {#each inUse as station (station.id)}
+          <div class="card stack tight">
+            <div class="station-row">
+              <strong>{station.name}</strong>
+              <button
+                type="button"
+                class="link-button danger-link"
+                aria-label={i18n.t(i18n.m.settings.labelRolls.remove2, {
+                  name: station.name,
+                })}
+                onclick={() => revoke(station)}
+              >
+                <Trash2 size={16} aria-hidden="true" />
+                {i18n.m.common.remove}
+              </button>
+            </div>
+            {#if cardProblem?.id === station.id}
+              <SaveResult problem={cardProblem.text} />
+            {/if}
           </div>
+        {:else}
+          <p class="note-empty muted">
+            {i18n.m.settings.stations.noSharedDevicesYet}
+          </p>
         {/each}
       </section>
     </div>
@@ -132,3 +156,18 @@
     {i18n.m.common.back}
   </button>
 </main>
+
+<style>
+  .station-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 0.75rem;
+  }
+
+  .station-row strong {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+</style>

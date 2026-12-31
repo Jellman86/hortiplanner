@@ -604,8 +604,12 @@ button.danger:hover:not(:disabled) {
   color: var(--on-problem);
 }
 
-.start-afresh {
-  margin-top: 1.5rem;
+/* By touch, a line that opens to show more is as tall as any other control. */
+@media (max-width: 899.98px), (pointer: coarse) {
+  .settings-layout summary {
+    min-height: 2.75rem;
+    padding-block: 0.6rem;
+  }
 }
 
 .start-afresh summary {
@@ -625,10 +629,6 @@ button.danger:hover:not(:disabled) {
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-}
-
-.settings-sign-out {
-  margin-top: 1rem;
 }
 
 .settings-nav {
@@ -760,7 +760,6 @@ button.danger:hover:not(:disabled) {
     background: var(--accent-surface);
     box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent);
     color: var(--accent-text);
-    font-weight: 700;
   }
 
   .settings-nav svg {

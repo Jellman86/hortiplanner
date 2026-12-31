@@ -2206,14 +2206,14 @@ button.place-row.quiet {
 }
 
 /* Features: a card for each part of Hortiplanner, two side by side where there's room. */
-@container page (min-width: 44rem) {
+@container page (min-width: 40rem) {
   .feature-list {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
 /* Your data and privacy: a table once each column has room to be read. */
-@container page (min-width: 44rem) {
+@container page (min-width: 40rem) {
   .kept-head,
   .kept-list > li {
     display: grid;
