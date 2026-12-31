@@ -6,7 +6,11 @@
   import Plus from "@lucide/svelte/icons/plus";
   import Sparkles from "@lucide/svelte/icons/sparkles";
   import X from "@lucide/svelte/icons/x";
-  import { askPanel, closeAskPanel } from "../../lib/askPanel.svelte";
+  import {
+    askPanel,
+    closeAskPanel,
+    movedOnSinceOpening,
+  } from "../../lib/askPanel.svelte";
   import { suggestionsFor, type AskSession } from "../../lib/askSession.svelte";
   import { helpCopy } from "../../lib/helpCopy";
   import { i18n } from "../../lib/i18n";
@@ -131,8 +135,10 @@
     void tick().then(() => {
       if (!node.isConnected) return;
       modal?.showModal();
-      // Beside the page as the app opens, it mustn't take the focus from a box someone is about to scan into.
-      const takesFocus = modal || presented || askPanel.justOpened;
+      // Beside the page, it mustn't take the focus from a box someone is about to scan into: not as the app opens, and
+      // not when they went on to that box while the panel was loading.
+      const takesFocus =
+        modal || presented || (askPanel.justOpened && !movedOnSinceOpening());
       presented = true;
       askPanel.justOpened = false;
       if (!takesFocus) return;

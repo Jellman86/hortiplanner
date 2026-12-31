@@ -15,6 +15,7 @@ All notable changes to Hortiplanner are recorded in this file.
 - **Trays & bulk work:** forms for several trays open in the page on a phone, so the keyboard no longer covers the button that saves.
 - **Setting up Hortiplanner and accepting an invitation** use normal-sized text and boxes, so there's less to scroll.
 - **Ask Hortiplanner on a phone:** **New conversation** keeps its name at the top. **Open full page** is now below the suggested questions and below your list of conversations.
+- **Ask Hortiplanner beside the page** no longer takes the cursor if you've gone on to another box while it was opening, so a scan goes into the box you meant.
 - **iPhones held sideways:** the bars, menus and pages keep clear of the camera notch.
 - **The smallest phones:** every word in the bottom bar fits on one line.
 - **Plant health register on a phone** now says what's missing or overdue, with its dates, the same as on a computer.
