@@ -2473,6 +2473,13 @@
     }
   }
 
+  /* The three names fit on one line of an ordinary phone. */
+  @media (max-width: 639.98px) {
+    .pill-filter {
+      padding-inline: 0.45rem;
+    }
+  }
+
   .pill-filter:hover:not(:disabled) {
     border-color: transparent;
     background: color-mix(in srgb, var(--surface) 60%, transparent);

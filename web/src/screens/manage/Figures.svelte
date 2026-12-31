@@ -441,6 +441,7 @@
 
 <style>
   .figures-terms-bar {
+    margin-bottom: 0.35rem;
     display: flex;
     flex-wrap: wrap;
     align-items: center;

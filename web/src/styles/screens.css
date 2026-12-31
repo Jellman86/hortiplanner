@@ -315,6 +315,7 @@
 .production-where {
   display: block;
   min-width: 0;
+  margin-top: 0.15rem;
   white-space: normal;
   overflow-wrap: anywhere;
 }

@@ -1187,7 +1187,7 @@
 
   .register-operator-titles {
     display: grid;
-    gap: 0.1rem;
+    gap: 0.35rem;
     min-width: 0;
   }
 
