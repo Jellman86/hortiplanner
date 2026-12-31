@@ -101,7 +101,7 @@ Ask Hortiplanner answers questions about your records. It can also read seed pac
 1. Make an account at openrouter.ai, and create a key. Set a spending limit on it.
 2. Open **Settings** and press **AI assistant**.
 3. Paste the key into **Key**.
-4. Choose a model. To read photos, tick **Only ones that read photos** and choose from those.
+4. Choose a model. The list starts with a few, so type part of a name under **Find** to look for another. To read photos, tick **Only ones that read photos** and choose from those.
 5. Press **Save**.
 
 - To let staff use it as well, tick **Staff can ask too, not only you**.

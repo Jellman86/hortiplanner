@@ -16,6 +16,37 @@ All notable changes to Hortiplanner are recorded in this file.
 - **Setting up Hortiplanner and accepting an invitation** use normal-sized text and boxes, so there's less to scroll.
 - **Ask Hortiplanner on a phone:** **New conversation** keeps its name at the top. **Open full page** is now below the suggested questions and below your list of conversations.
 - **iPhones held sideways:** the bars, menus and pages keep clear of the camera notch.
+- **The smallest phones:** every word in the bottom bar fits on one line.
+- **Plant health register on a phone** now says what's missing or overdue, with its dates, the same as on a computer.
+- **Money, Figures and Costs to fill in:** amounts line up down the page. A phone or an upright tablet shows the five newest takings first, then **Show more**.
+- **Suppliers and customers:** press a phone number to ring it, or an email address to write to it.
+- **New trade invoice and Add a supplier invoice** put the quantity beside the price on a phone, so there's less to scroll.
+
+### Growing
+
+- **Production on a phone** lines up the steps from crop to crop, so you can see which are further on. What's missing from a crop now reads as a fact, such as **No supplier invoice yet**, so it no longer looks like a button.
+- **Drawing a place on the map** keeps **Finish** and **Undo last corner** on screen with the map on a phone.
+- **Seed store** shows **In stock**, **Needs checking** and **Finished** without opening **Filters**. Press a packet's name to open its details, where the buttons you rarely need are now under **More**.
+- **Pot sizes** put **Count** first. The cost of potting, photos and **Rename** are under **More**.
+- **Jobs** that are due today or late say so beside their name.
+- **Plants** are listed by name, 25 at a time.
+- **Places** have more room for their names on a phone, with the handle for moving one inside its card.
+- **Climate** charts keep the reading on screen when you lift your finger.
+
+### Buying, selling and plant passports
+
+- **Easier to see what needs doing:** **Not paid**, **Overdue** and **Went without a passport** stand out in the lists.
+- **Items on a supplier invoice** have one button for the thing you're most likely to do next. The others, such as **Not for the nursery** and **Add to Pot sizes**, are under **More**.
+- **Mark all plants as seed** can be undone, and only shows when an invoice has two or more plant items.
+- **Remove this certificate** asks you first, and sits away from the button that saves.
+
+### Settings and printing
+
+- **You can see whether it saved.** Every Settings page now says so beside the button you pressed or on the card you changed. A new sensor key or API token comes straight into view, because it's only shown once.
+- **Settings on a phone or tablet** is a menu with one card for each group.
+- **Labels** draws your label at its true shape. Tick a line to show it. On a phone, only **Save** stays at the bottom, so more of the label can be seen.
+- **Nursery details** is split into cards for the nursery, money and plant passports, still with one save.
+- **Long lists start short.** The AI models and the problems found in a spreadsheet show the first few, with a button for the rest.
 
 ## [0.3.0] - 2026-12-29
 

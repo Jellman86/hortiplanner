@@ -1350,7 +1350,7 @@ test("Confirming own or leftover seed on lifecycle timeline clears MissingInvoic
     .getByRole("button", { name: "Production" })
     .click();
 
-  await expect(page.getByText("Say where it came from")).toBeVisible();
+  await expect(page.getByText("Seed packet not known")).toBeVisible();
   await page.getByRole("button", { name: "Open batch" }).click();
 
   await page

@@ -64,6 +64,7 @@ export const settings = {
     onlyOnesThatReadPhotos: "Solo los que leen fotos",
     readsPhotos: "{item} · lee fotos",
     noModelsMatchThat: "Ningún modelo coincide.",
+    models: "modelos",
     spentByEachPerson: "Gasto por persona",
     inAll: "{inAll} en total",
     nobodyHasAskedAnythingYet: "Nadie ha preguntado nada todavía.",
@@ -317,6 +318,7 @@ export const settings = {
     pictureAndTune: "Foto y melodía",
     aTuneIsSet: ", con melodía puesta",
     markAsLeft: "Marcar que se ha ido",
+    hasBeenMarkedAsLeft: "Se ha marcado que {name} se ha ido.",
     makeOwner: "Hacer propietario",
     removeOwnerAccess: "Quitar acceso de propietario",
     removeOwnerAccessFromTheyWill:
@@ -889,6 +891,7 @@ export const settings = {
     everyoneWillNeedToConnectTheir:
       "Todos tendrán que volver a conectar su acceso del personal, y quien solo entre de esa forma podría quedarse sin acceso. ¿Continuar?",
     staffLogin: "Acceso del personal",
+    saveStaffLogin: "Guardar el acceso del personal",
     thisLetsStaffSignInWith:
       "Permite que el personal entre con un mismo acceso de un proveedor de OpenID Connect, como Authentik. Las claves de acceso, las contraseñas y los PIN de dispositivos compartidos de Hortiplanner siguen funcionando igual.",
     loadingStaffLoginSettings: "Cargando los ajustes del acceso del personal…",
@@ -914,7 +917,7 @@ export const settings = {
     min100MmRem: "min(100%, {width}mm, {value}rem)",
     preview: "Vista previa",
     dragLinesOnThisOrUse:
-      "Arrastra las líneas en la etiqueta ({stockFormLabel}) o usa la lista de abajo para mostrarlas, ocultarlas y reordenarlas.",
+      "Usa la lista de abajo para mostrar, ocultar y reordenar las líneas, o arrástralas en la etiqueta ({stockFormLabel}).",
     thisLayoutIsFixedByApha:
       "Este diseño lo fijan las normas de la APHA, para que las partes A a E queden claras y separadas.",
     thisIsHowTheLabelWill: "Así quedará la etiqueta en el rollo.",
@@ -936,7 +939,6 @@ export const settings = {
     flipTipSideRightToLeft: "Cambiar la punta de lado (de derecha a izquierda)",
     itemsOnThisLabelTopTo: "Datos de esta etiqueta, de arriba abajo",
     hidden: "Oculto",
-    hide: "Ocultar {fieldLabel}",
     show: "Mostrar {fieldLabel}",
     moveUp: "Subir {fieldLabel}",
     moveDown: "Bajar {fieldLabel}",
@@ -1549,6 +1551,7 @@ export const settings = {
     setUpThisDevice: "Configurar este dispositivo",
     nameForThisDevice: "Nombre para este dispositivo",
     makeThisASharedDevice: "Convertirlo en dispositivo compartido",
+    noSharedDevicesYet: "Todavía no hay ningún dispositivo compartido.",
   },
   vatRatesCard: {
     theVatRatesCouldntBeFetched:
@@ -1635,7 +1638,6 @@ export const settings = {
     where: "Dónde",
     anywhere: "En cualquier sitio",
     nextDue: "Próxima vez",
-    due: "{nextDue} (toca ya)",
     lastDone: "Última vez",
     notYet: "Todavía no",
     change: "Cambiar {title}",
@@ -1679,7 +1681,6 @@ export const settings = {
     addFirstJob: "Añadir tu primera tarea",
     repeatingJobs2: "Tareas que se repiten",
     ownerOnly2: "Solo propietario",
-    nextDue2: "próxima vez {nextDue} (toca ya)",
     next: "próxima vez {nextDue}",
     lastDoneBy: "Última vez {lastDoneOn}, por {lastDoneBy}",
     lastDone2: "Última vez {lastDoneOn}",

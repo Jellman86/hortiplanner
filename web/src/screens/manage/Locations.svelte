@@ -191,7 +191,7 @@
               {#each trails
                 .get(place.id)
                 ?.slice(0, -1) ?? [] as above, index (index)}
-                <span class="place-above">{above} ›</span>
+                <span class="place-above">{above + " › "}</span>
               {/each}
               <strong>{place.name}</strong>
             </span>
@@ -348,6 +348,12 @@
 <style>
   .place-trail {
     overflow-wrap: anywhere;
+  }
+
+  /* A short name such as "Bay 1" goes onto the next line whole. */
+  .place-trail strong {
+    display: inline-block;
+    max-width: 100%;
   }
 
   .place-above {

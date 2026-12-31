@@ -50,7 +50,7 @@
   import PageHeader from "../PageHeader.svelte";
   import ShowMore from "../ShowMore.svelte";
   import SeasonalCashChart from "./SeasonalCashChart.svelte";
-  import { phone } from "../../lib/screen";
+  import { narrowNav } from "../../lib/screen";
   import { formatPercent, i18n } from "../../lib/i18n";
 
   let {
@@ -81,7 +81,8 @@
   let vatModeChosen = $state(false);
   let showAllMonths = $state(false);
   let takingsExtra = $state(0);
-  const takingsLimit = $derived((phone.current ? 5 : 25) + takingsExtra);
+  // Wherever the takings come before the months and the chart, only the newest few stand between them.
+  const takingsLimit = $derived((narrowNav.current ? 5 : 25) + takingsExtra);
   let takingFormOpen = $state(untrack(() => startNew));
   let addButton = $state<HTMLButtonElement | null>(null);
   let takenOn = $state(today());
@@ -642,28 +643,27 @@
                 >
                   {#each visibleLedgerRows as row (row.month)}
                     <li>
-                      <div class="stack tight month-row-main">
-                        <strong>{formatMonthLong(row.month)}</strong>
-                        <span class="muted month-meta">
-                          {i18n.t(i18n.m.money.money.income2, {
-                            income: money(row.income),
-                          })} · {i18n.t(i18n.m.money.money.spending2, {
-                            spending: money(row.spending),
-                          })}
-                        </span>
-                      </div>
-                      <div class="stack tight month-figures">
-                        <span class="muted">
-                          {i18n.t(i18n.m.money.money.difference2, {
-                            difference: signedMoney(row.difference),
-                          })}
-                        </span>
-                        <strong>
-                          {i18n.t(i18n.m.money.money.runningTotal2, {
-                            runningNet: signedMoney(row.runningNet),
-                          })}
-                        </strong>
-                      </div>
+                      <h3>{formatMonthLong(row.month)}</h3>
+                      <dl class="month-figures">
+                        <div>
+                          <dt>{i18n.m.money.money.income}</dt>
+                          <dd>{money(row.income)}</dd>
+                        </div>
+                        <div>
+                          <dt>{i18n.m.money.money.spending}</dt>
+                          <dd>{money(row.spending)}</dd>
+                        </div>
+                        <div>
+                          <dt>{i18n.m.money.money.difference}</dt>
+                          <dd>{signedMoney(row.difference)}</dd>
+                        </div>
+                        <div>
+                          <dt>{i18n.m.money.money.runningTotal}</dt>
+                          <dd>
+                            <strong>{signedMoney(row.runningNet)}</strong>
+                          </dd>
+                        </div>
+                      </dl>
                     </li>
                   {/each}
                 </ul>
@@ -709,14 +709,15 @@
           <ul class="narrow-only card takings-list" role="list">
             {#each visibleTakings as taking (taking.id)}
               <li>
-                <span class="stack-tight">
-                  <strong>
-                    {dayLabel(taking.takenOn)}: {money(Number(taking.amount))}
-                  </strong>
+                <span class="stack-tight taking-day">
+                  <span>{dayLabel(taking.takenOn)}</span>
                   {#if taking.notes}<span class="muted">
                       {taking.notes}
                     </span>{/if}
                 </span>
+                <strong class="taking-amount">
+                  {money(Number(taking.amount))}
+                </strong>
                 {@render takingActions(taking)}
               </li>
             {/each}
@@ -779,9 +780,31 @@
     flex-wrap: wrap;
     gap: 0.5rem;
     align-items: center;
+    margin-top: 0.4rem;
   }
 
-  .export-control select {
+  @media (max-width: 639.98px) {
+    .export-control {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .export-control > select {
+      width: 100%;
+    }
+  }
+
+  .taking-day {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .taking-amount {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .export-control > select {
     width: auto;
     max-width: 100%;
   }
@@ -797,7 +820,7 @@
     font-size: 0.86rem;
   }
 
-  @media (max-width: 899.98px) {
+  @media (max-width: 899.98px), (pointer: coarse) {
     .void-taking-btn {
       min-height: 2.75rem;
     }
@@ -900,10 +923,11 @@
     align-self: flex-start;
   }
 
-  /* In a narrow tile the words matter more than the arrow, so they keep to one line. */
+  /* In a narrow tile the words matter more than the arrow, so they keep to one line, clear of the button's edge. */
   @container (max-width: 11.5rem) {
     .money-owed-action {
-      padding-inline: 0.35rem;
+      padding-inline: 0.55rem;
+      font-size: 0.875rem;
     }
 
     .money-owed-action :global(svg) {
@@ -933,36 +957,54 @@
   }
 
   .ledger-mobile-list li {
-    flex-wrap: wrap;
-    align-items: flex-start;
-    gap: 0.4rem 0.75rem;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.3rem;
   }
 
-  .month-row-main {
-    flex: 1 1 9.5rem;
+  .ledger-mobile-list h3 {
+    font-family: inherit;
+    font-size: 1rem;
+  }
+
+  /* A line for each amount, all ending at the same edge. With room, the four sit side by side in even columns. */
+  .month-figures {
+    display: grid;
+    gap: 0.1rem 1rem;
+    margin: 0;
+    font-size: 0.92rem;
+  }
+
+  .month-figures > div {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0 1rem;
     min-width: 0;
   }
 
-  .month-meta {
-    font-size: 0.85rem;
+  .month-figures dt {
+    color: var(--muted);
   }
 
-  .ledger-mobile-list .month-figures {
-    margin-left: auto;
-    font-size: 0.9rem;
+  .month-figures dd {
+    margin: 0;
+    font-variant-numeric: tabular-nums;
   }
 
-  .ledger-mobile-list .month-figures > * {
-    white-space: nowrap;
+  @container page (min-width: 34rem) {
+    .month-figures {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+
+    .month-figures > div {
+      display: block;
+    }
   }
 
   @container page (max-width: 17em) {
     .takings-list li {
       flex-wrap: wrap;
-    }
-
-    .ledger-mobile-list .month-figures > * {
-      white-space: normal;
     }
   }
 

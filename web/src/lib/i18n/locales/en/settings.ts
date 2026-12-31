@@ -65,6 +65,7 @@ export const settings = {
     onlyOnesThatReadPhotos: "Only ones that read photos",
     readsPhotos: "{item} · reads photos",
     noModelsMatchThat: "No models match that.",
+    models: "models",
     spentByEachPerson: "Spent by each person",
     inAll: "{inAll} in all",
     nobodyHasAskedAnythingYet: "Nobody has asked anything yet.",
@@ -311,6 +312,7 @@ export const settings = {
     pictureAndTune: "Picture and tune",
     aTuneIsSet: ", a tune is set",
     markAsLeft: "Mark as left",
+    hasBeenMarkedAsLeft: "{name} has been marked as left.",
     makeOwner: "Make owner",
     removeOwnerAccess: "Remove owner access",
     removeOwnerAccessFromTheyWill:
@@ -871,6 +873,7 @@ export const settings = {
     everyoneWillNeedToConnectTheir:
       "Everyone will need to connect their staff login again, and anyone who only signs in that way may lose access. Carry on?",
     staffLogin: "Staff login",
+    saveStaffLogin: "Save staff login",
     thisLetsStaffSignInWith:
       "This lets staff sign in with one shared login from an OpenID Connect provider, such as Authentik. Hortiplanner's own passkeys, passwords and shared-device PINs keep working alongside it.",
     loadingStaffLoginSettings: "Loading staff login settings…",
@@ -895,7 +898,7 @@ export const settings = {
     min100MmRem: "min(100%, {width}mm, {value}rem)",
     preview: "Preview",
     dragLinesOnThisOrUse:
-      "Drag lines on this {stockFormLabel}, or use the list underneath to show, hide and reorder them.",
+      "Use the list underneath to show, hide and reorder the lines, or drag them on this {stockFormLabel}.",
     thisLayoutIsFixedByApha:
       "This layout is fixed by APHA rules, so Parts A to E stay clear and separate.",
     thisIsHowTheLabelWill: "This is how the label will look on the roll.",
@@ -917,7 +920,6 @@ export const settings = {
     flipTipSideRightToLeft: "Flip tip side (right to left)",
     itemsOnThisLabelTopTo: "Items on this label, top to bottom",
     hidden: "Hidden",
-    hide: "Hide {fieldLabel}",
     show: "Show {fieldLabel}",
     moveUp: "Move {fieldLabel} up",
     moveDown: "Move {fieldLabel} down",
@@ -1513,6 +1515,7 @@ export const settings = {
     setUpThisDevice: "Set up this device",
     nameForThisDevice: "Name for this device",
     makeThisASharedDevice: "Make this a shared device",
+    noSharedDevicesYet: "No shared devices have been set up yet.",
   },
   vatRatesCard: {
     theVatRatesCouldntBeFetched:
@@ -1595,7 +1598,6 @@ export const settings = {
     where: "Where",
     anywhere: "Anywhere",
     nextDue: "Next due",
-    due: "{nextDue} (due)",
     lastDone: "Last done",
     notYet: "Not yet",
     change: "Change {title}",
@@ -1637,7 +1639,6 @@ export const settings = {
     addFirstJob: "Add your first job",
     repeatingJobs2: "Repeating jobs",
     ownerOnly2: "Owner only",
-    nextDue2: "next {nextDue} (due)",
     next: "next {nextDue}",
     lastDoneBy: "Last done {lastDoneOn} by {lastDoneBy}",
     lastDone2: "Last done {lastDoneOn}",

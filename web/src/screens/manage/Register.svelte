@@ -211,32 +211,32 @@
         </div>
       </div>
 
-      <div class="register-operator-actions">
-        <span
-          class="register-status-pill"
-          class:is-authorised={state.kind === "authorised"}
-          class:is-attention={state.kind === "attention"}
-        >
-          {state.label}
-        </span>
-        {#if onOpenNurseryDetails}
-          <button
-            type="button"
-            class="link-button no-print"
-            onclick={onOpenNurseryDetails}
-          >
-            <Settings size={16} aria-hidden="true" />
-            {i18n.m.compliance.whereWeStand.updateInNurseryDetails}
-          </button>
-        {/if}
-      </div>
+      <span
+        class="status-pill"
+        class:ok={state.kind === "authorised"}
+        class:warning={state.kind === "attention"}
+      >
+        {state.label}
+      </span>
     </div>
 
+    <!-- The whole of what's missing or overdue, with its dates, on every width: the pill only names the first of them. -->
     <div class="register-operator-copy">
       {#each operatorSentences(shown.operator) as sentence (sentence)}
         <p>{sentence}</p>
       {/each}
     </div>
+
+    {#if onOpenNurseryDetails}
+      <button
+        type="button"
+        class="link-button register-operator-change no-print"
+        onclick={onOpenNurseryDetails}
+      >
+        <Settings size={16} aria-hidden="true" />
+        {i18n.m.compliance.whereWeStand.updateInNurseryDetails}
+      </button>
+    {/if}
   </section>
 {/snippet}
 
@@ -271,51 +271,35 @@
   {/if}
 
   <div class="card register-toolbar no-print">
-    <div class="register-toolbar-top">
-      <div
-        class="chips register-presets"
-        role="group"
-        aria-label={i18n.m.compliance.register.quickDateRangesAria}
-      >
-        {#each presets as preset (preset.key)}
-          <button
-            type="button"
-            aria-pressed={activePreset === preset.key}
-            disabled={busy}
-            onclick={() => applyPreset(preset)}
-          >
-            {preset.label}
-          </button>
-        {/each}
-      </div>
-
-      <div class="register-tools">
-        {#if onOpenTrace}
-          <button type="button" class="secondary" onclick={onOpenTrace}>
-            <Route size={16} aria-hidden="true" />
-            {i18n.m.compliance.register.traceBatch}
-          </button>
-        {/if}
-        {#if onOpenTreatments}
-          <button type="button" class="secondary" onclick={onOpenTreatments}>
-            <SprayCan size={16} aria-hidden="true" />
-            {i18n.m.compliance.register.treatmentsList}
-          </button>
-        {/if}
+    <div
+      class="chips register-presets"
+      role="group"
+      aria-label={i18n.m.compliance.register.quickDateRangesAria}
+    >
+      {#each presets as preset (preset.key)}
         <button
           type="button"
-          class="secondary register-dates-toggle"
-          aria-expanded={choosingDates}
-          aria-controls="register-dates"
-          onclick={() => (choosingDates = !choosingDates)}
+          aria-pressed={activePreset === preset.key}
+          disabled={busy}
+          onclick={() => applyPreset(preset)}
         >
-          <CalendarRange size={16} aria-hidden="true" />
-          {choosingDates
-            ? i18n.m.compliance.register.hideDates
-            : i18n.m.compliance.register.chooseOtherDates}
+          {preset.label}
         </button>
-      </div>
+      {/each}
     </div>
+
+    <button
+      type="button"
+      class="secondary register-dates-toggle"
+      aria-expanded={choosingDates}
+      aria-controls="register-dates"
+      onclick={() => (choosingDates = !choosingDates)}
+    >
+      <CalendarRange size={16} aria-hidden="true" />
+      {choosingDates
+        ? i18n.m.compliance.register.hideDates
+        : i18n.m.compliance.register.chooseOtherDates}
+    </button>
 
     <form
       id="register-dates"
@@ -338,6 +322,21 @@
         </button>
       </div>
     </form>
+
+    <div class="register-tools">
+      {#if onOpenTrace}
+        <button type="button" class="secondary" onclick={onOpenTrace}>
+          <Route size={16} aria-hidden="true" />
+          {i18n.m.compliance.register.traceBatch}
+        </button>
+      {/if}
+      {#if onOpenTreatments}
+        <button type="button" class="secondary" onclick={onOpenTreatments}>
+          <SprayCan size={16} aria-hidden="true" />
+          {i18n.m.compliance.register.treatmentsList}
+        </button>
+      {/if}
+    </div>
   </div>
 
   {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
@@ -430,19 +429,21 @@
       <div class="register-heading">
         <div class="register-heading-title">
           <Send size={18} aria-hidden="true" class="register-section-icon" />
-          <h2 id="register-issued">
-            {i18n.m.compliance.register.passportsIssued}
-          </h2>
+          <div class="heading-with-help">
+            <h2 id="register-issued">
+              {i18n.m.compliance.register.passportsIssued}
+            </h2>
+            <HelpTip
+              topic={i18n.m.compliance.register.issuedHelpTopic}
+              text={helpCopy.terms.issuedPassports}
+            />
+          </div>
           <span class="register-count-pill">
             {i18n.plural(
               i18n.m.compliance.register.counts.passports,
               register.issued.length,
             )}
           </span>
-          <HelpTip
-            topic={i18n.m.compliance.register.issuedHelpTopic}
-            text={helpCopy.terms.issuedPassports}
-          />
         </div>
         {#if register.issued.length > 0}
           <a
@@ -679,19 +680,21 @@
       <div class="register-heading">
         <div class="register-heading-title">
           <Inbox size={18} aria-hidden="true" class="register-section-icon" />
-          <h2 id="register-received">
-            {i18n.m.compliance.register.passportsReceived}
-          </h2>
+          <div class="heading-with-help">
+            <h2 id="register-received">
+              {i18n.m.compliance.register.passportsReceived}
+            </h2>
+            <HelpTip
+              topic={i18n.m.compliance.register.receivedHelpTopic}
+              text={helpCopy.terms.receivedPassports}
+            />
+          </div>
           <span class="register-count-pill">
             {i18n.plural(
               i18n.m.compliance.register.counts.passports,
               register.received.length,
             )}
           </span>
-          <HelpTip
-            topic={i18n.m.compliance.register.receivedHelpTopic}
-            text={helpCopy.terms.receivedPassports}
-          />
         </div>
         {#if register.received.length > 0 || (register.phytosanitaryCertificates?.length ?? 0) > 0}
           <a
@@ -731,6 +734,11 @@
                       supplier: row.supplier,
                     })}
                   </strong>
+                  {#if row.supplierRegistration}<span class="muted">
+                      {i18n.t(i18n.m.compliance.register.registrationNumber, {
+                        number: row.supplierRegistration,
+                      })}
+                    </span>{/if}
                   <span>{row.plantName}, {row.partA}</span>
                   <span class="muted">
                     B {row.partB}{row.partC ? ` · C ${row.partC}` : ""} · D {row.partD}{row.partE
@@ -828,7 +836,7 @@
 
       {#if (register.phytosanitaryCertificates?.length ?? 0) > 0}
         {@const certs = register.phytosanitaryCertificates ?? []}
-        <div class="stack tight" style="margin-top: 1rem">
+        <div class="stack tight register-part">
           <div class="register-heading-title">
             <h3>{i18n.m.compliance.register.phytoHeading}</h3>
             <span class="register-count-pill">
@@ -929,7 +937,7 @@
       {/if}
 
       {#if register.certificateChanges?.length}
-        <div class="stack tight" style="margin-top: 1rem">
+        <div class="stack tight register-part">
           <h3>{i18n.m.compliance.passports.certificate.changesHeading}</h3>
           <ul class="plain-list">
             {#each register.certificateChanges as change (change.changedAt)}
@@ -967,16 +975,18 @@
             aria-hidden="true"
             class="register-section-icon"
           />
-          <h2 id="register-examinations">
-            {i18n.m.compliance.register.examinations}
-          </h2>
+          <div class="heading-with-help">
+            <h2 id="register-examinations">
+              {i18n.m.compliance.register.examinations}
+            </h2>
+            <HelpTip topic="examinations" text={helpCopy.terms.examinations} />
+          </div>
           <span class="register-count-pill">
             {i18n.plural(
               i18n.m.compliance.register.counts.examinations,
               register.examinations.length,
             )}
           </span>
-          <HelpTip topic="examinations" text={helpCopy.terms.examinations} />
         </div>
         {#if register.examinations.length > 0}
           <a
@@ -1110,10 +1120,24 @@
 
   .register-operator {
     display: grid;
-    gap: 0.85rem;
-    margin-bottom: 1rem;
-    padding: 1.1rem 1.2rem;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.75rem 1.25rem;
     border: 1px solid var(--line);
+  }
+
+  .register-operator-change {
+    justify-self: start;
+  }
+
+  @container page (min-width: 44rem) {
+    .register-operator {
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: end;
+    }
+
+    .register-operator-head {
+      grid-column: 1 / -1;
+    }
   }
 
   .register-operator.is-attention {
@@ -1163,7 +1187,7 @@
 
   .register-operator-titles {
     display: grid;
-    gap: 0.1rem;
+    gap: 0.35rem;
     min-width: 0;
   }
 
@@ -1197,52 +1221,9 @@
     overflow-wrap: anywhere;
   }
 
-  .register-operator-actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.55rem 0.75rem;
-  }
-
-  .register-status-pill {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.42rem;
-    padding: 0.25rem 0.72rem;
-    border: 1px solid var(--line);
-    border-radius: 999px;
-    background: var(--surface-subtle);
-    color: var(--text);
-    font-size: 0.82rem;
-    font-weight: 600;
-  }
-
-  .register-status-pill::before {
-    content: "";
-    flex: none;
-    width: 0.45rem;
-    height: 0.45rem;
-    border-radius: 999px;
-    background: currentcolor;
-  }
-
-  .register-status-pill.is-authorised {
-    border-color: var(--growing-border);
-    background: var(--growing-tag-bg);
-    color: var(--growing-tag-text);
-  }
-
-  .register-status-pill.is-attention {
-    border-color: var(--callout-warm-border);
-    background: var(--callout-icon-bg);
-    color: var(--warning);
-  }
-
   .register-operator-copy {
     display: grid;
     gap: 0.3rem;
-    padding-top: 0.75rem;
-    border-top: 1px solid var(--line);
   }
 
   .register-operator-copy p {
@@ -1253,7 +1234,6 @@
     display: grid;
     grid-template-columns: 1fr;
     gap: 0.65rem;
-    margin-bottom: 1rem;
   }
 
   @media (min-width: 600px) {
@@ -1289,16 +1269,23 @@
       display: flex;
       flex-direction: column;
       align-items: flex-start;
+      justify-content: flex-start;
       gap: 0.3rem;
       padding: 1rem 1.15rem;
     }
   }
 
-  .register-kpi:hover:not(:disabled) {
-    border-color: var(--primary);
-    background: var(--surface-subtle);
-    box-shadow: var(--shadow-lift);
-    color: var(--text);
+  @media (hover: hover) {
+    .register-kpi:hover:not(:disabled) {
+      border-color: var(--primary);
+      background: var(--surface-subtle);
+      box-shadow: var(--shadow-lift);
+      color: var(--text);
+    }
+
+    .register-kpi:hover:not(:disabled) .register-kpi-value {
+      color: var(--primary);
+    }
   }
 
   .register-kpi-label {
@@ -1318,29 +1305,17 @@
     color: var(--text);
   }
 
-  .register-kpi:hover:not(:disabled) .register-kpi-value {
-    color: var(--primary);
-  }
-
   .register-kpi-note {
     grid-column: 1 / -1;
     color: var(--muted);
     font-size: 0.82rem;
   }
 
+  /* The dates come first and stay together, then the two ways on from here: beside the dates where there's room. */
   .register-toolbar {
     display: grid;
-    gap: 0.85rem;
-    margin-bottom: 0.85rem;
-    padding: 1rem 1.15rem;
-  }
-
-  .register-toolbar-top {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.65rem 1rem;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.85rem 1rem;
   }
 
   .register-presets {
@@ -1351,15 +1326,12 @@
     display: flex;
     flex-wrap: wrap;
     gap: 0.55rem;
+    padding-top: 0.85rem;
+    border-top: 1px solid var(--line);
   }
 
   .register-dates-toggle {
     display: none;
-  }
-
-  .register-presets :global(button) {
-    min-height: 2.5rem;
-    padding: 0.3rem 0.78rem;
   }
 
   .register-span {
@@ -1367,8 +1339,23 @@
     flex-wrap: wrap;
     align-items: flex-end;
     gap: 0.65rem 0.85rem;
-    padding-top: 0.8rem;
-    border-top: 1px solid var(--line);
+  }
+
+  @container page (min-width: 56rem) {
+    .register-toolbar {
+      grid-template-columns: minmax(0, 1fr) auto;
+    }
+
+    .register-span {
+      grid-column: 1 / -1;
+    }
+
+    .register-tools {
+      grid-row: 1;
+      grid-column: 2;
+      padding-top: 0;
+      border-top: 0;
+    }
   }
 
   .register-date-field {
@@ -1386,18 +1373,11 @@
     display: flex;
     flex-wrap: wrap;
     gap: 0.55rem;
-    margin-left: auto;
-  }
-
-  @container page (max-width: 44rem) {
-    .register-span-actions {
-      margin-left: 0;
-    }
   }
 
   @media (max-width: 639.98px) {
     main.register {
-      gap: 0.5rem;
+      gap: 0.75rem;
     }
 
     /* A little smaller where the letters are wide, so its ? stays beside it, and just as tall as the title on the next tab. */
@@ -1406,15 +1386,8 @@
       line-height: 2.04rem;
     }
 
-    main.register
-      > :global(:is(.hub-nav, .hub-nav-shell, .readiness-panel, .card)),
-    .register-summary {
+    main.register > :global(:is(.hub-nav, .hub-nav-shell)) {
       margin-block: 0;
-    }
-
-    .register-operator,
-    .register-section {
-      padding: 0.75rem 0.85rem;
     }
 
     .register-date-field {
@@ -1422,12 +1395,8 @@
     }
 
     .register-toolbar {
-      gap: 0.45rem;
-      padding: 0.6rem 0.7rem;
-    }
-
-    .register-toolbar-top {
-      display: contents;
+      gap: 0.5rem;
+      padding: 0.7rem 0.75rem;
     }
 
     /* The spans share the width, so all three stay on one line. */
@@ -1438,30 +1407,31 @@
     }
 
     .register-presets :global(button) {
-      min-height: 2.6rem;
       padding-inline: 0.4rem;
     }
 
-    /* Trace and Treatments share a line whatever the letters' width, with the dates beneath. */
+    /* Trace and Treatments share a line whatever the letters' width. */
     .register-tools {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 0.45rem;
+      gap: 0.5rem;
+      padding-top: 0;
+      border-top: 0;
     }
 
-    .register-tools > button {
+    .register-tools > button,
+    .register-dates-toggle {
       width: 100%;
       min-width: 0;
       min-height: 2.75rem;
       gap: 0.35rem;
       padding: 0.35rem 0.4rem;
-      font-size: 0.86rem;
+      font-size: 0.9rem;
       line-height: 1.25;
     }
 
     .register-dates-toggle {
       display: inline-flex;
-      grid-column: 1 / -1;
     }
 
     .register-span:not(.open) {
@@ -1470,7 +1440,6 @@
 
     .register-span-actions {
       width: 100%;
-      margin-left: 0;
     }
 
     .register-span-actions button {
@@ -1480,15 +1449,12 @@
 
   .register-intro {
     max-width: 52rem;
-    margin: 0.25rem 0 1.1rem;
   }
 
   .register-section {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: 0.9rem;
-    margin-top: 1.1rem;
-    padding: 1.15rem 1.2rem;
     min-width: 0;
   }
 
@@ -1517,8 +1483,6 @@
   }
 
   .register-heading h2 {
-    margin: 0;
-    min-width: 0;
     overflow-wrap: anywhere;
   }
 
@@ -1569,7 +1533,6 @@
     display: flex;
     align-items: center;
     gap: 0.45rem;
-    margin: 0.15rem 0 0;
     color: var(--muted);
     font-size: 0.86rem;
     font-weight: 700;
@@ -1587,18 +1550,23 @@
     background: var(--surface-subtle);
   }
 
+  .register-row-card > .link-button {
+    justify-self: start;
+    margin-top: 0.4rem;
+  }
+
+  /* A new part of a section that has its own heading. */
+  .register-part {
+    margin-top: 0.6rem;
+  }
+
   .register-table td {
     vertical-align: top;
   }
 
   /* On a phone's screen the figures sit side by side and what the page is for gives way to what's on it. */
   @media screen and (max-width: 639.98px) {
-    .register-operator {
-      gap: 0.6rem;
-    }
-
-    .register-operator.is-attention .register-operator-copy,
-    .register-operator.is-attention .register-operator-badge {
+    .register-operator-badge {
       display: none;
     }
 

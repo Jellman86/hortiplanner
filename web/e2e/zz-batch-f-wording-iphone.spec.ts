@@ -336,7 +336,6 @@ test("plain UK wording and tap-open explanations are reachable on a phone at 390
   await bottomNav.getByRole("button", { name: "More", exact: true }).click();
   await page.getByRole("button", { name: "Seed store", exact: true }).click();
   await expect(page.getByPlaceholder("Plant, variety or lot")).toBeVisible();
-  await page.getByRole("button", { name: /^Filters/ }).click();
   await page.getByRole("button", { name: /Needs checking/ }).click();
   await expect(page.getByText(helpCopy.seedStock.needsChecking)).toBeVisible();
 

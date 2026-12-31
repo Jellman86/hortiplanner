@@ -637,8 +637,8 @@ export const compliance = {
     sendingPlantsToNorthernIrelandNeeds2:
       "Gửi cây đến Bắc Ireland cần nhãn kiểm dịch thực vật Bắc Ireland (NIPHL) hoặc giấy chứng nhận kiểm dịch thực vật.",
     invoice: "Hóa đơn {invoiceNumber}",
-    wentWithoutAPassport: "{packages} · đã đi không có hộ chiếu",
-    passportsIssued: "{packages} · đã cấp hộ chiếu",
+    wentWithoutAPassport: "Đã đi không có hộ chiếu",
+    passportsIssued: "Đã cấp hộ chiếu",
   },
   passports: {
     problems: {
@@ -713,6 +713,8 @@ export const compliance = {
         "Giấy chứng nhận cũ vẫn nằm trong sổ kiểm dịch thực vật kèm lý do của bạn.",
       save: "Lưu phần sửa",
       remove: "Bỏ giấy chứng nhận này",
+      removeConfirm:
+        "Bỏ giấy chứng nhận này? Ở đây sẽ không còn giấy chứng nhận nào cho đến khi bạn thêm giấy khác.",
       reasonNeeded: "Hãy ghi lý do bạn đổi hoặc bỏ giấy chứng nhận này.",
       alreadyRecorded:
         "Ở đây đã có giấy chứng nhận. Để đổi, hãy truy xuất lô cây hoặc mở gói hạt giống, rồi nhấn “Sửa giấy chứng nhận này”.",

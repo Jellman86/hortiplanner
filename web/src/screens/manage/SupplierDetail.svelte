@@ -19,6 +19,7 @@
   import { money } from "../../lib/work";
   import AskAboutButton from "../AskAboutButton.svelte";
   import HelpTip from "../HelpTip.svelte";
+  import ContactLink from "./ContactLink.svelte";
   import SupplierBadge from "./SupplierBadge.svelte";
   import { i18n } from "../../lib/i18n";
 
@@ -176,13 +177,13 @@
         {#if supplier.phone}
           <div>
             <dt>{i18n.m.buying.supplierDetail.phone}</dt>
-            <dd>{supplier.phone}</dd>
+            <dd><ContactLink phone={supplier.phone} /></dd>
           </div>
         {/if}
         {#if supplier.email}
           <div>
             <dt>{i18n.m.buying.supplierDetail.email}</dt>
-            <dd>{supplier.email}</dd>
+            <dd><ContactLink email={supplier.email} /></dd>
           </div>
         {/if}
         {#if supplier.address}
@@ -287,8 +288,8 @@
                     <strong>{money(purchaseTotal(purchase))}</strong>
                     <span
                       class="status-pill"
-                      class:paid={!!purchase.paidOn}
-                      class:unpaid={!purchase.paidOn}
+                      class:ok={!!purchase.paidOn}
+                      class:warning={!purchase.paidOn}
                     >
                       {purchase.paidOn
                         ? i18n.t(i18n.m.buying.supplierDetail.paid, {
@@ -467,11 +468,10 @@
   }
 
   .supplier-purchase-btn {
-    display: flex;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
     gap: 0.75rem;
-    align-items: center;
-    justify-content: space-between;
+    align-items: start;
     width: 100%;
     padding: 0.75rem;
     border: 1px solid var(--line);
@@ -483,19 +483,25 @@
   }
 
   .supplier-purchase-btn:hover:not(:disabled) {
-    border-color: var(--border);
-    background: var(--surface);
+    background: var(--surface-subtle);
     color: inherit;
-    box-shadow: var(--shadow-lift);
+  }
+
+  @media (hover: hover) {
+    .supplier-purchase-btn:hover:not(:disabled) {
+      border-color: var(--border);
+      background: var(--surface);
+      box-shadow: var(--shadow-lift);
+    }
   }
 
   .sp-main {
     display: flex;
-    flex: 1 1 12rem;
     flex-wrap: wrap;
     gap: 0.35rem;
     align-items: baseline;
     min-width: 0;
+    overflow-wrap: anywhere;
   }
 
   .sp-items {
@@ -507,28 +513,5 @@
     display: grid;
     gap: 0.25rem;
     justify-items: end;
-    margin-left: auto;
-  }
-
-  .status-pill {
-    display: inline-flex;
-    align-items: center;
-    padding: 0.15rem 0.5rem;
-    border-radius: 999px;
-    font-size: 0.78rem;
-    font-weight: 600;
-    white-space: nowrap;
-  }
-
-  .status-pill.paid {
-    border: 1px solid color-mix(in srgb, var(--success) 45%, var(--line));
-    background: color-mix(in srgb, var(--success) 12%, var(--surface));
-    color: var(--text);
-  }
-
-  .status-pill.unpaid {
-    border: 1px solid color-mix(in srgb, var(--warning) 55%, var(--line));
-    background: color-mix(in srgb, var(--warning) 14%, var(--surface));
-    color: var(--text);
   }
 </style>

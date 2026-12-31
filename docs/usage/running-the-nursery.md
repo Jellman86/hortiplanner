@@ -101,7 +101,7 @@ You don't have to do this.
 1. Open **Places** and press the place.
 2. Press **Draw it on the map**.
 3. Move the map until you can see the greenhouse or bed.
-4. Press each of its corners in turn, then press **Finish**.
+4. Press each of its corners in turn, then press **Finish**. If a corner is in the wrong spot, press **Undo last corner**.
 5. Press **Save the outline**.
 
 You can use your own photo of the nursery from above. Open **Settings**, press **Map**, and press **Upload a picture**.

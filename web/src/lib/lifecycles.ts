@@ -166,26 +166,27 @@ export function badgeSortKey(badges: LifecycleBadge[]): string {
 }
 
 /**
- * What to put right about where a crop came from, or null when the person looking can't do it. A packet or bought-in
- * plants need their supplier's invoice, which only the owner can add. Anyone can say which packet a batch was sown from.
+ * What isn't known about where a crop came from, said as a fact: it's shown as a badge, which can't be pressed. Null when
+ * the person looking can't put it right. A packet or bought-in plants need their supplier's invoice, which only the owner
+ * can add. Anyone can say which packet a batch was sown from.
  */
 export function provenanceGapMessage(
   reason: string | null | undefined,
   item: Pick<LifecycleSummary, "kind" | "source">,
   isOwner = true,
 ): string | null {
-  const g = i18n.m.production.lifecycles.gaps;
+  const b = i18n.m.production.lifecycles.badges;
   switch (reason) {
     case "MissingPlant":
-      return g.missingPlant;
+      return i18n.m.production.seedStock.rows.notMatchedCalmPill;
     case "MissingOrigin":
-      return g.missingOrigin;
+      return b.originMissing;
     case "MissingInvoice":
       if (item.kind === "seed-stock" || item.source !== "SeedLot")
-        return isOwner ? g.addSupplierInvoice : null;
-      return isOwner ? g.sayWhereFrom : g.sayWhichSeedPacket;
+        return isOwner ? b.noSupplierInvoiceYet : null;
+      return b.seedPacketNotKnown;
     default:
-      return g.sayWhereFrom;
+      return b.seedPacketNotKnown;
   }
 }
 

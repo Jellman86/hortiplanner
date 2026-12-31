@@ -8,10 +8,10 @@
 </script>
 
 <main>
-  <PageHeader title={i18n.m.settings.signingIn.signingIn} />
-  <p class="muted">
-    {i18n.m.settings.signingIn.thisIsHowStaffGetInto}
-  </p>
+  <PageHeader
+    title={i18n.m.settings.signingIn.signingIn}
+    subtitle={i18n.m.settings.signingIn.thisIsHowStaffGetInto}
+  />
 
   <div class="split even">
     <section>

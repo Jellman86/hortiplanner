@@ -5,6 +5,7 @@
   import { purchasePage } from "../../lib/pageShowing";
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
   import Check from "@lucide/svelte/icons/check";
+  import ChevronDown from "@lucide/svelte/icons/chevron-down";
   import CircleSlash from "@lucide/svelte/icons/circle-slash";
   import Coins from "@lucide/svelte/icons/coins";
   import ExternalLink from "@lucide/svelte/icons/external-link";
@@ -53,6 +54,7 @@
   import Loading from "../work/Loading.svelte";
   import { sowByWords } from "../../lib/sowBy";
   import { helpCopy } from "../../lib/helpCopy";
+  import { narrowNav } from "../../lib/screen";
   import { tabStrip } from "../../lib/tabStrip";
   import { attempt, type Schemas } from "../../lib/types";
   import type { LifecycleRef } from "../../lib/lifecycles";
@@ -119,6 +121,15 @@
     receipts.find((receipt) => receipt.id === selectedReceiptId) ??
       receipts[0] ??
       null,
+  );
+  // A phone or an upright tablet opens a PDF on its own page, because a frame there catches the page's scrolling.
+  const opensPdf = $derived(
+    narrowNav.current && !!activeReceipt && !isImageReceipt(activeReceipt),
+  );
+  const canReadWithAi = $derived(
+    !!activeReceipt &&
+      assistant.canAsk &&
+      (!isImageReceipt(activeReceipt) || assistant.readsImages),
   );
   const total = $derived(purchaseTotal(purchase));
   const notForNurseryGross = $derived(notForNurseryTotal(purchase.lines));
@@ -515,6 +526,105 @@
       },
       (message) => (seedProblem = message),
     );
+
+  interface LineAction {
+    label: string;
+    icon: typeof Sprout;
+    run: () => void;
+    disabled?: boolean;
+  }
+
+  // The item whose other actions are showing.
+  let moreLine = $state("");
+
+  /** What can be done with an item. The first is the likely next step and gets the button; the rest sit under More. */
+  function lineActions(line: Purchase["lines"][number]): LineAction[] {
+    if (
+      voided ||
+      line.notForNursery ||
+      line.stockPotSizeId ||
+      (line.kind === "Sundries" && line.inConsumables)
+    ) {
+      return [];
+    }
+
+    const words = i18n.m.buying.purchaseDetail;
+    const notOurs: LineAction = {
+      label: i18n.m.buying.purchases.notForTheNursery,
+      icon: CircleSlash,
+      disabled: lineBusy,
+      run: () => void setNotForNursery(line.id, true),
+    };
+
+    if (line.kind === "Sundries") {
+      const addTo = (pots: boolean) => () => {
+        potDelivery = pots;
+        addingSupply = line.id;
+      };
+      return [
+        { label: words.addToConsumables, icon: PackageOpen, run: addTo(false) },
+        { label: words.addToPotSizes, icon: Plus, run: addTo(true) },
+        notOurs,
+      ];
+    }
+
+    const seedStockId = line.kind === "Seed" ? line.seedStockId : null;
+    if (seedStockId) {
+      const stock = stockByLine.get(line.id);
+      const actions: LineAction[] = [];
+      if (stock && (stock.status === "Held" || stock.status === "PartlySown")) {
+        actions.push({
+          label: words.sowFromThis,
+          icon: Sprout,
+          run: () => onStartBatch(seedStockPrefill(stock)),
+        });
+      }
+      if (onOpenSeedStock) {
+        actions.push({
+          label: words.seedStore,
+          icon: PackageOpen,
+          run: () => onOpenSeedStock(seedStockId),
+        });
+      }
+      if (onOpenLifecycle) {
+        actions.push({
+          label: words.seeHistory,
+          icon: GitCommitVertical,
+          run: () => onOpenLifecycle({ kind: "seed-stock", id: seedStockId }),
+        });
+      }
+      if (!stock || stock.status === "Held") {
+        actions.push(notOurs);
+      }
+      return actions;
+    }
+
+    const actions: LineAction[] = [
+      {
+        label: words.startABatch,
+        icon: Sprout,
+        run: () =>
+          onStartBatch({
+            supplierId: purchase.supplierId,
+            quantity: Number(line.quantity ?? 1),
+            purchaseLineId: line.id,
+            description: line.description,
+            receivedOn: purchase.purchasedOn,
+            source: batchSourceFor(line.kind),
+          }),
+      },
+    ];
+    if (line.kind === "Seed") {
+      actions.push({
+        label: words.addToSeedStore,
+        icon: PackageOpen,
+        disabled: seedBusy,
+        run: () => void convertLegacyLine(line.id),
+      });
+    }
+    return [...actions, notOurs];
+  }
+
   const subject = $derived(
     aboutPurchase(
       purchase.id,
@@ -528,6 +638,94 @@
     showing: null,
   }));
 </script>
+
+{#snippet lineButton(action: LineAction, style: "secondary" | "link-button")}
+  <button
+    type="button"
+    class={style}
+    disabled={action.disabled}
+    onclick={action.run}
+  >
+    <action.icon size={16} aria-hidden="true" />
+    {action.label}
+  </button>
+{/snippet}
+
+{#snippet readingHint()}
+  {#if activeReceipt && canReadWithAi}
+    <p class="muted">
+      {i18n.m.buying.purchaseDetail.readThisInvoiceReadsTheFile}
+    </p>
+  {/if}
+{/snippet}
+
+{#snippet receiptActions()}
+  <div class="receipt-head-actions">
+    {#if activeReceipt}
+      <button
+        type="button"
+        class="inline-btn"
+        class:secondary={opensPdf}
+        disabled={busy}
+        onclick={() => onReadReceipt(purchase, activeReceipt.id, "local")}
+      >
+        <ScanText size={16} aria-hidden="true" />
+        {i18n.m.buying.purchaseDetail.readThisInvoice}
+      </button>
+      {#if canReadWithAi}
+        <button
+          type="button"
+          class="secondary inline-btn"
+          disabled={busy}
+          onclick={() => onReadReceipt(purchase, activeReceipt.id, "ai")}
+        >
+          <Sparkles size={16} aria-hidden="true" />
+          {i18n.m.buying.purchaseDetail.readWithAi}
+        </button>
+      {/if}
+    {/if}
+    <label class="file-link">
+      <Paperclip size={16} aria-hidden="true" />
+      {i18n.m.buying.purchaseDetail.addAReceipt}
+      <input
+        type="file"
+        accept="image/*,application/pdf"
+        disabled={busy}
+        onchange={(event) => onAddReceipt(purchase.id, event)}
+      />
+    </label>
+    {#if activeReceipt}
+      <a
+        class="small-button"
+        href="/api/purchases/receipts/{activeReceipt.id}?download=true"
+        download
+      >
+        <FileDown size={16} aria-hidden="true" />
+        {i18n.m.buying.purchaseDetail.downloadTheInvoice}
+      </a>
+      {#if !opensPdf}
+        <a
+          class="small-button"
+          href="/api/purchases/receipts/{activeReceipt.id}"
+          target="_blank"
+          rel="noopener"
+        >
+          <ExternalLink size={16} aria-hidden="true" />
+          {i18n.m.buying.purchaseDetail.openFullScreen}
+        </a>
+      {/if}
+      <button
+        type="button"
+        class="secondary destructive inline-btn"
+        disabled={busy}
+        onclick={() => onRemoveReceipt(purchase.id, activeReceipt.id)}
+      >
+        <Trash2 size={16} aria-hidden="true" />
+        {i18n.m.buying.purchaseDetail.removeReceipt}
+      </button>
+    {/if}
+  </div>
+{/snippet}
 
 <div class="purchase-detail stack">
   <div class="detail-top">
@@ -553,14 +751,14 @@
         <div class="detail-heading-line">
           <h1 tabindex="-1" bind:this={headingEl}>{purchase.supplierName}</h1>
           {#if voided}
-            <span class="status-pill voided">
+            <span class="status-pill">
               {i18n.m.buying.purchaseDetail.voided}
             </span>
           {:else}
             <span
               class="status-pill"
-              class:paid={!!purchase.paidOn}
-              class:unpaid={!purchase.paidOn}
+              class:ok={!!purchase.paidOn}
+              class:warning={!purchase.paidOn}
             >
               {purchase.paidOn
                 ? i18n.t(i18n.m.buying.purchaseDetail.paid, {
@@ -907,75 +1105,9 @@
         >
           <div class="section-head">
             <h2>{i18n.m.buying.purchaseDetail.originalInvoice}</h2>
-            <div class="receipt-head-actions">
-              <label class="file-link">
-                <Paperclip size={16} aria-hidden="true" />
-                {i18n.m.buying.purchaseDetail.addAReceipt}
-                <input
-                  type="file"
-                  accept="image/*,application/pdf"
-                  disabled={busy}
-                  onchange={(event) => onAddReceipt(purchase.id, event)}
-                />
-              </label>
-              {#if activeReceipt}
-                <button
-                  type="button"
-                  class="inline-btn"
-                  disabled={busy}
-                  onclick={() =>
-                    onReadReceipt(purchase, activeReceipt.id, "local")}
-                >
-                  <ScanText size={16} aria-hidden="true" />
-                  {i18n.m.buying.purchaseDetail.readThisInvoice}
-                </button>
-                {#if assistant.canAsk && (!isImageReceipt(activeReceipt) || assistant.readsImages)}
-                  <button
-                    type="button"
-                    class="secondary inline-btn"
-                    disabled={busy}
-                    onclick={() =>
-                      onReadReceipt(purchase, activeReceipt.id, "ai")}
-                  >
-                    <Sparkles size={16} aria-hidden="true" />
-                    {i18n.m.buying.purchaseDetail.readWithAi}
-                  </button>
-                {/if}
-                <a
-                  class="small-button"
-                  href="/api/purchases/receipts/{activeReceipt.id}?download=true"
-                  download
-                >
-                  <FileDown size={16} aria-hidden="true" />
-                  {i18n.m.buying.purchaseDetail.downloadTheInvoice}
-                </a>
-                <a
-                  class="small-button"
-                  href="/api/purchases/receipts/{activeReceipt.id}"
-                  target="_blank"
-                  rel="noopener"
-                >
-                  <ExternalLink size={16} aria-hidden="true" />
-                  {i18n.m.buying.purchaseDetail.openFullScreen}
-                </a>
-                <button
-                  type="button"
-                  class="secondary destructive inline-btn"
-                  disabled={busy}
-                  onclick={() => onRemoveReceipt(purchase.id, activeReceipt.id)}
-                >
-                  <Trash2 size={16} aria-hidden="true" />
-                  {i18n.m.buying.purchaseDetail.removeReceipt}
-                </button>
-              {/if}
-            </div>
+            {#if !narrowNav.current}{@render receiptActions()}{/if}
           </div>
-
-          {#if activeReceipt && assistant.canAsk && (!isImageReceipt(activeReceipt) || assistant.readsImages)}
-            <p class="muted">
-              {i18n.m.buying.purchaseDetail.readThisInvoiceReadsTheFile}
-            </p>
-          {/if}
+          {#if !narrowNav.current}{@render readingHint()}{/if}
 
           {#if receipts.length > 1}
             <div
@@ -1011,18 +1143,17 @@
                   )}
                 />
               </div>
+            {:else if opensPdf}
+              <a
+                class="button receipt-open"
+                href="/api/purchases/receipts/{activeReceipt.id}"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <ExternalLink size={18} aria-hidden="true" />
+                {i18n.m.buying.purchaseDetail.openPdf}
+              </a>
             {:else}
-              <div class="receipt-pdf-actions">
-                <a
-                  class="small-button"
-                  href="/api/purchases/receipts/{activeReceipt.id}"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  <ExternalLink size={16} aria-hidden="true" />
-                  {i18n.m.buying.purchaseDetail.openPdf}
-                </a>
-              </div>
               <iframe
                 class="receipt-frame"
                 src="/api/purchases/receipts/{activeReceipt.id}"
@@ -1038,6 +1169,10 @@
                 {i18n.m.buying.purchaseDetail.noInvoiceOrReceiptHasBeen}
               </p>
             </div>
+          {/if}
+          {#if narrowNav.current}
+            {@render receiptActions()}
+            {@render readingHint()}
           {/if}
         </section>
       {:else}
@@ -1056,6 +1191,7 @@
 
           <ul class="detail-lines">
             {#each purchase.lines as line (line.id)}
+              {@const [lead, ...others] = lineActions(line)}
               <li class="detail-line">
                 <div class="line-main">
                   <div class="line-title-row">
@@ -1102,7 +1238,7 @@
                     </button>
                   {:else if line.stockPotSizeId}
                     <div class="line-action-group">
-                      <span class="status-pill paid">
+                      <span class="status-pill ok">
                         {line.potsReceived != null
                           ? i18n.t(i18n.m.buying.purchaseDetail.received, {
                               stockPotSizeName: line.stockPotSizeName,
@@ -1125,140 +1261,45 @@
                       </button>
                     </div>
                   {:else if line.kind === "Sundries" && line.inConsumables}
-                    <span class="status-pill paid">
+                    <span class="status-pill ok">
                       {i18n.m.buying.purchaseDetail.inConsumables}
                     </span>
-                  {:else if line.kind === "Sundries"}
-                    <div class="line-action-group">
-                      <button
-                        type="button"
-                        class="secondary"
-                        onclick={() => {
-                          potDelivery = false;
-                          addingSupply = line.id;
-                        }}
-                      >
-                        <PackageOpen size={16} aria-hidden="true" />{i18n.m
-                          .buying.purchaseDetail.addToConsumables}
-                      </button>
-                      <button
-                        type="button"
-                        class="secondary"
-                        onclick={() => {
-                          potDelivery = true;
-                          addingSupply = line.id;
-                        }}
-                      >
-                        <Plus size={16} aria-hidden="true" />
-                        {i18n.m.buying.purchaseDetail.addToPotSizes}
-                      </button>
-                      <button
-                        type="button"
-                        class="secondary"
-                        disabled={lineBusy}
-                        onclick={() => setNotForNursery(line.id, true)}
-                      >
-                        <CircleSlash size={16} aria-hidden="true" />
-                        {i18n.m.buying.purchases.notForTheNursery}
-                      </button>
-                    </div>
-                  {:else if line.kind === "Seed" && line.seedStockId}
-                    {@const stock = stockByLine.get(line.id)}
-                    <div class="line-action-group">
-                      {#if stock && (stock.status === "Held" || stock.status === "PartlySown")}
-                        <button
-                          type="button"
-                          class="secondary"
-                          onclick={() => onStartBatch(seedStockPrefill(stock))}
-                        >
-                          <Sprout size={16} aria-hidden="true" />
-                          {i18n.m.buying.purchaseDetail.sowFromThis}
-                        </button>
-                      {/if}
-                      {#if onOpenLifecycle && line.seedStockId}
-                        <button
-                          type="button"
-                          class="secondary"
-                          onclick={() =>
-                            onOpenLifecycle({
-                              kind: "seed-stock",
-                              id: line.seedStockId!,
-                            })}
-                        >
-                          <GitCommitVertical size={16} aria-hidden="true" />
-                          {i18n.m.buying.purchaseDetail.seeHistory}
-                        </button>
-                      {/if}
-                      {#if onOpenSeedStock}
-                        <button
-                          type="button"
-                          class="secondary"
-                          onclick={() => onOpenSeedStock(line.seedStockId!)}
-                        >
-                          <PackageOpen size={16} aria-hidden="true" />
-                          {i18n.m.buying.purchaseDetail.seedStore}
-                        </button>
-                      {/if}
-                      {#if !stock || stock.status === "Held"}
-                        <button
-                          type="button"
-                          class="secondary"
-                          disabled={lineBusy}
-                          onclick={() => setNotForNursery(line.id, true)}
-                        >
-                          <CircleSlash size={16} aria-hidden="true" />
-                          {i18n.m.buying.purchases.notForTheNursery}
-                        </button>
-                      {/if}
-                    </div>
-                  {:else if Number(line.batchCount) > 0}
-                    <span class="status-pill paid">
+                  {:else if line.kind !== "Sundries" && !line.seedStockId && Number(line.batchCount) > 0}
+                    <span class="status-pill ok">
                       {i18n.plural(
                         i18n.m.buying.purchaseDetail.batchesStarted,
                         Number(line.batchCount),
                       )}
                     </span>
-                  {:else}
+                  {:else if lead}
                     <div class="line-action-group">
-                      {#if line.kind === "Seed"}
+                      {@render lineButton(lead, "secondary")}
+                      {#if others.length > 0}
                         <button
                           type="button"
-                          class="secondary"
-                          disabled={seedBusy}
-                          onclick={() => convertLegacyLine(line.id)}
+                          class="link-button"
+                          aria-expanded={moreLine === line.id}
+                          aria-label={i18n.t(
+                            i18n.m.production.consumables.moreOptionsAriaLabel,
+                            { name: line.description },
+                          )}
+                          onclick={() =>
+                            (moreLine = moreLine === line.id ? "" : line.id)}
                         >
-                          <PackageOpen size={16} aria-hidden="true" />
-                          {i18n.m.buying.purchaseDetail.addToSeedStore}
+                          {i18n.m.common.more}
+                          <ChevronDown size={16} aria-hidden="true" />
                         </button>
                       {/if}
-                      <button
-                        type="button"
-                        class="secondary"
-                        onclick={() =>
-                          onStartBatch({
-                            supplierId: purchase.supplierId,
-                            quantity: Number(line.quantity ?? 1),
-                            purchaseLineId: line.id,
-                            description: line.description,
-                            receivedOn: purchase.purchasedOn,
-                            source: batchSourceFor(line.kind),
-                          })}
-                      >
-                        <Sprout size={16} aria-hidden="true" />
-                        {i18n.m.buying.purchaseDetail.startABatch}
-                      </button>
-                      <button
-                        type="button"
-                        class="secondary"
-                        disabled={lineBusy}
-                        onclick={() => setNotForNursery(line.id, true)}
-                      >
-                        <CircleSlash size={16} aria-hidden="true" />
-                        {i18n.m.buying.purchases.notForTheNursery}
-                      </button>
                     </div>
                   {/if}
                 </div>
+                {#if moreLine === line.id && others.length > 0}
+                  <div class="line-more">
+                    {#each others as action (action.label)}
+                      {@render lineButton(action, "link-button")}
+                    {/each}
+                  </div>
+                {/if}
               </li>
               {#if addingSupply === line.id && !voided && !line.notForNursery}
                 {@const StockForm = potDelivery ? PotDelivery : SupplyForm}
@@ -1281,7 +1322,7 @@
         </section>
 
         {#if !voided}
-          <div class="row">
+          <div>
             <button
               type="button"
               class="small-button"
@@ -1369,9 +1410,6 @@
     gap: 0.5rem;
   }
 
-  .status-pill.voided {
-    color: var(--muted);
-  }
   .detail-top {
     display: flex;
     align-items: center;
@@ -1535,11 +1573,25 @@
     width: auto;
   }
 
+  .line-more {
+    display: flex;
+    flex: 1 1 100%;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    padding-top: 0.65rem;
+    border-top: 1px solid var(--line);
+  }
+
   .line-action-group {
     display: flex;
     flex-wrap: wrap;
     gap: 0.4rem;
     align-items: center;
+  }
+
+  /* More is as tall as the button beside it. */
+  .line-action-group button {
+    align-self: stretch;
   }
 
   .seed-check-card {
@@ -1589,7 +1641,6 @@
     gap: 0.5rem;
   }
 
-  .status-pill,
   .kind-pill {
     display: inline-flex;
     align-items: center;
@@ -1598,18 +1649,6 @@
     font-size: 0.8rem;
     font-weight: 600;
     white-space: nowrap;
-  }
-
-  .status-pill.paid {
-    border: 1px solid color-mix(in srgb, var(--success) 45%, var(--line));
-    background: color-mix(in srgb, var(--success) 12%, var(--surface));
-    color: var(--text);
-  }
-
-  .status-pill.unpaid {
-    border: 1px solid color-mix(in srgb, var(--warning) 55%, var(--line));
-    background: color-mix(in srgb, var(--warning) 14%, var(--surface));
-    color: var(--text);
   }
 
   .kind-pill {
@@ -1641,10 +1680,8 @@
     color: var(--primary);
   }
 
-  .receipt-pdf-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
+  .receipt-open {
+    justify-self: start;
   }
 
   .receipt-frame {

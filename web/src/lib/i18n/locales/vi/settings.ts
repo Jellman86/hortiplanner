@@ -62,6 +62,7 @@ export const settings = {
     onlyOnesThatReadPhotos: "Chỉ mô hình đọc được ảnh",
     readsPhotos: "{item} · đọc được ảnh",
     noModelsMatchThat: "Không có mô hình nào khớp.",
+    models: "mô hình",
     spentByEachPerson: "Chi tiêu theo từng người",
     inAll: "Tổng cộng {inAll}",
     nobodyHasAskedAnythingYet: "Chưa ai hỏi gì.",
@@ -286,6 +287,7 @@ export const settings = {
     pictureAndTune: "Ảnh và nhạc chuông",
     aTuneIsSet: ", đã đặt nhạc chuông",
     markAsLeft: "Đánh dấu đã nghỉ việc",
+    hasBeenMarkedAsLeft: "Đã đánh dấu {name} đã nghỉ việc.",
     makeOwner: "Trao quyền chủ vườn",
     removeOwnerAccess: "Bỏ quyền chủ vườn",
     removeOwnerAccessFromTheyWill:
@@ -833,6 +835,7 @@ export const settings = {
     everyoneWillNeedToConnectTheir:
       "Mọi người sẽ phải kết nối lại đăng nhập nhân viên, và ai chỉ đăng nhập bằng cách đó có thể mất quyền truy cập. Tiếp tục?",
     staffLogin: "Đăng nhập nhân viên",
+    saveStaffLogin: "Lưu đăng nhập nhân viên",
     thisLetsStaffSignInWith:
       "Cho phép nhân viên đăng nhập bằng một tài khoản chung từ nhà cung cấp OpenID Connect, chẳng hạn Authentik. Khóa truy cập, mật khẩu và mã PIN thiết bị dùng chung của Hortiplanner vẫn dùng được.",
     loadingStaffLoginSettings: "Đang tải cài đặt đăng nhập nhân viên…",
@@ -858,7 +861,7 @@ export const settings = {
     min100MmRem: "min(100%, {width}mm, {value}rem)",
     preview: "Xem trước",
     dragLinesOnThisOrUse:
-      "Kéo các dòng trên {stockFormLabel}, hoặc dùng danh sách bên dưới để hiện, ẩn và sắp xếp lại.",
+      "Dùng danh sách bên dưới để hiện, ẩn và sắp xếp lại các dòng, hoặc kéo chúng trên {stockFormLabel}.",
     thisLayoutIsFixedByApha:
       "Bố cục này do quy định của APHA đặt ra, để các phần từ A đến E luôn rõ ràng và tách biệt.",
     thisIsHowTheLabelWill: "Nhãn trên cuộn sẽ trông như thế này.",
@@ -880,7 +883,6 @@ export const settings = {
     flipTipSideRightToLeft: "Đổi bên đầu nhọn (từ phải sang trái)",
     itemsOnThisLabelTopTo: "Các mục trên nhãn này, từ trên xuống",
     hidden: "Đang ẩn",
-    hide: "Ẩn {fieldLabel}",
     show: "Hiện {fieldLabel}",
     moveUp: "Chuyển {fieldLabel} lên",
     moveDown: "Chuyển {fieldLabel} xuống",
@@ -1463,6 +1465,7 @@ export const settings = {
     setUpThisDevice: "Cài đặt thiết bị này",
     nameForThisDevice: "Tên cho thiết bị này",
     makeThisASharedDevice: "Đặt làm thiết bị dùng chung",
+    noSharedDevicesYet: "Chưa có thiết bị dùng chung nào.",
   },
   vatRatesCard: {
     theVatRatesCouldntBeFetched:
@@ -1540,7 +1543,6 @@ export const settings = {
     where: "Ở đâu",
     anywhere: "Bất cứ đâu",
     nextDue: "Lần tới",
-    due: "{nextDue} (đến hạn)",
     lastDone: "Lần gần nhất",
     notYet: "Chưa",
     change: "Đổi {title}",
@@ -1583,7 +1585,6 @@ export const settings = {
     addFirstJob: "Thêm công việc đầu tiên",
     repeatingJobs2: "Các công việc lặp lại",
     ownerOnly2: "Chỉ chủ vườn",
-    nextDue2: "lần tới {nextDue} (đến hạn)",
     next: "lần tới {nextDue}",
     lastDoneBy: "Lần gần nhất {lastDoneOn}, {lastDoneBy} làm",
     lastDone2: "Lần gần nhất {lastDoneOn}",

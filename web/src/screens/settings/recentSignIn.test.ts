@@ -707,7 +707,7 @@ describe("U1: Ten-minute credential expiry shows inline password confirmation an
     });
     render(ExternalSignIn, {});
     await settle();
-    findButton("Save")!.click();
+    findButton("Save staff login")!.click();
     await settle();
     const confirmExt = host.querySelector<HTMLInputElement>(
       "input[data-testid='reconfirm-password']",

@@ -36,6 +36,7 @@
   import FormFooter from "../FormFooter.svelte";
   import PageHeader from "../PageHeader.svelte";
   import RollShape from "./RollShape.svelte";
+  import SaveResult from "./SaveResult.svelte";
   import { formatList, i18n } from "../../lib/i18n";
 
   let { onBack, onPrinters }: { onBack: () => void; onPrinters: () => void } =
@@ -236,16 +237,18 @@
         if (response.ok) {
           closeForm();
           await load();
-          await sayBeside(
-            id,
-            editing
+          // Beside the roll, as a new one can land anywhere in the list.
+          said = {
+            ok: true,
+            message: editing
               ? i18n.t(i18n.m.settings.labelRolls.theChangesToAreSaved, {
                   name: body.name,
                 })
               : i18n.t(i18n.m.settings.labelRolls.isAddedChooseItOnThe, {
                   name: body.name,
                 }),
-          );
+            id: id ?? undefined,
+          };
         } else {
           formProblem =
             response.status === 409
@@ -256,15 +259,6 @@
       (message) => (formProblem = message),
     );
     busy = false;
-  }
-
-  /** Says it beside the roll, and brings that roll into view, as a new one can land anywhere in the list. */
-  async function sayBeside(id: string | null, message: string) {
-    said = { ok: true, message, id: id ?? undefined };
-    await tick();
-    document
-      .getElementById(`roll-${id}`)
-      ?.scrollIntoView({ behavior: "smooth", block: "nearest" });
   }
 
   async function remove(stock: LabelStockDetails, index: number) {
@@ -283,6 +277,7 @@
     }
 
     busy = true;
+    said = null;
     await attempt(
       async () => {
         const { response } = await api.DELETE("/api/label-stocks/{id}", {
@@ -343,17 +338,18 @@
 
 {#snippet note()}
   {#if said}
-    <p
-      class={said.ok ? "card done roll-said" : "problem roll-said"}
-      role={said.ok ? "status" : "alert"}
-    >
-      {said.message}
-    </p>
+    <div class="roll-said">
+      <SaveResult
+        problem={said.ok ? "" : said.message}
+        saved={said.ok ? said.message : ""}
+      />
+    </div>
   {/if}
 {/snippet}
 
 {#snippet rollForm(name: string)}
-  <form class="form-card stack roll-form" onsubmit={save}>
+  <!-- A roll being changed is already inside the list's card, so it has no second card of its own. -->
+  <form class={["stack roll-form", !name && "form-card"]} onsubmit={save}>
     <h2 class="form-heading" id="roll-form-heading" tabindex="-1">
       {name
         ? i18n.t(i18n.m.settings.labelRolls.change, { name })
@@ -488,7 +484,7 @@
       <label>
         {i18n.m.settings.labelRolls.howThePrinterFindsEachLabel}
         <select
-          value={form.mediaType ?? i18n.m.settings.labelRolls.gap}
+          value={form.mediaType ?? "Gap"}
           onchange={(e) =>
             (form.mediaType = e.currentTarget.value as PrinterMediaType)}
         >
@@ -596,24 +592,24 @@
   </form>
 {/snippet}
 
-<main class="stack page-wide">
+<main class="page-wide">
   <PageHeader
     title={i18n.m.settings.labelRolls.labelRolls}
     helpTopic={i18n.m.settings.labelRolls.labelRolls2}
     helpText={helpCopy.printing.stockRolls}
+    subtitle={i18n.m.settings.labelRolls.keepTheRollsYouBuyHere}
     actionLabel={!loader.failed ? i18n.m.settings.labelRolls.addARoll : ""}
     actionDisabled={!loader.loaded}
     actionHidden={open !== null}
     bind:actionEl={addButton}
     onAction={startNew}
   />
-  <p class="muted">
-    {i18n.m.settings.labelRolls.keepTheRollsYouBuyHere}
-  </p>
-  <button type="button" class="link-button" onclick={onPrinters}>
-    <ArrowRight size={16} aria-hidden="true" />
-    {i18n.m.settings.labelRolls.goToPrinters}
-  </button>
+  <div>
+    <button type="button" class="link-button" onclick={onPrinters}>
+      <ArrowRight size={16} aria-hidden="true" />
+      {i18n.m.settings.labelRolls.goToPrinters}
+    </button>
+  </div>
 
   {#if loader.loading}
     <Loading text={i18n.m.settings.labelRolls.loadingLabelRolls} />
@@ -706,11 +702,6 @@
 </main>
 
 <style>
-  /* A label long enough to wrap keeps its box level with the others. */
-  .field-grid {
-    align-items: end;
-  }
-
   .more summary {
     min-height: 2.75rem;
     padding-block: 0.6rem;
@@ -751,7 +742,7 @@
   .roll-list {
     gap: 0;
     margin: 0;
-    padding: 0.25rem 1rem;
+    padding: 0.25rem var(--card-pad);
     list-style: none;
   }
 
@@ -802,10 +793,6 @@
     scroll-margin-top: calc(
       var(--topbar-height) + env(safe-area-inset-top) + 1rem
     );
-  }
-
-  .roll-form h2:focus {
-    outline: none;
   }
 
   @container page (min-width: 40rem) {

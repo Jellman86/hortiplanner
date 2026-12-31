@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ChevronRight from "@lucide/svelte/icons/chevron-right";
   import LogOut from "@lucide/svelte/icons/log-out";
   import { onMount } from "svelte";
   import type { Me } from "../lib/boot";
@@ -6,6 +7,7 @@
   import { canOpen, settingsGroups, type SettingsPage } from "../lib/settings";
   import type { Theme } from "../lib/theme";
   import LazyScreen from "./LazyScreen.svelte";
+  import PageHeader from "./PageHeader.svelte";
 
   const loadAssistantSettings = () =>
     import("./settings/AssistantSettings.svelte");
@@ -80,51 +82,43 @@
   );
 </script>
 
-{#snippet list(asMenu: boolean)}
-  {#each groups as group (group.heading)}
-    {#if asMenu}
-      <!-- On a phone, a menu: each group's buttons under its heading, two to a row on a tablet. -->
-      <h2 class="settings-heading">{group.heading}</h2>
-      <div class="menu-grid">
-        {#each group.items as item (item.page)}
-          <button class="secondary menu-item" onclick={() => onPage(item.page)}>
-            <item.icon size={20} />
-            {item.label}
-          </button>
-        {/each}
-      </div>
-    {:else}
-      <p class="settings-nav-heading">{group.heading}</p>
-      {#each group.items as item (item.page)}
-        <button
-          aria-current={shown === item.page ? "page" : undefined}
-          onclick={() => onPage(item.page)}
-        >
-          <item.icon size={20} />
-          {item.label}
-        </button>
-      {/each}
-    {/if}
-  {/each}
-{/snippet}
-
 {#if shown === null}
   <main class="bottom-bar-root">
-    <h1>{i18n.m.nav.settings.heading}</h1>
-    <p class="muted">
-      {i18n.t(i18n.m.nav.settings.signedInAs, { name: me.name })}
-    </p>
-    <div class="stack">
-      {@render list(true)}
-      <div class="menu-grid">
-        <button
-          class="secondary menu-item settings-sign-out"
-          onclick={onSignOut}
-        >
-          <LogOut size={20} />
-          {signOutLabel}
-        </button>
-      </div>
+    <PageHeader
+      title={i18n.m.nav.settings.heading}
+      subtitle={i18n.t(i18n.m.nav.settings.signedInAs, { name: me.name })}
+    />
+    <div class="settings-menu">
+      {#each groups as group (group.heading)}
+        <section>
+          <h2 class="settings-heading">{group.heading}</h2>
+          <div class="card settings-rows">
+            {#each group.items as item (item.page)}
+              <button
+                type="button"
+                class="menu-item settings-row"
+                onclick={() => onPage(item.page)}
+              >
+                <item.icon size={20} aria-hidden="true" />
+                <span>{item.label}</span>
+                <ChevronRight size={18} aria-hidden="true" />
+              </button>
+            {/each}
+          </div>
+        </section>
+      {/each}
+      <section class="settings-sign-out">
+        <div class="card settings-rows">
+          <button
+            type="button"
+            class="menu-item settings-row"
+            onclick={onSignOut}
+          >
+            <LogOut size={20} aria-hidden="true" />
+            <span>{signOutLabel}</span>
+          </button>
+        </div>
+      </section>
     </div>
     <button class="back" onclick={onBack}>{i18n.m.common.back}</button>
   </main>
@@ -133,7 +127,18 @@
     {#if wide}
       <nav class="settings-nav" aria-label={i18n.m.nav.settingsNavAria}>
         <p class="settings-title">{i18n.m.nav.settings.heading}</p>
-        {@render list(false)}
+        {#each groups as group (group.heading)}
+          <p class="settings-nav-heading">{group.heading}</p>
+          {#each group.items as item (item.page)}
+            <button
+              aria-current={shown === item.page ? "page" : undefined}
+              onclick={() => onPage(item.page)}
+            >
+              <item.icon size={20} />
+              {item.label}
+            </button>
+          {/each}
+        {/each}
       </nav>
     {/if}
 
@@ -274,3 +279,71 @@
     {/if}
   </div>
 {/if}
+
+<style>
+  /* On a phone the settings are a menu: a card for each group, with a row for each page. */
+  .settings-menu > section + section {
+    margin-top: 1.25rem;
+  }
+
+  .settings-menu .settings-heading {
+    margin: 0 0 0.5rem;
+  }
+
+  .settings-rows {
+    gap: 0;
+    padding: 0;
+    overflow: hidden;
+  }
+
+  .settings-row {
+    min-height: 3rem;
+    padding: 0.6rem var(--card-pad);
+    border: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+    color: var(--text);
+    font-weight: 500;
+    text-align: left;
+  }
+
+  .settings-row + .settings-row {
+    border-top: 1px solid var(--line);
+  }
+
+  .settings-row > span {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .settings-row > :global(svg) {
+    flex: none;
+    color: var(--muted);
+  }
+
+  /* The card trims its corners, so the ring sits just inside the row. */
+  .settings-row:focus-visible {
+    outline-offset: -3px;
+  }
+
+  @media (hover: hover) {
+    .settings-row:hover:not(:disabled) {
+      border-color: var(--line);
+      background: var(--surface-subtle);
+    }
+  }
+
+  /* On a tablet the groups fill two columns, one after the other. */
+  @media (min-width: 640px) {
+    .settings-menu:has(> :nth-child(3)) {
+      columns: 2;
+      column-gap: 1.25rem;
+    }
+
+    .settings-menu:has(> :nth-child(3)) > section {
+      margin: 0 0 1.25rem;
+      break-inside: avoid;
+    }
+  }
+</style>

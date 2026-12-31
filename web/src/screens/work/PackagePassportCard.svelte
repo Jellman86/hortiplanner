@@ -62,7 +62,7 @@
 
 <style>
   .passport-legend {
-    margin: 0.25rem 0 0;
+    margin: 0.5rem 0 0;
     font-size: 0.85rem;
   }
 </style>

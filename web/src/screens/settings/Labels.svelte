@@ -52,15 +52,16 @@
   let printerList = $state<PrinterDetails[]>([]);
   let rollsOrPrintersFailed = $state(false);
   let kind = $state<LabelKind>("PlantLabel");
-  let problem = $state("");
-  /** How saving went, shown beside the button that did it. */
-  let saved = $state<{ ok: boolean; message: string } | null>(null);
+  /** How the last save or test went, shown beside Save. */
+  let said = $state<{ ok: boolean; message: string } | null>(null);
+  // Only Save stays at the foot of a phone, where more buttons would cover the label being arranged.
+  const deskQuery = "(min-width: 900px)";
+  let desk = $state(matchMedia(deskQuery).matches);
   let picture = $state("");
   let testLabel = $state("");
   let previewing = $state(false);
   let previewProblem = $state("");
   let testingPrinter = $state(false);
-  let testResult = $state<{ ok: boolean; message: string } | null>(null);
   let ownSize = $state<Record<string, boolean>>({});
   let marginsOpen = $state<Record<string, boolean>>({});
 
@@ -160,7 +161,13 @@
     );
   }
 
-  onMount(() => void load());
+  onMount(() => {
+    void load();
+    const query = matchMedia(deskQuery);
+    const resized = () => (desk = query.matches);
+    query.addEventListener("change", resized);
+    return () => query.removeEventListener("change", resized);
+  });
 
   onDestroy(() => {
     clearTimeout(timer);
@@ -247,7 +254,7 @@
           body: payload,
         });
         ok = response.ok;
-        saved = response.ok
+        said = response.ok
           ? {
               ok: true,
               message: i18n.t(
@@ -269,14 +276,14 @@
           forgetLabelStyles();
         }
       },
-      (message) => (saved = message ? { ok: false, message } : null),
+      (message) => (said = message ? { ok: false, message } : null),
     );
     return ok;
   }
 
   async function testOnPrinter(printer: PrinterDetails) {
     testingPrinter = true;
-    testResult = null;
+    said = null;
     try {
       if (changed) {
         const savedOk = await saveStyle();
@@ -288,7 +295,7 @@
         params: { path: { id: printer.id } },
         body: { kind, alignmentGrid: false, useLoadedStock: false },
       });
-      testResult = response.ok
+      said = response.ok
         ? {
             ok: true,
             message: i18n.t(i18n.m.settings.labels.sampleSentTo, {
@@ -304,7 +311,7 @@
               ] ?? i18n.m.settings.labels.thatDidntPrint,
           };
     } catch {
-      testResult = {
+      said = {
         ok: false,
         message: i18n.m.settings.labels.couldNotReachTheServerTo,
       };
@@ -394,11 +401,38 @@
   }
 </script>
 
+{#snippet testButtons()}
+  {#if matchingPrinters.length > 0}
+    <button
+      type="button"
+      class="secondary"
+      disabled={testingPrinter}
+      onclick={() => void testOnPrinter(matchingPrinters[0])}
+    >
+      <PrinterIcon size={16} aria-hidden="true" />
+      {testingPrinter
+        ? i18n.m.settings.labels.sending
+        : changed
+          ? i18n.t(i18n.m.settings.labels.saveAndTestOn, {
+              name: matchingPrinters[0].name,
+            })
+          : i18n.t(i18n.m.settings.labels.testOn, {
+              name: matchingPrinters[0].name,
+            })}
+    </button>
+  {/if}
+  {#if testLabel}
+    <a class="button secondary" href={testLabel} target="_blank" rel="noopener">
+      {i18n.m.settings.labels.openTestPdf}
+    </a>
+  {/if}
+{/snippet}
+
 <main class="page-wide">
-  <PageHeader title={i18n.m.settings.labels.labels} />
-  <p class="muted">
-    {i18n.m.settings.labels.chooseTheSizeOfEachKind}
-  </p>
+  <PageHeader
+    title={i18n.m.settings.labels.labels}
+    subtitle={i18n.m.settings.labels.chooseTheSizeOfEachKind}
+  />
   <button class="link-button" onclick={onPrinters}>
     <ArrowRight size={16} aria-hidden="true" />{i18n.m.settings.labels
       .goToPrinters}
@@ -417,11 +451,6 @@
         onRetry={() => void load()}
       />
     {/if}
-    {#if previewProblem}<p class="problem" role="alert">
-        {previewProblem}
-      </p>{/if}
-    {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
-
     <section class="stack">
       <div
         class="segmented label-kinds"
@@ -434,8 +463,7 @@
             aria-pressed={kind === item.kind}
             onclick={() => {
               kind = item.kind;
-              testResult = null;
-              saved = null;
+              said = null;
             }}
           >
             {item.label}
@@ -720,6 +748,7 @@
             lockedNotice={about.lockedNotice ?? ""}
             {picture}
             {previewing}
+            pictureProblem={previewProblem}
             hasProblem={Boolean(advice.problem)}
             onReorder={updateReorderableOrder}
             onToggleField={toggleField}
@@ -727,18 +756,8 @@
           />
         </div>
 
-        {#if saved}
-          <p
-            class={saved.ok ? "card done" : "problem"}
-            role={saved.ok ? "status" : "alert"}
-          >
-            {saved.message}
-          </p>
-        {/if}
-        {#if testResult}
-          <p class={testResult.ok ? "muted" : "problem"} role="status">
-            {testResult.message}
-          </p>
+        {#if !desk && !advice.problem}
+          <div class="row test-buttons">{@render testButtons()}</div>
         {/if}
 
         <FormFooter
@@ -750,37 +769,11 @@
           status={changed
             ? i18n.m.settings.labels.thisIsntSavedYetSoLabels
             : ""}
+          problem={said && !said.ok ? said.message : ""}
+          saved={said?.ok && !changed ? said.message : ""}
         >
           {#snippet extra()}
-            {#if matchingPrinters.length > 0 && !advice.problem}
-              <button
-                type="button"
-                class="secondary"
-                disabled={testingPrinter}
-                onclick={() => void testOnPrinter(matchingPrinters[0])}
-              >
-                <PrinterIcon size={16} aria-hidden="true" />
-                {testingPrinter
-                  ? i18n.m.settings.labels.sending
-                  : changed
-                    ? i18n.t(i18n.m.settings.labels.saveAndTestOn, {
-                        name: matchingPrinters[0].name,
-                      })
-                    : i18n.t(i18n.m.settings.labels.testOn, {
-                        name: matchingPrinters[0].name,
-                      })}
-              </button>
-            {/if}
-            {#if testLabel && !advice.problem}
-              <a
-                class="button secondary"
-                href={testLabel}
-                target="_blank"
-                rel="noopener"
-              >
-                {i18n.m.settings.labels.openTestPdf}
-              </a>
-            {/if}
+            {#if desk && !advice.problem}{@render testButtons()}{/if}
           {/snippet}
         </FormFooter>
       {/if}
@@ -798,6 +791,10 @@
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 6.5rem), 1fr));
     gap: 0.5rem;
     margin-top: 0.45rem;
+  }
+
+  .test-buttons {
+    flex-wrap: wrap;
   }
 
   .locked-notice {

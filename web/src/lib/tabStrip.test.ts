@@ -73,6 +73,16 @@ describe("when the room for the tabs changes", () => {
     action.destroy();
   });
 
+  it("keeps the chosen filter in view in the same way", () => {
+    const { strip } = drawStrip(400);
+    const third = strip.querySelectorAll("button")[2];
+    third.removeAttribute("aria-current");
+    third.setAttribute("aria-pressed", "true");
+    const action = tabStrip(strip);
+    expect(strip.scrollLeft).toBe(173);
+    action.destroy();
+  });
+
   it("leaves the tabs where somebody scrolled them to when the width is the same", () => {
     const { strip } = drawStrip(400);
     const action = tabStrip(strip);

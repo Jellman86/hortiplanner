@@ -75,6 +75,7 @@
     type Place,
   } from "../../lib/places";
   import { phone } from "../../lib/screen";
+  import { tabStrip } from "../../lib/tabStrip";
   import HubNav from "../HubNav.svelte";
   import ListToolbar from "../ListToolbar.svelte";
   import PageHeader from "../PageHeader.svelte";
@@ -695,13 +696,20 @@
       cell: statusCell,
       tooltip: i18n.m.production.lifecycles.columns.detailsTooltip,
     },
-    {
-      label: i18n.m.production.lifecycles.columns.seedLeft,
-      value: (item) =>
-        item.seedInitialAmount != null ? asNum(item.seedRemainingAmount) : null,
-      text: seedLeft,
-      numeric: true,
-    },
+    ...(items.some((item) => seedLeft(item))
+      ? [
+          {
+            label: i18n.m.production.lifecycles.columns.seedLeft,
+            value: (item: LifecycleSummary) =>
+              item.seedInitialAmount != null
+                ? asNum(item.seedRemainingAmount)
+                : null,
+            text: seedLeft,
+            numeric: true,
+            nowrap: true,
+          },
+        ]
+      : []),
     {
       label: i18n.m.production.lifecycles.columns.lastWork,
       value: (item) => item.latestActivityAt,
@@ -858,7 +866,7 @@
 
 {#snippet stageCell(item: LifecycleSummary)}
   <span
-    class="lifecycle-badge"
+    class="status-pill neutral"
     class:growing-badge={isGrowingLifecycleStage(item.stage)}
   >
     {lifecycleStageLabel(item.stage)}
@@ -869,19 +877,22 @@
   <span class="lifecycle-table-where">{tablePlaceWords(item)}</span>
 {/snippet}
 
+{#snippet badges(item: LifecycleSummary)}
+  {#each badgesOf(item) as badge (badge.label)}
+    {@const tone = badgeTone(badge)}
+    <span
+      class="status-pill"
+      class:ok={tone === "ok"}
+      class:warning={tone === "warn"}
+      class:neutral={tone === "plain"}
+    >
+      {badge.label}
+    </span>
+  {/each}
+{/snippet}
+
 {#snippet statusCell(item: LifecycleSummary)}
-  <span class="lifecycle-table-badges">
-    {#each badgesOf(item) as badge (badge.label)}
-      {@const tone = badgeTone(badge)}
-      <span
-        class="lifecycle-badge"
-        class:ok={tone === "ok"}
-        class:warn={tone === "warn"}
-      >
-        {badge.label}
-      </span>
-    {/each}
-  </span>
+  <span class="lifecycle-table-badges">{@render badges(item)}</span>
 {/snippet}
 
 {#snippet codesCell(item: LifecycleSummary)}
@@ -1496,24 +1507,27 @@
         </ListToolbar>
 
         <div class="lifecycles-filter-row">
-          <div
-            class="lifecycles-stage-pills"
-            role="group"
-            aria-label={i18n.m.production.lifecycles.stageFilterGroupLabel}
-          >
-            {#each stageButtons as btn (btn.key)}
-              <button
-                type="button"
-                class="secondary stage-pill"
-                class:growing-pill={btn.growing}
-                aria-pressed={stageFilter === btn.key}
-                use:tooltip={helpCopy.terms.stageFilter[btn.key]}
-                onclick={() => void selectStage(btn.key)}
-              >
-                <span>{btn.label}</span>
-                <strong>{counts[btn.key]}</strong>
-              </button>
-            {/each}
+          <div class="filter-strip-shell stage-strip-shell">
+            <div
+              class="filter-strip lifecycles-stage-pills"
+              use:tabStrip={stageFilter}
+              role="group"
+              aria-label={i18n.m.production.lifecycles.stageFilterGroupLabel}
+            >
+              {#each stageButtons as btn (btn.key)}
+                <button
+                  type="button"
+                  class="secondary stage-pill"
+                  class:growing-pill={btn.growing}
+                  aria-pressed={stageFilter === btn.key}
+                  use:tooltip={helpCopy.terms.stageFilter[btn.key]}
+                  onclick={() => void selectStage(btn.key)}
+                >
+                  <span>{btn.label}</span>
+                  <strong>{counts[btn.key]}</strong>
+                </button>
+              {/each}
+            </div>
           </div>
           {#if wide}
             <div class="lifecycles-layout">
@@ -1619,6 +1633,7 @@
             {@const growingStage = isGrowingLifecycleStage(item.stage)}
             {@const wash = shown === "list" ? washOf(item) : null}
             {@const key = `${item.kind}:${item.id}`}
+            {@const stops = milestoneStops(item)}
             <li>
               <article
                 class="card lifecycle-row-card rich"
@@ -1645,38 +1660,33 @@
                       {#if !phone.current}{@render cropSource(item)}{/if}
                     </div>
                   </div>
-                  <div class="row lifecycle-row-badges">
-                    <span
-                      class="lifecycle-badge"
-                      class:growing-badge={growingStage}
-                    >
-                      {lifecycleStageLabel(item.stage)}
-                    </span>
-                    {#each badgesOf(item) as badge (badge.label)}
-                      {@const tone = badgeTone(badge)}
-                      <span
-                        class="lifecycle-badge"
-                        class:ok={tone === "ok"}
-                        class:warn={tone === "warn"}
-                      >
-                        {badge.label}
-                      </span>
-                    {/each}
-                  </div>
+                  <!-- On a phone the pathway just below says which stage it's at, so it isn't said twice. -->
+                  {#if !phone.current || badgesOf(item).length > 0}
+                    <div class="row lifecycle-row-badges">
+                      {#if !phone.current}{@render stageCell(item)}{/if}
+                      {@render badges(item)}
+                    </div>
+                  {/if}
                 </div>
 
                 <ol
                   class="lifecycle-path"
+                  class:in-columns={phone.current || shown === "cards"}
+                  class:four={stops.length === 4}
+                  style:--stops={stops.length > 4 ? 3 : stops.length}
                   aria-label={i18n.m.production.lifecycles.howFarLabel}
                 >
-                  {#each milestoneStops(item) as stop, index (index)}
+                  {#each stops as stop, index (index)}
                     <li
                       class="lifecycle-path-stop {stop.state}"
                       aria-current={stop.state === "now" ? "step" : undefined}
                     >
                       <span class="lifecycle-path-dot" aria-hidden="true"
                       ></span>
-                      {stop.key === "Sold" && stop.state === "done"
+                      <!-- How many have sold is said once: here, or beside the plants on a phone. -->
+                      {stop.key === "Sold" &&
+                      stop.state === "done" &&
+                      !phone.current
                         ? stop.sub
                         : stop.label}{#if stop.state === "gap"}<span
                           class="visually-hidden"
@@ -1860,12 +1870,13 @@
     background: var(--surface-subtle);
   }
 
+  .stage-strip-shell {
+    flex: 1 1 24rem;
+  }
+
   .lifecycles-stage-pills {
-    display: flex;
     flex-wrap: wrap;
     gap: 0.45rem;
-    flex: 1 1 24rem;
-    min-width: 0;
   }
 
   .stage-pill {
@@ -1909,6 +1920,11 @@
     gap: 0.75rem;
   }
 
+  .lifecycles-list > li {
+    container: crop / inline-size;
+    min-width: 0;
+  }
+
   /* Two or three cards across, each the same height with its actions along the bottom. */
   .lifecycles-list.card-layout {
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
@@ -1930,17 +1946,6 @@
 
   .card-layout .lifecycle-row-foot {
     margin-top: auto;
-  }
-
-  /* In a card, and across a phone further down, the stops go three to a line rather than breaking after a dash. */
-  .card-layout .lifecycle-path {
-    display: grid;
-    grid-template-columns: repeat(3, max-content);
-    gap: 0.3rem 0;
-  }
-
-  .card-layout .lifecycle-path-stop:nth-child(3n + 1)::before {
-    display: none;
   }
 
   .layout-switch {
@@ -1992,11 +1997,70 @@
     background: var(--line);
   }
 
+  /* In a card and across a phone, the stops stand in columns of one width, so they line up from crop to crop: up to
+     four on one line, and five or six as two lines of three. The line between two stops fills whatever room is left. */
+  .lifecycle-path.in-columns {
+    display: grid;
+    grid-template-columns: repeat(var(--stops), minmax(min-content, 1fr));
+    gap: 0.35rem 0.4rem;
+  }
+
+  /* Origin, Started, Growing or "Ready to sell", and Sold: the third needs the most room, and the last the least. */
+  .lifecycle-path.in-columns.four {
+    grid-template-columns:
+      minmax(min-content, 24fr) minmax(min-content, 26fr)
+      minmax(min-content, 33fr) minmax(min-content, 17fr);
+  }
+
+  .in-columns .lifecycle-path-stop {
+    gap: 0.4rem;
+  }
+
+  .in-columns .lifecycle-path-stop + .lifecycle-path-stop::before {
+    display: none;
+  }
+
+  .in-columns .lifecycle-path-stop:not(:last-child)::after {
+    content: "";
+    flex: 1;
+    height: 2px;
+    border-radius: 2px;
+    background: var(--line);
+  }
+
+  .in-columns:not(.four) .lifecycle-path-stop:nth-child(3n)::after {
+    display: none;
+  }
+
+  /* On a narrow phone "Ready to sell" needs more than a third of the line, and "Sown" less. The shares are the same on
+     every card, whichever words it has, so the stops still line up. Too narrow for four, they go two and two. */
+  @container crop (max-width: 20em) {
+    .lifecycle-path.in-columns {
+      grid-template-columns:
+        minmax(min-content, 94fr) minmax(min-content, 101fr)
+        minmax(min-content, 50fr);
+      column-gap: 0.25rem;
+    }
+
+    .in-columns .lifecycle-path-stop {
+      gap: 0.3rem;
+    }
+
+    .lifecycle-path.in-columns.four {
+      grid-template-columns: repeat(2, minmax(min-content, 1fr));
+    }
+
+    .in-columns.four .lifecycle-path-stop:nth-child(2n)::after {
+      display: none;
+    }
+  }
+
   .lifecycle-path-dot {
+    flex: none;
     width: 0.55rem;
     height: 0.55rem;
     border-radius: 50%;
-    border: 1.5px solid var(--line);
+    border: 1.5px solid var(--border);
     background: var(--surface);
   }
 
@@ -2026,41 +2090,23 @@
 
   /* After the rules above, which it changes. */
   @media (max-width: 639.98px) {
+    /* Always on a line of their own, or a short name would pull its warning up beside it. */
+    .lifecycle-row-badges {
+      flex-basis: 100%;
+    }
+
     .lifecycles-screen {
       gap: 0.65rem;
     }
 
-    .lifecycles-list {
-      gap: 0.5rem;
-    }
-
     .lifecycle-path {
-      display: grid;
-      grid-template-columns: repeat(3, auto);
-      gap: 0.16rem 0.2rem;
-      font-size: 0.72rem;
-      line-height: 1.2;
-    }
-
-    .lifecycle-path-stop {
-      min-width: 0;
-      gap: 0.22rem;
-    }
-
-    .lifecycle-path-stop + .lifecycle-path-stop::before {
-      flex: none;
-      width: 0.55rem;
-      margin: 0 0.14rem 0 0;
+      font-size: 0.74rem;
+      line-height: 1.25;
     }
 
     .lifecycle-path-dot {
-      flex: none;
-      width: 0.45rem;
-      height: 0.45rem;
-    }
-
-    .lifecycle-path-stop:nth-child(3n + 1)::before {
-      display: none;
+      width: 0.5rem;
+      height: 0.5rem;
     }
   }
 
@@ -2111,7 +2157,7 @@
     font-size: 0.86rem;
   }
 
-  /* Keep Growing now tight beside Plant (letting its two-word heading wrap), and trim Stage, Seed left and Last work. */
+  /* Keep Growing now tight beside Plant (letting its two-word heading wrap), and trim Stage. */
   .lifecycles-table :global(.data-table th:nth-child(2)) {
     width: 1%;
     white-space: normal;
@@ -2125,17 +2171,13 @@
 
   .lifecycles-table :global(.data-table td:nth-child(2)),
   .lifecycles-table :global(.data-table th:nth-child(3)),
-  .lifecycles-table :global(.data-table td:nth-child(3)),
-  .lifecycles-table :global(.data-table th:nth-child(6)),
-  .lifecycles-table :global(.data-table td:nth-child(6)),
-  .lifecycles-table :global(.data-table th:nth-child(7)),
-  .lifecycles-table :global(.data-table td:nth-child(7)) {
+  .lifecycles-table :global(.data-table td:nth-child(3)) {
     width: 1%;
     white-space: nowrap;
   }
 
   .lifecycle-table-plant {
-    min-width: 14.5rem;
+    min-width: 13.5rem;
   }
 
   .lifecycle-table-where {
@@ -2175,15 +2217,9 @@
   .lifecycle-table-badges {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.3rem;
-    min-width: 12rem;
+    gap: 0.4rem;
+    min-width: 13rem;
     max-width: 18rem;
-  }
-
-  .lifecycle-table-badges .lifecycle-badge {
-    white-space: normal;
-    line-height: 1.25;
-    text-align: left;
   }
 
   .lifecycle-row-card {
@@ -2305,16 +2341,6 @@
       border-radius: 0.5rem;
     }
 
-    .lifecycle-row-badges {
-      gap: 0.25rem;
-    }
-
-    .lifecycle-badge {
-      padding: 0.1rem 0.48rem;
-      font-size: 0.73rem;
-      line-height: 1.25;
-    }
-
     .crop-glance {
       gap: 0.15rem;
     }
@@ -2346,10 +2372,12 @@
     }
   }
 
+  /* The padding makes a line of words tall enough to press, and the margin keeps it from pushing the card apart. */
   .lifecycle-row-title {
     width: auto;
     min-height: 0;
-    padding: 0;
+    margin-block: -10px;
+    padding: 10px 0;
     border: 0;
     background: transparent;
     box-shadow: none;
@@ -2380,35 +2408,10 @@
     gap: 0.4rem;
   }
 
-  .lifecycle-badge {
-    display: inline-flex;
-    align-items: center;
-    padding: 0.2rem 0.65rem;
-    border-radius: 999px;
-    border: 1px solid var(--line);
-    background: var(--surface-subtle);
-    color: var(--text);
-    font-size: 0.78rem;
-    font-weight: 600;
-    white-space: nowrap;
-  }
-
-  .lifecycle-badge.growing-badge {
-    background: var(--growing-tag-bg);
+  .growing-badge {
     border-color: var(--growing-border);
+    background: var(--growing-tag-bg);
     color: var(--growing-tag-text);
-  }
-
-  .lifecycle-badge.ok {
-    background: var(--accent-surface);
-    color: var(--accent-text);
-    border-color: color-mix(in srgb, var(--accent) 28%, var(--line));
-  }
-
-  .lifecycle-badge.warn {
-    border-color: color-mix(in srgb, var(--warning) 40%, var(--line));
-    background: var(--callout-warm);
-    color: var(--text);
   }
 
   .seed-check-text {
@@ -2607,16 +2610,12 @@
     }
 
     /* The stages stay on one line that scrolls sideways, rather than piling up. */
-    .lifecycles-stage-pills {
-      flex-wrap: nowrap;
-      overflow-x: auto;
+    .stage-strip-shell {
       flex-basis: 100%;
-      scrollbar-width: none;
-      padding-block: 0.15rem;
     }
 
-    .stage-pill {
-      flex: none;
+    .lifecycles-stage-pills {
+      flex-wrap: nowrap;
     }
 
     .lifecycles-toggles {
@@ -2643,24 +2642,18 @@
       flex-wrap: wrap;
     }
 
-    .lifecycle-badge {
+    .lifecycle-path.in-columns {
+      display: flex;
+      flex-wrap: wrap;
+    }
+
+    .in-columns .lifecycle-path-stop {
       max-width: 100%;
       white-space: normal;
       overflow-wrap: anywhere;
     }
 
-    .lifecycle-path {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.25rem 0.4rem;
-    }
-
-    .lifecycle-path-stop {
-      max-width: 100%;
-      overflow-wrap: anywhere;
-    }
-
-    .lifecycle-path-stop + .lifecycle-path-stop::before {
+    .in-columns .lifecycle-path-stop::after {
       display: none;
     }
 

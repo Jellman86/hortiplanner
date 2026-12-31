@@ -672,8 +672,8 @@ export const compliance = {
     sendingPlantsToNorthernIrelandNeeds2:
       "Pour envoyer des plantes en Irlande du Nord, il faut une étiquette phytosanitaire d'Irlande du Nord (NIPHL) ou un certificat phytosanitaire.",
     invoice: "Facture {invoiceNumber}",
-    wentWithoutAPassport: "{packages} · partie sans passeport",
-    passportsIssued: "{packages} · passeports délivrés",
+    wentWithoutAPassport: "Partie sans passeport",
+    passportsIssued: "Passeports délivrés",
   },
   passports: {
     problems: {
@@ -753,6 +753,8 @@ export const compliance = {
         "L'ancien certificat reste dans votre registre phytosanitaire avec votre raison.",
       save: "Enregistrer la correction",
       remove: "Supprimer ce certificat",
+      removeConfirm:
+        "Supprimer ce certificat ? Aucun ne sera enregistré ici tant que vous n'en ajoutez pas un autre.",
       reasonNeeded:
         "Indiquez pourquoi vous modifiez ou supprimez ce certificat.",
       alreadyRecorded:

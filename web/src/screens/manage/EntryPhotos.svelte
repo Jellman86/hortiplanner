@@ -11,6 +11,7 @@
     id,
     photoIds,
     gallery = false,
+    adding = true,
     canRemove,
     onChanged,
     onProblem,
@@ -23,6 +24,8 @@
     photoIds: string[];
     /** Large photos in a grid, for a page about the place, rather than small ones in a row. */
     gallery?: boolean;
+    /** False where the button for adding one is kept somewhere else, such as under More. */
+    adding?: boolean;
     canRemove: boolean;
     onChanged: () => Promise<void>;
     onProblem: (message: string) => void;
@@ -134,11 +137,13 @@
       </span>
     </span>
   {/each}
-  <label class="file-link photo-add">
-    <Camera size={16} aria-hidden="true" />
-    <span>
-      {busy ? i18n.m.common.saving : i18n.m.production.entryPhotos.addPhoto}
-    </span>
-    <input type="file" accept="image/*" disabled={busy} onchange={add} />
-  </label>
+  {#if adding}
+    <label class="file-link photo-add">
+      <Camera size={16} aria-hidden="true" />
+      <span>
+        {busy ? i18n.m.common.saving : i18n.m.production.entryPhotos.addPhoto}
+      </span>
+      <input type="file" accept="image/*" disabled={busy} onchange={add} />
+    </label>
+  {/if}
 </div>

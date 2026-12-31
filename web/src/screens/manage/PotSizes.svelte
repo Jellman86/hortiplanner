@@ -1,5 +1,6 @@
 <script lang="ts">
   import Archive from "@lucide/svelte/icons/archive";
+  import ChevronDown from "@lucide/svelte/icons/chevron-down";
   import Hash from "@lucide/svelte/icons/hash";
   import Pencil from "@lucide/svelte/icons/pencil";
   import FormPanel from "../FormPanel.svelte";
@@ -31,6 +32,7 @@
   const visibleSizes = $derived(sizes.slice(0, shownCount));
   let quantity = $state("");
   let counting = $state<string | null>(null);
+  let moreFor = $state("");
   let newCount = $state("");
   let name = $state("");
   let nameInput = $state<HTMLInputElement>();
@@ -250,7 +252,9 @@
 
     <section class="stack">
       {#if saved}<p class="card done" role="status">{saved}</p>{/if}
-      {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
+      {#if problem && !counting}<p class="problem" role="alert">
+          {problem}
+        </p>{/if}
 
       {#if sizes.length === 0}
         <p class="note-empty muted">
@@ -260,7 +264,7 @@
 
       <div class="card-grid record-grid">
         {#each visibleSizes as size (size.id)}
-          <div class="card">
+          <article class="card">
             {#if renaming === size.id}
               <form class="stack" onsubmit={(event) => rename(event, size.id)}>
                 <label>
@@ -293,8 +297,8 @@
                 </div>
               </form>
             {:else}
-              <strong>{size.name}</strong>
-              <span class="muted">
+              <h2 class="form-heading">{size.name}</h2>
+              <strong>
                 {size.needsCount
                   ? i18n.m.production.potSizes.needsRecount
                   : size.estimated
@@ -319,23 +323,27 @@
                                   i18n.locale,
                                 ),
                         })}
-              </span>
+              </strong>
               {#if isOn("Costs")}
                 <PotAllowance
+                  part="words"
                   {size}
                   allowance={allowances[size.id]}
                   {standardRate}
                   onSaved={load}
                 />
               {/if}
-              <EntryPhotos
-                entry="PotSize"
-                canRemove
-                id={size.id}
-                photoIds={size.photoIds as string[]}
-                onChanged={load}
-                onProblem={setProblem}
-              />
+              {#if size.photoIds.length > 0}
+                <EntryPhotos
+                  entry="PotSize"
+                  canRemove
+                  adding={false}
+                  id={size.id}
+                  photoIds={size.photoIds as string[]}
+                  onChanged={load}
+                  onProblem={setProblem}
+                />
+              {/if}
               {#if counting === size.id}
                 <form
                   class="stack"
@@ -345,6 +353,9 @@
                     {i18n.m.production.potSizes.howManyLabel}
                     <input bind:value={newCount} inputmode="numeric" />
                   </label>
+                  {#if problem}<p class="problem" role="alert">
+                      {problem}
+                    </p>{/if}
                   <div class="row form-actions">
                     <button type="submit">
                       {i18n.m.production.potSizes.saveCount}
@@ -358,39 +369,81 @@
                     </button>
                   </div>
                 </form>
+              {:else}
+                <div class="row card-actions">
+                  <button
+                    type="button"
+                    class="secondary compact-btn"
+                    aria-label={i18n.t(
+                      i18n.m.production.potSizes.countAriaLabel,
+                      { name: size.name },
+                    )}
+                    onclick={() => {
+                      counting = size.id;
+                      moreFor = "";
+                      problem = "";
+                      newCount = size.quantityInStock?.toString() ?? "";
+                    }}
+                  >
+                    <Hash size={16} aria-hidden="true" />{i18n.m.production
+                      .potSizes.countBtn}
+                  </button>
+                  <button
+                    type="button"
+                    class="link-button"
+                    aria-expanded={moreFor === size.id}
+                    aria-label={i18n.t(
+                      i18n.m.production.consumables.moreOptionsAriaLabel,
+                      { name: size.name },
+                    )}
+                    onclick={() =>
+                      (moreFor = moreFor === size.id ? "" : size.id)}
+                  >
+                    {i18n.m.common.more}
+                    <ChevronDown size={16} aria-hidden="true" />
+                  </button>
+                </div>
               {/if}
-              <div class="row card-actions">
-                <button
-                  class="link-button"
-                  aria-label={i18n.t(
-                    i18n.m.production.potSizes.countAriaLabel,
-                    { name: size.name },
-                  )}
-                  onclick={() => {
-                    counting = size.id;
-                    newCount = size.quantityInStock?.toString() ?? "";
-                  }}
-                >
-                  <Hash size={16} aria-hidden="true" />{i18n.m.production
-                    .potSizes.countBtn}
-                </button>
-                <button
-                  class="link-button"
-                  aria-label={i18n.t(
-                    i18n.m.production.potSizes.renameAriaLabel,
-                    { name: size.name },
-                  )}
-                  onclick={() => {
-                    renaming = size.id;
-                    newName = size.name;
-                  }}
-                >
-                  <Pencil size={16} aria-hidden="true" />{i18n.m.production
-                    .potSizes.renameBtn}
-                </button>
-              </div>
+              {#if moreFor === size.id}
+                <div class="stack pot-more">
+                  {#if isOn("Costs")}
+                    <PotAllowance
+                      part="change"
+                      {size}
+                      allowance={allowances[size.id]}
+                      {standardRate}
+                      onSaved={load}
+                    />
+                  {/if}
+                  <div class="row">
+                    <EntryPhotos
+                      entry="PotSize"
+                      canRemove
+                      id={size.id}
+                      photoIds={[]}
+                      onChanged={load}
+                      onProblem={setProblem}
+                    />
+                    <button
+                      type="button"
+                      class="link-button"
+                      aria-label={i18n.t(
+                        i18n.m.production.potSizes.renameAriaLabel,
+                        { name: size.name },
+                      )}
+                      onclick={() => {
+                        renaming = size.id;
+                        newName = size.name;
+                      }}
+                    >
+                      <Pencil size={16} aria-hidden="true" />{i18n.m.production
+                        .potSizes.renameBtn}
+                    </button>
+                  </div>
+                </div>
+              {/if}
             {/if}
-          </div>
+          </article>
         {/each}
       </div>
       <ShowMore
@@ -409,6 +462,10 @@
 </main>
 
 <style>
+  .pot-more {
+    gap: 0.55rem;
+  }
+
   .pot-danger-zone {
     padding-top: 0.65rem;
     border-top: 1px solid var(--line);

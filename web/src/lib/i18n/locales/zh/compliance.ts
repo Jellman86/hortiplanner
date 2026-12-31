@@ -592,8 +592,8 @@ export const compliance = {
     sendingPlantsToNorthernIrelandNeeds2:
       "向北爱尔兰发送植物需要北爱尔兰植物健康标签 （NIPHL） 或植物检疫证书。",
     invoice: "发票 {invoiceNumber}",
-    wentWithoutAPassport: "{packages} · 无护照发出",
-    passportsIssued: "{packages} · 护照已签发",
+    wentWithoutAPassport: "无护照发出",
+    passportsIssued: "护照已签发",
   },
   passports: {
     problems: {
@@ -658,6 +658,7 @@ export const compliance = {
       keptNote: "原证书会连同您填写的原因保留在植物健康登记簿中。",
       save: "保存更正",
       remove: "移除此证书",
+      removeConfirm: "要移除此证书吗？在您添加新证书之前，这里将没有证书记录。",
       reasonNeeded: "请说明为什么更改或移除此证书。",
       alreadyRecorded:
         "这里已记录了证书。如需更改，请追溯批次或打开种子袋，然后点“更正此证书”。",

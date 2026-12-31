@@ -2,6 +2,7 @@
   import Pencil from "@lucide/svelte/icons/pencil";
   import PageHeader from "../PageHeader.svelte";
   import Trash2 from "@lucide/svelte/icons/trash-2";
+  import { takeThere } from "../../lib/reveal";
   import { showForm } from "../../lib/showForm";
   import { onMount } from "svelte";
   import { api } from "../../api/client";
@@ -9,6 +10,8 @@
   import { createLoader } from "../../lib/loader.svelte";
   import LoadError from "../LoadError.svelte";
   import Loading from "../work/Loading.svelte";
+  import CopyButton from "./CopyButton.svelte";
+  import SaveResult from "./SaveResult.svelte";
   import { readingAge } from "../../lib/climate";
   import { attempt, type Schemas } from "../../lib/types";
   import { workPlaces } from "../../lib/work";
@@ -27,9 +30,15 @@
   let editing = $state<string | null>(null);
   let shown = $state<{ name: string; key: string } | null>(null);
   let problem = $state("");
+  let saved = $state("");
+  /** What went wrong with one sensor, said on its own card. */
+  let cardProblem = $state<{ id: string; text: string } | null>(null);
 
   let now = $state(new Date());
   const setProblem = (message: string) => (problem = message);
+  const setCardProblem = (id: string) => (text: string) => {
+    cardProblem = text ? { id, text } : null;
+  };
   const placeName = (id: string) =>
     places.find((place) => place.id === id)?.label ??
     i18n.m.settings.sensors.aPlaceNoLongerUsed;
@@ -79,6 +88,9 @@
     event.preventDefault();
 
     return attempt(async () => {
+      problem = "";
+      saved = "";
+      const changing = editing !== null;
       const body = { name: form.name.trim(), locationId: form.locationId };
       const name = body.name;
 
@@ -103,6 +115,8 @@
       }
 
       if (!problem) {
+        // A new sensor's key says it was added; a changed one needs its own word.
+        if (changing) saved = i18n.m.settings.assistantSettings.saved;
         reset();
         await load();
       }
@@ -121,16 +135,19 @@
     }
 
     return attempt(async () => {
-      problem = "";
+      cardProblem = null;
       const { data, response } = await api.POST("/api/sensors/{id}/new-key", {
         params: { path: { id: sensor.id } },
       });
       if (!response.ok || !data) {
-        problem = i18n.m.settings.sensors.aNewKeyCouldntBeCreated;
+        cardProblem = {
+          id: sensor.id,
+          text: i18n.m.settings.sensors.aNewKeyCouldntBeCreated,
+        };
         return;
       }
       shown = { name: sensor.name, key: data.key };
-    }, setProblem);
+    }, setCardProblem(sensor.id));
   };
 
   const stop = (sensor: Schemas["SensorSummary"]) => {
@@ -145,16 +162,19 @@
     }
 
     return attempt(async () => {
-      problem = "";
+      cardProblem = null;
       const { response } = await api.POST("/api/sensors/{id}/stop", {
         params: { path: { id: sensor.id } },
       });
       if (!response.ok) {
-        problem = i18n.m.settings.sensors.thatSensorCouldntBeStoppedJust;
+        cardProblem = {
+          id: sensor.id,
+          text: i18n.m.settings.sensors.thatSensorCouldntBeStoppedJust,
+        };
         return;
       }
       await load();
-    }, setProblem);
+    }, setCardProblem(sensor.id));
   };
 
   const homeAssistant = (key: string) => `rest_command:
@@ -177,16 +197,13 @@ automation:
       - service: rest_command.hortiplanner_reading`;
 
   const example = $derived(i18n.m.settings.sensors.temperature185Humidity72);
-
-  const copy = (text: string) =>
-    navigator.clipboard?.writeText(text).catch(() => undefined);
 </script>
 
 <main>
-  <PageHeader title={i18n.m.settings.sensors.sensors} />
-  <p class="muted">
-    {i18n.m.settings.sensors.temperatureAndHumiditySensorsSendReadings}
-  </p>
+  <PageHeader
+    title={i18n.m.settings.sensors.sensors}
+    subtitle={i18n.m.settings.sensors.temperatureAndHumiditySensorsSendReadings}
+  />
   {#if loader.loading}
     <Loading text={i18n.m.settings.sensors.loadingSensors} />
   {:else if loader.failed}
@@ -195,48 +212,59 @@ automation:
     {#if loader.reloadFailed}
       <LoadError message={loader.problem} onRetry={() => void load()} />
     {/if}
-    {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
 
     {#if shown}
-      <div class="card stack" role="status">
-        <h2 class="form-heading">
-          {i18n.t(i18n.m.settings.sensors.theKeyFor, { name: shown.name })}
-        </h2>
-        <p>
-          {i18n.m.settings.sensors.copyItNowItWontBe}
-        </p>
-        <code class="sensor-key">{shown.key}</code>
-        <button class="secondary" onclick={() => copy(shown!.key)}>
-          {i18n.m.settings.sensors.copyTheKey}
-        </button>
-        <details>
-          <summary>{i18n.m.settings.sensors.forHomeAssistant}</summary>
-          <p class="muted">
-            {i18n.m.settings.sensors.putThisInConfigurationYamlChange}
-          </p>
-          <pre class="sensor-config">{homeAssistant(shown.key)}</pre>
-          <button
-            class="secondary"
-            onclick={() => copy(homeAssistant(shown!.key))}
-          >
-            {i18n.m.settings.sensors.copyThis}
-          </button>
-        </details>
-        <p class="muted">
-          {#each i18n.parts( i18n.m.settings.sensors.anythingElseSendsAPostTo, { example } ) as part, index (index)}{#if part.key === "example"}<code>
-                {part.text}
-              </code>{:else}{part.text}{/if}{/each}
-          {i18n.m.settings.sensors.itCanSendUpToOne}
-        </p>
-        <button
-          onclick={() => {
-            shown = null;
-            void attempt(load, setProblem);
-          }}
+      {#key shown.key}
+        <div
+          class="card alert-card level-soon stack"
+          role="status"
+          use:takeThere
         >
-          {i18n.m.common.done}
-        </button>
-      </div>
+          <h2 class="form-heading" tabindex="-1">
+            {i18n.t(i18n.m.settings.sensors.theKeyFor, { name: shown.name })}
+          </h2>
+          <p>
+            {i18n.m.settings.sensors.copyItNowItWontBe}
+          </p>
+          <code class="sensor-key">{shown.key}</code>
+          <div class="row">
+            <CopyButton
+              text={shown.key}
+              label={i18n.m.settings.sensors.copyTheKey}
+              main
+            />
+            <button
+              type="button"
+              class="secondary"
+              onclick={() => {
+                shown = null;
+                void attempt(load, setProblem);
+              }}
+            >
+              {i18n.m.common.done}
+            </button>
+          </div>
+          <details>
+            <summary>{i18n.m.settings.sensors.forHomeAssistant}</summary>
+            <p class="muted">
+              {i18n.m.settings.sensors.putThisInConfigurationYamlChange}
+            </p>
+            <pre class="sensor-config">{homeAssistant(shown.key)}</pre>
+            <div class="row">
+              <CopyButton
+                text={homeAssistant(shown.key)}
+                label={i18n.m.settings.sensors.copyThis}
+              />
+            </div>
+          </details>
+          <p class="muted">
+            {#each i18n.parts( i18n.m.settings.sensors.anythingElseSendsAPostTo, { example } ) as part, index (index)}{#if part.key === "example"}<code>
+                  {part.text}
+                </code>{:else}{part.text}{/if}{/each}
+            {i18n.m.settings.sensors.itCanSendUpToOne}
+          </p>
+        </div>
+      {/key}
     {/if}
 
     <div class="split">
@@ -277,6 +305,7 @@ automation:
               </button>
             {/if}
           </div>
+          <SaveResult {problem} {saved} />
         </form>
       </section>
 
@@ -299,6 +328,8 @@ automation:
                 onclick={() => {
                   editing = sensor.id;
                   form = { name: sensor.name, locationId: sensor.locationId };
+                  problem = "";
+                  saved = "";
                   void showForm();
                 }}
               >
@@ -307,11 +338,17 @@ automation:
               <button class="link-button" onclick={() => newKey(sensor)}>
                 {i18n.m.settings.sensors.giveItANewKey}
               </button>
-              <button class="link-button" onclick={() => stop(sensor)}>
+              <button
+                class="link-button danger-link"
+                onclick={() => stop(sensor)}
+              >
                 <Trash2 size={16} aria-hidden="true" />{i18n.m.settings.sensors
                   .stopUsing}
               </button>
             </div>
+            {#if cardProblem?.id === sensor.id}
+              <SaveResult problem={cardProblem.text} />
+            {/if}
           </div>
         {:else}
           <p class="note-empty muted">

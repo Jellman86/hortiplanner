@@ -155,6 +155,7 @@ export const buying = {
       "Non è stato possibile recuperare le aliquote IVA: scrivi tu l'IVA di ogni articolo.",
     addAnotherItem: "Aggiungi un altro articolo",
     markAllPlantsAsSeed: "Segna tutte le piante come semi",
+    plantsMarkedAsSeed: "Le piante ora sono segnate come semi.",
     checkTheSupplierItemsAndVat:
       "Confronta fornitore, articoli e dettaglio IVA con la fattura prima di salvarla.",
     notChosen: "Non scelto",
@@ -381,8 +382,6 @@ export const buying = {
     numberOrCustomer: "Numero o cliente",
     invoiceStanding: "Stato della fattura",
     invoicesAndCreditNotes: "Fatture e note di credito",
-    creditNote: "Nota di credito {number}: {total}",
-    invoice: "Fattura {number}: {total}",
     invoices: "fatture",
     noInvoicesMatchWhatYoureLooking:
       "Nessuna fattura corrisponde a quello che cerchi.",

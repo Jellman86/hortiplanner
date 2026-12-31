@@ -111,6 +111,11 @@
     ),
   );
 
+  /** The chosen month is always named, and gives the months either side of it room by leaving them out. */
+  const labelled = (index: number) =>
+    index === selectedIndex ||
+    (index % labelStep === 0 && Math.abs(index - selectedIndex) >= labelStep);
+
   function labelX(index: number, includeYear: boolean): number {
     const halfPad = includeYear ? 20 : 14;
     return Math.min(
@@ -246,7 +251,6 @@
     <div class="cash-chart-frame" bind:clientWidth={width}>
       <svg
         class="cash-chart-svg"
-        class:compact={isCompact}
         viewBox="0 0 {svgWidth} {height}"
         width="100%"
         {height}
@@ -326,7 +330,7 @@
 
         <g class="x-axis" aria-hidden="true">
           {#each series.rows as row, index (row.month)}
-            {#if index % labelStep === 0}
+            {#if labelled(index)}
               {@const showYear =
                 multiYear && (row.month.endsWith("-01") || index === 0)}
               <text
@@ -518,10 +522,6 @@
     font-variant-numeric: tabular-nums;
   }
 
-  .cash-chart-svg.compact .axis-tick {
-    font-size: 10px;
-  }
-
   .x-axis,
   .month-tick {
     pointer-events: none;
@@ -550,10 +550,16 @@
     transition: fill 0.12s ease;
   }
 
-  .month-slot:hover .slot-backdrop,
   .month-slot.selected .slot-backdrop {
     fill: var(--accent-surface);
     opacity: 0.55;
+  }
+
+  @media (hover: hover) {
+    .month-slot:hover .slot-backdrop {
+      fill: var(--accent-surface);
+      opacity: 0.55;
+    }
   }
 
   .bar-income {
@@ -644,6 +650,12 @@
     gap: 0.75rem;
   }
 
+  /* At either end of the months, the button that can't go further keeps its box, so the pair stays a pair. */
+  .inspector-nav :global(.link-button:disabled) {
+    border-color: var(--line);
+    background: color-mix(in srgb, var(--line) 60%, var(--surface));
+  }
+
   .inspector-metrics {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -688,7 +700,8 @@
     .inspector-nav :global(.link-button) {
       width: 100%;
       min-width: 0;
-      padding: 0.4rem 0.25rem;
+      gap: 0.2rem;
+      padding: 0.4rem 0.2rem;
       font-size: 0.85rem;
     }
   }

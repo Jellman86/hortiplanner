@@ -10,6 +10,7 @@
   import { attempt, type Schemas } from "../../lib/types";
   import FormFooter from "../FormFooter.svelte";
   import LoadError from "../LoadError.svelte";
+  import ShowMore from "../ShowMore.svelte";
   import Loading from "../work/Loading.svelte";
   import { formatNumber, i18n } from "../../lib/i18n";
 
@@ -31,8 +32,15 @@
   let shareBusinessData = $state(false);
   let photosOnly = $state(false);
   let filter = $state("");
+  // OpenRouter offers hundreds of models, so the list starts short and grows on request.
+  const listStart = 8;
+  let listed = $state(listStart);
+  // The model in use when the list was drawn. It leads the list if it would be out of sight, and stays put while
+  // another is chosen, so nothing moves under a finger.
+  let inUse = $state("");
   let problem = $state("");
   let saved = $state("");
+  let saving = $state(false);
 
   const setProblem = (message: string) => (problem = message);
 
@@ -45,6 +53,7 @@
         );
         settings = data;
         model = data.model ?? "";
+        inUse = model;
         forStaff = !!data.forStaff;
         shareBusinessData = !!data.shareBusinessData;
       },
@@ -83,7 +92,17 @@
             .includes(filter.trim().toLowerCase())),
     ),
   );
+  const first = $derived(shown.slice(0, listed));
+  const choices = $derived.by(() => {
+    const current = shown.find((item) => item.id === inUse);
+    return !current || first.includes(current) ? first : [current, ...first];
+  });
   const chosen = $derived(models.find((item) => item.id === model));
+
+  function startList() {
+    listed = listStart;
+    inUse = model;
+  }
 
   // A typical question with a couple of lookups is about 6,000 tokens in and 500 out.
   const perQuestion = (item: Model) =>
@@ -127,6 +146,9 @@
 
   const save = (event: SubmitEvent | null, takeKeyAway = false) => {
     event?.preventDefault();
+    problem = "";
+    saved = "";
+    saving = true;
 
     return attempt(async () => {
       const { response } = await api.PUT("/api/assistant/settings", {
@@ -153,16 +175,16 @@
         await loadSettings();
         await loadAssistant();
       }
-    }, setProblem);
+    }, setProblem).finally(() => (saving = false));
   };
 </script>
 
 <main>
-  <PageHeader title={i18n.m.settings.assistantSettings.aiAssistant} />
-  <p class="muted">
-    {i18n.m.settings.assistantSettings
+  <PageHeader
+    title={i18n.m.settings.assistantSettings.aiAssistant}
+    subtitle={i18n.m.settings.assistantSettings
       .askHortiplannerAnswersQuestionsAboutPlants}
-  </p>
+  />
 
   {#if settingsLoader.loading}
     <Loading
@@ -181,7 +203,11 @@
       />
     {/if}
     <section class="stack">
-      <form class="stack" onsubmit={(event) => save(event)}>
+      <form
+        class="stack"
+        onsubmit={(event) => save(event)}
+        oninput={() => (saved = "")}
+      >
         <div class="split even">
           <section class="stack">
             <div class="form-card stack">
@@ -313,17 +339,22 @@
                     .chooseOneThenPressSaveEvery}
                 </p>
               {/if}
-              <div class="field-grid">
+              <div class="field-grid model-find">
                 <label>
                   {i18n.m.common.find}
                   <input
                     bind:value={filter}
+                    oninput={startList}
                     placeholder={i18n.m.settings.assistantSettings
                       .claudeGeminiGpt}
                   />
                 </label>
                 <label class="tick">
-                  <input type="checkbox" bind:checked={photosOnly} />
+                  <input
+                    type="checkbox"
+                    bind:checked={photosOnly}
+                    onchange={startList}
+                  />
                   {i18n.m.settings.assistantSettings.onlyOnesThatReadPhotos}
                 </label>
               </div>
@@ -332,7 +363,7 @@
                 role="radiogroup"
                 aria-label={i18n.m.settings.assistantSettings.model}
               >
-                {#each shown.slice(0, 60) as item (item.id)}
+                {#each choices as item (item.id)}
                   <label class="model-choice" class:chosen={item.id === model}>
                     <input
                       type="radio"
@@ -358,15 +389,22 @@
                   </p>
                 {/each}
               </div>
+              <ShowMore
+                shown={choices.length}
+                total={shown.length}
+                noun={i18n.m.settings.assistantSettings.models}
+                onMore={() => (listed += 25)}
+              />
             {/if}
           </section>
         </div>
 
-        {#if saved}<p class="card done" role="status">{saved}</p>{/if}
         <FormFooter
           primaryLabel={i18n.m.common.save}
           primaryType="submit"
+          {saving}
           {problem}
+          {saved}
         />
       </form>
     </section>

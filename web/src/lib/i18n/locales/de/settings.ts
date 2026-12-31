@@ -70,6 +70,7 @@ export const settings = {
     onlyOnesThatReadPhotos: "Nur solche, die Fotos lesen",
     readsPhotos: "{item} · liest Fotos",
     noModelsMatchThat: "Dazu passt kein Modell.",
+    models: "Modellen",
     spentByEachPerson: "Ausgaben pro Person",
     inAll: "{inAll} insgesamt",
     nobodyHasAskedAnythingYet: "Bisher hat niemand etwas gefragt.",
@@ -323,6 +324,7 @@ export const settings = {
     pictureAndTune: "Bild und Melodie",
     aTuneIsSet: ", eine Melodie ist festgelegt",
     markAsLeft: "Als ausgeschieden markieren",
+    hasBeenMarkedAsLeft: "{name} ist als ausgeschieden markiert.",
     makeOwner: "Zum Inhaber machen",
     removeOwnerAccess: "Inhaberrechte entziehen",
     removeOwnerAccessFromTheyWill:
@@ -898,6 +900,7 @@ export const settings = {
     everyoneWillNeedToConnectTheir:
       "Alle müssen ihr Team-Login neu verbinden, und wer sich nur so anmeldet, verliert vielleicht den Zugang. Fortfahren?",
     staffLogin: "Team-Login",
+    saveStaffLogin: "Team-Login speichern",
     thisLetsStaffSignInWith:
       "Damit meldet sich das Team mit einem gemeinsamen Login eines OpenID-Connect-Anbieters an, zum Beispiel Authentik. Passkeys, Passwörter und PINs für gemeinsame Geräte von Hortiplanner funktionieren daneben weiter.",
     loadingStaffLoginSettings:
@@ -924,7 +927,7 @@ export const settings = {
     min100MmRem: "min(100%, {width}mm, {value}rem)",
     preview: "Vorschau",
     dragLinesOnThisOrUse:
-      "Ziehe die Zeilen auf diesem Etikett ({stockFormLabel}) oder nutze die Liste darunter, um sie zu zeigen, auszublenden und umzuordnen.",
+      "Nutze die Liste darunter, um die Zeilen zu zeigen, auszublenden und umzuordnen, oder ziehe sie auf diesem Etikett ({stockFormLabel}).",
     thisLayoutIsFixedByApha:
       "Dieses Layout ist durch die APHA-Regeln festgelegt, damit Teil A bis E klar und getrennt bleiben.",
     thisIsHowTheLabelWill: "So wird das Etikett auf der Rolle aussehen.",
@@ -948,7 +951,6 @@ export const settings = {
       "Spitze auf die andere Seite (von rechts nach links)",
     itemsOnThisLabelTopTo: "Angaben auf diesem Etikett, von oben nach unten",
     hidden: "Ausgeblendet",
-    hide: "{fieldLabel} ausblenden",
     show: "{fieldLabel} zeigen",
     moveUp: "{fieldLabel} nach oben",
     moveDown: "{fieldLabel} nach unten",
@@ -1566,6 +1568,7 @@ export const settings = {
     setUpThisDevice: "Dieses Gerät einrichten",
     nameForThisDevice: "Name für dieses Gerät",
     makeThisASharedDevice: "Zum gemeinsamen Gerät machen",
+    noSharedDevicesYet: "Es ist noch kein gemeinsames Gerät eingerichtet.",
   },
   vatRatesCard: {
     theVatRatesCouldntBeFetched:
@@ -1651,7 +1654,6 @@ export const settings = {
     where: "Wo",
     anywhere: "Überall",
     nextDue: "Als Nächstes fällig",
-    due: "{nextDue} (fällig)",
     lastDone: "Zuletzt erledigt",
     notYet: "Noch nicht",
     change: "{title} ändern",
@@ -1695,7 +1697,6 @@ export const settings = {
     addFirstJob: "Erste Aufgabe hinzufügen",
     repeatingJobs2: "Wiederkehrende Aufgaben",
     ownerOnly2: "Nur Inhaber",
-    nextDue2: "nächstes Mal {nextDue} (fällig)",
     next: "nächstes Mal {nextDue}",
     lastDoneBy: "Zuletzt erledigt {lastDoneOn} von {lastDoneBy}",
     lastDone2: "Zuletzt erledigt {lastDoneOn}",

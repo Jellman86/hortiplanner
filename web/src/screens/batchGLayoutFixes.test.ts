@@ -258,11 +258,16 @@ describe("Batch G layout and control fixes", () => {
     expect(target.textContent).toContain("Your nursery name");
     expect(target.textContent).toContain("Items on this label, top to bottom");
 
-    const hideBotanical = target.querySelector<HTMLButtonElement>(
-      'button[aria-label="Hide Latin name"]',
+    // A tick keeps one name whether the line is on the label or not, and the plant's own name can't be taken off.
+    const showBotanical = target.querySelector<HTMLInputElement>(
+      'input[type="checkbox"][aria-label="Show Latin name"]',
     );
-    expect(hideBotanical).toBeTruthy();
-    hideBotanical!.click();
+    expect(showBotanical?.checked).toBe(true);
+    const showPlant = target.querySelector<HTMLInputElement>(
+      'input[type="checkbox"][aria-label="Show Plant name"]',
+    );
+    expect([showPlant?.checked, showPlant?.disabled]).toEqual([true, true]);
+    showBotanical!.click();
     expect(onToggleField).toHaveBeenCalledWith("botanical", false);
 
     const moveBotanicalUp = target.querySelector<HTMLButtonElement>(

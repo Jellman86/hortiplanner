@@ -150,150 +150,167 @@
           <p class="muted">
             {i18n.m.production.consumables.purchasesNote}
           </p>
-          <button type="button" class="secondary" onclick={onPurchases}>
+          <button
+            type="button"
+            class="secondary compact-btn"
+            onclick={onPurchases}
+          >
             <ReceiptText size={16} aria-hidden="true" />{i18n.m.production
               .consumables.openSupplierInvoices}
           </button>
         </div>
       {/if}
-      {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
+      {#if problem && !counting}<p class="problem" role="alert">
+          {problem}
+        </p>{/if}
       {#if archived || items.some((i) => i.archived)}
         <label class="tick">
           <input type="checkbox" bind:checked={archived} />
           {i18n.m.production.consumables.showStoppedCheckbox}
         </label>
       {/if}
-      <div class="card-grid record-grid">
-        {#each pagedVisible as item (item.id)}
-          {@const source = item.source}
-          <article class="card stack">
-            <h2 class="form-heading">{item.name}</h2>
-            <strong>
-              {item.needsCount
-                ? i18n.m.production.consumables.needsCount
-                : i18n.t(
-                    item.estimated
-                      ? i18n.m.production.consumables.aboutAmount
-                      : i18n.m.production.consumables.exactAmount,
-                    {
-                      amount: formatNumber(Number(item.quantity), i18n.locale),
-                      unit: item.unit,
-                    },
-                  )}
-            </strong>
-            {#if source && isOn("Purchases")}
-              <button
-                class="link-button"
-                onclick={() => onOpenPurchase(source.id)}
-              >
-                <ReceiptText
-                  size={16}
-                  aria-hidden="true"
-                />{source.supplierName} · {source.reference ||
-                  dayLabel(source.purchasedOn)}
-              </button>
-            {/if}
-            {#if counting === item.id}
-              <form
-                class="stack"
-                onsubmit={(e) => {
-                  e.preventDefault();
-                  void change(item);
-                }}
-              >
-                <label>
-                  {i18n.t(i18n.m.production.consumables.amountInStockLabel, {
-                    unit: item.unit,
-                  })}<input
-                    type="number"
-                    required
-                    min="0"
-                    step="0.001"
-                    max="999999999.999"
-                    inputmode="decimal"
-                    bind:value={amount}
-                  />
-                </label>
-                <div class="form-actions">
-                  <button disabled={busy} type="submit">
-                    {i18n.m.production.consumables.saveCount}
-                  </button>
-                  <button
-                    type="button"
-                    class="secondary"
-                    onclick={() => (counting = "")}
-                  >
-                    {i18n.m.common.cancel}
-                  </button>
-                </div>
-              </form>
-            {:else if item.archived}
-              <button
-                class="link-button"
-                disabled={busy}
-                onclick={() => change(item, false)}
-              >
-                <Undo2 size={16} aria-hidden="true" />{i18n.m.production
-                  .consumables.useAgain}
-              </button>
-            {:else}
-              <div class="row card-actions">
+      {#if visible.length > 0}
+        <div class="card-grid record-grid">
+          {#each pagedVisible as item (item.id)}
+            {@const source = item.source}
+            <article class="card">
+              <h2 class="form-heading">{item.name}</h2>
+              <strong>
+                {item.needsCount
+                  ? i18n.m.production.consumables.needsCount
+                  : i18n.t(
+                      item.estimated
+                        ? i18n.m.production.consumables.aboutAmount
+                        : i18n.m.production.consumables.exactAmount,
+                      {
+                        amount: formatNumber(
+                          Number(item.quantity),
+                          i18n.locale,
+                        ),
+                        unit: item.unit,
+                      },
+                    )}
+              </strong>
+              {#if source && isOn("Purchases")}
                 <button
                   class="link-button"
-                  aria-label={i18n.t(
-                    i18n.m.production.consumables.countAriaLabel,
-                    { name: item.name },
-                  )}
-                  onclick={() => {
-                    counting = item.id;
-                    moreFor = "";
-                    amount = undefined;
+                  onclick={() => onOpenPurchase(source.id)}
+                >
+                  <ReceiptText
+                    size={16}
+                    aria-hidden="true"
+                  />{source.supplierName} · {source.reference ||
+                    dayLabel(source.purchasedOn)}
+                </button>
+              {/if}
+              {#if counting === item.id}
+                <form
+                  class="stack"
+                  onsubmit={(e) => {
+                    e.preventDefault();
+                    void change(item);
                   }}
                 >
-                  <Hash size={16} aria-hidden="true" />{i18n.m.production
-                    .potSizes.countBtn}
-                </button>
+                  <label>
+                    {i18n.t(i18n.m.production.consumables.amountInStockLabel, {
+                      unit: item.unit,
+                    })}<input
+                      type="number"
+                      required
+                      min="0"
+                      step="0.001"
+                      max="999999999.999"
+                      inputmode="decimal"
+                      bind:value={amount}
+                    />
+                  </label>
+                  {#if problem}<p class="problem" role="alert">
+                      {problem}
+                    </p>{/if}
+                  <div class="form-actions">
+                    <button disabled={busy} type="submit">
+                      {i18n.m.production.consumables.saveCount}
+                    </button>
+                    <button
+                      type="button"
+                      class="secondary"
+                      onclick={() => (counting = "")}
+                    >
+                      {i18n.m.common.cancel}
+                    </button>
+                  </div>
+                </form>
+              {:else if item.archived}
                 <button
-                  type="button"
                   class="link-button"
-                  aria-expanded={moreFor === item.id}
-                  aria-label={i18n.t(
-                    i18n.m.production.consumables.moreOptionsAriaLabel,
-                    { name: item.name },
-                  )}
-                  onclick={() => (moreFor = moreFor === item.id ? "" : item.id)}
+                  disabled={busy}
+                  onclick={() => change(item, false)}
                 >
-                  {i18n.m.common.more}
-                  <ChevronDown size={16} aria-hidden="true" />
+                  <Undo2 size={16} aria-hidden="true" />{i18n.m.production
+                    .consumables.useAgain}
                 </button>
-              </div>
-              {#if moreFor === item.id}
-                <div class="consumable-more">
+              {:else}
+                <div class="row card-actions">
                   <button
                     type="button"
-                    class="secondary destructive"
+                    class="secondary compact-btn"
                     aria-label={i18n.t(
-                      i18n.m.production.potSizes.stopUsingLabel,
+                      i18n.m.production.consumables.countAriaLabel,
                       { name: item.name },
                     )}
-                    disabled={busy}
-                    onclick={() => change(item, true)}
+                    onclick={() => {
+                      counting = item.id;
+                      problem = "";
+                      moreFor = "";
+                      amount = undefined;
+                    }}
                   >
-                    <Archive size={16} aria-hidden="true" />{i18n.m.production
-                      .potSizes.stopUsingBtn}
+                    <Hash size={16} aria-hidden="true" />{i18n.m.production
+                      .potSizes.countBtn}
+                  </button>
+                  <button
+                    type="button"
+                    class="link-button"
+                    aria-expanded={moreFor === item.id}
+                    aria-label={i18n.t(
+                      i18n.m.production.consumables.moreOptionsAriaLabel,
+                      { name: item.name },
+                    )}
+                    onclick={() =>
+                      (moreFor = moreFor === item.id ? "" : item.id)}
+                  >
+                    {i18n.m.common.more}
+                    <ChevronDown size={16} aria-hidden="true" />
                   </button>
                 </div>
+                {#if moreFor === item.id}
+                  <div>
+                    <button
+                      type="button"
+                      class="secondary destructive"
+                      aria-label={i18n.t(
+                        i18n.m.production.potSizes.stopUsingLabel,
+                        { name: item.name },
+                      )}
+                      disabled={busy}
+                      onclick={() => change(item, true)}
+                    >
+                      <Archive size={16} aria-hidden="true" />{i18n.m.production
+                        .potSizes.stopUsingBtn}
+                    </button>
+                  </div>
+                {/if}
               {/if}
-            {/if}
-          </article>
-        {:else}
-          {#if loaded}<p class="note-empty muted">
-              {archived
-                ? i18n.m.production.consumables.emptyArchived
-                : i18n.m.production.consumables.emptyActive}
-            </p>{/if}
-        {/each}
-      </div>
+            </article>
+          {/each}
+        </div>
+      {:else if loaded}
+        <p class="note-empty muted">
+          {archived
+            ? i18n.m.production.consumables.emptyArchived
+            : i18n.m.production.consumables.emptyActive}
+        </p>
+      {/if}
       <ShowMore
         total={visible.length}
         shown={pagedVisible.length}
@@ -317,10 +334,5 @@
   .consumables-purchases-note p {
     margin: 0;
     flex: 1 1 18rem;
-  }
-
-  .consumable-more {
-    padding-top: 0.55rem;
-    border-top: 1px solid var(--line);
   }
 </style>

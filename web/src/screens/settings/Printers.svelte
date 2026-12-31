@@ -19,6 +19,7 @@
     type LabelStockDetails,
     type PrinterDetails,
   } from "../../lib/printing";
+  import { scrollEdges } from "../../lib/scrollEdges";
   import { attempt } from "../../lib/types";
   import {
     onStepChange,
@@ -27,6 +28,7 @@
     stepOf,
   } from "../../lib/steps";
   import PrinterWizard from "./PrinterWizard.svelte";
+  import SaveResult from "./SaveResult.svelte";
   import { i18n } from "../../lib/i18n";
 
   let {
@@ -200,7 +202,7 @@
   }
 </script>
 
-<main class="stack page-wide">
+<main class="page-wide">
   <PageHeader
     title={i18n.m.settings.printers.printers}
     subtitle={i18n.m.settings.printers.labelsCanGoStraightToA}
@@ -221,7 +223,7 @@
     </button>
   </div>
 
-  {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
+  <SaveResult {problem} />
 
   {#if wizard}
     {#key wizardKey}
@@ -297,15 +299,13 @@
             </div>
           </div>
           {#if saved?.id === printer.id}
-            <p class="card done" role="status">
-              <span>
-                {saved.isNew
-                  ? i18n.t(i18n.m.settings.printers.nextChooseAdjustAndTestTo, {
-                      message: saved.message,
-                    })
-                  : `${saved.message}`}
-              </span>
-            </p>
+            <SaveResult
+              saved={saved.isNew
+                ? i18n.t(i18n.m.settings.printers.nextChooseAdjustAndTestTo, {
+                    message: saved.message,
+                  })
+                : saved.message}
+            />
           {/if}
         </li>
       {/each}
@@ -320,55 +320,61 @@
           {i18n.m.settings.printers.tickMoreThanOnePrinterTo}
         </p>
       </div>
-      <div class="table-wrap">
-        <table class="data-table" aria-labelledby="routing-title">
-          <thead>
-            <tr>
-              <th scope="col">{i18n.m.settings.printers.label}</th>
-              {#each list as printer (printer.id)}
-                <th scope="col" class="pick">{printer.name}</th>
-              {/each}
-            </tr>
-          </thead>
-          <tbody>
-            {#each kinds as item (item.kind)}
+      <div class="table-scroll-shell" use:scrollEdges>
+        <div class="table-wrap">
+          <table class="data-table" aria-labelledby="routing-title">
+            <thead>
               <tr>
-                <th scope="row">
-                  {item.label}
-                  {#if printsOn(item.kind).length === 0}
-                    <span class="muted">
-                      {i18n.m.settings.printers.opensAsAPdf}
-                    </span>
-                  {/if}
-                  {#if routing?.kind === item.kind}
-                    <span
-                      class={routing.ok ? "routed" : "routed not-saved"}
-                      role={routing.ok ? "status" : "alert"}
-                    >
-                      {routing.message}
-                    </span>
-                  {/if}
-                </th>
+                <th scope="col">{i18n.m.settings.printers.label}</th>
                 {#each list as printer (printer.id)}
-                  <td class="pick">
-                    <label class="pick-box">
-                      <input
-                        type="checkbox"
-                        aria-label={i18n.t(i18n.m.settings.printers.printOn, {
-                          item: i18n.inSentence(item.label),
-                          name: printer.name,
-                        })}
-                        checked={printer.labels.includes(item.kind)}
-                        onchange={(event) =>
-                          tickKind(printer, item, event.currentTarget.checked)}
-                      />
-                    </label>
-                  </td>
+                  <th scope="col" class="pick">{printer.name}</th>
                 {/each}
               </tr>
-            {/each}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {#each kinds as item (item.kind)}
+                <tr>
+                  <th scope="row">
+                    {item.label}
+                    {#if printsOn(item.kind).length === 0}
+                      <span class="muted">
+                        {i18n.m.settings.printers.opensAsAPdf}
+                      </span>
+                    {/if}
+                    {#if routing?.kind === item.kind}
+                      <span
+                        class={routing.ok ? "routed" : "routed not-saved"}
+                        role={routing.ok ? "status" : "alert"}
+                      >
+                        {routing.message}
+                      </span>
+                    {/if}
+                  </th>
+                  {#each list as printer (printer.id)}
+                    <td class="pick">
+                      <label class="pick-box">
+                        <input
+                          type="checkbox"
+                          aria-label={i18n.t(i18n.m.settings.printers.printOn, {
+                            item: i18n.inSentence(item.label),
+                            name: printer.name,
+                          })}
+                          checked={printer.labels.includes(item.kind)}
+                          onchange={(event) =>
+                            tickKind(
+                              printer,
+                              item,
+                              event.currentTarget.checked,
+                            )}
+                        />
+                      </label>
+                    </td>
+                  {/each}
+                </tr>
+              {/each}
+            </tbody>
+          </table>
+        </div>
       </div>
     </section>
   {:else if loader.loaded && !wizard}
@@ -429,7 +435,7 @@
   }
 
   .routing {
-    margin-top: 1rem;
+    margin-top: 0.5rem;
   }
 
   .routing h2 {
@@ -441,9 +447,21 @@
     margin: 0;
   }
 
+  /* The label's name stays put while the printers scroll past it, so a tick always has a name beside it. */
+  .routing th:first-child {
+    left: 0;
+    z-index: 1;
+    min-width: 9rem;
+    box-shadow: 1px 0 0 var(--line);
+  }
+
+  .routing .table-scroll-shell::before {
+    display: none;
+  }
+
   .routing tbody th {
-    position: static;
-    background: none;
+    top: auto;
+    background: var(--surface);
     color: var(--text);
     font-size: 1rem;
     font-weight: 600;
@@ -460,8 +478,11 @@
     white-space: normal;
   }
 
+  /* The whole cell is the target, so a thumb doesn't need to find the box. */
   .routing td.pick {
-    padding-block: 0.25rem;
+    position: relative;
+    height: 2.75rem;
+    padding: 0;
   }
 
   .routing tbody th span {
@@ -479,15 +500,15 @@
   }
 
   .routing .pick {
-    min-width: 7rem;
+    min-width: 5.5rem;
     text-align: center;
   }
 
-  /* The whole cell is the target, so a thumb doesn't need to find the box. */
   .pick-box {
+    position: absolute;
+    inset: 0;
     display: grid;
     place-items: center;
-    min-height: 2.5rem;
     margin: 0;
     cursor: pointer;
   }
@@ -511,7 +532,11 @@
       grid-column: auto;
     }
 
-    .routing .table-wrap {
+    .routing .pick {
+      min-width: 7rem;
+    }
+
+    .routing .table-scroll-shell {
       width: fit-content;
       min-width: min(100%, 40rem);
       max-width: 100%;

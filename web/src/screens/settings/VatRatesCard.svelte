@@ -5,9 +5,11 @@
   import { api } from "../../api/client";
   import { expectLoaded } from "../../lib/loadState";
   import { createLoader } from "../../lib/loader.svelte";
+  import { focusGroup } from "../../lib/focusGroup";
   import { attempt, type Schemas } from "../../lib/types";
   import { rateHistory } from "../../lib/vatRates";
   import { i18n } from "../../lib/i18n";
+  import SaveResult from "./SaveResult.svelte";
 
   // The VAT rates, under Settings, Nursery details. A change is used from today: invoices already issued keep the
   // rate they were worked out with.
@@ -125,7 +127,7 @@
 
     confirming = true;
     await tick();
-    question?.focus();
+    focusGroup(question, { preventScroll: true });
   }
 
   async function keep() {
@@ -206,7 +208,6 @@
       class="card caution stack tight"
       role="group"
       aria-labelledby="vat-rates-question"
-      tabindex="-1"
       bind:this={question}
     >
       <span id="vat-rates-question">{asked}</span>
@@ -251,8 +252,7 @@
         </button>
       </div>
     {/if}
-    {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
-    {#if saved}<p class="card done" role="status">{saved}</p>{/if}
+    <SaveResult {problem} {saved} />
   {/if}
   <p class="muted">
     {i18n.m.settings.vatRatesCard.aNewRateIsUsedFrom}

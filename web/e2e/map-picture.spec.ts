@@ -1,10 +1,10 @@
+import type { Page } from "@playwright/test";
 import { expectAccessible } from "./accessibility";
 import { expect, test } from "./fixtures";
 
 // Without a satellite key, places are drawn on the nursery's own picture: no address search, and the outline is kept
 // as fractions of the picture.
-test("a place is drawn on the nursery's own picture", async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 800 });
+async function pretendMap(page: Page, onPicture = true) {
   // A 400 by 200 picture, drawn in the browser so the test needs no file.
   const picture = await page.evaluate(async () => {
     const canvas = new OffscreenCanvas(400, 200);
@@ -14,7 +14,9 @@ test("a place is drawn on the nursery's own picture", async ({ page }) => {
     const blob = await canvas.convertToBlob({ type: "image/png" });
     return [...new Uint8Array(await blob.arrayBuffer())];
   });
-  let saved: { points: number[][]; onPicture: boolean } | null = null;
+  const outline: {
+    saved: { points: number[][]; onPicture: boolean } | null;
+  } = { saved: null };
 
   await page.route("**/api/**", async (route) => {
     const url = new URL(route.request().url());
@@ -28,7 +30,7 @@ test("a place is drawn on the nursery's own picture", async ({ page }) => {
     }
 
     if (url.pathname.endsWith("/outline")) {
-      saved = route.request().postDataJSON();
+      outline.saved = route.request().postDataJSON();
       await route.fulfill({ status: 204 });
       return;
     }
@@ -56,9 +58,11 @@ test("a place is drawn on the nursery's own picture", async ({ page }) => {
       "/api/locations": [site],
       "/api/locations/map": {
         imageryKey: null,
-        outlines: saved ? [{ id: "site", points: saved.points }] : [],
-        onPicture: true,
-        pictureChangedAt: "2026-11-13T10:00:00Z",
+        outlines: outline.saved
+          ? [{ id: "site", points: outline.saved.points }]
+          : [],
+        onPicture,
+        pictureChangedAt: onPicture ? "2026-11-13T10:00:00Z" : null,
       },
     };
     await route.fulfill({
@@ -67,6 +71,12 @@ test("a place is drawn on the nursery's own picture", async ({ page }) => {
   });
 
   await page.goto("/");
+  return outline;
+}
+
+test("a place is drawn on the nursery's own picture", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const outline = await pretendMap(page);
   await page
     .getByRole("navigation", { name: "Main" })
     .getByRole("button", { name: "Places" })
@@ -100,7 +110,7 @@ test("a place is drawn on the nursery's own picture", async ({ page }) => {
   await page.screenshot({ path: "build/peek/map-picture.png" });
   await page.getByRole("button", { name: "Save the outline" }).click();
 
-  await expect.poll(() => saved).not.toBeNull();
+  await expect.poll(() => outline.saved).not.toBeNull();
   await expect(page.getByRole("heading", { name: "Croft" })).toBeVisible();
   // Back on the place's page, its outline shows on the picture.
   await expect(page.locator(".place-mini-map-canvas")).toBeVisible();
@@ -109,11 +119,78 @@ test("a place is drawn on the nursery's own picture", async ({ page }) => {
   ).toBeVisible();
   await page.screenshot({ path: "build/peek/place-page.png" });
   await expectAccessible(page, "Place page with its outline");
-  expect(saved!.onPicture).toBe(true);
-  for (const [down, across] of saved!.points) {
+  expect(outline.saved!.onPicture).toBe(true);
+  for (const [down, across] of outline.saved!.points) {
     expect(down).toBeGreaterThan(0);
     expect(down).toBeLessThan(1);
     expect(across).toBeGreaterThan(0);
     expect(across).toBeLessThan(1);
   }
+});
+
+async function drawOnAPhone(page: Page) {
+  await page
+    .getByRole("navigation", { name: "Phone" })
+    .getByRole("button", { name: "More" })
+    .click();
+  await page.getByRole("button", { name: "Places", exact: true }).click();
+  await page.locator(".place-row", { hasText: "Croft" }).click();
+  await page.getByRole("button", { name: "Draw it on the map" }).click();
+  await expect(page.getByRole("button", { name: "Finish" })).toBeEnabled();
+}
+
+// Finish and Undo used to be under the map, off the bottom of a phone, so every corner meant scrolling down and back.
+test("a phone keeps the map, the instructions and the buttons on screen together", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await pretendMap(page);
+  await drawOnAPhone(page);
+  const finish = page.getByRole("button", { name: "Finish" });
+  const undo = page.getByRole("button", { name: "Undo last corner" });
+
+  const box = async (selector: string) =>
+    (await page.locator(selector).boundingBox())!;
+  const canvas = await box(".place-map-canvas");
+  const bar = await box(".place-map-bar");
+  const header = await box(".topbar");
+  const nav = await box(".bottom-nav");
+  expect(canvas.y).toBeGreaterThanOrEqual(header.y + header.height);
+  expect(bar.y).toBeGreaterThanOrEqual(canvas.y + canvas.height);
+  expect(bar.y + bar.height).toBeLessThanOrEqual(nav.y);
+
+  await expect(undo).toBeDisabled();
+  await page.mouse.click(canvas.x + canvas.width / 2, canvas.y + 200);
+  await expect(undo).toBeEnabled();
+  await expect(undo).toBeInViewport({ ratio: 1 });
+  await expect(finish).toBeInViewport({ ratio: 1 });
+  await expectAccessible(page, "Drawing on a phone");
+});
+
+// The search box is above the map, and the bar at the foot covers most of what's left of the map on a phone.
+test("a phone goes to the map once it has found the postcode", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  // No outside map or postcode service is asked for anything.
+  await page.route(/^https:/, (route) => route.abort());
+  await page.route("https://api.postcodes.io/**", (route) =>
+    route.fulfill({
+      headers: { "access-control-allow-origin": "*" },
+      json: { result: { latitude: 54, longitude: -2 } },
+    }),
+  );
+  await pretendMap(page, false);
+  await drawOnAPhone(page);
+  // How much of the map is behind the bar.
+  const covered = async () => {
+    const canvas = (await page.locator(".place-map-canvas").boundingBox())!;
+    const bar = (await page.locator(".place-map-bar").boundingBox())!;
+    return Math.max(0, canvas.y + canvas.height - bar.y);
+  };
+  expect(await covered()).toBeGreaterThan(0);
+
+  await page.getByLabel("Find a postcode").fill("AB1 2CD");
+  await page.getByRole("button", { name: "Find it" }).click();
+  await expect.poll(covered).toBe(0);
 });

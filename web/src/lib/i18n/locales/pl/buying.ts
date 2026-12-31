@@ -167,6 +167,7 @@ export const buying = {
       "Nie udało się pobrać stawek VAT, więc wpisz VAT dla każdej pozycji.",
     addAnotherItem: "Dodaj kolejną pozycję",
     markAllPlantsAsSeed: "Oznacz wszystkie rośliny jako nasiona",
+    plantsMarkedAsSeed: "Rośliny są teraz oznaczone jako nasiona.",
     checkTheSupplierItemsAndVat:
       "Porównaj dostawcę, pozycje i zestawienie VAT z fakturą, zanim ją zapiszesz.",
     notChosen: "Nie wybrano",
@@ -402,8 +403,6 @@ export const buying = {
     numberOrCustomer: "Numer lub klient",
     invoiceStanding: "Stan faktury",
     invoicesAndCreditNotes: "Faktury i korekty",
-    creditNote: "Faktura korygująca {number}: {total}",
-    invoice: "Faktura {number}: {total}",
     invoices: "faktury",
     noInvoicesMatchWhatYoureLooking:
       "Żadna faktura nie pasuje do wyszukiwania.",

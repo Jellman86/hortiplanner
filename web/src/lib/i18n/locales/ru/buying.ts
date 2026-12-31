@@ -166,6 +166,7 @@ export const buying = {
       "Не удалось получить ставки НДС, поэтому введите НДС для каждой позиции вручную.",
     addAnotherItem: "Добавить ещё позицию",
     markAllPlantsAsSeed: "Отметить все растения как семена",
+    plantsMarkedAsSeed: "Растения теперь отмечены как семена.",
     checkTheSupplierItemsAndVat:
       "Сверьте поставщика, позиции и разбивку НДС со счётом, прежде чем сохранить.",
     notChosen: "Не выбрано",
@@ -403,8 +404,6 @@ export const buying = {
     numberOrCustomer: "Номер или клиент",
     invoiceStanding: "Состояние счёта",
     invoicesAndCreditNotes: "Счета и кредит-ноты",
-    creditNote: "Кредит-нота {number}: {total}",
-    invoice: "Счёт {number}: {total}",
     invoices: "счета",
     noInvoicesMatchWhatYoureLooking: "Нет счетов, подходящих под запрос.",
     showAll: "Показать все",

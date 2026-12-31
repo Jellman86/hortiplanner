@@ -1,7 +1,5 @@
 <script lang="ts">
-  import Check from "@lucide/svelte/icons/check";
   import PageHeader from "../PageHeader.svelte";
-  import Copy from "@lucide/svelte/icons/copy";
   import KeyRound from "@lucide/svelte/icons/key-round";
   import Trash2 from "@lucide/svelte/icons/trash-2";
   import { onMount } from "svelte";
@@ -13,10 +11,13 @@
   import { momentLabel } from "../../lib/dates";
   import { expectLoaded } from "../../lib/loadState";
   import { createLoader } from "../../lib/loader.svelte";
+  import { takeThere } from "../../lib/reveal";
   import { attempt, type Schemas } from "../../lib/types";
   import LoadError from "../LoadError.svelte";
   import Loading from "../work/Loading.svelte";
   import ConfirmSignIn from "./ConfirmSignIn.svelte";
+  import CopyButton from "./CopyButton.svelte";
+  import SaveResult from "./SaveResult.svelte";
   import { i18n } from "../../lib/i18n";
 
   // Owner-only API tokens and Streamable HTTP MCP endpoint details for AI agents and scripts.
@@ -29,10 +30,10 @@
   let name = $state("");
   let accessLevel = $state<"read" | "write">("read");
   let created = $state<TokenCreated | null>(null);
-  let copiedKind = $state<"url" | "token" | null>(null);
   let busy = $state(false);
   let problem = $state("");
   let notice = $state("");
+  let revokeProblem = $state<{ id: string; text: string } | null>(null);
   let createChallenge = $state<CredentialChallenge | null>(null);
 
   const mcpUrl = `${window.location.origin}/mcp`;
@@ -60,21 +61,6 @@
 
   onMount(() => void load());
 
-  async function copyText(text: string, kind: "url" | "token") {
-    problem = "";
-    if (!navigator.clipboard?.writeText) {
-      problem = i18n.m.settings.apiAccess.yourBrowserCouldNotCopyThat;
-      return;
-    }
-
-    try {
-      await navigator.clipboard.writeText(text);
-      copiedKind = kind;
-    } catch {
-      problem = i18n.m.settings.apiAccess.yourBrowserCouldNotCopyThat;
-    }
-  }
-
   async function submitCreateToken() {
     const trimmed = name.trim();
     if (!trimmed) {
@@ -86,7 +72,6 @@
       busy = true;
       problem = "";
       notice = "";
-      copiedKind = null;
 
       try {
         const { data, error, response } = await api.POST(
@@ -141,39 +126,42 @@
       return;
     }
 
-    return attempt(async () => {
-      problem = "";
-      notice = "";
+    return attempt(
+      async () => {
+        revokeProblem = null;
+        notice = "";
 
-      const { response } = await api.DELETE("/api/settings/api-tokens/{id}", {
-        params: { path: { id: token.id } },
-      });
+        const { response } = await api.DELETE("/api/settings/api-tokens/{id}", {
+          params: { path: { id: token.id } },
+        });
 
-      if (!response.ok) {
-        problem = i18n.m.settings.apiAccess.thatTokenCouldNotBeRevoked;
-        return;
-      }
+        if (!response.ok) {
+          revokeProblem = {
+            id: token.id,
+            text: i18n.m.settings.apiAccess.thatTokenCouldNotBeRevoked,
+          };
+          return;
+        }
 
-      if (created?.id === token.id) {
-        created = null;
-      }
+        if (created?.id === token.id) {
+          created = null;
+        }
 
-      notice = i18n.t(i18n.m.settings.apiAccess.hasBeenRevokedAndCanNo, {
-        name: token.name,
-      });
-      await load();
-    }, setProblem);
+        notice = i18n.t(i18n.m.settings.apiAccess.hasBeenRevokedAndCanNo, {
+          name: token.name,
+        });
+        await load();
+      },
+      (text) => (revokeProblem = text ? { id: token.id, text } : null),
+    );
   };
 </script>
 
 <main>
-  <PageHeader title={i18n.m.settings.apiAccess.apiAccess} />
-  <p class="muted">
-    {i18n.m.settings.apiAccess.apiTokensLetAiAgentsAnd}
-  </p>
-
-  {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
-  {#if notice}<p class="card done" role="status">{notice}</p>{/if}
+  <PageHeader
+    title={i18n.m.settings.apiAccess.apiAccess}
+    subtitle={i18n.m.settings.apiAccess.apiTokensLetAiAgentsAnd}
+  />
 
   <section class="card stack">
     <h2 class="form-heading">{i18n.m.settings.apiAccess.mcpEndpoint}</h2>
@@ -184,55 +172,47 @@
     </p>
     <code class="sensor-key">{mcpUrl}</code>
     <div class="row">
-      <button
-        type="button"
-        class="secondary"
-        onclick={() => copyText(mcpUrl, "url")}
-      >
-        {#if copiedKind === "url"}
-          <Check size={16} aria-hidden="true" />
-          {i18n.m.settings.apiAccess.copiedMcpAddress}
-        {:else}
-          <Copy size={16} aria-hidden="true" />
-          {i18n.m.settings.apiAccess.copyMcpAddress}
-        {/if}
-      </button>
+      <CopyButton
+        text={mcpUrl}
+        label={i18n.m.settings.apiAccess.copyMcpAddress}
+        copiedLabel={i18n.m.settings.apiAccess.copiedMcpAddress}
+      />
     </div>
   </section>
 
   {#if created}
-    <section class="card alert-card level-soon stack" role="status">
-      <h2 class="form-heading">
-        {i18n.t(i18n.m.settings.apiAccess.yourNewTokenFor, {
-          name: created.name,
-        })}
-      </h2>
-      <p>
-        {i18n.m.settings.apiAccess.copyThisTokenNowBecauseIt}
-      </p>
-      <code class="sensor-key">{created.token}</code>
-      <div class="row">
-        <button type="button" onclick={() => copyText(created!.token, "token")}>
-          {#if copiedKind === "token"}
-            <Check size={16} aria-hidden="true" />
-            {i18n.m.settings.apiAccess.copiedToken}
-          {:else}
-            <Copy size={16} aria-hidden="true" />
-            {i18n.m.settings.apiAccess.copyToken}
-          {/if}
-        </button>
-        <button
-          type="button"
-          class="secondary"
-          onclick={() => {
-            created = null;
-            copiedKind = null;
-          }}
-        >
-          {i18n.m.settings.apiAccess.iHaveSavedIt}
-        </button>
-      </div>
-    </section>
+    {#key created.id}
+      <section
+        class="card alert-card level-soon stack"
+        role="status"
+        use:takeThere
+      >
+        <h2 class="form-heading" tabindex="-1">
+          {i18n.t(i18n.m.settings.apiAccess.yourNewTokenFor, {
+            name: created.name,
+          })}
+        </h2>
+        <p>
+          {i18n.m.settings.apiAccess.copyThisTokenNowBecauseIt}
+        </p>
+        <code class="sensor-key">{created.token}</code>
+        <div class="row">
+          <CopyButton
+            text={created.token}
+            label={i18n.m.settings.apiAccess.copyToken}
+            copiedLabel={i18n.m.settings.apiAccess.copiedToken}
+            main
+          />
+          <button
+            type="button"
+            class="secondary"
+            onclick={() => (created = null)}
+          >
+            {i18n.m.settings.apiAccess.iHaveSavedIt}
+          </button>
+        </div>
+      </section>
+    {/key}
   {/if}
 
   {#if loader.loading}
@@ -277,6 +257,7 @@
             <KeyRound size={16} aria-hidden="true" />
             {i18n.m.settings.apiAccess.createApiToken}
           </button>
+          <SaveResult {problem} />
         </form>
         {#if createChallenge}
           <ConfirmSignIn
@@ -292,6 +273,7 @@
 
       <section class="stack">
         <h2 class="form-heading">{i18n.m.settings.apiAccess.activeTokens}</h2>
+        <SaveResult saved={notice} />
         {#if activeTokens.length === 0}
           <p class="note-empty muted">
             {i18n.m.settings.apiAccess.youHaveNoActiveApiTokens}
@@ -334,6 +316,9 @@
                   {i18n.m.settings.apiAccess.revokeToken}
                 </button>
               </div>
+              {#if revokeProblem?.id === token.id}
+                <SaveResult problem={revokeProblem.text} />
+              {/if}
             </article>
           {/each}
         {/if}

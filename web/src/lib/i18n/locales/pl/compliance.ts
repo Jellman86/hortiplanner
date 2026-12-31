@@ -677,8 +677,8 @@ export const compliance = {
     sendingPlantsToNorthernIrelandNeeds2:
       "Wysłanie roślin do Irlandii Północnej wymaga północnoirlandzkiej etykiety fitosanitarnej (NIPHL) lub świadectwa fitosanitarnego.",
     invoice: "Faktura {invoiceNumber}",
-    wentWithoutAPassport: "{packages} · wysłano bez paszportu",
-    passportsIssued: "{packages} · paszporty wydane",
+    wentWithoutAPassport: "Wysłano bez paszportu",
+    passportsIssued: "Paszporty wydane",
   },
   passports: {
     problems: {
@@ -756,6 +756,8 @@ export const compliance = {
         "Stare świadectwo zostaje w rejestrze fitosanitarnym z podanym powodem.",
       save: "Zapisz poprawkę",
       remove: "Usuń to świadectwo",
+      removeConfirm:
+        "Usunąć to świadectwo? Dopóki nie dodasz innego, nie będzie tu żadnego świadectwa.",
       reasonNeeded: "Napisz, dlaczego zmieniasz lub usuwasz to świadectwo.",
       alreadyRecorded:
         "Świadectwo jest już tu zapisane. Aby je zmienić, prześledź partię lub otwórz torebkę nasion i naciśnij „Popraw to świadectwo”.",

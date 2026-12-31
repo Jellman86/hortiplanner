@@ -69,6 +69,7 @@ export const settings = {
     onlyOnesThatReadPhotos: "Только те, что читают фото",
     readsPhotos: "{item} · читает фото",
     noModelsMatchThat: "Подходящих моделей нет.",
+    models: "модели",
     spentByEachPerson: "Расходы каждого",
     inAll: "Всего {inAll}",
     nobodyHasAskedAnythingYet: "Пока никто ничего не спрашивал.",
@@ -346,6 +347,7 @@ export const settings = {
     pictureAndTune: "Фото и мелодия",
     aTuneIsSet: ", мелодия задана",
     markAsLeft: "Отметить уход",
+    hasBeenMarkedAsLeft: "Уход отмечен: {name}.",
     makeOwner: "Сделать владельцем",
     removeOwnerAccess: "Убрать права владельца",
     removeOwnerAccessFromTheyWill:
@@ -908,6 +910,7 @@ export const settings = {
     everyoneWillNeedToConnectTheir:
       "Всем придётся заново подключить вход для сотрудников, а те, кто входит только так, могут потерять доступ. Продолжить?",
     staffLogin: "Вход для сотрудников",
+    saveStaffLogin: "Сохранить вход для сотрудников",
     thisLetsStaffSignInWith:
       "Позволяет сотрудникам входить под одной учётной записью провайдера OpenID Connect, например Authentik. Ключи доступа, пароли и PIN-коды общих устройств Hortiplanner продолжат работать.",
     loadingStaffLoginSettings: "Загружаем настройки входа для сотрудников…",
@@ -933,7 +936,7 @@ export const settings = {
     min100MmRem: "min(100%, {width}mm, {value}rem)",
     preview: "Просмотр",
     dragLinesOnThisOrUse:
-      "Перетаскивайте строки на этикетке ({stockFormLabel}) или используйте список ниже, чтобы показывать, скрывать и переставлять их.",
+      "Используйте список ниже, чтобы показывать, скрывать и переставлять строки, или перетаскивайте их на этикетке ({stockFormLabel}).",
     thisLayoutIsFixedByApha:
       "Этот макет задан правилами APHA, чтобы части A–E были чёткими и отдельными.",
     thisIsHowTheLabelWill: "Так этикетка будет выглядеть на рулоне.",
@@ -957,7 +960,6 @@ export const settings = {
       "Перенести кончик на другую сторону (справа налево)",
     itemsOnThisLabelTopTo: "Данные на этикетке, сверху вниз",
     hidden: "Скрыто",
-    hide: "Скрыть: {fieldLabel}",
     show: "Показать: {fieldLabel}",
     moveUp: "Выше: {fieldLabel}",
     moveDown: "Ниже: {fieldLabel}",
@@ -1560,6 +1562,7 @@ export const settings = {
     setUpThisDevice: "Настроить это устройство",
     nameForThisDevice: "Название этого устройства",
     makeThisASharedDevice: "Сделать устройство общим",
+    noSharedDevicesYet: "Общих устройств пока нет.",
   },
   vatRatesCard: {
     theVatRatesCouldntBeFetched:
@@ -1653,7 +1656,6 @@ export const settings = {
     where: "Где",
     anywhere: "Везде",
     nextDue: "Следующий срок",
-    due: "{nextDue} (пора)",
     lastDone: "В последний раз",
     notYet: "Ещё нет",
     change: "Изменить: {title}",
@@ -1697,7 +1699,6 @@ export const settings = {
     addFirstJob: "Добавить первую задачу",
     repeatingJobs2: "Повторяющиеся задачи",
     ownerOnly2: "Только владелец",
-    nextDue2: "следующий раз {nextDue} (пора)",
     next: "следующий раз {nextDue}",
     lastDoneBy: "В последний раз {lastDoneOn}, {lastDoneBy}",
     lastDone2: "В последний раз {lastDoneOn}",

@@ -668,8 +668,8 @@ export const compliance = {
     sendingPlantsToNorthernIrelandNeeds2:
       "Para enviar plantas a Irlanda del Norte hace falta una etiqueta fitosanitaria de Irlanda del Norte (NIPHL) o un certificado fitosanitario.",
     invoice: "Factura {invoiceNumber}",
-    wentWithoutAPassport: "{packages} · salió sin pasaporte",
-    passportsIssued: "{packages} · pasaportes emitidos",
+    wentWithoutAPassport: "Salió sin pasaporte",
+    passportsIssued: "Pasaportes emitidos",
   },
   passports: {
     problems: {
@@ -750,6 +750,8 @@ export const compliance = {
         "El certificado anterior se queda en tu registro fitosanitario con el motivo que des.",
       save: "Guardar la corrección",
       remove: "Eliminar este certificado",
+      removeConfirm:
+        "¿Eliminar este certificado? Aquí no constará ninguno hasta que añadas otro.",
       reasonNeeded: "Di por qué cambias o eliminas este certificado.",
       alreadyRecorded:
         "Aquí ya hay un certificado registrado. Para cambiarlo, rastrea el lote o abre el sobre de semillas y pulsa «Corregir este certificado».",

@@ -1000,11 +1000,12 @@
                 {batchPurposeBadge(activeLine.purpose)}
               </span>
             {/if}
-            ·
           {/if}
-          {container.kind !== "Tray"
-            ? `${containerKindLabel(container.kind)} · `
-            : ""}{container.locationName
+          {`${activeLine && container.contents.length === 1 ? "· " : ""}${
+            container.kind === "Tray"
+              ? ""
+              : `${containerKindLabel(container.kind)} · `
+          }`}{container.locationName
             ? pathWords(container.locationName)
             : i18n.m.home.lookup.noPlaceRecorded}{container.kind !== "Tray" &&
           container.potSizeName

@@ -179,6 +179,49 @@ test("the owner shows an inspector the plant health register on a phone", async 
   ).toHaveCount(0);
 });
 
+// Somebody checking on a phone has to see the same legal gaps as somebody at a desk, with their dates.
+for (const { what, operator, said } of [
+  {
+    what: "missing",
+    operator: { registrationNumber: null, authorisationRenewsOn: null },
+    said: [/registration number/, /renew/],
+  },
+  {
+    what: "overdue",
+    operator: { authorisationRenewsOn: "2026-01-05" },
+    said: [/with the number 123456/, /5 January 2026/],
+  },
+]) {
+  test(`a phone says what is ${what} on the register, as a desk does`, async ({
+    page,
+  }) => {
+    await standIn(page, []);
+    await page.route("**/api/passport-register?*", (route) => {
+      const all = register("2026-01-01", "2026-12-31");
+      return route.fulfill({
+        json: { ...all, operator: { ...all.operator, ...operator } },
+      });
+    });
+    await page.goto("/");
+    await button(page, "More").click();
+    await button(page, "Plant health register").click();
+
+    const card = page.locator(".register-operator");
+    await expect(card.locator(".status-pill.warning")).toBeVisible();
+    const lines = card.locator("p");
+    await expect(lines).toHaveCount(2);
+    for (const [index, words] of said.entries()) {
+      await expect(lines.nth(index)).toBeVisible();
+      await expect(lines.nth(index)).toHaveText(words);
+    }
+    const onPhone = await lines.allTextContents();
+
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await expect(lines.first()).toBeVisible();
+    expect(await lines.allTextContents()).toEqual(onPhone);
+  });
+}
+
 // An inspector standing in the tunnel asks to see the passports: the toolbar and counts fit the first phone screen.
 test("the first phone screen gets straight on with the register toolbar and counts", async ({
   page,

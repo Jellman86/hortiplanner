@@ -52,19 +52,20 @@ This sends that one invoice to the AI company the owner chose. The ordinary **Fi
 
 - When you've paid it, press **Mark paid**.
 - To put something right, press **Change**. Go through the three steps and save.
-- To see the file you uploaded, press **Invoice**. To add one, press **Add a receipt**.
-- To start growing plants from it, press **Start a batch** beside them.
+- To see the file you uploaded, press **Invoice**. On a phone, press **Open PDF** to read it. To add one, press **Add a receipt**.
+- To start growing plants from it, press **Start a batch** beside them. Beside seed, press **Sow from this**.
+- For anything else you can do with an item, press **More** beside it.
 
 To see only what you still owe, press **Filters**, then **Not paid**.
 
-![A supplier's invoice. Mark paid and Change are near the top, and each item below has its own buttons.](../images/supplier-invoice-desktop-light.png)
+![A supplier's invoice. Mark paid and Change are near the top, and each item below has a button and More.](../images/supplier-invoice-desktop-light.png)
 
 ### Things that aren't for the nursery
 
 If an invoice includes something for home, leave it on the invoice so the total still matches. Then say it isn't for the nursery.
 
 1. Open the invoice.
-2. Press **Not for the nursery** beside the item.
+2. Press **More** beside the item, then **Not for the nursery**.
 
 It won't count in what the nursery spends. If you change your mind, press **Count for the nursery**.
 
@@ -105,12 +106,13 @@ In a hurry? Once you've entered what the packet is and how much there is, press 
 ## Look after the Seed store
 
 1. Open **Seed store**.
-2. Type in the search box to find a packet, or press **Filters**.
+2. Type in the search box to find a packet, or press **Needs checking** to see the ones with something to put right.
 
 Each packet shows how much is left and when to sow it by.
 
 - To sow it, press **Sow from this**.
-- For everything else, press **More**. Then press **Open details**.
+- To see its details, press its name.
+- For everything else, press **More**.
 
 ![The Seed store. Each packet shows how much is left, with buttons called Sow from this and More.](../images/seed-store-desktop-light.png)
 
@@ -131,7 +133,7 @@ If you sowed from a packet without saying how much, Hortiplanner can't know what
 2. Press **Confirm how much is left**.
 3. Put in how much there is, and press **Save balance**.
 
-If you've spilt some, or found more, press **Adjust stock** instead. When it's empty, press **Mark packet finished**.
+If you've spilt some, or found more, press **More** and then **Adjust stock** instead. When it's empty, press **Mark packet finished**.
 
 ### Packet photos
 
@@ -161,7 +163,7 @@ Only the owner can do this. It gives the seed its cost.
 
 To work out what your plants cost, say what one pot costs to fill:
 
-1. Press **Set the cost of potting**.
+1. Press **More** under the size, then **Set the cost of potting**.
 2. Add up the pot, its compost and its label, and type that in.
 3. Press **Save the cost of potting**.
 
@@ -171,7 +173,7 @@ Each time you pot plants into that size, their batch is charged that much for ea
 
 1. Put the supplier's invoice in, with the pots as **Sundries**.
 2. Open the invoice.
-3. Press **Add to Pot sizes** beside the pots.
+3. Press **More** beside the pots, then **Add to Pot sizes**.
 4. Choose the size, and say how many pots came. For two boxes of 50, put in 100.
 5. If you had none before, tick **We had no pots of this size before this delivery**.
 6. Press **Add pots to stock**.

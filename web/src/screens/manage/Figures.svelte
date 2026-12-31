@@ -356,7 +356,7 @@
                 {#each item.groups as row (row.name)}
                   <div class="breakdown-item">
                     <div class="breakdown-item-name">{item.name(row)}</div>
-                    <dl class="figure-facts breakdown-facts">
+                    <dl class="figure-facts">
                       <dt>
                         {item.startedLabel ?? i18n.m.money.figures.started}
                       </dt>
@@ -441,6 +441,7 @@
 
 <style>
   .figures-terms-bar {
+    margin-bottom: 0.35rem;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -491,16 +492,6 @@
   .breakdown-item-name {
     font-weight: 600;
     overflow-wrap: anywhere;
-  }
-
-  .breakdown-facts {
-    grid-template-columns: minmax(0, 1fr) auto;
-    justify-content: stretch;
-    gap: 0.2rem 1rem;
-  }
-
-  .breakdown-facts dd {
-    text-align: right;
   }
 
   @container figure-card (min-width: 30rem) {

@@ -2467,9 +2467,16 @@
     font-weight: 600;
   }
 
-  @media (max-width: 899.98px) {
+  @media (max-width: 899.98px), (pointer: coarse) {
     .pill-filter {
       min-height: 2.75rem;
+    }
+  }
+
+  /* The three names fit on one line of an ordinary phone. */
+  @media (max-width: 639.98px) {
+    .pill-filter {
+      padding-inline: 0.45rem;
     }
   }
 

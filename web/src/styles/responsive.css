@@ -139,6 +139,12 @@
     min-width: 0;
   }
 
+  /* Finish and Undo share a line beside the map. */
+  .with-sidebar .place-map-bar .row > button {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
   .with-sidebar .form-actions > button,
   .with-sidebar .form-actions > button[type="submit"],
   .with-sidebar .form-actions > button.secondary {
@@ -330,7 +336,18 @@ button.secondary.destructive:hover:not(:disabled) {
   }
 }
 
-/* Quantity and price can share a row on a focused page, with room for VAT when it applies. */
+/* Quantity and price share a row at every width. VAT joins them once there is room for all three. */
+.invoice-line .line-amounts {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: end;
+}
+
+@container page (max-width: 34.99rem) {
+  .invoice-line .line-vat {
+    grid-column: 1 / -1;
+  }
+}
+
 @container page (min-width: 35rem) {
   .invoice-line .line-amounts {
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
@@ -1785,7 +1802,7 @@ main.record-work {
   .place-title {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
-    gap: 0.1rem 0.85rem;
+    gap: 0.35rem 0.85rem;
   }
 
   .place-title:has(> .plant-thumb) {
@@ -2088,7 +2105,11 @@ button.crop-more {
 @container place-list (min-width: 36rem) {
   .place-list button.place-row {
     /* Room kept for the photos on every row, so the figures line up down the list. */
-    grid-template-columns: minmax(0, 1fr) minmax(0, 13rem) 4.4rem auto;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 15rem) 4.4rem auto;
+  }
+
+  .place-list:not(:has(.photo-stack)) button.place-row {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 15rem) auto;
   }
 
   .place-list .place-row > * {
@@ -2109,7 +2130,7 @@ button.crop-more {
 
   .place-list .place-row > svg {
     grid-row: 1;
-    grid-column: 4;
+    grid-column: -2 / -1;
   }
 }
 
@@ -2195,14 +2216,14 @@ button.place-row.quiet {
 }
 
 /* Features: a card for each part of Hortiplanner, two side by side where there's room. */
-@container page (min-width: 44rem) {
+@container page (min-width: 40rem) {
   .feature-list {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
 /* Your data and privacy: a table once each column has room to be read. */
-@container page (min-width: 44rem) {
+@container page (min-width: 40rem) {
   .kept-head,
   .kept-list > li {
     display: grid;
@@ -2542,8 +2563,8 @@ button.place-row.quiet {
   margin: 0.1rem 0 0.75rem;
 }
 
-.hub-nav-shell::before,
-.hub-nav-shell::after {
+:is(.hub-nav-shell, .filter-strip-shell)::before,
+:is(.hub-nav-shell, .filter-strip-shell)::after {
   content: "";
   position: absolute;
   top: 0;
@@ -2555,22 +2576,57 @@ button.place-row.quiet {
   z-index: 2;
 }
 
-.hub-nav-shell::before {
+:is(.hub-nav-shell, .filter-strip-shell)::before {
   left: 0;
   background: linear-gradient(to right, var(--background) 20%, transparent);
 }
 
-.hub-nav-shell::after {
+:is(.hub-nav-shell, .filter-strip-shell)::after {
   right: 0;
   background: linear-gradient(to left, var(--background) 20%, transparent);
 }
 
-.hub-nav-shell.can-scroll-left::before {
+:is(.hub-nav-shell, .filter-strip-shell).can-scroll-left::before {
   opacity: 1;
 }
 
-.hub-nav-shell.can-scroll-right::after {
+:is(.hub-nav-shell, .filter-strip-shell).can-scroll-right::after {
   opacity: 1;
+}
+
+/* Filters, such as a list's stages, on one line that scrolls sideways where they don't all fit. The padding keeps the
+   focus ring and shadow of each from being cut off, and takes up no room. */
+.filter-strip-shell {
+  position: relative;
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* The row reaches a little past its box on each side for that, so the fade does as well. */
+.filter-strip-shell::before {
+  left: -0.3rem;
+}
+
+.filter-strip-shell::after {
+  right: -0.3rem;
+}
+
+.filter-strip {
+  display: flex;
+  max-width: calc(100% + 0.6rem);
+  margin: -0.3rem;
+  padding: 0.3rem;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+
+.filter-strip::-webkit-scrollbar {
+  display: none;
+}
+
+.filter-strip > button {
+  flex: none;
 }
 
 .hub-nav {
@@ -3241,7 +3297,9 @@ button.place-row.quiet {
     min-width: 44px;
     min-height: 44px;
   }
+}
 
+@media (pointer: coarse) {
   /* The heading's own padding gives way, so the row of headings is hardly taller. */
   .data-table th:has(> .sort-button) {
     padding-block: 0;

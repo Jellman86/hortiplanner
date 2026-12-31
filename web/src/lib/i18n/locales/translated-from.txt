@@ -522,7 +522,6 @@ buying.invoices.comeOffTray 2ed766c0
 buying.invoices.comeOffTrays 19603ea3
 buying.invoices.couldntBeLoadedJustNowSo 85f46656
 buying.invoices.couldntBeLoadedJustNowYou 0c1fa64b
-buying.invoices.creditNote 5e47efaf
 buying.invoices.creditNote2 88beb758
 buying.invoices.creditNoteCancelsInvoiceAnyPlants 17ca4e2d
 buying.invoices.creditNoteForInvoice 8f120dbb
@@ -543,7 +542,6 @@ buying.invoices.goodsAtNoVat 03d78704
 buying.invoices.goodsAtVat 4a4c576c
 buying.invoices.inTheTray e3aed06d
 buying.invoices.inTheTray2 dd98c1ce
-buying.invoices.invoice 05042757
 buying.invoices.invoiceCouldntBeMarkedPaidJust f5cf95dd
 buying.invoices.invoiceCouldntBeMarkedUnpaidJust f9d8b62e
 buying.invoices.invoiceDetailsCouldntBeLoadedJust b5af96bd
@@ -799,6 +797,7 @@ buying.purchases.paid aae25cd4
 buying.purchases.paid2 f5240e27
 buying.purchases.plantLines 4cc2f5a2
 buying.purchases.plantsCouldntBeLoadedJustNow cd800a1e
+buying.purchases.plantsMarkedAsSeed ae03ff75
 buying.purchases.pleaseAddAtLeastOneItem a57f7532
 buying.purchases.pleaseCheckTheSupplierDateAnd 914db9d6
 buying.purchases.pleaseChooseAPhotoJpegPng fe92d28e
@@ -1172,7 +1171,7 @@ compliance.consignments.passportIssuedMarkedNotUsedOn 89ce239c
 compliance.consignments.passportIssuedMarkedNotUsedOn2 6aba09e9
 compliance.consignments.passportNeededLead ef020f5f
 compliance.consignments.passportPreviewCaption c2fb9a43
-compliance.consignments.passportsIssued 6c6754b1
+compliance.consignments.passportsIssued 990aa7fd
 compliance.consignments.passportsToIssueCount 06c70544
 compliance.consignments.pastGapAria f03fdda0
 compliance.consignments.pastGapRecordedOn b398d998
@@ -1247,7 +1246,7 @@ compliance.consignments.voidKeepNote 72a27800
 compliance.consignments.voidReasonLabel 56b52739
 compliance.consignments.voidReasonPlaceholder 1c77f5ff
 compliance.consignments.voidReasonRequired 73d00625
-compliance.consignments.wentWithoutAPassport c7ed168a
+compliance.consignments.wentWithoutAPassport a48e084e
 compliance.consignments.whatWasDoneLabel 8613ac4b
 compliance.consignments.whatWasDonePlaceholder d9c8e759
 compliance.consignments.withinTenMiles ef3d8f63
@@ -1337,6 +1336,7 @@ compliance.passports.certificate.reasonLabel d6c73ae1
 compliance.passports.certificate.reasonNeeded 818a547d
 compliance.passports.certificate.reasonPlaceholder 8f14f44a
 compliance.passports.certificate.remove eb0bbe70
+compliance.passports.certificate.removeConfirm afe864b6
 compliance.passports.certificate.removed 88e63731
 compliance.passports.certificate.replaced 9554594d
 compliance.passports.certificate.save 2e54129d
@@ -2545,7 +2545,6 @@ money.money.date 3b527379
 money.money.datesToExport f7e7ebfb
 money.money.day 4954229d
 money.money.difference 81a75162
-money.money.difference2 817c5179
 money.money.downloadForTheAccountantCsv ee221ee8
 money.money.excludingVat f082fc4d
 money.money.exportForYourAccountant 784838a5
@@ -2558,7 +2557,6 @@ money.money.inThisCalendarYear f0f1e4e9
 money.money.inThisTaxYear 861cae44
 money.money.includingVat 4b35a807
 money.money.income c129d37e
-money.money.income2 8b9eb401
 money.money.incomeLogged.allTime 9677bd20
 money.money.incomeLogged.calendarYear 00a0f261
 money.money.incomeLogged.last12Months d02136dd
@@ -2584,7 +2582,6 @@ money.money.owedOnInvoices a0dc289c
 money.money.pleaseCheckTheDateAndAmount eb5f9187
 money.money.recentTakings 3ad53583
 money.money.runningTotal e040e8e6
-money.money.runningTotal2 872645de
 money.money.salesAndSpendingUseTheDates d3a24699
 money.money.salesLoggedInHortiplannerOverThe 84497b47
 money.money.saveTakings 8654779d
@@ -2594,7 +2591,6 @@ money.money.seeds e283c4ad
 money.money.showAllMonths 7c51fd1a
 money.money.showRecent6Months d5ef7a6c
 money.money.spending 5686b105
-money.money.spending2 157c6a03
 money.money.spendingByWhatWasBought 2febd620
 money.money.spendingCategories 3593c993
 money.money.spendingLogged.allTime 4a9a4d27
@@ -3206,8 +3202,11 @@ production.lifecycles.badges.detailsCompletePassport d329502a
 production.lifecycles.badges.knowWhereFrom 660a8e42
 production.lifecycles.badges.needsReceivedPassport 595fbeb5
 production.lifecycles.badges.needsSeedPassport 2b0f2603
+production.lifecycles.badges.noSupplierInvoiceYet 219e1f8f
 production.lifecycles.badges.onPlantHealthHold 4188914a
+production.lifecycles.badges.originMissing 3cb52c8c
 production.lifecycles.badges.ownSavedSeed 09ff2982
+production.lifecycles.badges.seedPacketNotKnown 0f5df9be
 production.lifecycles.batchesCount c7a61b6f
 production.lifecycles.batchesHeading 4f7f590b
 production.lifecycles.clearFilters 240d53c9
@@ -3240,8 +3239,6 @@ production.lifecycles.emptyFiltered e38fbe65
 production.lifecycles.emptyNone 85a073cb
 production.lifecycles.fewerColumns 48eaf7cd
 production.lifecycles.gaps.addSupplierInvoice b4e988cc
-production.lifecycles.gaps.missingOrigin 18836107
-production.lifecycles.gaps.missingPlant e68949a0
 production.lifecycles.gaps.sayWhereFrom 0b2a67aa
 production.lifecycles.gaps.sayWhichSeedPacket c3ce12dd
 production.lifecycles.germinatedHeading 53432c7f
@@ -4288,7 +4285,7 @@ production.trace.printReport 4f30a066
 production.trace.reportLoadFailed 9e2536ce
 production.trace.searchHint 9aca5291
 production.trace.searchLabel 9ca60f41
-production.trace.searchPlaceholder 7eda813a
+production.trace.searchPlaceholder 4e391bf3
 production.trace.sourceLabels.BoughtIn 9383c8d7
 production.trace.sourceLabels.Cuttings 054c2df4
 production.trace.sourceLabels.SeedLot 65a21ae7
@@ -4989,6 +4986,7 @@ settings.assistantSettings.itHasSpentWithNoLimit 161d4808
 settings.assistantSettings.key cd1ac90c
 settings.assistantSettings.loadingAiAssistantSettings 11ba9432
 settings.assistantSettings.model 8285e8fa
+settings.assistantSettings.models 1471d28b
 settings.assistantSettings.noKeyHasBeenAddedYet 266666ed
 settings.assistantSettings.noModelsMatchThat 6bed8bfc
 settings.assistantSettings.nobodyHasAskedAnythingYet fc32e288
@@ -5151,6 +5149,7 @@ settings.externalSignIn.nameOnTheButton e79a7264
 settings.externalSignIn.offerThisOnTheSignIn 2dcf956f
 settings.externalSignIn.providerAddress fb360a14
 settings.externalSignIn.redirectAddress e6ae0e11
+settings.externalSignIn.saveStaffLogin 2698a207
 settings.externalSignIn.savedThisAppliesStraightAway 94b0e3d0
 settings.externalSignIn.staffLogin 0d9092f0
 settings.externalSignIn.staffLoginSettingsCouldntBeLoaded 0128041c
@@ -5244,7 +5243,6 @@ settings.jobs.day 4954229d
 settings.jobs.dayByPerson 4185759f
 settings.jobs.days f691d28a
 settings.jobs.daysOrWeeks b246409e
-settings.jobs.due 5a48223b
 settings.jobs.emptyBody 96e864fd
 settings.jobs.emptyTitle 3ef8561a
 settings.jobs.enterHowOftenThisJobComes 82440cee
@@ -5271,7 +5269,6 @@ settings.jobs.month a8761ba5
 settings.jobs.n29FebruaryMovesTo28February 76111dbc
 settings.jobs.next 4e245659
 settings.jobs.nextDue 7476ee62
-settings.jobs.nextDue2 f6fd9fb0
 settings.jobs.notYet 458dd27c
 settings.jobs.onlyForTheOwner 348e60e8
 settings.jobs.ownerOnly 98068857
@@ -5301,7 +5298,7 @@ settings.jobs.whereOptional b303bd1f
 settings.labelCanvasEditor.aSampleAsItWillPrint 869c0c12
 settings.labelCanvasEditor.arrangeTheFields 465e15e1
 settings.labelCanvasEditor.chooseASizeAndBlankEdges aaefb133
-settings.labelCanvasEditor.dragLinesOnThisOrUse 94c2ecec
+settings.labelCanvasEditor.dragLinesOnThisOrUse dcf8074b
 settings.labelCanvasEditor.drawingASample 32c9ab0e
 settings.labelCanvasEditor.exactPrintPreview a00be4cb
 settings.labelCanvasEditor.flipTipSideLeftToRight 65dddb9d
@@ -5309,7 +5306,6 @@ settings.labelCanvasEditor.flipTipSideRightToLeft 1e8102e9
 settings.labelCanvasEditor.fullSunLowWaterHardyH5 8bc6b733
 settings.labelCanvasEditor.header 114f9980
 settings.labelCanvasEditor.hidden 3c2dfe59
-settings.labelCanvasEditor.hide 6aa98d61
 settings.labelCanvasEditor.itemsOnThisLabelTopTo 624ce7a1
 settings.labelCanvasEditor.lavandulaAngustifolia 0e85a0bb
 settings.labelCanvasEditor.lavenderHidcote 5fe4935e
@@ -5943,6 +5939,7 @@ settings.staff.everyoneSignsInByTappingTheir 2916159c
 settings.staff.giveThisPersonAPasswordPasskey b56a3961
 settings.staff.goToSigningIn 567683e6
 settings.staff.hasBeenAdded 60818604
+settings.staff.hasBeenMarkedAsLeft c48dba43
 settings.staff.hasLeftTheirPasswordSharedDevice 8ba27716
 settings.staff.howTheySignIn 7ec9e335
 settings.staff.invitationFor 2ab5554a
@@ -6042,6 +6039,7 @@ settings.stations.loadingSharedDevices 7d3536ab
 settings.stations.makeThisASharedDevice fcb650eb
 settings.stations.makeThisASharedDeviceYoull 270ab3c1
 settings.stations.nameForThisDevice 4b24c0ff
+settings.stations.noSharedDevicesYet 272659b3
 settings.stations.pleaseGiveThisDeviceAName a64f7282
 settings.stations.setUpThisDevice 56bd05ba
 settings.stations.sharedDevices d434bb7f

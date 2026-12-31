@@ -63,6 +63,7 @@ export const settings = {
     onlyOnesThatReadPhotos: "写真を読み取れるものだけ",
     readsPhotos: "{item} · 写真に対応",
     noModelsMatchThat: "合うモデルがありません。",
+    models: "モデル",
     spentByEachPerson: "1人ごとの支出",
     inAll: "合計 {inAll}",
     nobodyHasAskedAnythingYet: "まだ誰も質問していません。",
@@ -296,6 +297,7 @@ export const settings = {
     pictureAndTune: "写真とサインイン音",
     aTuneIsSet: "、サインイン音あり",
     markAsLeft: "退職として記録",
+    hasBeenMarkedAsLeft: "{name} さんを退職として記録しました。",
     makeOwner: "オーナーにする",
     removeOwnerAccess: "オーナー権限を外す",
     removeOwnerAccessFromTheyWill:
@@ -849,6 +851,7 @@ export const settings = {
     everyoneWillNeedToConnectTheir:
       "全員がスタッフ用ログインをつなぎ直す必要があります。この方法だけでサインインしている人は入れなくなるかもしれません。続けますか？",
     staffLogin: "スタッフ用ログイン",
+    saveStaffLogin: "スタッフ用ログインを保存",
     thisLetsStaffSignInWith:
       "Authentik などの OpenID Connect プロバイダーの共通ログインで、スタッフがサインインできるようにします。Hortiplanner のパスキー、パスワード、共用端末のPINもこれまでどおり使えます。",
     loadingStaffLoginSettings: "スタッフ用ログインの設定を読み込んでいます…",
@@ -874,7 +877,7 @@ export const settings = {
     min100MmRem: "min(100%, {width}mm, {value}rem)",
     preview: "プレビュー",
     dragLinesOnThisOrUse:
-      "{stockFormLabel}の行をドラッグするか、下の一覧で表示、非表示、並べ替えができます。",
+      "下の一覧で行の表示、非表示、並べ替えができます。{stockFormLabel}の上でドラッグすることもできます。",
     thisLayoutIsFixedByApha:
       "A欄からE欄がはっきり分かれるよう、このレイアウトはAPHAの規則で決まっています。",
     thisIsHowTheLabelWill: "ロールに印刷するとこのように見えます。",
@@ -896,7 +899,6 @@ export const settings = {
     flipTipSideRightToLeft: "先端の向きを変える（右から左へ）",
     itemsOnThisLabelTopTo: "このラベルの項目（上から順）",
     hidden: "非表示",
-    hide: "{fieldLabel}を隠す",
     show: "{fieldLabel}を表示",
     moveUp: "{fieldLabel}を上へ",
     moveDown: "{fieldLabel}を下へ",
@@ -1485,6 +1487,7 @@ export const settings = {
     setUpThisDevice: "この端末を設定",
     nameForThisDevice: "この端末の名前",
     makeThisASharedDevice: "共用端末にする",
+    noSharedDevicesYet: "共用端末はまだありません。",
   },
   vatRatesCard: {
     theVatRatesCouldntBeFetched:
@@ -1560,7 +1563,6 @@ export const settings = {
     where: "場所",
     anywhere: "どこでも",
     nextDue: "次の予定日",
-    due: "{nextDue}（予定日）",
     lastDone: "前回の実施",
     notYet: "まだです",
     change: "{title} を変更",
@@ -1601,7 +1603,6 @@ export const settings = {
     addFirstJob: "最初の作業予定を追加",
     repeatingJobs2: "くり返しの作業",
     ownerOnly2: "オーナーのみ",
-    nextDue2: "次回 {nextDue}（予定日）",
     next: "次回 {nextDue}",
     lastDoneBy: "前回 {lastDoneOn}、{lastDoneBy}",
     lastDone2: "前回 {lastDoneOn}",

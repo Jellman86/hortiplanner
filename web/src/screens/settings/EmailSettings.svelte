@@ -1,7 +1,6 @@
 <script lang="ts">
   import { isOn } from "../../lib/features.svelte";
   import BellRing from "@lucide/svelte/icons/bell-ring";
-  import Mail from "@lucide/svelte/icons/mail";
   import Save from "@lucide/svelte/icons/save";
   import FormFooter from "../FormFooter.svelte";
   import PageHeader from "../PageHeader.svelte";
@@ -29,6 +28,7 @@
   import LoadError from "../LoadError.svelte";
   import Loading from "../work/Loading.svelte";
   import ConfirmSignIn from "./ConfirmSignIn.svelte";
+  import SaveResult from "./SaveResult.svelte";
   import { i18n } from "../../lib/i18n";
 
   let { onBack }: { onBack: () => void } = $props();
@@ -108,8 +108,7 @@
 
   function applyDigestFields(data: EmailSettings) {
     digestEnabled = data.digestEnabled;
-    digestFrequency =
-      data.digestFrequency || i18n.m.settings.emailSettings.weekly;
+    digestFrequency = data.digestFrequency || "Weekly";
     digestRecipients = data.digestRecipients ?? "";
   }
 
@@ -227,8 +226,7 @@
         fromAddress: fromAddress.trim() || null,
         fromName: fromName.trim() || null,
         digestEnabled: settings?.digestEnabled ?? false,
-        digestFrequency:
-          settings?.digestFrequency || i18n.m.settings.emailSettings.weekly,
+        digestFrequency: settings?.digestFrequency || "Weekly",
         digestRecipients: settings?.digestRecipients ?? null,
       };
     } else {
@@ -416,12 +414,12 @@
 </script>
 
 <main>
-  <PageHeader title={i18n.m.settings.emailSettings.emailAlerts} />
-  <p class="muted">
-    {isOn("Passports")
+  <PageHeader
+    title={i18n.m.settings.emailSettings.emailAlerts}
+    subtitle={isOn("Passports")
       ? i18n.m.settings.emailSettings.connectAnOutgoingMailServerSo
       : i18n.m.settings.emailSettings.connectAMailServerForAlerts}
-  </p>
+  />
 
   {#if loader.loading}
     <Loading text={i18n.m.settings.emailSettings.loadingEmailSettings} />
@@ -449,8 +447,12 @@
 
     <div class="split even">
       <div class="form-card stack">
-        <form class="stack" onsubmit={handleSmtpSubmit}>
-          <div class="email-heading-row">
+        <form
+          class="stack"
+          onsubmit={handleSmtpSubmit}
+          oninput={() => (smtpSaved = "")}
+        >
+          <div class="heading-with-help">
             <h2 class="form-heading">
               {i18n.m.settings.emailSettings.outgoingMailSmtp}
             </h2>
@@ -575,8 +577,8 @@
               : i18n.m.settings.emailSettings.saveEmailSettings}
             primaryDisabled={saving}
             problem={smtpProblem}
+            saved={smtpSaved}
           />
-          {#if smtpSaved}<p class="card done" role="status">{smtpSaved}</p>{/if}
         </form>
         {#if pendingSave?.section === "smtp"}
           <ConfirmSignIn
@@ -589,12 +591,9 @@
 
       <section class="stack">
         <form class="form-card stack" onsubmit={handleTestSubmit}>
-          <div class="email-heading-row">
-            <h2 class="form-heading">
-              {i18n.m.settings.emailSettings.sendATestEmail}
-            </h2>
-            <Mail size={18} aria-hidden="true" />
-          </div>
+          <h2 class="form-heading">
+            {i18n.m.settings.emailSettings.sendATestEmail}
+          </h2>
           <p class="muted">
             {i18n.m.settings.emailSettings.sendAQuickTestMessageTo}
           </p>
@@ -639,14 +638,11 @@
               {i18n.m.settings.emailSettings.saveYourEmailSettingsFirstThen}
             </p>
           {/if}
-          {#if testProblem}<p class="problem" role="alert">
-              {testProblem}
-            </p>{/if}
-          {#if testSaved}<p class="card done" role="status">{testSaved}</p>{/if}
+          <SaveResult problem={testProblem} saved={testSaved} />
         </form>
 
         <div class="form-card stack">
-          <div class="email-heading-row">
+          <div class="heading-with-help">
             <h2 class="form-heading">
               {i18n.m.settings.emailSettings.scheduledAlertInspectionDigests}
             </h2>
@@ -725,7 +721,7 @@
             </p>
           {/if}
 
-          <div class="form-actions">
+          <div class="form-actions digest-actions">
             <button
               type="button"
               disabled={saving}
@@ -764,12 +760,7 @@
               onCancel={() => (pendingSave = null)}
             />
           {/if}
-          {#if digestProblem}<p class="problem" role="alert">
-              {digestProblem}
-            </p>{/if}
-          {#if digestSaved}<p class="card done" role="status">
-              {digestSaved}
-            </p>{/if}
+          <SaveResult problem={digestProblem} saved={digestSaved} />
         </div>
       </section>
     </div>
@@ -789,9 +780,9 @@
               <div class="delivery-top">
                 <strong>{deliveryKindLabel(item.kind)}</strong>
                 <span
-                  class="delivery-pill {item.status === 'Sent'
-                    ? 'is-sent'
-                    : 'is-failed'}"
+                  class="status-pill {item.status === 'Sent'
+                    ? 'ok'
+                    : 'problem'}"
                 >
                   {item.status === "Sent"
                     ? i18n.m.settings.emailSettings.sent
@@ -848,15 +839,12 @@
     }
   }
 
-  .email-heading-row {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.45rem;
-  }
-
-  .email-heading-row h2 {
-    margin: 0;
+  /* Two buttons of the same width, whether they sit side by side or one above the other. */
+  @media (max-width: 899.98px) {
+    .digest-actions {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+    }
   }
 
   .field-caption {
@@ -902,28 +890,6 @@
     align-items: center;
     justify-content: space-between;
     gap: 0.4rem;
-  }
-
-  .delivery-pill {
-    display: inline-flex;
-    align-items: center;
-    padding: 0.14rem 0.6rem;
-    border: 1px solid var(--line);
-    border-radius: 999px;
-    font-size: 0.78rem;
-    font-weight: 600;
-  }
-
-  .delivery-pill.is-sent {
-    border-color: var(--growing-border);
-    background: var(--growing-tag-bg);
-    color: var(--growing-tag-text);
-  }
-
-  .delivery-pill.is-failed {
-    border-color: color-mix(in srgb, var(--problem) 36%, var(--line));
-    background: color-mix(in srgb, var(--problem) 10%, var(--surface));
-    color: var(--problem);
   }
 
   .delivery-subject {

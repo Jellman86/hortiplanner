@@ -160,6 +160,7 @@ test("the owner sets up the nursery and staff can sign in", async ({
   await button(page, "Add this pot size").click();
   await expect(page.getByText("9cm", { exact: true })).toBeVisible();
   await expect(page.getByText("These haven't been counted yet.")).toBeVisible();
+  await button(page, "More options for 9cm").click();
   await page.getByLabel("Add a photo").setInputFiles({
     name: "pot.png",
     mimeType: "image/png",
@@ -287,6 +288,8 @@ test("the owner sets up the nursery and staff can sign in", async ({
   ).toBeVisible();
   await expect(button(page, "Finish")).toBeEnabled();
   const canvas = page.locator(".place-map-canvas");
+  // Nothing says where it is yet, so the page starts at the search and they move down to the map themselves.
+  await canvas.evaluate((map) => map.scrollIntoView());
   const area = (await canvas.boundingBox())!;
   for (const [x, y] of [
     [0.3, 0.3],
@@ -397,8 +400,11 @@ test("the owner sets up the nursery and staff can sign in", async ({
   await openManage(page, "Money");
   await page.getByLabel("Amount taken (£)").fill("123.45");
   await button(page, "Save takings").click();
-  await expect(page.getByText("Income: £123.45")).toBeVisible();
-  await expect(page.getByText("Spending: £54.60")).toBeVisible();
+  const thisMonth = page.locator(".ledger-mobile-list li").first();
+  const figure = (label: string) =>
+    thisMonth.locator("dl > div").filter({ hasText: label });
+  await expect(figure("Income")).toContainText("£123.45");
+  await expect(figure("Spending")).toContainText("£54.60");
   await expect(
     page.locator(".stat-tile", { hasText: /don't owe suppliers anything/i }),
   ).toContainText("£0.00");
@@ -683,7 +689,7 @@ test("the owner sets up the nursery and staff can sign in", async ({
   await page.getByLabel("Offer this on the sign-in page").check();
   await page.getByLabel("Provider address").fill("http://not-secure.test");
   await page.getByLabel("Client ID").fill("hortiplanner");
-  await button(page, "Save").click();
+  await button(page, "Save staff login").click();
   await expect(page.getByRole("alert")).toContainText("https address");
   await expectAccessible(page, "Signing in, refused");
   await leaveManage(page);

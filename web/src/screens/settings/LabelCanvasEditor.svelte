@@ -2,8 +2,6 @@
   import ArrowDown from "@lucide/svelte/icons/arrow-down";
   import ArrowLeftRight from "@lucide/svelte/icons/arrow-left-right";
   import ArrowUp from "@lucide/svelte/icons/arrow-up";
-  import Eye from "@lucide/svelte/icons/eye";
-  import EyeOff from "@lucide/svelte/icons/eye-off";
   import GripVertical from "@lucide/svelte/icons/grip-vertical";
   import Lock from "@lucide/svelte/icons/lock";
   import {
@@ -34,6 +32,7 @@
     lockedNotice = "",
     picture = "",
     previewing = false,
+    pictureProblem = "",
     hasProblem = false,
     onReorder,
     onToggleField,
@@ -51,6 +50,8 @@
     lockedNotice?: string;
     picture?: string;
     previewing?: boolean;
+    /** Why the exact print couldn't be drawn, in its place. */
+    pictureProblem?: string;
     hasProblem?: boolean;
     onReorder: (nextVisibleOrder: LabelFieldKey[]) => void;
     onToggleField: (key: LabelFieldKey, checked: boolean) => void;
@@ -124,60 +125,48 @@
     }
   }
 
-  // Scale text proportionally to the printable label height and chosen layout size.
-  const printableHeightMm = $derived(
-    Math.max(15, size.height - margins.top - margins.bottom),
-  );
+  // The label is drawn at its true shape, so everything on it is worked out from how wide it is on this screen.
+  let drawnWidth = $state(0);
+  const pxPerMm = $derived((drawnWidth || 320) / Math.max(1, size.width));
+  const lineFactors: Record<LabelFieldKey, number> = {
+    plant: 1.12,
+    price: 1.05,
+    botanical: 0.9,
+    care: 0.78,
+    nursery: 0.78,
+  };
   const layoutScale = $derived(
     style.layout === "Compact" ? 0.86 : style.layout === "Large" ? 1.15 : 1,
   );
-  const baseTextPx = $derived(
-    Math.max(
-      11,
-      Math.min(
-        20,
-        (printableHeightMm / Math.max(2.4, totalEnabledLines * 1.15)) *
-          2.1 *
-          layoutScale,
-      ),
-    ),
-  );
+  const baseTextPx = $derived.by(() => {
+    // A bench card's own header and prices take a line each.
+    const fixedBands =
+      kind === "BenchCard"
+        ? Number(style.showPrice) +
+          Number(style.showNurseryName || style.showLogo)
+        : 0;
+    const room =
+      (size.height - margins.top - margins.bottom) * pxPerMm -
+      12 -
+      fixedBands * 34;
+    const lines = activeOrder.reduce((sum, key) => sum + lineFactors[key], 0);
+    const fits = room / (Math.max(1, lines) * 1.3);
+    return Math.min(18, fits / 1.15) * layoutScale;
+  });
 
-  function lineFontPx(key: LabelFieldKey): string {
-    const factor =
-      key === "plant"
-        ? 1.12
-        : key === "price"
-          ? 1.05
-          : key === "botanical"
-            ? 0.9
-            : 0.78;
-    return `${Math.max(10, Math.round(baseTextPx * factor * 10) / 10)}px`;
-  }
+  const lineFontPx = (key: LabelFieldKey) =>
+    `${Math.max(9, Math.round(baseTextPx * lineFactors[key] * 10) / 10)}px`;
 
-  const leftPct = $derived(
-    size.width > 0 ? Math.min(46, (margins.left / size.width) * 100) : 0,
-  );
-  const rightPct = $derived(
-    size.width > 0 ? Math.min(46, (margins.right / size.width) * 100) : 0,
-  );
-  const topPct = $derived(
-    size.height > 0 ? Math.min(42, (margins.top / size.height) * 100) : 0,
-  );
-  const bottomPct = $derived(
-    size.height > 0 ? Math.min(42, (margins.bottom / size.height) * 100) : 0,
-  );
+  // A blank edge is as wide as it really is, and only says what it is where the words fit.
+  const wordsFitAcross = (mm: number) => mm * pxPerMm >= 52;
+  const wordsFitDown = (mm: number) => mm * pxPerMm >= 20;
 
-  // Scale canvas width proportionally to the physical stock so a 51 mm pot sticker looks compact,
-  // a 98 mm stick-in tag looks wide and slim, and a 100 x 149 mm bench card stands portrait.
+  // As wide as there's room for, but no taller than 24rem, so the label and the list under it share a phone's screen.
   const stageMaxWidth = $derived(
-    isStickIn || isLoopLock
-      ? "100%"
-      : isCard
-        ? "24rem"
-        : size.width <= 60
-          ? "26rem"
-          : "32rem",
+    `${Math.min(
+      isStickIn || isLoopLock ? 32 : 22,
+      (24 * size.width) / Math.max(1, size.height),
+    )}rem`,
   );
 
   const pictureWidth = $derived(
@@ -273,8 +262,8 @@
             class:stock-sticker={isPotSticker}
             class:stock-looplock={isLoopLock}
             class:stock-card={isCard}
-            class:compact-size={style.layout === "Compact"}
-            class:large-size={style.layout === "Large"}
+            style:aspect-ratio={`${size.width} / ${size.height}`}
+            bind:clientWidth={drawnWidth}
           >
             {#if isLoopLock}
               <div class="looplock-slot" aria-hidden="true">
@@ -282,32 +271,36 @@
               </div>
             {/if}
 
-            {#if topPct > 0}
+            {#if margins.top > 0}
               <div
                 class="dead-zone dead-top"
-                style:min-height={`${Math.max(22, topPct * 1.8)}px`}
+                style:height={`${margins.top * pxPerMm}px`}
               >
-                <span>
-                  {i18n.t(i18n.m.settings.labelCanvasEditor.safeMm, {
-                    top: margins.top,
-                  })}
-                </span>
+                {#if wordsFitDown(margins.top)}
+                  <span>
+                    {i18n.t(i18n.m.settings.labelCanvasEditor.safeMm, {
+                      top: margins.top,
+                    })}
+                  </span>
+                {/if}
               </div>
             {/if}
 
             <div class="stock-middle">
-              {#if leftPct > 0}
+              {#if margins.left > 0}
                 <div
                   class="dead-zone dead-left"
-                  style:flex={`0 0 ${Math.max(18, leftPct)}%`}
+                  style:width={`${margins.left * pxPerMm}px`}
                 >
-                  <span>
-                    {isStickIn
-                      ? i18n.m.settings.labelCanvasEditor.soilTip
-                      : i18n.m.settings.labelCanvasEditor.safe}
-                    <br />
-                    {margins.left} mm
-                  </span>
+                  {#if wordsFitAcross(margins.left)}
+                    <span>
+                      {isStickIn
+                        ? i18n.m.settings.labelCanvasEditor.soilTip
+                        : i18n.m.settings.labelCanvasEditor.safe}
+                      <br />
+                      {margins.left} mm
+                    </span>
+                  {/if}
                 </div>
               {/if}
 
@@ -330,9 +323,6 @@
 
                 <ul
                   class="visual-lines"
-                  class:slim-blocks={isStickIn ||
-                    isLoopLock ||
-                    size.height <= 30}
                   aria-label={i18n.t(
                     i18n.m.settings.labelCanvasEditor.previewLinesInside,
                     { labelTitle: i18n.inSentence(labelTitle) },
@@ -395,32 +385,36 @@
                 {/if}
               </div>
 
-              {#if rightPct > 0}
+              {#if margins.right > 0}
                 <div
                   class="dead-zone dead-right"
-                  style:flex={`0 0 ${Math.max(18, rightPct)}%`}
+                  style:width={`${margins.right * pxPerMm}px`}
                 >
-                  <span>
-                    {isStickIn
-                      ? i18n.m.settings.labelCanvasEditor.soilTip
-                      : i18n.m.settings.labelCanvasEditor.safe}
-                    <br />
-                    {margins.right} mm
-                  </span>
+                  {#if wordsFitAcross(margins.right)}
+                    <span>
+                      {isStickIn
+                        ? i18n.m.settings.labelCanvasEditor.soilTip
+                        : i18n.m.settings.labelCanvasEditor.safe}
+                      <br />
+                      {margins.right} mm
+                    </span>
+                  {/if}
                 </div>
               {/if}
             </div>
 
-            {#if bottomPct > 0}
+            {#if margins.bottom > 0}
               <div
                 class="dead-zone dead-bottom"
-                style:min-height={`${Math.max(22, bottomPct * 1.8)}px`}
+                style:height={`${margins.bottom * pxPerMm}px`}
               >
-                <span>
-                  {i18n.t(i18n.m.settings.labelCanvasEditor.safeMm, {
-                    top: margins.bottom,
-                  })}
-                </span>
+                {#if wordsFitDown(margins.bottom)}
+                  <span>
+                    {i18n.t(i18n.m.settings.labelCanvasEditor.safeMm, {
+                      top: margins.bottom,
+                    })}
+                  </span>
+                {/if}
               </div>
             {/if}
           </div>
@@ -444,108 +438,99 @@
           </button>
         {/if}
       </div>
+    </div>
 
-      <div class="field-order-section stack tight">
-        <p class="field-label" id="field-order-{kind}">
-          {i18n.m.settings.labelCanvasEditor.itemsOnThisLabelTopTo}
-        </p>
-        <ol class="field-order-list" aria-labelledby="field-order-{kind}">
-          {#each visibleOrder as key, idx (key)}
-            {@const enabled = fieldEnabled(key)}
-            <li
-              class="field-order-row"
-              class:row-hidden={!enabled}
-              class:block-dragging={draggedKey === key}
-              class:block-over={overKey === key && draggedKey !== key}
-              draggable="true"
-              ondragstart={(event) => {
-                draggedKey = key;
-                event.dataTransfer?.setData("text/plain", key);
-                if (event.dataTransfer) {
-                  event.dataTransfer.effectAllowed = "move";
-                }
-              }}
-              ondragover={(event) => {
-                event.preventDefault();
-                overKey = key;
-              }}
-              ondragleave={() => {
-                if (overKey === key) overKey = null;
-              }}
-              ondrop={(event) => {
-                event.preventDefault();
-                if (draggedKey && draggedKey !== key) {
-                  onReorder(reorderField(visibleOrder, draggedKey, key));
-                }
-                draggedKey = null;
-                overKey = null;
-              }}
-              ondragend={() => {
-                draggedKey = null;
-                overKey = null;
-              }}
-            >
-              <span class="block-grip" aria-hidden="true">
-                <GripVertical size={16} />
-              </span>
-              <div class="field-order-name">
+    <div class="field-order-section stack tight">
+      <p class="field-label" id="field-order-{kind}">
+        {i18n.m.settings.labelCanvasEditor.itemsOnThisLabelTopTo}
+      </p>
+      <ol class="field-order-list" aria-labelledby="field-order-{kind}">
+        {#each visibleOrder as key, idx (key)}
+          {@const enabled = fieldEnabled(key)}
+          <li
+            class="field-order-row"
+            class:row-hidden={!enabled}
+            class:block-dragging={draggedKey === key}
+            class:block-over={overKey === key && draggedKey !== key}
+            draggable="true"
+            ondragstart={(event) => {
+              draggedKey = key;
+              event.dataTransfer?.setData("text/plain", key);
+              if (event.dataTransfer) {
+                event.dataTransfer.effectAllowed = "move";
+              }
+            }}
+            ondragover={(event) => {
+              event.preventDefault();
+              overKey = key;
+            }}
+            ondragleave={() => {
+              if (overKey === key) overKey = null;
+            }}
+            ondrop={(event) => {
+              event.preventDefault();
+              if (draggedKey && draggedKey !== key) {
+                onReorder(reorderField(visibleOrder, draggedKey, key));
+              }
+              draggedKey = null;
+              overKey = null;
+            }}
+            ondragend={() => {
+              draggedKey = null;
+              overKey = null;
+            }}
+          >
+            <span class="block-grip" aria-hidden="true">
+              <GripVertical size={16} />
+            </span>
+            <!-- The plant's name is on every label, so its tick can't be taken off. -->
+            <label class="tick field-show">
+              <input
+                type="checkbox"
+                aria-label={i18n.t(i18n.m.settings.labelCanvasEditor.show, {
+                  fieldLabel: fieldLabels[key],
+                })}
+                checked={enabled}
+                disabled={key === "plant"}
+                onchange={(event) =>
+                  onToggleField(key, event.currentTarget.checked)}
+              />
+              <span class="field-order-name">
                 <strong>{fieldLabels[key]}</strong>
                 <span class="muted">
                   {enabled
                     ? sampleCopy(key)
                     : i18n.m.settings.labelCanvasEditor.hidden}
                 </span>
-              </div>
-              <div class="field-order-controls">
-                {#if key !== "plant"}
-                  <button
-                    type="button"
-                    class="secondary field-tool"
-                    aria-label={enabled
-                      ? i18n.t(i18n.m.settings.labelCanvasEditor.hide, {
-                          fieldLabel: fieldLabels[key],
-                        })
-                      : i18n.t(i18n.m.settings.labelCanvasEditor.show, {
-                          fieldLabel: fieldLabels[key],
-                        })}
-                    aria-pressed={enabled}
-                    onclick={() => onToggleField(key, !enabled)}
-                  >
-                    {#if enabled}
-                      <EyeOff size={16} aria-hidden="true" />
-                    {:else}
-                      <Eye size={16} aria-hidden="true" />
-                    {/if}
-                  </button>
-                {/if}
-                <button
-                  type="button"
-                  class="secondary field-tool"
-                  disabled={idx === 0}
-                  aria-label={i18n.t(i18n.m.settings.labelCanvasEditor.moveUp, {
-                    fieldLabel: fieldLabels[key],
-                  })}
-                  onclick={() => onReorder(moveField(visibleOrder, key, -1))}
-                >
-                  <ArrowUp size={16} aria-hidden="true" />
-                </button>
-                <button
-                  type="button"
-                  class="secondary field-tool"
-                  disabled={idx === visibleOrder.length - 1}
-                  aria-label={i18n.t(
-                    i18n.m.settings.labelCanvasEditor.moveDown,
-                    { fieldLabel: fieldLabels[key] },
-                  )}
-                  onclick={() => onReorder(moveField(visibleOrder, key, 1))}
-                >
-                  <ArrowDown size={16} aria-hidden="true" />
-                </button>
-              </div>
-            </li>
-          {/each}
-        </ol>
-      </div>
+              </span>
+            </label>
+            <div class="field-order-controls">
+              <button
+                type="button"
+                class="secondary field-tool"
+                disabled={idx === 0}
+                aria-label={i18n.t(i18n.m.settings.labelCanvasEditor.moveUp, {
+                  fieldLabel: fieldLabels[key],
+                })}
+                onclick={() => onReorder(moveField(visibleOrder, key, -1))}
+              >
+                <ArrowUp size={16} aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                class="secondary field-tool"
+                disabled={idx === visibleOrder.length - 1}
+                aria-label={i18n.t(i18n.m.settings.labelCanvasEditor.moveDown, {
+                  fieldLabel: fieldLabels[key],
+                })}
+                onclick={() => onReorder(moveField(visibleOrder, key, 1))}
+              >
+                <ArrowDown size={16} aria-hidden="true" />
+              </button>
+            </div>
+          </li>
+        {/each}
+      </ol>
     </div>
   {:else}
     <figure class="label-preview" aria-busy={previewing}>
@@ -614,10 +599,13 @@
             {i18n.m.settings.labelCanvasEditor.shadedEdgeStaysBlankForThe}
           {/if}
         </figcaption>
-      {:else}
+      {:else if !pictureProblem}
         <p class="muted">{i18n.m.settings.labelCanvasEditor.drawingASample}</p>
       {/if}
     </figure>
+  {/if}
+  {#if pictureProblem && !hasProblem}
+    <p class="problem" role="alert">{pictureProblem}</p>
   {/if}
 </div>
 
@@ -655,7 +643,9 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
+  /* The panel scrolls when it's taller than the window. It mustn't squeeze the label instead. */
   .stock-stage {
+    flex: none;
     padding: 0.9rem;
     border-radius: var(--radius);
     background: var(--surface-subtle);
@@ -703,7 +693,6 @@
 
   .stock-with-height {
     display: flex;
-    align-items: stretch;
     gap: 0.4rem;
   }
 
@@ -719,15 +708,18 @@
     flex: none;
   }
 
+  /* Its shape comes from the label's own size. The row mustn't stretch it, and it only grows past its true height when
+     the words can't be made any smaller, which "clip" allows and "hidden" doesn't. */
   .physical-stock {
     flex: 1;
+    align-self: flex-start;
     min-width: 0;
     background: var(--paper);
     color: #141914;
     border: 2px solid #2b352c;
     border-radius: 10px;
     box-shadow: var(--paper-edge);
-    overflow: hidden;
+    overflow: clip;
     display: flex;
     flex-direction: column;
     position: relative;
@@ -757,7 +749,6 @@
   }
 
   .stock-card {
-    min-height: 20rem;
     border-radius: 8px;
   }
 
@@ -791,14 +782,16 @@
   .printable-area {
     flex: 1;
     min-width: 0;
-    padding: 0.6rem 0.65rem;
+    padding: 4px 0.5rem;
     display: flex;
     flex-direction: column;
     justify-content: space-between;
-    gap: 0.4rem;
+    gap: 0.25rem;
   }
 
   .dead-zone {
+    flex: none;
+    overflow: hidden;
     background: repeating-linear-gradient(
       -45deg,
       rgba(148, 68, 32, 0.14),
@@ -813,7 +806,6 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    padding: 0.4rem;
     line-height: 1.25;
   }
 
@@ -860,28 +852,23 @@
     padding: 0;
     display: flex;
     flex-direction: column;
-    gap: 0.2rem;
-  }
-
-  .slim-blocks {
-    gap: 0.12rem;
   }
 
   .visual-line {
     display: flex;
     align-items: baseline;
-    padding: 0.1rem 0.25rem;
+    padding: 0 0.25rem;
     border-radius: 4px;
-    border: 1px solid transparent;
     cursor: grab;
     transition:
-      border-color 120ms ease,
+      box-shadow 120ms ease,
       background 120ms ease;
   }
 
+  /* The label is white paper in the dark too, so what's drawn on it keeps to its own light colours. */
   .visual-line:hover {
-    border-color: color-mix(in srgb, var(--primary) 50%, transparent);
-    background: color-mix(in srgb, var(--primary) 6%, transparent);
+    background: #eef4ef;
+    box-shadow: inset 0 0 0 1px #9db8a5;
   }
 
   .visual-line:active {
@@ -892,21 +879,26 @@
     opacity: 0.55;
   }
 
-  .block-over {
+  .field-order-row.block-over {
     border-color: var(--accent);
     box-shadow: 0 -3px 0 0 var(--accent);
     background: var(--accent-surface);
   }
 
+  .visual-line.block-over {
+    background: #dcebe1;
+    box-shadow: 0 -3px 0 0 #2f6b4f;
+  }
+
+  /* Lines can only be dragged with a mouse. By touch the arrows move them. */
   .block-grip {
+    display: none;
     color: var(--muted);
-    display: inline-flex;
-    flex: none;
   }
 
   .block-sample {
     color: #111611;
-    line-height: 1.2;
+    line-height: 1.25;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -935,11 +927,6 @@
     color: #2b352c;
   }
 
-  .field-order-section {
-    padding-top: 0.35rem;
-    border-top: 1px solid var(--line);
-  }
-
   .field-order-section .field-label {
     margin: 0;
   }
@@ -954,15 +941,25 @@
   }
 
   .field-order-row {
-    display: flex;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
-    gap: 0.5rem 0.65rem;
-    padding: 0.5rem 0.65rem;
+    gap: 0.5rem;
+    padding: 0.3rem 0.35rem 0.3rem 0.75rem;
     border: 1px solid var(--line);
     border-radius: var(--radius);
     background: var(--surface);
     cursor: grab;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .block-grip {
+      display: inline-flex;
+    }
+
+    .field-order-row {
+      grid-template-columns: auto minmax(0, 1fr) auto;
+    }
   }
 
   .field-order-row.row-hidden {
@@ -970,10 +967,15 @@
     border-style: dashed;
   }
 
+  .field-show {
+    min-width: 0;
+    cursor: pointer;
+  }
+
   .field-order-name {
     display: flex;
     flex-direction: column;
-    flex: 1 1 10rem;
+    flex: 1;
     min-width: 0;
     gap: 0.1rem;
   }
@@ -982,6 +984,7 @@
     overflow: hidden;
     text-overflow: ellipsis;
     font-size: 0.84rem;
+    font-weight: 400;
     white-space: nowrap;
   }
 
@@ -989,8 +992,6 @@
     display: inline-flex;
     align-items: center;
     gap: 0.35rem;
-    flex: none;
-    margin-left: auto;
   }
 
   .field-tool {
@@ -1023,10 +1024,6 @@
   @media (max-width: 480px) {
     .stock-stage {
       padding: 0.6rem;
-    }
-
-    .printable-area {
-      padding: 0.45rem;
     }
 
     .stock-ruler-top {

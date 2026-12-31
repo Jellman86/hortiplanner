@@ -83,13 +83,14 @@ describe("lifecycles helpers", () => {
       provenanceGapMessage("MissingInvoice", from),
       provenanceGapMessage("MissingInvoice", from, false),
     ];
+    // Badges can't be pressed, so they say how things stand rather than what to do.
     expect(gap(sown)).toEqual([
-      "Say where it came from",
-      "Say which seed packet it came from",
+      "Seed packet not known",
+      "Seed packet not known",
     ]);
-    // Only the owner can add an invoice, so staff aren't asked for one.
-    expect(gap(packet)).toEqual(["Add the supplier's invoice", null]);
-    expect(gap(boughtIn)).toEqual(["Add the supplier's invoice", null]);
+    // Only the owner can add an invoice, so staff aren't told there isn't one.
+    expect(gap(packet)).toEqual(["No supplier invoice yet", null]);
+    expect(gap(boughtIn)).toEqual(["No supplier invoice yet", null]);
     expect(provenanceGapMessage("MissingPlant", packet)).toContain("plant");
     expect(
       elapsedDayLabel("2026-10-25T00:00:00Z", "2026-11-02T00:00:00Z"),
@@ -318,7 +319,7 @@ describe("lifecycles helpers", () => {
       passportReady: false,
     });
     expect(lifecycleBadges(gap, null, true)).toEqual([
-      { label: "Add country of origin for passports", tone: "warn" },
+      { label: "Country of origin is missing", tone: "warn" },
     ]);
 
     const needsPassport = sampleSummary({ needsSeedPassport: true });

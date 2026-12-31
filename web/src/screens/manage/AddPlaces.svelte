@@ -212,7 +212,7 @@
     </label>
   {/if}
   {#if several && kind !== "Site"}
-    <div class="field-grid">
+    <div class="field-grid pair">
       <label>
         {i18n.m.places.addPlaces.from}
         <input type="number" min="0" bind:value={from} />
