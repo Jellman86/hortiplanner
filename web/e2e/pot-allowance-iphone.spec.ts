@@ -88,6 +88,7 @@ test("the owner sets what it costs to pot one plant into a size", async ({
       "Nobody has said what it costs to pot a plant into this size yet.",
     ),
   ).toBeVisible();
+  await page.getByRole("button", { name: "More options for 9cm" }).click();
   const set = page.getByRole("button", {
     name: "Set the cost of potting into 9cm",
   });

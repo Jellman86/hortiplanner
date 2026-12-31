@@ -160,6 +160,7 @@ test("the owner sets up the nursery and staff can sign in", async ({
   await button(page, "Add this pot size").click();
   await expect(page.getByText("9cm", { exact: true })).toBeVisible();
   await expect(page.getByText("These haven't been counted yet.")).toBeVisible();
+  await button(page, "More options for 9cm").click();
   await page.getByLabel("Add a photo").setInputFiles({
     name: "pot.png",
     mimeType: "image/png",

@@ -97,7 +97,7 @@
       <div class="group-title">
         {#if by === "Box" && group.key}<Box size={18} aria-hidden="true" />{/if}
         <h2>{group.label}</h2>
-        <span class="muted">
+        <span class="muted entries">
           {i18n.plural(
             i18n.m.production.seedStock.rows.groupEntriesCount,
             group.items.length,
@@ -134,19 +134,27 @@
             <div class="identity">
               <div class="name">
                 {#if active}
-                  <input
-                    type="checkbox"
-                    aria-label={i18n.t(
-                      i18n.m.production.seedStock.rows.selectItem,
-                      { title: names.title },
-                    )}
-                    value={item.id}
-                    bind:group={selected}
-                    disabled={selected.length >= 500 &&
-                      !selected.includes(item.id)}
-                  />
+                  <label class="pick">
+                    <input
+                      type="checkbox"
+                      aria-label={i18n.t(
+                        i18n.m.production.seedStock.rows.selectItem,
+                        { title: names.title },
+                      )}
+                      value={item.id}
+                      bind:group={selected}
+                      disabled={selected.length >= 500 &&
+                        !selected.includes(item.id)}
+                    />
+                  </label>
                 {/if}
-                <strong>{names.title}</strong>
+                <button
+                  type="button"
+                  class="title"
+                  onclick={() => onDetail(item.id)}
+                >
+                  {names.title}
+                </button>
               </div>
               {#if names.botanical}<em>{names.botanical}</em>{/if}
               {#if names.description}<p>{names.description}</p>{/if}
@@ -305,18 +313,22 @@
     display: flex;
     align-items: center;
     gap: 0.55rem;
-    flex-wrap: wrap;
     padding: 0.6rem 0.9rem;
     background: var(--surface-subtle);
     border-radius: var(--radius) var(--radius) 0 0;
     border-bottom: 1px solid var(--line);
   }
+  .group-title > :global(svg) {
+    flex: none;
+  }
   .group-title h2 {
+    flex: 1;
+    min-width: 0;
     margin: 0;
     font-size: 1.12rem;
   }
-  .group-title span {
-    margin-left: auto;
+  .entries {
+    flex: none;
     font-size: 0.85rem;
   }
   .stock-grid {
@@ -349,19 +361,63 @@
   }
   .name {
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     gap: 0.5rem;
     color: var(--text);
     font-size: 1rem;
   }
-  .name input {
+  /* The box keeps its size, and the space around it can be pressed as well: 44px across, without pushing the words
+     apart. */
+  .pick {
+    position: relative;
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 1.35rem;
+    height: 1.5em;
+    cursor: pointer;
+  }
+  .pick::before {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 44px;
+    height: 44px;
+    transform: translate(-50%, -50%);
+  }
+  .pick input {
+    position: relative;
     width: 1.35rem;
     height: 1.35rem;
     padding: 0;
     min-height: 0;
     accent-color: var(--accent);
-    flex: none;
     margin: 0;
+  }
+  /* The packet's name opens its details. Its padding makes a line of words tall enough to press. */
+  .title {
+    flex: 0 1 auto;
+    width: auto;
+    min-width: 0;
+    min-height: 0;
+    margin-block: -10px;
+    padding: 10px 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+    color: var(--text);
+    font-weight: 700;
+    line-height: 1.5;
+    text-align: left;
+    overflow-wrap: anywhere;
+  }
+  @media (hover: hover) {
+    .title:hover:not(:disabled) {
+      background: none;
+      color: var(--primary);
+      text-decoration: underline;
+    }
   }
   .identity,
   .balance small {
@@ -475,7 +531,7 @@
     padding-inline: 0;
     border-bottom: 0;
   }
-  @container page (min-width: 44rem) {
+  @container page (min-width: 40rem) {
     .stock-card {
       grid-template-columns: 4.75rem minmax(0, 1fr) 8.5rem 9.25rem;
     }
@@ -486,6 +542,11 @@
     .packet-actions button {
       width: 100%;
       min-height: 2.5rem;
+    }
+    @media (pointer: coarse) {
+      .packet-actions button {
+        min-height: 44px;
+      }
     }
     .cards .packet-actions button,
     .more button {

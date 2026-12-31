@@ -128,7 +128,7 @@ test("phone edits open the customer form and slow climate replies cannot replace
   // The jobs are reached from the jobs due on Record work.
   await button("Record").click();
   await button("See all the jobs").click();
-  await button("Change").click();
+  await button("Change Water house 1").click();
   await expect(page.getByLabel("What", { exact: true })).toBeFocused();
   await expect(page.getByLabel("What", { exact: true })).toHaveValue(
     "Water house 1",

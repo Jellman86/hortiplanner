@@ -318,7 +318,7 @@
       ? i18n.m.settings.jobs.everyDay
       : i18n.plural(i18n.m.settings.jobs.everyDays, days);
   };
-  const columns: Column<Job>[] = [
+  const columns: Column<Job>[] = $derived([
     {
       get label() {
         return i18n.m.settings.jobs.job;
@@ -347,10 +347,7 @@
         return i18n.m.settings.jobs.nextDue;
       },
       value: (j) => j.nextDue,
-      text: (j) =>
-        j.due
-          ? i18n.t(i18n.m.settings.jobs.due, { nextDue: dayLabel(j.nextDue) })
-          : dayLabel(j.nextDue),
+      cell: dueCell,
       nowrap: true,
     },
     {
@@ -368,8 +365,22 @@
             : dayLabel(j.lastDoneOn)
           : i18n.m.settings.jobs.notYet,
     },
-  ];
+  ]);
 </script>
+
+{#snippet duePill(job: Job)}
+  {#if job.due}
+    <span class="status-pill warning due-pill">
+      {Number(job.daysLate) > 0
+        ? i18n.plural(i18n.m.home.jobsDue.daysLate, Number(job.daysLate))
+        : i18n.m.home.jobsDue.dueToday}
+    </span>
+  {/if}
+{/snippet}
+
+{#snippet dueCell(job: Job)}
+  <span class="due-cell">{dayLabel(job.nextDue)}{@render duePill(job)}</span>
+{/snippet}
 
 {#snippet rowActions(job: Job)}
   <button
@@ -625,45 +636,53 @@
             actions={rowActions}
           />
         </div>
-        <div class="narrow-only stack">
-          {#each visibleJobs as job (job.id)}
-            <div class="card stack tight">
-              <div class="row">
-                <strong>{job.title}</strong>
-                {#if job.ownerOnly}<span class="badge">
-                    {i18n.m.settings.jobs.ownerOnly2}
-                  </span>{/if}
-              </div>
-              <span class="muted">
-                {job.locationName
-                  ? `${how(job)} · ${job.locationName}`
-                  : `${how(job)}`} · {job.due
-                  ? i18n.t(i18n.m.settings.jobs.nextDue2, {
-                      nextDue: dayLabel(job.nextDue),
-                    })
-                  : i18n.t(i18n.m.settings.jobs.next, {
-                      nextDue: dayLabel(job.nextDue),
-                    })}
-              </span>
-              {#if job.lastDoneOn}
+        <div class="narrow-only">
+          <div class="card-grid">
+            {#each visibleJobs as job (job.id)}
+              <div class="card stack tight">
+                <div class="job-head">
+                  <strong>{job.title}</strong>
+                  {@render duePill(job)}
+                </div>
                 <span class="muted">
-                  {job.lastDoneBy
-                    ? i18n.t(i18n.m.settings.jobs.lastDoneBy, {
-                        lastDoneOn: dayLabel(job.lastDoneOn),
-                        lastDoneBy: job.lastDoneBy,
-                      })
-                    : i18n.t(i18n.m.settings.jobs.lastDone2, {
-                        lastDoneOn: dayLabel(job.lastDoneOn),
-                      })}
+                  {[
+                    how(job),
+                    job.locationName,
+                    job.due
+                      ? null
+                      : i18n.t(i18n.m.settings.jobs.next, {
+                          nextDue: dayLabel(job.nextDue),
+                        }),
+                    job.ownerOnly ? i18n.m.settings.jobs.ownerOnly2 : null,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
                 </span>
-              {/if}
-              <div class="row">
-                <button class="secondary" onclick={() => edit(job)}>
-                  {i18n.m.common.change}
+                {#if job.lastDoneOn}
+                  <span class="muted">
+                    {job.lastDoneBy
+                      ? i18n.t(i18n.m.settings.jobs.lastDoneBy, {
+                          lastDoneOn: dayLabel(job.lastDoneOn),
+                          lastDoneBy: job.lastDoneBy,
+                        })
+                      : i18n.t(i18n.m.settings.jobs.lastDone2, {
+                          lastDoneOn: dayLabel(job.lastDoneOn),
+                        })}
+                  </span>
+                {/if}
+                <button
+                  type="button"
+                  class="secondary compact-btn"
+                  aria-label={i18n.t(i18n.m.settings.jobs.change, {
+                    title: job.title,
+                  })}
+                  onclick={() => edit(job)}
+                >
+                  <Pencil size={16} aria-hidden="true" />{i18n.m.common.change}
                 </button>
               </div>
-            </div>
-          {/each}
+            {/each}
+          </div>
         </div>
         <ShowMore
           total={jobs.length}
@@ -681,6 +700,28 @@
 </main>
 
 <style>
+  .job-head {
+    display: flex;
+    gap: 0.5rem 0.75rem;
+    align-items: flex-start;
+    justify-content: space-between;
+  }
+
+  .job-head strong {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .due-pill {
+    flex: none;
+  }
+
+  .due-cell {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.55rem;
+  }
+
   .job-danger-zone {
     padding-top: 0.65rem;
     border-top: 1px solid var(--line);

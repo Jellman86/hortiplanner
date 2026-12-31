@@ -1072,10 +1072,7 @@ async function runUpgradedScreenAudit(
     page.getByRole("button", { name: "Add seed packet", exact: true }),
     `Add seed stock (${tag})`,
   );
-  const seedFilters = page.getByRole("button", { name: /^Filters/ });
-  if (await seedFilters.isVisible()) {
-    await seedFilters.click();
-  }
+  // The statuses are in view at every width, never behind Filters.
   await expectTouchHeight(
     page.getByRole("button", { name: /^In stock/ }),
     `Seed In stock pill (${tag})`,

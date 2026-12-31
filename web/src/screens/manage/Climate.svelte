@@ -175,7 +175,7 @@
 
 {#if opened}
   {@const place = opened}
-  <main>
+  <main class="page-wide">
     <div class="detail-top">
       <button
         type="button"
@@ -243,7 +243,7 @@
         </p>
       </div>
       {#if table.length > 0}
-        <details class="card">
+        <details class="card day-table">
           <summary>{i18n.m.places.climate.dayByDay}</summary>
           <div class="table-wrap">
             <table class="climate-table">
@@ -274,7 +274,7 @@
     {/if}
   </main>
 {:else}
-  <main>
+  <main class="page-wide">
     <PageHeader title={i18n.m.places.climate.climate}>
       {#snippet extra()}
         {#if onOpenSensors && places.length > 0}
@@ -312,7 +312,7 @@
           onAction={onOpenSensors}
         />
       {/if}
-      <div class="stack">
+      <div class="card-grid">
         {#each places as place (place.locationId)}
           {@const age = place.latest
             ? readingAge(place.latest.takenAt, now)

@@ -447,26 +447,36 @@
             actions={rowActions}
           />
         </div>
-        <div class="narrow-only stack">
-          {#each visibleMothers as mother (mother.id)}
-            <div class="card stack tight">
-              <strong>{mother.name}</strong>
-              <span class="muted">
-                {mother.plantName}{mother.locationName
-                  ? ` · ${mother.locationName}`
-                  : ""}
-              </span>
-              <span>{cuttingsSummary(mother)}</span>
-              <div class="row">
-                <button class="secondary" onclick={() => open(mother)}>
-                  {i18n.m.production.mothers.cuttingsTakenBtn}
-                </button>
-                <button class="secondary" onclick={() => edit(mother)}>
-                  {i18n.m.common.change}
-                </button>
+        <div class="narrow-only">
+          <div class="card-grid">
+            {#each visibleMothers as mother (mother.id)}
+              <div class="card stack tight">
+                <strong>{mother.name}</strong>
+                <span class="muted">
+                  {mother.plantName}{mother.locationName
+                    ? ` · ${mother.locationName}`
+                    : ""}
+                </span>
+                <span>{cuttingsSummary(mother)}</span>
+                <div class="row">
+                  <button
+                    type="button"
+                    class="secondary compact-btn"
+                    onclick={() => open(mother)}
+                  >
+                    {i18n.m.production.mothers.cuttingsTakenBtn}
+                  </button>
+                  <button
+                    type="button"
+                    class="secondary compact-btn"
+                    onclick={() => edit(mother)}
+                  >
+                    {i18n.m.common.change}
+                  </button>
+                </div>
               </div>
-            </div>
-          {/each}
+            {/each}
+          </div>
         </div>
         <ShowMore
           total={mothers.length}

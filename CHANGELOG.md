@@ -18,7 +18,12 @@ All notable changes to Hortiplanner are recorded in this file.
 - **iPhones held sideways:** the bars, menus and pages keep clear of the camera notch.
 - **Production on a phone** lines up the steps from crop to crop, so you can see which are further on. What's missing from a crop now reads as a fact, such as **No supplier invoice yet**, so it no longer looks like a button.
 - **Drawing a place on the map** keeps **Finish** and **Undo last corner** on screen with the map on a phone.
+- **Seed store** shows **In stock**, **Needs checking** and **Finished** without opening **Filters**. Press a packet's name to open its details, where the buttons you rarely need are now under **More**.
+- **Pot sizes** put **Count** first. The cost of potting, photos and **Rename** are under **More**.
+- **Jobs** that are due today or late say so beside their name.
+- **Plants** are listed by name, 25 at a time.
 - **Places** have more room for their names on a phone, with the handle for moving one inside its card.
+- **Climate** charts keep the reading on screen when you lift your finger.
 
 ## [0.3.0] - 2026-12-29
 

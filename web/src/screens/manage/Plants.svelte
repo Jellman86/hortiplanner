@@ -43,6 +43,7 @@
   import HelpTip from "../HelpTip.svelte";
   import PageHeader from "../PageHeader.svelte";
   import ArticleSection from "../work/ArticleSection.svelte";
+  import ShowMore from "../ShowMore.svelte";
   import Loading from "../work/Loading.svelte";
   import PlantCard from "../work/PlantCard.svelte";
   import PlantHero from "../work/PlantHero.svelte";
@@ -88,6 +89,17 @@
   };
 
   let plants = $state<Plant[]>([]);
+  // They arrive with the most recently used first, which suits the search, but this list is looked through by name.
+  const plantsByName = $derived(
+    [...plants].sort((a, b) =>
+      plantName(a.commonName, a.variety).localeCompare(
+        plantName(b.commonName, b.variety),
+        i18n.bcp47,
+        { numeric: true, sensitivity: "base" },
+      ),
+    ),
+  );
+  let shown = $state(25);
   let potSizes = $state<Schemas["PotSizeResponse"][]>([]);
   let potSizesFailed = $state(false);
   let vatMetaFailed = $state(false);
@@ -883,7 +895,7 @@
         </p>
       {/if}
       <div class="card-grid">
-        {#each plants as plant (plant.id)}
+        {#each plantsByName.slice(0, shown) as plant (plant.id)}
           {@const passportsEnabled = isOn("Passports")}
           {@const passportRequirement = passportsEnabled
             ? evaluateSeedPassport(plant.botanicalName, plant.commonName)
@@ -925,6 +937,13 @@
           </button>
         {/each}
       </div>
+      <ShowMore
+        {shown}
+        total={plantsByName.length}
+        noun={i18n.m.production.seedStock.lookups.plants}
+        onMore={() => (shown += 25)}
+        onAll={() => (shown = plantsByName.length)}
+      />
 
       {#if canManage}<ArchivedEntries list="plants" onRestored={load} />{/if}
     {/if}

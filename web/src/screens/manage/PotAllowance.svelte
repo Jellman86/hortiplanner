@@ -7,13 +7,16 @@
   import { i18n } from "../../lib/i18n";
   import type { Schemas } from "../../lib/types";
 
-  // What it costs to pot one plant into a size, under Seed store, Pot sizes: the owner's alone.
+  // What it costs to pot one plant into a size, under Seed store, Pot sizes: the owner's alone. The size's card says it,
+  // and the button that changes it is under the card's More.
   let {
+    part,
     size,
     allowance,
     standardRate,
     onSaved,
   }: {
+    part: "words" | "change";
     size: { id: string; name: string };
     /** Undefined when the amounts couldn't be fetched. */
     allowance: Schemas["PotAllowance"] | undefined;
@@ -150,64 +153,11 @@
   }
 </script>
 
-<div class="stack tight pot-allowance">
-  {#if editing}
-    <form class="stack tight" onsubmit={save}>
-      <label>
-        {i18n.m.production.potSizes.allowance.costInputLabel}
-        <input
-          bind:this={box}
-          bind:value={amount}
-          oninput={() => {
-            problem = "";
-            inputInvalid = false;
-          }}
-          inputmode="decimal"
-          autocomplete="off"
-          aria-invalid={inputInvalid ? "true" : undefined}
-          aria-describedby={describedBy}
-        />
-      </label>
-      {#if problem}<p
-          class="problem"
-          role="alert"
-          id="allowance-problem-{size.id}"
-        >
-          {problem}
-        </p>{/if}
-      {#if preview}<p class="muted" id="allowance-preview-{size.id}">
-          {preview}
-        </p>{/if}
-      <p class="muted" id="allowance-help-{size.id}">
-        {i18n.m.production.potSizes.allowance.helpText}
-      </p>
-      <label class="tick">
-        <input
-          type="checkbox"
-          bind:checked={beforeVat}
-          aria-describedby={preview
-            ? `allowance-preview-${size.id}`
-            : undefined}
-        />
-        {i18n.m.production.potSizes.allowance.beforeVatCheckbox}
-      </label>
-      <div class="row">
-        <button type="submit" disabled={busy}>
-          <Check size={16} aria-hidden="true" />
-          {i18n.m.production.potSizes.allowance.saveBtn}
-        </button>
-        <button type="button" class="secondary" onclick={close}>
-          {i18n.m.common.cancel}
-        </button>
-      </div>
-    </form>
-  {:else if allowance === undefined}
-    <span class="muted">
-      {i18n.m.production.potSizes.allowance.fetchFailed}
-    </span>
-  {:else}
-    <span class="muted">
-      {each
+{#if part === "words"}
+  <span class="muted">
+    {allowance === undefined
+      ? i18n.m.production.potSizes.allowance.fetchFailed
+      : each
         ? i18n.t(i18n.m.production.potSizes.allowance.summarySet, {
             withVat: aboutMoney(each.withVat),
             beforeVat: aboutMoney(each.beforeVat),
@@ -215,24 +165,74 @@
         : allowance.set
           ? i18n.m.production.potSizes.allowance.summaryNothing
           : i18n.m.production.potSizes.allowance.summaryUnset}
-    </span>
-    <button
-      type="button"
-      class="link-button"
-      bind:this={opener}
-      aria-label={each
-        ? i18n.t(i18n.m.production.potSizes.allowance.changeAriaLabel, {
-            name: size.name,
-          })
-        : i18n.t(i18n.m.production.potSizes.allowance.setAriaLabel, {
-            name: size.name,
-          })}
-      onclick={open}
-    >
-      <PoundSterling size={16} aria-hidden="true" />{each
-        ? i18n.m.production.potSizes.allowance.changeBtn
-        : i18n.m.production.potSizes.allowance.setBtn}
-    </button>
-  {/if}
-  {#if said}<p class="card done" role="status">{said}</p>{/if}
-</div>
+  </span>
+{:else if editing}
+  <form class="stack tight" onsubmit={save}>
+    <label>
+      {i18n.m.production.potSizes.allowance.costInputLabel}
+      <input
+        bind:this={box}
+        bind:value={amount}
+        oninput={() => {
+          problem = "";
+          inputInvalid = false;
+        }}
+        inputmode="decimal"
+        autocomplete="off"
+        aria-invalid={inputInvalid ? "true" : undefined}
+        aria-describedby={describedBy}
+      />
+    </label>
+    {#if problem}<p
+        class="problem"
+        role="alert"
+        id="allowance-problem-{size.id}"
+      >
+        {problem}
+      </p>{/if}
+    {#if preview}<p class="muted" id="allowance-preview-{size.id}">
+        {preview}
+      </p>{/if}
+    <p class="muted" id="allowance-help-{size.id}">
+      {i18n.m.production.potSizes.allowance.helpText}
+    </p>
+    <label class="tick">
+      <input
+        type="checkbox"
+        bind:checked={beforeVat}
+        aria-describedby={preview ? `allowance-preview-${size.id}` : undefined}
+      />
+      {i18n.m.production.potSizes.allowance.beforeVatCheckbox}
+    </label>
+    <div class="row">
+      <button type="submit" disabled={busy}>
+        <Check size={16} aria-hidden="true" />
+        {i18n.m.production.potSizes.allowance.saveBtn}
+      </button>
+      <button type="button" class="secondary" onclick={close}>
+        {i18n.m.common.cancel}
+      </button>
+    </div>
+  </form>
+{:else if allowance !== undefined}
+  <button
+    type="button"
+    class="link-button"
+    bind:this={opener}
+    aria-label={each
+      ? i18n.t(i18n.m.production.potSizes.allowance.changeAriaLabel, {
+          name: size.name,
+        })
+      : i18n.t(i18n.m.production.potSizes.allowance.setAriaLabel, {
+          name: size.name,
+        })}
+    onclick={open}
+  >
+    <PoundSterling size={16} aria-hidden="true" />{each
+      ? i18n.m.production.potSizes.allowance.changeBtn
+      : i18n.m.production.potSizes.allowance.setBtn}
+  </button>
+{/if}
+{#if part === "change" && said}
+  <p class="card done" role="status">{said}</p>
+{/if}

@@ -5245,7 +5245,6 @@ settings.jobs.day 4954229d
 settings.jobs.dayByPerson 4185759f
 settings.jobs.days f691d28a
 settings.jobs.daysOrWeeks b246409e
-settings.jobs.due 5a48223b
 settings.jobs.emptyBody 96e864fd
 settings.jobs.emptyTitle 3ef8561a
 settings.jobs.enterHowOftenThisJobComes 82440cee
@@ -5272,7 +5271,6 @@ settings.jobs.month a8761ba5
 settings.jobs.n29FebruaryMovesTo28February 76111dbc
 settings.jobs.next 4e245659
 settings.jobs.nextDue 7476ee62
-settings.jobs.nextDue2 f6fd9fb0
 settings.jobs.notYet 458dd27c
 settings.jobs.onlyForTheOwner 348e60e8
 settings.jobs.ownerOnly 98068857
