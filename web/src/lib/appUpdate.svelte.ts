@@ -114,6 +114,11 @@ export function noteAutoFocusedScanBox(el: HTMLInputElement | null): void {
   autoFocusedElement = el && el.value.length === 0 ? el : null;
 }
 
+/** Whether Record work put the cursor in this box itself, rather than the person choosing it. */
+export function isAutoFocused(el: Element): boolean {
+  return el === autoFocusedElement;
+}
+
 /** Builds localised wording for the update-ready banner, including unsaved work and photo warnings. */
 export function updateReadyMessage(
   waitingWork: number,

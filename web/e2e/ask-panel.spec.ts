@@ -211,6 +211,43 @@ test("a panel left open comes back beside the page without taking the focus", as
   await expect(scan).toHaveValue("C0000");
 });
 
+test.describe("while the panel is still loading", () => {
+  // The app's service worker would hand the panel over at once.
+  test.use({ serviceWorkers: "block" });
+
+  test("a slow panel leaves a scan in the box it was meant for", async ({
+    page,
+  }, info) => {
+    test.skip(
+      info.project.name === "iphone",
+      "The desk layout is exercised in Chromium.",
+    );
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await pretend(page);
+    let arrive = () => {};
+    const held = new Promise<void>((resolve) => (arrive = resolve));
+    await page.route("**/assets/AskPanel-*.js", async (route) => {
+      await held;
+      await route.continue();
+    });
+    await page.goto("/");
+    const scan = page.getByLabel("Scan a label");
+    const question = page.getByLabel("Your question");
+    await expect(scan).toBeFocused();
+
+    // Asked for, but still on its way when the next tray comes along.
+    await askButton(page).click();
+    await scan.click();
+    await page.keyboard.type("C00");
+    await expect(question).toHaveCount(0);
+    arrive();
+    await expect(question).toBeVisible();
+    await page.keyboard.type("0012");
+    await expect(scan).toHaveValue("C000012");
+    await expect(scan).toBeFocused();
+  });
+});
+
 test("the panel says once that conversations are kept, and where to read more", async ({
   page,
 }) => {

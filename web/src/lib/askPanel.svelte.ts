@@ -1,6 +1,9 @@
 // Whether the Ask Hortiplanner panel is open beside or over the page, remembered on this device.
 
+import { isAutoFocused } from "./appUpdate.svelte";
+
 const key = "hortiplanner.ask.panel";
+let focusAtOpening: Element | null = null;
 
 function wasOpen() {
   try {
@@ -19,12 +22,27 @@ export const askPanel = $state({
 function setOpen(open: boolean) {
   askPanel.open = open;
   askPanel.justOpened = open;
+  focusAtOpening = open ? document.activeElement : null;
   try {
     if (open) localStorage.setItem(key, "open");
     else localStorage.removeItem(key);
   } catch {
     // The panel still works when browser storage is unavailable.
   }
+}
+
+/**
+ * Whether the person has gone on to another box since opening the panel, which can take a moment to load. Taking the
+ * focus from them then would send a scan meant for that box to Ask Hortiplanner.
+ */
+export function movedOnSinceOpening(): boolean {
+  const now = document.activeElement;
+  return (
+    now !== null &&
+    now !== focusAtOpening &&
+    now.matches("input, textarea, select") &&
+    !isAutoFocused(now)
+  );
 }
 
 export const openAskPanel = () => setOpen(true);
