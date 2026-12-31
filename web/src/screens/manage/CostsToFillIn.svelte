@@ -420,6 +420,23 @@
     grid-column: 1 / -1;
   }
 
+  /* On a tablet the box is as wide as an amount needs, and the answers share a line, each as wide as its words. */
+  @container page (min-width: 36rem) {
+    .cost-entry input {
+      flex: 0 1 14rem;
+    }
+
+    .cost-other {
+      display: flex;
+      flex-wrap: wrap;
+    }
+
+    .cost-other button {
+      gap: 0.4rem;
+      padding-inline: 0.9rem;
+    }
+  }
+
   /* With large text on a phone, each answer has a line to itself. */
   @container page (max-width: 17em) {
     .cost-who {
@@ -458,8 +475,13 @@
       grid-column: auto;
     }
 
+    .cost-entry input {
+      flex: 1 1 6rem;
+    }
+
     /* Linking has a line to itself and the two short answers share the next, so no button's words wrap. */
     .cost-other {
+      display: grid;
       grid-template-columns: repeat(2, auto);
     }
 

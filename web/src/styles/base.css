@@ -494,7 +494,7 @@ a {
 }
 
 /* An icon keeps its size when a button's words wrap. */
-:is(button, a.button) > svg {
+:is(button, a.button, a.small-button, label.file-link) > svg {
   flex: none;
 }
 
@@ -1016,6 +1016,10 @@ button:is(.link-button, .small-button):disabled {
 }
 
 /* Batches to choose from, such as the newest on Trace a batch: side by side wherever two fit. */
+.place-tree.batch-grid {
+  gap: 0.75rem;
+}
+
 .with-sidebar .place-tree.batch-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
@@ -1110,7 +1114,6 @@ button.place-row:hover:not(:disabled) {
 
 .bar-list .bar {
   height: 14px;
-  min-width: 2px;
   border-radius: 0 4px 4px 0;
   background: var(--chart-1);
 }
@@ -1262,11 +1265,10 @@ button.stat-tile-button:focus-visible {
   }
 }
 
-/* A plant's figures on a phone: names and numbers in two columns. */
+/* A plant's figures on a phone: names, then numbers that end at the same edge on every card. */
 .figure-facts {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  justify-content: start;
   gap: 0.15rem 1rem;
   margin: 0;
   min-width: 0;
@@ -1282,10 +1284,11 @@ button.stat-tile-button:focus-visible {
   margin: 0;
   font-variant-numeric: tabular-nums;
   font-weight: 600;
+  text-align: right;
 }
 
 .figure-grid details summary {
-  min-height: 2.5rem;
+  padding-block: max(0.55rem, (44px - 1lh) / 2);
   color: var(--primary);
   font-weight: 600;
   cursor: pointer;
