@@ -26,6 +26,8 @@ export default defineConfig({
     ignoreHTTPSErrors: layoutWebkit,
     // A button that never appears fails here, rather than using up the whole of a long story's time.
     actionTimeout: 60_000,
+    // Forms slide in by a few pixels, so on a slow machine two boxes measured one after the other seem out of line.
+    contextOptions: { reducedMotion: "reduce" },
   },
   projects: [
     {
