@@ -136,7 +136,7 @@ export const production = {
       ownSavedSeed: "自家採種",
       detailsCompletePassport: "パスポートの情報がそろっています",
       knowWhereFrom: "入手元が分かっています",
-      whereFromNotKnown: "入手元が分かっていません",
+      seedPacketNotKnown: "種袋が分かっていません",
       noSupplierInvoiceYet: "仕入請求書はまだありません",
       originMissing: "原産国がありません",
       needsReceivedPassport: "受領パスポートが必要",

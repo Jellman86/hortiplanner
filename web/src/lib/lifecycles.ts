@@ -184,9 +184,9 @@ export function provenanceGapMessage(
     case "MissingInvoice":
       if (item.kind === "seed-stock" || item.source !== "SeedLot")
         return isOwner ? b.noSupplierInvoiceYet : null;
-      return b.whereFromNotKnown;
+      return b.seedPacketNotKnown;
     default:
-      return b.whereFromNotKnown;
+      return b.seedPacketNotKnown;
   }
 }
 

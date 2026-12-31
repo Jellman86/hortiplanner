@@ -1000,7 +1000,7 @@
                 {batchPurposeBadge(activeLine.purpose)}
               </span>
             {/if}
-            ·
+            {"· "}
           {/if}
           {container.kind !== "Tray"
             ? `${containerKindLabel(container.kind)} · `

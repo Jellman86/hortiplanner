@@ -134,7 +134,7 @@ export const production = {
       ownSavedSeed: "Hạt tự thu hái",
       detailsCompletePassport: "Đủ thông tin để cấp hộ chiếu",
       knowWhereFrom: "Đã biết nguồn gốc",
-      whereFromNotKnown: "Chưa biết nguồn gốc",
+      seedPacketNotKnown: "Chưa biết gói hạt",
       noSupplierInvoiceYet: "Chưa có hóa đơn nhà cung cấp",
       originMissing: "Còn thiếu nước xuất xứ",
       needsReceivedPassport: "Thiếu hộ chiếu nhận được",

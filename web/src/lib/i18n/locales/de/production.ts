@@ -143,7 +143,7 @@ export const production = {
       ownSavedSeed: "Selbst geerntetes Saatgut",
       detailsCompletePassport: "Angaben für einen Pass vollständig",
       knowWhereFrom: "Herkunft bekannt",
-      whereFromNotKnown: "Herkunft unbekannt",
+      seedPacketNotKnown: "Samentüte unbekannt",
       noSupplierInvoiceYet: "Noch keine Lieferantenrechnung",
       originMissing: "Das Ursprungsland fehlt",
       needsReceivedPassport: "Eingegangener Pass fehlt",

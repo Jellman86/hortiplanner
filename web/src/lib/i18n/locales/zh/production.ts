@@ -129,7 +129,7 @@ export const production = {
       ownSavedSeed: "自留种子",
       detailsCompletePassport: "护照信息已完整",
       knowWhereFrom: "来源已知",
-      whereFromNotKnown: "来源未知",
+      seedPacketNotKnown: "种子袋未知",
       noSupplierInvoiceYet: "暂无供应商发票",
       originMissing: "缺少原产国",
       needsReceivedPassport: "缺少收到的护照",

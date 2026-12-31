@@ -85,8 +85,8 @@ describe("lifecycles helpers", () => {
     ];
     // Badges can't be pressed, so they say how things stand rather than what to do.
     expect(gap(sown)).toEqual([
-      "We don't know where it came from",
-      "We don't know where it came from",
+      "Seed packet not known",
+      "Seed packet not known",
     ]);
     // Only the owner can add an invoice, so staff aren't told there isn't one.
     expect(gap(packet)).toEqual(["No supplier invoice yet", null]);

@@ -3206,7 +3206,7 @@ production.lifecycles.badges.noSupplierInvoiceYet 219e1f8f
 production.lifecycles.badges.onPlantHealthHold 4188914a
 production.lifecycles.badges.originMissing 3cb52c8c
 production.lifecycles.badges.ownSavedSeed 09ff2982
-production.lifecycles.badges.whereFromNotKnown 03cdcf74
+production.lifecycles.badges.seedPacketNotKnown 0f5df9be
 production.lifecycles.batchesCount c7a61b6f
 production.lifecycles.batchesHeading 4f7f590b
 production.lifecycles.clearFilters 240d53c9

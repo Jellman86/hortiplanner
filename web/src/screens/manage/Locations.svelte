@@ -350,6 +350,12 @@
     overflow-wrap: anywhere;
   }
 
+  /* A short name such as "Bay 1" goes onto the next line whole. */
+  .place-trail strong {
+    display: inline-block;
+    max-width: 100%;
+  }
+
   .place-above {
     color: var(--muted);
     font-size: 0.92rem;
