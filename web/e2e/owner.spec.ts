@@ -287,6 +287,8 @@ test("the owner sets up the nursery and staff can sign in", async ({
   ).toBeVisible();
   await expect(button(page, "Finish")).toBeEnabled();
   const canvas = page.locator(".place-map-canvas");
+  // Nothing says where it is yet, so the page starts at the search and they move down to the map themselves.
+  await canvas.evaluate((map) => map.scrollIntoView());
   const area = (await canvas.boundingBox())!;
   for (const [x, y] of [
     [0.3, 0.3],

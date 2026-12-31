@@ -191,7 +191,7 @@
               {#each trails
                 .get(place.id)
                 ?.slice(0, -1) ?? [] as above, index (index)}
-                <span class="place-above">{above} ›</span>
+                <span class="place-above">{above + " › "}</span>
               {/each}
               <strong>{place.name}</strong>
             </span>

@@ -139,6 +139,12 @@
     min-width: 0;
   }
 
+  /* Finish and Undo share a line beside the map. */
+  .with-sidebar .place-map-bar .row > button {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
   .with-sidebar .form-actions > button,
   .with-sidebar .form-actions > button[type="submit"],
   .with-sidebar .form-actions > button.secondary {
@@ -2088,7 +2094,11 @@ button.crop-more {
 @container place-list (min-width: 36rem) {
   .place-list button.place-row {
     /* Room kept for the photos on every row, so the figures line up down the list. */
-    grid-template-columns: minmax(0, 1fr) minmax(0, 13rem) 4.4rem auto;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 15rem) 4.4rem auto;
+  }
+
+  .place-list:not(:has(.photo-stack)) button.place-row {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 15rem) auto;
   }
 
   .place-list .place-row > * {
@@ -2109,7 +2119,7 @@ button.crop-more {
 
   .place-list .place-row > svg {
     grid-row: 1;
-    grid-column: 4;
+    grid-column: -2 / -1;
   }
 }
 

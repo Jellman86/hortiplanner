@@ -17,6 +17,8 @@ All notable changes to Hortiplanner are recorded in this file.
 - **Ask Hortiplanner on a phone:** **New conversation** keeps its name at the top. **Open full page** is now below the suggested questions and below your list of conversations.
 - **iPhones held sideways:** the bars, menus and pages keep clear of the camera notch.
 - **Production on a phone** lines up the steps from crop to crop, so you can see which are further on. What's missing from a crop now reads as a fact, such as **No supplier invoice yet**, so it no longer looks like a button.
+- **Drawing a place on the map** keeps **Finish** and **Undo last corner** on screen with the map on a phone.
+- **Places** have more room for their names on a phone, with the handle for moving one inside its card.
 
 ## [0.3.0] - 2026-12-29
 
