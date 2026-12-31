@@ -1,6 +1,7 @@
 <script lang="ts">
   import Mail from "@lucide/svelte/icons/mail";
   import Phone from "@lucide/svelte/icons/phone";
+  import { telephoneLink } from "../../lib/telephone";
 
   // A phone number or email address that rings or writes to it when pressed.
   let {
@@ -10,10 +11,7 @@
 </script>
 
 {#if phone}
-  <a
-    class="small-button contact-link"
-    href="tel:{phone.replace(/[^+\d]/g, '')}"
-  >
+  <a class="small-button contact-link" href={telephoneLink(phone)}>
     <Phone size={16} aria-hidden="true" />
     <span>{phone}</span>
   </a>
