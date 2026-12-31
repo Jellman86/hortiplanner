@@ -1609,7 +1609,7 @@ export const production = {
     printReport: "Bericht drucken",
     printAgain: "Noch einmal drucken",
     searchLabel: "Charge, Schale, Pflanze, Los, Lieferant oder Kunde",
-    searchPlaceholder: "B000012",
+    searchPlaceholder: "Zum Beispiel B000012",
     searchHint:
       "Du kannst auch nach jeder Registriernummer eines Lieferanten suchen.",
     loadingBatches: "Chargen werden geladen…",

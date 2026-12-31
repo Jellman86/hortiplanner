@@ -1522,7 +1522,7 @@ export const production = {
     printReport: "このレポートを印刷",
     printAgain: "もう一度印刷",
     searchLabel: "ロット、トレイ、植物、種子、仕入先、顧客",
-    searchPlaceholder: "B000012",
+    searchPlaceholder: "例：B000012",
     searchHint: "仕入先のどの登録番号でも検索できます。",
     loadingBatches: "ロットを読み込んでいます…",
     newestBatchesHeading: "新しいロット",

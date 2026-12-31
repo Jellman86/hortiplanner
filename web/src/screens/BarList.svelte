@@ -26,6 +26,7 @@
       <span class="bar-track">
         <span
           class="bar"
+          style:min-width={row.value > 0 ? "2px" : null}
           style:width="{Math.min(
             100,
             Math.max(0, (row.value / largest) * 100),

@@ -12,6 +12,7 @@
   import type { Column } from "../../lib/table";
   import { attempt, optional, type Schemas } from "../../lib/types";
   import DataTable from "../DataTable.svelte";
+  import ContactLink from "./ContactLink.svelte";
   import EmptyState from "../EmptyState.svelte";
   import FormFooter from "../FormFooter.svelte";
   import FormPanel from "../FormPanel.svelte";
@@ -431,20 +432,18 @@
                 {customer.address}
               </span>
             {/if}
-            {#if customer.email || customer.phone || customer.vatNumber}
+            {#if customer.vatNumber}
               <span class="muted customer-contact">
-                {[
-                  customer.email,
-                  customer.phone,
-                  customer.vatNumber
-                    ? i18n.t(i18n.m.buying.customers.vat, {
-                        vatNumber: customer.vatNumber,
-                      })
-                    : null,
-                ]
-                  .filter(Boolean)
-                  .join(" · ")}
+                {i18n.t(i18n.m.buying.customers.vat, {
+                  vatNumber: customer.vatNumber,
+                })}
               </span>
+            {/if}
+            {#if customer.email || customer.phone}
+              <div class="customer-links">
+                <ContactLink phone={customer.phone} />
+                <ContactLink email={customer.email} />
+              </div>
             {/if}
           </div>
         {/each}
@@ -496,6 +495,12 @@
   .customer-card-head strong {
     min-width: 0;
     overflow-wrap: anywhere;
+  }
+
+  .customer-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
   }
 
   .customer-contact {

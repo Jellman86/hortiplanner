@@ -130,6 +130,7 @@ export const buying = {
       "暂时无法获取增值税率，请自行输入每个项目的增值税。",
     addAnotherItem: "再添加一个项目",
     markAllPlantsAsSeed: "将所有植物标为种子",
+    plantsMarkedAsSeed: "这些植物现已标为种子。",
     checkTheSupplierItemsAndVat:
       "保存前，请对照发票检查供应商、项目和增值税明细。",
     notChosen: "未选择",
@@ -325,8 +326,6 @@ export const buying = {
     numberOrCustomer: "编号或客户",
     invoiceStanding: "发票状态",
     invoicesAndCreditNotes: "发票和贷记单",
-    creditNote: "贷记单 {number}：{total}",
-    invoice: "发票 {number}：{total}",
     invoices: "发票",
     noInvoicesMatchWhatYoureLooking: "没有符合条件的发票。",
     showAll: "显示全部",

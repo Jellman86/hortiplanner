@@ -147,6 +147,7 @@ export const buying = {
       "VAT率を取得できませんでした。各品目のVATを入力してください。",
     addAnotherItem: "品目を追加",
     markAllPlantsAsSeed: "植物をすべて種子にする",
+    plantsMarkedAsSeed: "植物を種子に変更しました。",
     checkTheSupplierItemsAndVat:
       "保存する前に、仕入先、品目、VATの内訳を請求書と照合してください。",
     notChosen: "未選択",
@@ -360,8 +361,6 @@ export const buying = {
     numberOrCustomer: "番号または顧客",
     invoiceStanding: "請求書の状態",
     invoicesAndCreditNotes: "請求書とクレジットノート",
-    creditNote: "クレジットノート{number}：{total}",
-    invoice: "請求書{number}：{total}",
     invoices: "請求書",
     noInvoicesMatchWhatYoureLooking: "条件に合う請求書はありません。",
     showAll: "すべて表示",

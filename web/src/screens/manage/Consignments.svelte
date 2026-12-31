@@ -10,6 +10,8 @@
   import Package from "@lucide/svelte/icons/package";
   import Plus from "@lucide/svelte/icons/plus";
   import Trash2 from "@lucide/svelte/icons/trash-2";
+  import TriangleAlert from "@lucide/svelte/icons/triangle-alert";
+  import { focusGroup } from "../../lib/focusGroup";
   import { crumbs } from "../../lib/crumbs.svelte";
   import { isOn } from "../../lib/features.svelte";
   import { onMount, tick } from "svelte";
@@ -542,11 +544,6 @@
       .at(-1) ?? null,
   );
 
-  // The button that opened the form has gone, so the keyboard and screen reader carry on from the form.
-  function takeFocus(form: HTMLElement) {
-    form.focus();
-  }
-
   function toggleDateSent(sentOn: string) {
     editingSentOn = !editingSentOn;
     editedSentOn = standingSince && sentOn > todayIso() ? todayIso() : sentOn;
@@ -858,8 +855,22 @@
     i18n.plural(i18n.m.compliance.consignments.packagesCount, Number(packages));
 </script>
 
+{#snippet consignmentWords(item: Schemas["ConsignmentSummary"], last: string)}
+  <span class="consignment-words">
+    <strong>{item.number} · {item.sentTo}</strong>
+    <span class="muted">
+      {`${kindLabel(item.kind)}, ${dayLabel(item.sentOn, now)}`} · {last}
+    </span>
+  </span>
+{/snippet}
+
 {#snippet dateSentForm(style: string)}
-  <form class={style} tabindex="-1" onsubmit={saveSentOn} {@attach takeFocus}>
+  <!-- The button that opened the form has gone, so the keyboard and screen reader carry on from the form. -->
+  <form
+    class={style}
+    onsubmit={saveSentOn}
+    {@attach (form) => focusGroup(form)}
+  >
     <DayPicker
       bind:value={editedSentOn}
       label={i18n.m.compliance.consignments.dateSentLabel}
@@ -1443,9 +1454,8 @@
         {:else if markingNotSent}
           <form
             class="card stack"
-            tabindex="-1"
             onsubmit={saveNotSent}
-            {@attach takeFocus}
+            {@attach (form) => focusGroup(form)}
           >
             <p>
               {hasActivePassports
@@ -1547,7 +1557,7 @@
     {/if}
     <form class="stack" onsubmit={record}>
       <fieldset class="form-card">
-        <legend class="field-label">
+        <legend>
           {i18n.m.compliance.consignments.howAreTheyGoing}
         </legend>
         <div class="stack">
@@ -1827,27 +1837,29 @@
       {#if pagedActive.length > 0}
         <ul class="place-tree consignment-grid">
           {#each pagedActive as item (item.id)}
+            {@const left = passportsLeft(item)}
             <li>
               <button class="place-row" onclick={() => open(item.id)}>
-                <span class="plant-names">
-                  <strong>{item.number} · {item.sentTo}</strong>
-                  <em>
-                    {`${kindLabel(item.kind)}, ${dayLabel(item.sentOn, now)}`} · {item.passportNeeded
-                      ? passportsLeft(item) > 0
-                        ? item.sentOn < todayIso()
-                          ? i18n.t(
-                              i18n.m.compliance.consignments
-                                .wentWithoutAPassport,
-                              { packages: packagesCount(item.packages) },
-                            )
-                          : `${packagesCount(item.packages)} · ${i18n.plural(i18n.m.compliance.consignments.passportsToIssueCount, passportsLeft(item))}`
-                        : i18n.t(
-                            i18n.m.compliance.consignments.passportsIssued,
-                            { packages: packagesCount(item.packages) },
-                          )
-                      : packagesCount(item.packages)}
-                  </em>
-                </span>
+                {@render consignmentWords(item, packagesCount(item.packages))}
+                {#if !item.passportNeeded}
+                  <!-- Nothing to say: these plants could go without one. -->
+                {:else if left === 0}
+                  <span class="status-pill ok">
+                    {i18n.m.compliance.consignments.passportsIssued}
+                  </span>
+                {:else if item.sentOn < todayIso()}
+                  <span class="status-pill warning">
+                    <TriangleAlert size={14} aria-hidden="true" />
+                    {i18n.m.compliance.consignments.wentWithoutAPassport}
+                  </span>
+                {:else}
+                  <span class="status-pill neutral">
+                    {i18n.plural(
+                      i18n.m.compliance.consignments.passportsToIssueCount,
+                      left,
+                    )}
+                  </span>
+                {/if}
               </button>
             </li>
           {/each}
@@ -1871,15 +1883,12 @@
             {#each filteredPastGaps as item (item.id)}
               <li>
                 <button class="place-row" onclick={() => open(item.id)}>
-                  <span class="plant-names">
-                    <strong>{item.number} · {item.sentTo}</strong>
-                    <em>
-                      {`${kindLabel(item.kind)}, ${dayLabel(item.sentOn, now)}`} ·
-                      {i18n.t(i18n.m.compliance.consignments.actionRecordedOn, {
-                        day: dayLabel(item.latePassportActionDate!, now),
-                      })}
-                    </em>
-                  </span>
+                  {@render consignmentWords(
+                    item,
+                    i18n.t(i18n.m.compliance.consignments.actionRecordedOn, {
+                      day: dayLabel(item.latePassportActionDate!, now),
+                    }),
+                  )}
                 </button>
               </li>
             {/each}
@@ -1898,13 +1907,10 @@
             {#each filteredNotSent as item (item.id)}
               <li>
                 <button class="place-row" onclick={() => open(item.id)}>
-                  <span class="plant-names">
-                    <strong>{item.number} · {item.sentTo}</strong>
-                    <em>
-                      {`${kindLabel(item.kind)}, ${dayLabel(item.sentOn, now)}`} ·
-                      {i18n.m.compliance.consignments.plantsNeverWentTag}
-                    </em>
-                  </span>
+                  {@render consignmentWords(
+                    item,
+                    i18n.m.compliance.consignments.plantsNeverWentTag,
+                  )}
                 </button>
               </li>
             {/each}
@@ -1941,5 +1947,26 @@
 
   .consignment-grid li {
     margin: 0;
+  }
+
+  /* The pill goes under the words when it no longer fits beside them. */
+  .consignment-grid .place-row {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    gap: 0.4rem 0.75rem;
+    height: 100%;
+    padding-block: 0.6rem;
+  }
+
+  .consignment-words {
+    display: grid;
+    flex: 1 1 13rem;
+    gap: 0.1rem;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .consignment-words .muted {
+    font-size: 0.9rem;
   }
 </style>

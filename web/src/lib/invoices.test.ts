@@ -8,6 +8,7 @@ import {
   missingFromInvoices,
   rateBreakdown,
   standing,
+  standingTone,
   totals,
   type DraftLine,
 } from "./invoices";
@@ -88,6 +89,18 @@ describe("invoice standing", () => {
     );
     expect(standing({ ...base, credited: true }, "2026-11-10")).toBe(
       "Cancelled",
+    );
+  });
+
+  it("marks what is still to be paid, and what is late", () => {
+    expect(standingTone(base, "2026-10-15")).toBe("warning");
+    expect(standingTone(base, "2026-11-10")).toBe("problem");
+    expect(standingTone({ ...base, paidOn: "2026-10-20" }, "2026-11-10")).toBe(
+      "ok",
+    );
+    expect(standingTone({ ...base, credited: true }, "2026-11-10")).toBe("");
+    expect(standingTone({ ...base, kind: "CreditNote" }, "2026-11-10")).toBe(
+      "",
     );
   });
 

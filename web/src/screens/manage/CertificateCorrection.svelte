@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Trash2 from "@lucide/svelte/icons/trash-2";
   import { api } from "../../api/client";
   import { i18n } from "../../lib/i18n";
   import { isoDay } from "../../lib/days";
@@ -42,10 +43,15 @@
 
   function send(action: "PhytosanitaryCertificate" | "Remove") {
     if (busy) return;
+    if (action !== "Remove" && same) {
+      problem = i18n.m.work.editBatch.nothingChanged;
+      return;
+    }
     if (!reason.trim()) {
       problem = copy.reasonNeeded;
       return;
     }
+    if (action === "Remove" && !confirm(copy.removeConfirm)) return;
     busy = true;
     return attempt(
       async () => {
@@ -120,18 +126,28 @@
     <p class="muted">{copy.keptNote}</p>
     {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
     <div class="row">
-      <button type="submit" disabled={busy || same}>{copy.save}</button>
-      <button
-        type="button"
-        class="secondary"
-        disabled={busy}
-        onclick={() => void send("Remove")}
-      >
-        {copy.remove}
-      </button>
+      <button type="submit" disabled={busy}>{copy.save}</button>
       <button type="button" class="secondary" onclick={() => (open = false)}>
         {i18n.m.common.cancel}
       </button>
     </div>
+    <div class="certificate-remove">
+      <button
+        type="button"
+        class="secondary destructive"
+        disabled={busy}
+        onclick={() => void send("Remove")}
+      >
+        <Trash2 size={16} aria-hidden="true" />
+        {copy.remove}
+      </button>
+    </div>
   </form>
 {/if}
+
+<style>
+  .certificate-remove {
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--line);
+  }
+</style>

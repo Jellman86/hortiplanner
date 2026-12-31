@@ -14,6 +14,7 @@
 </script>
 
 <script lang="ts">
+  import { focusGroup } from "../../lib/focusGroup";
   import EmptyState from "../EmptyState.svelte";
   import HubNav from "../HubNav.svelte";
   import FileDown from "@lucide/svelte/icons/file-down";
@@ -41,6 +42,7 @@
     creditedSentence,
     rateBreakdown,
     standing,
+    standingTone,
     totals,
     plantRate,
     comesOffTrays,
@@ -328,6 +330,7 @@
         return i18n.m.buying.invoices.standing;
       },
       value: (row) => standingOf(row),
+      cell: standingPill,
     },
   ];
 
@@ -684,7 +687,7 @@
     problem = "";
     askedAbout = written;
     void tick().then(() => {
-      questionEl?.focus({ preventScroll: true });
+      focusGroup(questionEl, { preventScroll: true });
       questionEl?.scrollIntoView({ block: "nearest" });
     });
   };
@@ -832,7 +835,7 @@
         ".invoice-cancel-confirm",
       );
       card?.scrollIntoView({ behavior: "smooth", block: "nearest" });
-      card?.focus({ preventScroll: true });
+      focusGroup(card, { preventScroll: true });
     });
   }
 
@@ -913,7 +916,7 @@
 
   function showPassportNotice() {
     passportNoticeEl?.scrollIntoView({ block: "center" });
-    passportNoticeEl?.focus({ preventScroll: true });
+    focusGroup(passportNoticeEl, { preventScroll: true });
   }
 
   function dontIssueYet() {
@@ -980,7 +983,6 @@
     role="group"
     aria-labelledby="issue-question"
     aria-describedby="issue-details"
-    tabindex="-1"
     bind:this={questionEl}
   >
     <strong id="issue-question">
@@ -1013,6 +1015,12 @@
       </button>
     </div>
   </div>
+{/snippet}
+
+{#snippet standingPill(invoice: InvoiceSummary)}
+  <span class="status-pill {standingTone(invoice, today())}">
+    {standingOf(invoice)}
+  </span>
 {/snippet}
 
 {#snippet wideRowActions(invoice: InvoiceSummary)}
@@ -1067,7 +1075,6 @@
           <div
             class="card caution stack tight invoice-cancel-confirm"
             role="alert"
-            tabindex="-1"
           >
             <p>
               {i18n.t(i18n.m.buying.invoices.cancelInvoiceWithACreditNote, {
@@ -1350,6 +1357,7 @@
                     {i18n.m.buying.invoices.quantity}
                     <input
                       type="number"
+                      inputmode="numeric"
                       min="1"
                       bind:value={line.quantity}
                       required
@@ -1359,6 +1367,7 @@
                     {i18n.m.buying.invoices.priceEach}
                     <input
                       type="number"
+                      inputmode="decimal"
                       min="0"
                       step="0.01"
                       bind:value={line.unitPrice}
@@ -1387,8 +1396,13 @@
                     </label>
                   {/if}
                 </div>
-                <p class="muted line-total">
-                  <span>{money(line.quantity * line.unitPrice)}</span>
+                <div class="line-total">
+                  <span class="muted">
+                    {vatRegistered
+                      ? i18n.m.money.batchCosting.beforeVat
+                      : i18n.m.buying.invoices.total}
+                    <strong>{money(line.quantity * line.unitPrice)}</strong>
+                  </span>
                   {#if lines.length > 1}
                     <button
                       type="button"
@@ -1400,7 +1414,7 @@
                         .invoices.removeThisLine}
                     </button>
                   {/if}
-                </p>
+                </div>
               </div>
             </fieldset>
           {/each}
@@ -1501,7 +1515,6 @@
             <div
               class="card caution stack tight passport-notice"
               role="status"
-              tabindex="-1"
               bind:this={passportNoticeEl}
             >
               <p>
@@ -1638,22 +1651,20 @@
           <div class="card-grid">
             {#each pagedInvoices as invoice (invoice.id)}
               <div class="card">
-                <strong>
-                  {invoice.kind === "CreditNote"
-                    ? i18n.t(i18n.m.buying.invoices.creditNote, {
-                        number: invoiceNumber(invoice.number),
-                        total: money(Number(invoice.total)),
-                      })
-                    : i18n.t(i18n.m.buying.invoices.invoice, {
-                        number: invoiceNumber(invoice.number),
-                        total: money(Number(invoice.total)),
-                      })}
-                </strong>
-                <span class="muted">
-                  {invoice.customerName} · {dayLabel(invoice.issuedOn)} · {standingOf(
-                    invoice,
-                  )}
-                </span>
+                <div class="invoice-card-row">
+                  <strong>{invoice.customerName}</strong>
+                  <strong class="invoice-card-total">
+                    {money(Number(invoice.total))}
+                  </strong>
+                </div>
+                <div class="invoice-card-row">
+                  <span class="muted">
+                    {invoiceNumber(invoice.number)} · {dayLabel(
+                      invoice.issuedOn,
+                    )}
+                  </span>
+                  {@render standingPill(invoice)}
+                </div>
                 <div class="row">{@render rowActions(invoice, "narrow")}</div>
               </div>
             {/each}
@@ -1711,6 +1722,28 @@
 
   .wide-only :global(.data-table td.row-actions > * + *) {
     margin-left: 0.4rem;
+  }
+
+  .invoice-card-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem 0.75rem;
+    align-items: baseline;
+    justify-content: space-between;
+  }
+
+  .invoice-card-row > strong:first-child {
+    flex: 1 1 0;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .invoice-card-total {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .line-total strong {
+    color: var(--text);
   }
 
   .issue-summary {

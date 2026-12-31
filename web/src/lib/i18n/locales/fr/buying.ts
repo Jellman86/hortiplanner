@@ -162,6 +162,7 @@ export const buying = {
       "Les taux de TVA n'ont pas pu être récupérés : saisissez la TVA de chaque article.",
     addAnotherItem: "Ajouter un autre article",
     markAllPlantsAsSeed: "Marquer toutes les plantes comme graines",
+    plantsMarkedAsSeed: "Les plantes sont maintenant marquées comme graines.",
     checkTheSupplierItemsAndVat:
       "Comparez le fournisseur, les articles et le détail de la TVA avec la facture avant de l'enregistrer.",
     notChosen: "Non choisi",
@@ -388,8 +389,6 @@ export const buying = {
     numberOrCustomer: "Numéro ou client",
     invoiceStanding: "État de la facture",
     invoicesAndCreditNotes: "Factures et avoirs",
-    creditNote: "Avoir {number} : {total}",
-    invoice: "Facture {number} : {total}",
     invoices: "factures",
     noInvoicesMatchWhatYoureLooking:
       "Aucune facture ne correspond à votre recherche.",

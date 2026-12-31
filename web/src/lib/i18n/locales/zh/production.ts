@@ -1393,7 +1393,7 @@ export const production = {
     printReport: "打印此报告",
     printAgain: "再次打印",
     searchLabel: "批次、托盘、植物、种子批号、供应商或客户",
-    searchPlaceholder: "B000012",
+    searchPlaceholder: "例如 B000012",
     searchHint: "您也可以按供应商的任一登记编号搜索。",
     loadingBatches: "正在加载批次…",
     newestBatchesHeading: "最新批次",

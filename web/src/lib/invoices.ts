@@ -180,6 +180,22 @@ export function standing(
     : i18n.m.buying.invoices.notPaid;
 }
 
+/** The shared status pill's look for an invoice: whether money is still to come in, and whether it's late. */
+export function standingTone(
+  invoice: InvoiceSummary,
+  today: string,
+): "ok" | "warning" | "problem" | "" {
+  if (invoice.kind === "CreditNote" || invoice.credited) {
+    return "";
+  }
+
+  if (invoice.paidOn) {
+    return "ok";
+  }
+
+  return invoice.dueOn && invoice.dueOn < today ? "problem" : "warning";
+}
+
 export function invoiceNumber(number: number | string): string {
   return String(number).padStart(4, "0");
 }

@@ -645,7 +645,7 @@
     {#if report.comingUp.length > 0}
       <section class="card stack" aria-labelledby="wws-coming-up">
         <h2 id="wws-coming-up">{i18n.m.compliance.whereWeStand.comingUp}</h2>
-        <ul class="plain-list stack">
+        <ul class="plain-list wws-upcoming">
           {#each report.comingUp as item, idx (`${item.date}-${item.target}-${item.title}-${idx}`)}
             <li class="wws-upcoming-row">
               <div class="wws-upcoming-date">
@@ -1265,6 +1265,10 @@
 
   .wws-why p {
     margin: 0 0 0.35rem;
+  }
+
+  .wws-upcoming {
+    gap: 0.65rem;
   }
 
   .wws-upcoming-row {

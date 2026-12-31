@@ -330,7 +330,18 @@ button.secondary.destructive:hover:not(:disabled) {
   }
 }
 
-/* Quantity and price can share a row on a focused page, with room for VAT when it applies. */
+/* Quantity and price share a row at every width. VAT joins them once there is room for all three. */
+.invoice-line .line-amounts {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: end;
+}
+
+@container page (max-width: 34.99rem) {
+  .invoice-line .line-vat {
+    grid-column: 1 / -1;
+  }
+}
+
 @container page (min-width: 35rem) {
   .invoice-line .line-amounts {
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
@@ -3241,7 +3252,9 @@ button.place-row.quiet {
     min-width: 44px;
     min-height: 44px;
   }
+}
 
+@media (pointer: coarse) {
   /* The heading's own padding gives way, so the row of headings is hardly taller. */
   .data-table th:has(> .sort-button) {
     padding-block: 0;

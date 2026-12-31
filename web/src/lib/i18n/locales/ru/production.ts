@@ -1635,7 +1635,7 @@ export const production = {
     printReport: "Напечатать этот отчёт",
     printAgain: "Напечатать ещё раз",
     searchLabel: "Партия, лоток, растение, семена, поставщик или покупатель",
-    searchPlaceholder: "B000012",
+    searchPlaceholder: "Например, B000012",
     searchHint: "Искать можно и по любому регистрационному номеру поставщика.",
     loadingBatches: "Загрузка партий…",
     newestBatchesHeading: "Новые партии",

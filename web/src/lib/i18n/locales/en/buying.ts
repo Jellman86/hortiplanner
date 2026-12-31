@@ -157,6 +157,7 @@ export const buying = {
       "The VAT rates couldn't be fetched just now, so please type in the VAT for each item.",
     addAnotherItem: "Add another item",
     markAllPlantsAsSeed: "Mark all plants as seed",
+    plantsMarkedAsSeed: "The plants are now marked as seed.",
     checkTheSupplierItemsAndVat:
       "Check the supplier, items and VAT breakdown against the invoice before you save this supplier invoice.",
     notChosen: "Not chosen",
@@ -380,8 +381,6 @@ export const buying = {
     numberOrCustomer: "Number or customer",
     invoiceStanding: "Invoice standing",
     invoicesAndCreditNotes: "Invoices and credit notes",
-    creditNote: "Credit note {number}: {total}",
-    invoice: "Invoice {number}: {total}",
     invoices: "invoices",
     noInvoicesMatchWhatYoureLooking:
       "No invoices match what you're looking for.",

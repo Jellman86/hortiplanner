@@ -522,7 +522,6 @@ buying.invoices.comeOffTray 2ed766c0
 buying.invoices.comeOffTrays 19603ea3
 buying.invoices.couldntBeLoadedJustNowSo 85f46656
 buying.invoices.couldntBeLoadedJustNowYou 0c1fa64b
-buying.invoices.creditNote 5e47efaf
 buying.invoices.creditNote2 88beb758
 buying.invoices.creditNoteCancelsInvoiceAnyPlants 17ca4e2d
 buying.invoices.creditNoteForInvoice 8f120dbb
@@ -543,7 +542,6 @@ buying.invoices.goodsAtNoVat 03d78704
 buying.invoices.goodsAtVat 4a4c576c
 buying.invoices.inTheTray e3aed06d
 buying.invoices.inTheTray2 dd98c1ce
-buying.invoices.invoice 05042757
 buying.invoices.invoiceCouldntBeMarkedPaidJust f5cf95dd
 buying.invoices.invoiceCouldntBeMarkedUnpaidJust f9d8b62e
 buying.invoices.invoiceDetailsCouldntBeLoadedJust b5af96bd
@@ -799,6 +797,7 @@ buying.purchases.paid aae25cd4
 buying.purchases.paid2 f5240e27
 buying.purchases.plantLines 4cc2f5a2
 buying.purchases.plantsCouldntBeLoadedJustNow cd800a1e
+buying.purchases.plantsMarkedAsSeed ae03ff75
 buying.purchases.pleaseAddAtLeastOneItem a57f7532
 buying.purchases.pleaseCheckTheSupplierDateAnd 914db9d6
 buying.purchases.pleaseChooseAPhotoJpegPng fe92d28e
@@ -1172,7 +1171,7 @@ compliance.consignments.passportIssuedMarkedNotUsedOn 89ce239c
 compliance.consignments.passportIssuedMarkedNotUsedOn2 6aba09e9
 compliance.consignments.passportNeededLead ef020f5f
 compliance.consignments.passportPreviewCaption c2fb9a43
-compliance.consignments.passportsIssued 6c6754b1
+compliance.consignments.passportsIssued 990aa7fd
 compliance.consignments.passportsToIssueCount 06c70544
 compliance.consignments.pastGapAria f03fdda0
 compliance.consignments.pastGapRecordedOn b398d998
@@ -1247,7 +1246,7 @@ compliance.consignments.voidKeepNote 72a27800
 compliance.consignments.voidReasonLabel 56b52739
 compliance.consignments.voidReasonPlaceholder 1c77f5ff
 compliance.consignments.voidReasonRequired 73d00625
-compliance.consignments.wentWithoutAPassport c7ed168a
+compliance.consignments.wentWithoutAPassport a48e084e
 compliance.consignments.whatWasDoneLabel 8613ac4b
 compliance.consignments.whatWasDonePlaceholder d9c8e759
 compliance.consignments.withinTenMiles ef3d8f63
@@ -1337,6 +1336,7 @@ compliance.passports.certificate.reasonLabel d6c73ae1
 compliance.passports.certificate.reasonNeeded 818a547d
 compliance.passports.certificate.reasonPlaceholder 8f14f44a
 compliance.passports.certificate.remove eb0bbe70
+compliance.passports.certificate.removeConfirm afe864b6
 compliance.passports.certificate.removed 88e63731
 compliance.passports.certificate.replaced 9554594d
 compliance.passports.certificate.save 2e54129d
@@ -2545,7 +2545,6 @@ money.money.date 3b527379
 money.money.datesToExport f7e7ebfb
 money.money.day 4954229d
 money.money.difference 81a75162
-money.money.difference2 817c5179
 money.money.downloadForTheAccountantCsv ee221ee8
 money.money.excludingVat f082fc4d
 money.money.exportForYourAccountant 784838a5
@@ -2558,7 +2557,6 @@ money.money.inThisCalendarYear f0f1e4e9
 money.money.inThisTaxYear 861cae44
 money.money.includingVat 4b35a807
 money.money.income c129d37e
-money.money.income2 8b9eb401
 money.money.incomeLogged.allTime 9677bd20
 money.money.incomeLogged.calendarYear 00a0f261
 money.money.incomeLogged.last12Months d02136dd
@@ -2584,7 +2582,6 @@ money.money.owedOnInvoices a0dc289c
 money.money.pleaseCheckTheDateAndAmount eb5f9187
 money.money.recentTakings 3ad53583
 money.money.runningTotal e040e8e6
-money.money.runningTotal2 872645de
 money.money.salesAndSpendingUseTheDates d3a24699
 money.money.salesLoggedInHortiplannerOverThe 84497b47
 money.money.saveTakings 8654779d
@@ -2594,7 +2591,6 @@ money.money.seeds e283c4ad
 money.money.showAllMonths 7c51fd1a
 money.money.showRecent6Months d5ef7a6c
 money.money.spending 5686b105
-money.money.spending2 157c6a03
 money.money.spendingByWhatWasBought 2febd620
 money.money.spendingCategories 3593c993
 money.money.spendingLogged.allTime 4a9a4d27
@@ -4288,7 +4284,7 @@ production.trace.printReport 4f30a066
 production.trace.reportLoadFailed 9e2536ce
 production.trace.searchHint 9aca5291
 production.trace.searchLabel 9ca60f41
-production.trace.searchPlaceholder 7eda813a
+production.trace.searchPlaceholder 4e391bf3
 production.trace.sourceLabels.BoughtIn 9383c8d7
 production.trace.sourceLabels.Cuttings 054c2df4
 production.trace.sourceLabels.SeedLot 65a21ae7

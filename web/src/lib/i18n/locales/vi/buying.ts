@@ -149,6 +149,7 @@ export const buying = {
       "Hiện không lấy được thuế suất VAT, vui lòng tự nhập VAT cho từng mặt hàng.",
     addAnotherItem: "Thêm mặt hàng khác",
     markAllPlantsAsSeed: "Đánh dấu mọi cây là hạt giống",
+    plantsMarkedAsSeed: "Các cây giờ đã được đánh dấu là hạt giống.",
     checkTheSupplierItemsAndVat:
       "Đối chiếu nhà cung cấp, mặt hàng và chi tiết VAT với hóa đơn trước khi lưu.",
     notChosen: "Chưa chọn",
@@ -363,8 +364,6 @@ export const buying = {
     numberOrCustomer: "Số hoặc khách hàng",
     invoiceStanding: "Tình trạng hóa đơn",
     invoicesAndCreditNotes: "Hóa đơn và phiếu ghi có",
-    creditNote: "Phiếu ghi có {number}: {total}",
-    invoice: "Hóa đơn {number}: {total}",
     invoices: "hóa đơn",
     noInvoicesMatchWhatYoureLooking: "Không có hóa đơn nào khớp với tìm kiếm.",
     showAll: "Hiện tất cả",

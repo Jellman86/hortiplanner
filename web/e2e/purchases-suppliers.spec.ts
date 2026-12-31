@@ -267,6 +267,7 @@ test("desktop purchases table, popover, detail page and 4-step supplier wizard w
   await expectAccessible(page, "Purchases list desktop");
 
   await table.getByRole("button", { name: /Abbey Compost/ }).click();
+  await button(page, "More options for Peat-free potting compost").click();
   await button(page, "Add to Pot sizes").click();
   const potSize = page.getByRole("combobox", { name: "Pot size", exact: true });
   await expect(potSize).toBeVisible();

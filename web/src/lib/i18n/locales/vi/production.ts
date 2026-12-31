@@ -1502,7 +1502,7 @@ export const production = {
     printReport: "In báo cáo này",
     printAgain: "In lại",
     searchLabel: "Lô, khay, cây, lô hạt, nhà cung cấp hoặc khách hàng",
-    searchPlaceholder: "B000012",
+    searchPlaceholder: "Ví dụ: B000012",
     searchHint:
       "Bạn cũng có thể tìm theo bất kỳ số đăng ký nào của nhà cung cấp.",
     loadingBatches: "Đang tải các lô cây…",

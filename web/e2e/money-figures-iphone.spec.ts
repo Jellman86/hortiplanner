@@ -592,6 +592,33 @@ test("on a phone the seasonal ledger stacks cleanly, switches periods and saves 
   await expect(page.locator(".recent-takings")).toContainText("£72.25");
 });
 
+test("an upright tablet shows the five newest takings, with their amounts in line", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await standInSeasonalLedger(page);
+  await page.route("**/api/money/takings", (route) =>
+    route.fulfill({
+      json: Array.from({ length: 8 }, (_, index) => ({
+        id: `taking-${index}`,
+        takenOn: `2026-0${8 - index}-1${index}`,
+        amount: 10 ** (index % 4) + 0.5,
+        notes: index % 2 ? "Market stall" : "",
+      })),
+    }),
+  );
+  await page.goto("/");
+  await button(page, "More").click();
+  await button(page, "Money").click();
+
+  const amounts = page.locator(".recent-takings .taking-amount");
+  await expect(amounts).toHaveCount(5);
+  const rights = await amounts.evaluateAll((all) =>
+    all.map((one) => Math.round(one.getBoundingClientRect().right)),
+  );
+  expect(new Set(rights).size).toBe(1);
+});
+
 test("Survival by place shows Counted +/− and fits without sideways scroll at 390px and 360px", async ({
   page,
 }) => {
