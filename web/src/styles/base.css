@@ -2,6 +2,12 @@
   box-sizing: border-box;
 }
 
+/* The scrollbar's space is kept free from the start, so the page doesn't get narrower when it grows long enough to
+   scroll. Safari keeps a stretched card's old height when that happens, and its words spill out of the bottom. */
+:root {
+  scrollbar-gutter: stable;
+}
+
 body {
   margin: 0;
   background: var(--background);

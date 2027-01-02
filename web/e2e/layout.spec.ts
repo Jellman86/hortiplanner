@@ -1255,3 +1255,60 @@ test("points 1, 7 and 8: real 200% browser text size keeps bottom bar readable, 
     await browser200.close();
   }
 });
+
+// The test browsers hide their scrollbars, so this one shows them. A page that got narrower as it grew left words
+// hanging out of the bottom of the cards on Record work in Safari.
+test("the page keeps its width when it grows long enough to scroll", async ({
+  page,
+  baseURL,
+}) => {
+  await ensureLayoutSignedIn(page);
+  const storageState = await page.context().storageState();
+  const withScrollbars = await chromium.launch({
+    ignoreDefaultArgs: ["--hide-scrollbars"],
+  });
+  try {
+    const context = await withScrollbars.newContext({
+      storageState,
+      viewport: { width: 1400, height: 3000 },
+      serviceWorkers: "block",
+      ignoreHTTPSErrors: true,
+    });
+    const p = await context.newPage();
+    await p.goto(baseURL ?? "http://localhost:5173");
+    await sidebar(p, "Jobs").click();
+    await expect(p.locator("main .loading-line")).toHaveCount(0);
+
+    const sizes = () =>
+      p.evaluate(() => ({
+        main: document.querySelector("main")!.getBoundingClientRect().width,
+        scrolls:
+          document.documentElement.scrollHeight >
+          document.documentElement.clientHeight,
+        scrollbar: innerWidth - document.documentElement.clientWidth,
+      }));
+    const short = await sizes();
+    expect(short.scrolls, "the page starts without a scrollbar").toBe(false);
+
+    await p.evaluate(() => {
+      const more = document.createElement("div");
+      more.style.height = "4000px";
+      document.querySelector("main")!.append(more);
+    });
+    const long = await sizes();
+    expect(long.scrolls).toBe(true);
+    expect(long.scrollbar, "the scrollbar takes up room").toBeGreaterThan(0);
+    expect(long.main).toBe(short.main);
+
+    // With a scrollbar showing, the + New menu still lines up with its button.
+    const button = p.locator(".topbar").getByRole("button", { name: /New/ });
+    await button.click();
+    const [buttonBox, menuBox] = await Promise.all([
+      box(button),
+      box(p.locator(".new-menu:popover-open")),
+    ]);
+    expectWithinPixel(menuBox.x + menuBox.width, buttonBox.x + buttonBox.width);
+  } finally {
+    await withScrollbars.close();
+  }
+});
