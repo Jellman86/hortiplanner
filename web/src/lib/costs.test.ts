@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   costDay,
   entrySentence,
@@ -99,6 +99,10 @@ describe("reading a typed cost", () => {
   });
 });
 
+afterEach(() => {
+  vi.useRealTimers();
+});
+
 describe("the words for a cost", () => {
   it("names the day, with the year only when it isn't this one", () => {
     expect(costDay("2026-03-03T10:00:00Z", march)).toBe("3 March");
@@ -129,6 +133,9 @@ describe("the words for a cost", () => {
   });
 
   it("names who first added a cost, however often its VAT was changed since", () => {
+    // A day is only given its year once that year is over.
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-03-10T10:00:00Z"));
     const first = entry({ id: "1", replaced: true });
     const second = entry({
       id: "2",
@@ -141,6 +148,11 @@ describe("the words for a cost", () => {
     expect(firstOf(second, [first, second])).toBe(first);
     expect(entrySentence(second, [first, second], "seed")).toMatch(
       /^Alex Moss added the cost of the seed on 3 March\. You said it included VAT at 20%\.$/,
+    );
+
+    vi.setSystemTime(new Date("2027-01-02T10:00:00Z"));
+    expect(entrySentence(second, [first, second], "seed")).toContain(
+      "on 3 March 2026.",
     );
   });
 
