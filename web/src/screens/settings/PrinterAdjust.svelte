@@ -1171,12 +1171,13 @@
   .pad {
     display: grid;
     grid-template-areas: ". up ." "left step right" ". down .";
-    grid-template-columns: repeat(3, minmax(5.5rem, auto));
+    grid-template-columns: repeat(3, minmax(min-content, 5.5rem));
     gap: 0.35rem;
   }
 
   .pad > button {
     align-self: stretch;
+    padding-inline: 0.4rem;
   }
 
   .step {

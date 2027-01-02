@@ -270,6 +270,7 @@ async function openPrinting(
 /** Nothing sticks out sideways at any of these widths. Each is pictured too, when asked. */
 async function expectFits(page: Page, name: string) {
   for (const [width, theme] of [
+    [320, "light"],
     [390, "light"],
     [768, "light"],
     [1280, "light"],
