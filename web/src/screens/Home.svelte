@@ -3271,14 +3271,16 @@
     <BottomNav
       current={currentHub === "production"
         ? "production"
-        : view.name === "plants"
-          ? "manage"
-          : view.name === "home" ||
-              view.name === "start" ||
-              view.name === "manage" ||
-              view.name === "settings"
-            ? view.name
-            : null}
+        : isTreatmentFromRecordWork(view)
+          ? "home"
+          : view.name === "plants"
+            ? "manage"
+            : view.name === "home" ||
+                view.name === "start" ||
+                view.name === "manage" ||
+                view.name === "settings"
+              ? view.name
+              : null}
       onHome={goHome}
       newItems={starters}
       onPickNew={startNew}
