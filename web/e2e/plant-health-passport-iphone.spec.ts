@@ -317,6 +317,8 @@ test("plant health hold and consignment passport preview work end to end", async
 test("a consignment sent on a past date offers no way to issue a late passport", async ({
   page,
 }) => {
+  // Held in the year the plants went, so their date is said without it whenever the test runs.
+  await page.clock.setFixedTime(new Date("2026-12-10T10:00:00Z"));
   const consignmentId = "00000000-0000-0000-0000-000000000299";
   const packageId = "00000000-0000-0000-0000-000000000298";
   const batchId = "00000000-0000-0000-0000-000000000102";

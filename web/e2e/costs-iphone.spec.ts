@@ -138,6 +138,11 @@ async function standIn(
   });
 }
 
+/** Holds the browser's calendar in 2026, so the dates below are said without their year whenever the tests run. */
+async function inDecember2026(page: Page) {
+  await page.clock.setFixedTime(new Date("2026-12-10T10:00:00Z"));
+}
+
 async function openTray(page: Page) {
   await page.goto("/");
   await page.getByLabel("Scan a label").fill("C000001");
@@ -228,6 +233,7 @@ test("a cost said without a signal waits on the phone and is sent when the signa
 test("the owner sees both figures, changes the VAT and keeps the earlier answer", async ({
   page,
 }) => {
+  await inDecember2026(page);
   const sent: Record<string, unknown>[] = [];
   let changed = false;
   await standIn(
@@ -444,6 +450,7 @@ test("the owner changes and removes anything else added, with the figures before
 test("the bell leads the owner to costs to fill in, answered one by one or all at once", async ({
   page,
 }) => {
+  await inDecember2026(page);
   const batch = (id: string, code: string, trays: string[]) => ({
     batchId: id,
     traceabilityCode: code,
