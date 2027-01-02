@@ -223,7 +223,8 @@
   const placeId = $derived(unavailablePlace ? "" : requestedPlaceId);
 
   function choosePlace(id: string) {
-    chosen = {};
+    // A treatment can cover several places, so the trays already chosen stay chosen while the next ones are found.
+    if (!treatmentMode) chosen = {};
     requestedPlaceId = id;
   }
   let supplier = $state("");

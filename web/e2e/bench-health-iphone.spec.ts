@@ -249,6 +249,48 @@ test("a whole bench is checked at once, with problems noted on single trays", as
   ).toBe(true);
 });
 
+test("marking trays one by one keeps each where it was on the screen", async ({
+  page,
+}) => {
+  await pretend(page, [], false);
+
+  await page.goto("/");
+  await page
+    .getByRole("navigation", { name: "Phone" })
+    .getByRole("button", { name: "More" })
+    .click();
+  await page.getByRole("button", { name: "Places" }).click();
+  await page.locator(".place-row strong", { hasText: "Bench 3" }).click();
+  await page.getByRole("button", { name: "Check plant health here" }).click();
+
+  const shared = page.getByLabel("A note for every tray still without one");
+  const markMinor = async (code: string) => {
+    await page.getByRole("button", { name: `Change ${code}` }).click();
+    const minor = page
+      .getByRole("group", { name: `What you found on ${code}` })
+      .getByRole("button", { name: "Minor problem" });
+    await minor.scrollIntoViewIfNeeded();
+    const before = (await minor.boundingBox())!.y;
+    await minor.click();
+    await expect(page.getByLabel(`What did you see on ${code}?`)).toBeVisible();
+    return Math.abs((await minor.boundingBox())!.y - before);
+  };
+
+  // One tray has its own box for a note, so a second box further up isn't offered.
+  expect(await markMinor("C000101")).toBeLessThan(2);
+  await expect(shared).toHaveCount(0);
+
+  // With two, one note can do for both. It opens above them without moving the tray being answered.
+  expect(await markMinor("C000102")).toBeLessThan(2);
+  await expect(shared).toHaveCount(1);
+
+  // Writing a tray's own note doesn't take the shared one away, which would move the page while they type.
+  await page
+    .getByLabel("What did you see on C000102?")
+    .fill("Aphids on the new growth.");
+  await expect(shared).toHaveCount(1);
+});
+
 test("every tray can be marked at once, given one note, and the odd one changed back", async ({
   page,
 }) => {

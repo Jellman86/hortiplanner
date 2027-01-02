@@ -58,7 +58,7 @@ export const help = {
     plantsGrowing:
       "Open Production to see every batch currently growing across the nursery.",
     traysActive:
-      "Open Trays and bulk work to view, move or update active trays and pot groups.",
+      "Open Trays & bulk work to view, move or update active trays and pot groups.",
     readyTrays: "See the trays that are marked ready to sell.",
     owedToSuppliers:
       "Open Supplier invoices showing the invoices not paid yet so you can check and mark them paid.",
@@ -95,7 +95,7 @@ export const help = {
     register:
       "See the plant passports you have issued and received, direct-import phytosanitary certificates and plant health checks for APHA inspections.",
     consignments:
-      "Pack customer orders into trays or boxes and print UK Plant Passports for trade dispatches.",
+      "Pack orders into trays or boxes and print UK Plant Passports for trade orders, online, phone or post sales, or moves over 10 miles.",
     money:
       "See supplier invoices, trade invoices and monthly takings side by side.",
     figures:
@@ -107,7 +107,9 @@ export const help = {
     trayLayout:
       "Seed trays are open trays you sow into. Module trays have separate cells for each plant when you sow or prick seedlings out. Choose how many trays you filled, and for module trays, how many cells each tray has.",
     provenanceGaps:
-      "Shows crops missing a supplier, supplier invoice link, matched plant, country of origin, or required seed passport.",
+      "This shows crops missing a supplier, supplier invoice link, matched plant, country of origin or required seed passport.",
+    provenanceGapsNoPassports:
+      "This shows crops missing a supplier, supplier invoice link or matched plant.",
     productionLayout:
       "Table puts one batch on each line and lets you sort by any column. List shows full details and place photos, and Cards fits two or three across. Narrow screens always use List, and this device remembers your choice.",
     includeFinished:
@@ -127,7 +129,7 @@ export const help = {
     receivedPassports:
       "These are the plant passports that arrived with bought-in plants or regulated seed, so inspectors can trace where incoming stock came from.",
     issuedPassports:
-      "These are the UK Plant Passports your nursery has printed for trade orders, kept here for at least three years for APHA checks.",
+      "These are the UK Plant Passports your nursery has printed for trade orders, online, phone or post sales, and moves over 10 miles, kept here for at least three years for APHA checks.",
     plantHealthHolds:
       "If a serious pest or disease is suspected, a plant health hold isolates the tray and any related trays. It blocks moves, transfers, sales, invoices, consignments, passports and later treatments until the owner records inspector clearance. Earlier treatments can still be written up.",
     healthCheckWizard:
@@ -201,11 +203,13 @@ export const help = {
     photos:
       "The main packet photo shows first, then a nursery plant photo or an online species picture. Open the plant's page to change a picture or hide a wrong online photo. Ask Hortiplanner can read a packet photo and suggest missing details.",
     needsChecking:
-      "Showing packets missing a plant match, a required passport, a balance check, or with a sow-by date near or past.",
+      "These packets are missing a plant match, a required passport or a balance check, or are near or past their sow-by date.",
+    needsCheckingNoPassports:
+      "These packets are missing a plant match or a balance check, or are near or past their sow-by date.",
     sowFromThis:
       "Start sowing a new batch from this seed packet with the plant, supplier, lot and seed cost already filled in.",
     openLifecycle:
-      "Open the full batch story for this seed packet, with packet drawdown, places, treatments, plant health checks and sales.",
+      "Open the full history for this seed packet, with how much seed was used, places, treatments, plant health checks and sales.",
     plantInfo:
       "Open this plant's page to see care notes, growing tips, pot prices and plant health rules.",
     openDetails:

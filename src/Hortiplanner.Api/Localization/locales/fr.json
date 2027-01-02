@@ -321,7 +321,7 @@
   "readiness.passports.reviewRegulatedHint": "Semble être une culture réglementée. Associez-la à une plante dans Réserve de graines pour confirmer si un passeport reçu est requis.",
   "readiness.passports.reviewUnmatched": "Pas encore associé à une plante. Associez-le dans Réserve de graines pour vérifier les règles de passeport.",
   "readiness.passports.reviewBroadBean": "Vérifiez si ces graines de fève sont destinées à un semis potager et nécessitent un passeport phytosanitaire reçu.",
-  "readiness.passports.reviewBotanical": "Ajoutez le nom botanique complet de l'espèce sur la fiche de la plante pour confirmer si les graines achetées nécessitent un passeport reçu.",
+  "readiness.passports.reviewBotanical": "Ajoutez le nom botanique complet sur la page de la plante pour confirmer si les graines achetées nécessitent un passeport phytosanitaire britannique reçu.",
   "readiness.provenance.title": "Fournisseur et origine des lots",
   "readiness.provenance.passEmpty": "Il ne manque ni fournisseur ni origine pour les lots en culture.",
   "readiness.provenance.failSummary": {

@@ -540,7 +540,7 @@ export const production = {
     partALabel: "Nom botanique (Partie A)",
     partBLabel: "Numéro d'enregistrement du fournisseur (Partie B)",
     partBHintNote:
-      "La fiche du fournisseur indique {hint}, à titre de repère. Recopiez ce qui est imprimé sur le sachet ou le bon de livraison.",
+      "Les coordonnées enregistrées du fournisseur indiquent {hint} à titre de repère. Recopiez ce qui est imprimé sur le sachet ou le bon de livraison.",
     partCLabel: "Code de traçabilité / lot (Partie C, facultatif)",
     partDLabel: "Pays d'origine (Partie D)",
     partDPlaceholder: "ex. GB",

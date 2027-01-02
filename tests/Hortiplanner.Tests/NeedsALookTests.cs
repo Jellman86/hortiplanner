@@ -293,7 +293,7 @@ public sealed class NeedsALookTests(PostgresFixture database)
         await using var nursery = await TwoPersonNursery.CreateAsync(database, clock: clock);
         await ReportBackupsAsync(nursery, TimeSpan.Zero, clock.GetUtcNow());
 
-        var site = await AddAsync(nursery.Owner, "/api/locations", new { name = "Croft", kind = "Site" });
+        var site = await AddAsync(nursery.Owner, "/api/locations", new { name = "Meadowbrook", kind = "Site" });
         var greenhouse = await AddAsync(nursery.Owner, "/api/locations", new { name = "Greenhouse 1", kind = "Greenhouse", parentId = site });
         var tunnel = await AddAsync(nursery.Owner, "/api/locations", new { name = "Polytunnel 1", kind = "Polytunnel", parentId = site });
 
@@ -340,7 +340,7 @@ public sealed class NeedsALookTests(PostgresFixture database)
         await using var nursery = await TwoPersonNursery.CreateAsync(database, clock: clock);
         await ReportBackupsAsync(nursery, TimeSpan.Zero, clock.GetUtcNow());
 
-        var site = await AddAsync(nursery.Owner, "/api/locations", new { name = "Croft", kind = "Site" });
+        var site = await AddAsync(nursery.Owner, "/api/locations", new { name = "Meadowbrook", kind = "Site" });
         var greenhouse = await AddAsync(nursery.Owner, "/api/locations", new { name = "Greenhouse 1", kind = "Greenhouse", parentId = site });
         var coldFrame = await AddAsync(nursery.Owner, "/api/locations", new { name = "Cold frame", kind = "ColdFrame", parentId = site });
         var shed = await AddAsync(nursery.Owner, "/api/locations", new { name = "Potting shed", kind = "Bench", parentId = site });
@@ -387,7 +387,7 @@ public sealed class NeedsALookTests(PostgresFixture database)
         await using var nursery = await TwoPersonNursery.CreateAsync(database, clock: clock);
         await ReportBackupsAsync(nursery, TimeSpan.Zero, clock.GetUtcNow());
 
-        var site = await AddAsync(nursery.Owner, "/api/locations", new { name = "Croft", kind = "Site" });
+        var site = await AddAsync(nursery.Owner, "/api/locations", new { name = "Meadowbrook", kind = "Site" });
         var house1 = await AddAsync(nursery.Owner, "/api/locations", new { name = "Greenhouse 1", kind = "Greenhouse", parentId = site });
         var house2 = await AddAsync(nursery.Owner, "/api/locations", new { name = "Greenhouse 2", kind = "Greenhouse", parentId = site });
 

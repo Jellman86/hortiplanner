@@ -96,7 +96,7 @@ export const help = {
     register:
       "Veja os passaportes fitossanitários emitidos e recebidos, os certificados fitossanitários de importação direta e as verificações fitossanitárias para as inspeções da APHA.",
     consignments:
-      "Embale encomendas de clientes em tabuleiros ou caixas e imprima UK Plant Passports para expedições comerciais.",
+      "Embale encomendas em tabuleiros ou caixas e imprima UK Plant Passports para encomendas comerciais, vendas pela internet, telefone ou correio, ou deslocações a mais de 10 milhas (16 km).",
     money:
       "Veja lado a lado as faturas de fornecedor, as faturas de venda e as receitas de cada mês.",
     figures:
@@ -108,7 +108,9 @@ export const help = {
     trayLayout:
       "Os tabuleiros de sementeira são tabuleiros abertos. Os tabuleiros de alvéolos têm um alvéolo para cada planta, tanto na sementeira como na repicagem. Indique quantos tabuleiros encheu e, nos de alvéolos, quantos alvéolos tem cada um.",
     provenanceGaps:
-      "Mostra as culturas a que falta o fornecedor, a fatura de fornecedor, a planta associada, o país de origem ou o passaporte de sementes obrigatório.",
+      "Isto mostra as culturas a que falta o fornecedor, a fatura de fornecedor, a planta associada, o país de origem ou o passaporte de sementes obrigatório.",
+    provenanceGapsNoPassports:
+      "Isto mostra as culturas a que falta o fornecedor, a fatura de fornecedor ou a planta associada.",
     productionLayout:
       '"Tabela" mostra um lote por linha e permite ordenar por qualquer coluna. "Lista" mostra todos os dados e fotografias do local, e "Cartões" põe dois ou três lado a lado. Os ecrãs estreitos usam sempre "Lista", e este dispositivo lembra a sua escolha.',
     includeFinished:
@@ -128,7 +130,7 @@ export const help = {
     receivedPassports:
       "São os passaportes fitossanitários recebidos com plantas compradas ou sementes reguladas, permitindo aos inspetores rastrear a origem do material recebido.",
     issuedPassports:
-      "São os UK Plant Passports impressos pelo viveiro para encomendas comerciais, guardados aqui durante pelo menos três anos para inspeções da APHA.",
+      "São os UK Plant Passports impressos pelo viveiro para encomendas comerciais, vendas pela internet, telefone ou correio e deslocações a mais de 10 milhas (16 km), guardados aqui durante pelo menos três anos para inspeções da APHA.",
     plantHealthHolds:
       "Se houver suspeita de uma praga ou doença grave, a retenção fitossanitária isola o tabuleiro e os tabuleiros relacionados. Bloqueia mudanças, transplantes, vendas, faturas, expedições, passaportes e tratamentos posteriores até o proprietário registar a autorização do inspetor. Os tratamentos anteriores ainda podem ser registados.",
     healthCheckWizard:
@@ -201,11 +203,13 @@ export const help = {
     photos:
       "Aparece primeiro a fotografia principal do pacote, depois uma fotografia da planta no viveiro ou uma imagem da espécie da internet. Abra a página da planta para mudar uma imagem ou ocultar uma errada. Perguntar ao Hortiplanner pode ler a fotografia de um pacote e sugerir os dados em falta.",
     needsChecking:
-      "Mostra os pacotes sem planta associada, sem um passaporte obrigatório, com a quantidade por verificar ou com a data limite de sementeira próxima ou passada.",
+      "Estes pacotes não têm uma planta associada, um passaporte obrigatório ou a quantidade verificada, ou estão perto ou além da data limite de sementeira.",
+    needsCheckingNoPassports:
+      "Estes pacotes não têm uma planta associada ou a quantidade verificada, ou estão perto ou além da data limite de sementeira.",
     sowFromThis:
       "Comece a semear um lote com este pacote, já com a planta, o fornecedor, o lote e o custo da semente preenchidos.",
     openLifecycle:
-      "Abre a história completa deste pacote: semente usada, locais, tratamentos, verificações fitossanitárias e vendas.",
+      "Abrir o histórico completo deste pacote de sementes, com a quantidade de semente usada, locais, tratamentos, verificações fitossanitárias e vendas.",
     plantInfo:
       "Abrir a página desta planta para ver cuidados, dicas de cultivo, preços por vaso e regras fitossanitárias.",
     openDetails:

@@ -9,7 +9,7 @@ All notable changes to Hortiplanner are recorded in this file.
 - **Record work** has space between its sections on phones, tablets and small laptops, where they used to touch.
 - **Lost needs less scrolling.** The reasons are two to a row, and **Half** and **All** sit straight under the plus and minus buttons.
 - **Type a number instead** brings up the keyboard with one tap.
-- **A plant's page starts with Start a batch**, and its trays are listed the same way as on a place's page. A plant with no picture is asked for one once, under **Photos of this plant**.
+- **A plant's page puts Start a batch first under the picture**, and its trays are listed the same way as on a place's page. A plant with no picture is asked for one once, under **Photos of this plant**.
 - **Moving a tray:** if there are more than eight places, you can type part of a name to shorten the list.
 - **Move trays** keeps **Finished moving** and the number of trays moved at the bottom of the screen.
 - **Trays & bulk work:** forms for several trays open in the page on a phone, so the keyboard no longer covers the button that saves.
@@ -18,7 +18,9 @@ All notable changes to Hortiplanner are recorded in this file.
 - **Ask Hortiplanner beside the page** no longer takes the cursor if you've gone on to another box while it was opening, so a scan goes into the box you meant.
 - **iPhones held sideways:** the bars, menus and pages keep clear of the camera notch.
 - **The smallest phones:** every word in the bottom bar fits on one line.
-- **Plant health register on a phone** now says what's missing or overdue, with its dates, the same as on a computer.
+- **Record work on a phone** puts **Find a tray or place** at the top, so scanning always comes first. Legal passport duties shown above aren't repeated below on the page, though the **Needs a look** bell still lists everything.
+- **Money on a phone** puts **Recent takings** straight below the totals.
+- **Plant health register on a phone** groups entries by day and now says what's missing or overdue, with its dates, the same as on a computer.
 - **Money, Figures and Costs to fill in:** amounts line up down the page. A phone or an upright tablet shows the five newest takings first, then **Show more**.
 - **Suppliers and customers:** press a phone number to ring it, or an email address to write to it.
 - **New trade invoice and Add a supplier invoice** put the quantity beside the price on a phone, so there's less to scroll.
@@ -32,7 +34,17 @@ All notable changes to Hortiplanner are recorded in this file.
 - **Jobs** that are due today or late say so beside their name.
 - **Plants** are listed by name, 25 at a time.
 - **Places** have more room for their names on a phone, with the handle for moving one inside its card.
-- **Climate** charts keep the reading on screen when you lift your finger.
+- **Climate** charts keep the reading on screen when you lift your finger. It also adds **Set up sensors** and **Manage sensors** buttons for the owner.
+- **Start a batch** finds your Seed store packets when you type in **What are you planting?**, lists recently used places first with a search box when you have more than eight, and adds **Back to check** after you press **Change**.
+- **Starting a batch from a seed packet** after an earlier try lost its connection no longer mixes the two up.
+- **Treated** and **New**, then **Treatment** remember products, doses and areas you used recently. **New**, then **Treatment** also lets you scan a tray or bench or pick a place, and returns to **Record work** with **Undo**.
+- **Choosing another place while recording a treatment** keeps the trays you've already chosen.
+- **Plant health check** starts every tray on one line with **Change** beside it, and folds them back onto one line whenever every tray has the same answer.
+- **Prick out and Pot on** say in red if you press **Done** before choosing how many cells each tray has.
+- **Staff** aren't told a batch is missing its supplier invoice, as only the owner can add one.
+- **Jobs** has its own link under **Daily work** on a computer and under **More** on a phone.
+- **Nursery overview** renames slow-germinating trays to **Slow to germinate**, and pressing **owed to suppliers** opens unpaid **Supplier invoices**.
+- **Empty lists** across **Customers**, **Trade invoices**, **Consignments**, **Mother plants** and **Jobs** show a button to add your first entry.
 
 ### Buying, selling and plant passports
 
@@ -40,12 +52,23 @@ All notable changes to Hortiplanner are recorded in this file.
 - **Items on a supplier invoice** have one button for the thing you're most likely to do next. The others, such as **Not for the nursery** and **Add to Pot sizes**, are under **More**.
 - **Mark all plants as seed** can be undone, and only shows when an invoice has two or more plant items.
 - **Remove this certificate** asks you first, and sits away from the button that saves.
+- **Add a supplier invoice** lays out **Items and costs** as a table on wide computer screens, keeping stacked cards on phones and beside an invoice preview.
+- **A cost typed with a pound sign** on a new supplier invoice is saved as you typed it.
+- **A photo of an invoice that couldn't be read** no longer keeps saying so after you go on to type the invoice in.
+- **Supplier invoices** keep items in the order printed on the invoice, and **Check your new seed** lets you press **Create new plant** beside a packet without leaving the page.
+- **Trade invoices:** saving missing details in **Nursery details** brings you straight back to your draft invoice. **Cancel the invoice** now asks you to confirm on the page instead of in a browser pop-up.
+- **Seed added from a supplier invoice** is left with no country of origin instead of Great Britain when **UK plant passports** is switched off.
+- **Seed packets with no country of origin** can be added, edited and matched to a plant while **UK plant passports** is off, and aren't marked as from Great Britain.
 
 ### Settings and printing
 
 - **You can see whether it saved.** Every Settings page now says so beside the button you pressed or on the card you changed. A new sensor key or API token comes straight into view, because it's only shown once.
 - **Settings on a phone or tablet** is a menu with one card for each group.
-- **Labels** draws your label at its true shape. Tick a line to show it. On a phone, only **Save** stays at the bottom, so more of the label can be seen.
+- **Labels** draws **Plant label** and **Bench card** at their true shape, where you tick lines to show them, while **Tray label** and **Place label** use tick boxes under **Show**. On a phone or upright tablet, only the save button (such as **Save plant label**) stays at the bottom, so more of the label can be seen.
+- **Brother TJ-4020TN** has been added to the list of printers.
+- **Nursery details** stops an older open page from overwriting a newer save from another device, offering **Reload the latest details** first.
+- **Staff** keeps **Invite by phone** on each person's card and puts the rest of their account buttons under **More**.
+- **Ask Hortiplanner** now sees starting and used amounts for seed packets alongside what is left.
 - **Nursery details** is split into cards for the nursery, money and plant passports, still with one save.
 - **Adjust and test starts with how the printer is now,** and keeps checking while the page is open. You can feed a label, pause, resume and clear the queue from there.
 - **Labels shorter than 50 mm:** **After printing** can stop the printer pulling them back, which is when they tend to jam, skip or drift. When the loaded roll's labels are that short, **Roll** offers **Don't pull labels back**.

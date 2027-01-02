@@ -410,7 +410,8 @@ internal static class SeedStockEndpoints
         }
 
         var passportsOn = await db.IsOnAsync(NurseryFeature.Passports, cancellationToken);
-        var originCountry = NormalizeOriginCountry(request.OriginCountry, request.OwnSavedSeed, passportsOn);
+        // A request that doesn't mention the country leaves it as it was.
+        var originCountry = NormalizeOriginCountry(request.OriginCountry ?? stock.OriginCountry, request.OwnSavedSeed, passportsOn);
         var allowEmptyOrigin = !passportsOn || string.IsNullOrEmpty(stock.OriginCountry);
         if ((!request.OwnSavedSeed && request.ParentBatchId is not null)
             || !IsValidFields(request.Description, request.Unit, request.InitialAmount, request.SeedsPerPacket, request.PacketSays, request.SourceReference, originCountry, request.SupplierDocumentRef, request.Notes, allowEmptyOrigin))

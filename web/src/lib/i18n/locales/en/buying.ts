@@ -127,7 +127,8 @@ export const buying = {
     theNotForTheNurseryTick: "the Not for the nursery tick",
     aBatchWasStartedFromThis:
       "A batch was started from this item, so it stays as nursery stock.",
-    suggestedAsSeedSeedsPkt: "Suggested as seed· {seedsPerPacket} seeds/pkt",
+    suggestedAsSeedSeedsPkt:
+      "Suggested as seed · {seedsPerPacket} seeds a packet",
     suggestedAsSeed: "Suggested as seed",
     sowBy: "Sow by {sowBy}",
     lot: "· Lot {sourceReference}.",
@@ -138,7 +139,7 @@ export const buying = {
     suggestedMatches: "Suggested matches",
     allNurseryPlants: "All nursery plants",
     createNewPlant: "Create new plant",
-    savedToSeedStoreCode: "Saved to Seed store· Code {supplierCode}",
+    savedToSeedStoreCode: "Saved to Seed store · Code {supplierCode}",
     savedToSeedStore: "Saved to Seed store",
     origin: "· Origin {originCountry}.",
     quantity: "Quantity",
@@ -459,7 +460,7 @@ export const buying = {
     whereAreTheseKept: "Where are these kept?",
     chooseAStoragePlace: "Choose a storage place…",
     applyToAll: "Apply to all",
-    seedsPkt: "{seedsPerPacket} seeds/pkt",
+    seedsPkt: "{seedsPerPacket} seeds a packet",
     sowBy: "Sow by {sowBy}",
     lot: "Lot {sourceReference}",
     plant: "Plant",

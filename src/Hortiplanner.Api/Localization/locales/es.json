@@ -321,7 +321,7 @@
   "readiness.passports.reviewRegulatedHint": "Parece un cultivo regulado. Asócialo a una planta en Almacén de semillas para confirmar si hace falta pasaporte recibido.",
   "readiness.passports.reviewUnmatched": "Aún no está asociado a una planta. Asócialo en Almacén de semillas para confirmar las reglas de pasaporte.",
   "readiness.passports.reviewBroadBean": "Comprueba si esta semilla de haba es para siembra hortícola y necesita un pasaporte fitosanitario recibido.",
-  "readiness.passports.reviewBotanical": "Añade el nombre botánico completo de la especie en la ficha de la planta para confirmar si la semilla comprada requiere pasaporte recibido.",
+  "readiness.passports.reviewBotanical": "Añade el nombre botánico completo en la página de la planta para confirmar si la semilla comprada necesita un pasaporte fitosanitario británico recibido.",
   "readiness.provenance.title": "Proveedor y origen de los lotes",
   "readiness.provenance.passEmpty": "A ningún lote en cultivo le faltan datos del proveedor o del origen.",
   "readiness.provenance.failSummary": {

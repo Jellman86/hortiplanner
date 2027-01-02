@@ -1665,8 +1665,8 @@
                 description: line.description,
                 quantity:
                   line.quantity.trim() === "" ? null : Number(line.quantity),
-                netCost: Number(line.net),
-                vat: Number(vats[index] || 0),
+                netCost: parseStrictMoney(line.net) ?? 0,
+                vat: parseStrictMoney(vats[index] ?? "") ?? 0,
                 kind: line.kind,
                 notForNursery: line.notForNursery ?? false,
                 plantId:
@@ -2060,7 +2060,8 @@
         >
           <p class="visually-hidden" role="status">{announcement}</p>
 
-          {#if !progress && readOutcome && outcomeTone}
+          <!-- Once they've gone on to type the invoice in, there's nothing left to do about a reading that failed. -->
+          {#if !progress && readOutcome && outcomeTone && (outcomeTone !== "problem" || purchaseStep === 1)}
             <div
               bind:this={outcomeElement}
               role={outcomeTone === "problem" ? "alert" : undefined}
@@ -2905,8 +2906,9 @@
                       <ul class="purchase-review-lines">
                         {#each lines as line, index (line.key)}
                           {@const qty = Number(line.quantity)}
-                          {@const netVal = Number(line.net) || 0}
-                          {@const vatVal = Number(vats[index] || 0)}
+                          {@const netVal = parseStrictMoney(line.net) ?? 0}
+                          {@const vatVal =
+                            parseStrictMoney(vats[index] ?? "") ?? 0}
                           <li>
                             <span>
                               {#if Number.isFinite(qty) && qty > 1}

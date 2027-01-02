@@ -120,7 +120,8 @@ export const buying = {
     theNotForTheNurseryTick: 'ô "Không dùng cho vườn ươm"',
     aBatchWasStartedFromThis:
       "Đã có lô cây bắt đầu từ mặt hàng này, nên nó vẫn thuộc hàng của vườn ươm.",
-    suggestedAsSeedSeedsPkt: "Có vẻ là hạt giống · {seedsPerPacket} hạt/gói",
+    suggestedAsSeedSeedsPkt:
+      "Có vẻ là hạt giống · {seedsPerPacket} hạt mỗi gói",
     suggestedAsSeed: "Có vẻ là hạt giống",
     sowBy: "Gieo trước {sowBy}",
     lot: "· Lô {sourceReference}.",
@@ -255,7 +256,9 @@ export const buying = {
     theNurseryIsNoLongerRegistered:
       "Vườn ươm không còn đăng ký VAT, nên VAT đã được bỏ khỏi từng dòng. Vui lòng kiểm tra hóa đơn rồi xuất lại.",
     issueThisInvoiceFor: "Xuất hóa đơn {total} này cho {customer}?",
-    comeOffTray: { other: "{count} cây sẽ được trừ khỏi khay {tray}." },
+    comeOffTray: {
+      other: "{count} cây sẽ được trừ khỏi khay {tray}.",
+    },
     comeOffTrays: "{count} cây sẽ được trừ khỏi các khay {trays}.",
     noTrayCountChanges: "Không cây nào bị trừ khỏi các khay của bạn.",
     cantBeChangedOnceIssued:
@@ -439,7 +442,7 @@ export const buying = {
     whereAreTheseKept: "Cất ở đâu?",
     chooseAStoragePlace: "Chọn nơi cất giữ…",
     applyToAll: "Áp dụng cho tất cả",
-    seedsPkt: "{seedsPerPacket} hạt/gói",
+    seedsPkt: "{seedsPerPacket} hạt mỗi gói",
     sowBy: "Gieo trước {sowBy}",
     lot: "Lô {sourceReference}",
     plant: "Cây trồng",

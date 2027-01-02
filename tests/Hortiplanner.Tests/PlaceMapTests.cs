@@ -16,7 +16,7 @@ public sealed class PlaceMapTests(PostgresFixture database)
         [53.0821105, -1.5431208],
     ];
 
-    private static async Task<Guid> AddPlaceAsync(HttpClient owner, string name = "Croft") =>
+    private static async Task<Guid> AddPlaceAsync(HttpClient owner, string name = "Meadowbrook") =>
         Json(await PostForTextAsync(owner, "/api/locations", new { name, kind = "Site" })).GetProperty("id").GetGuid();
 
     private static Task<JsonElement> MapAsync(HttpClient client) =>

@@ -424,7 +424,7 @@ export const work = {
   },
   plantCreation: {
     conditionalHerbVatNote:
-      "Lavender, bay, chamomile, hyssop and lemon balm are zero-rated only when sold as culinary herbs in pots under 2 litres. Check with your accountant if you sell them as ornamentals or in larger pots.",
+      "Lavender, bay, chamomile, hyssop and lemon balm are zero-rated only when grown and sold as culinary herbs in individual pots under 2 litres, and bay must also be no taller than 50 cm and not clipped or shaped. Check with your accountant if you sell them as ornamentals, in larger pots, or as taller or shaped bay.",
   },
   familyTree: {
     ranks: {
@@ -1392,7 +1392,7 @@ export const work = {
     useThisSeed: "Yes, use this seed",
     useSeedElsewhere: "No, it came from somewhere else",
     matchingSeedMultiple: {
-      one: "You have 1 lot of {plant} in the Seed store. Did this seed come from one of them?",
+      one: "You have 1 lot of {plant} in the Seed store. Did this seed come from it?",
       other:
         "You have {count} lots of {plant} in the Seed store. Did this seed come from one of them?",
     },

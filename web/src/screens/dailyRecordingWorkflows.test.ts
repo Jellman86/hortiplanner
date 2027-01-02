@@ -527,6 +527,11 @@ describe("Daily nursery recording and trade invoice workflows", () => {
       flushSync();
       expect(findButton("Back to check")).toBeTruthy();
     });
+    // One answer is being changed, so going back to the check is the main button, and Next isn't offered beside it.
+    expect(
+      findButton("Back to check")?.classList.contains("form-footer-primary"),
+    ).toBe(true);
+    expect(findButton("Next")).toBeFalsy();
     findButton("Back to check")?.click();
     await settle();
     expect(findButton("Start batch")).toBeTruthy();
@@ -789,6 +794,7 @@ describe("Daily nursery recording and trade invoice workflows", () => {
     const footer = host.querySelector(".form-footer")!;
     const footerNurseryBtn = findButton("Open Nursery details", footer);
     expect(footerNurseryBtn).toBeTruthy();
+    expect(findButton("Issue invoice", footer)).toBeFalsy();
     footerNurseryBtn!.click();
     expect(onOpenNurseryDetails).toHaveBeenCalledTimes(1);
   });

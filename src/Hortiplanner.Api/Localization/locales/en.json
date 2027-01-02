@@ -123,7 +123,7 @@
   },
   "alerts.seedSowBy.title": {
     "one": "1 seed packet is near or past its sow-by date",
-    "other": "{count} seed packets are near or past its sow-by date"
+    "other": "{count} seed packets are near or past their sow-by date"
   },
   "alerts.seedSowBy.whyExpired": "Some seed in Seed store is past its sow-by date. Check whether it is still worth sowing or mark it as discarded.",
   "alerts.seedSowBy.whySoon": "Some seed in Seed store reaches its sow-by date within 30 days. Open Seed store to check what to sow next.",
@@ -321,7 +321,7 @@
   "readiness.passports.reviewRegulatedHint": "Looks like a regulated crop type. Match it to a plant in Seed store to confirm whether a received passport is needed.",
   "readiness.passports.reviewUnmatched": "Not matched to a plant yet. Match it in Seed store to confirm plant passport rules.",
   "readiness.passports.reviewBroadBean": "Check whether this broad bean seed is for vegetable sowing and needs a received plant passport.",
-  "readiness.passports.reviewBotanical": "Add the full botanical species name on the plant record to confirm whether bought seed needs a received passport.",
+  "readiness.passports.reviewBotanical": "Add the full botanical name on the plant's page to confirm whether bought seed needs a received UK plant passport.",
   "readiness.provenance.title": "Batch supplier and origin details",
   "readiness.provenance.passEmpty": "There are no active growing batches missing supplier or origin details.",
   "readiness.provenance.failSummary": {

@@ -33,7 +33,7 @@ public sealed class WorkApiTests(PostgresFixture database)
         var plant = await AddAsync(owner, "/api/plants", new { commonName = "Lavender", variety = "Hidcote", xylellaHost = false, protectedVariety = false });
         var small = await AddAsync(owner, "/api/pot-sizes", new { name = "9cm" });
         var large = await AddAsync(owner, "/api/pot-sizes", new { name = "2L" });
-        var site = await AddAsync(owner, "/api/locations", new { name = "Croft", kind = "Site" });
+        var site = await AddAsync(owner, "/api/locations", new { name = "Meadowbrook", kind = "Site" });
         var house = await AddAsync(owner, "/api/locations", new { name = "Greenhouse 2", kind = "Greenhouse", parentId = site });
         var bench1 = await AddAsync(owner, "/api/locations", new { name = "Bench 1", kind = "Bench", parentId = house });
         var bench2 = await AddAsync(owner, "/api/locations", new { name = "Bench 2", kind = "Bench", parentId = house });

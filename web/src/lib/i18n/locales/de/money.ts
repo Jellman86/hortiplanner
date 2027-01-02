@@ -528,7 +528,7 @@ export const money = {
     salesLoggedInHortiplannerOverThe:
       "Die in Hortiplanner erfassten Verkäufe der letzten 12 Monate ergeben {rolling12Income}. Gezählt wird nur, was hier eingetragen ist, nicht Bargeld oder andere Einnahmen, die du woanders führst. Vergleiche deinen gesamten Umsatz mit der britischen MwSt.-Registrierungsgrenze von £90,000 und frage bei Bedarf dein Steuerbüro.",
     fromApril2027SoleTradersWith:
-      "Ab April 2027 müssen Einzelunternehmer mit anrechenbaren Einnahmen über £30,000 auch Making Tax Digital for Income Tax nutzen. Bewahre Steuer- und MwSt.-Unterlagen mindestens 6 Jahre auf.",
+      "Einzelunternehmer mit anrechenbaren Einnahmen über £50,000 müssen ab 6. April 2026 Making Tax Digital for Income Tax nutzen, über £30,000 ab 6. April 2027 und über £20,000 ab 6. April 2028. Bewahre Steuer- und MwSt.-Unterlagen mindestens 6 Jahre auf.",
     govUkRegisterForVat: "GOV.UK: Für die MwSt. registrieren (auf Englisch)",
     govUkMakingTaxDigital: "GOV.UK: Making Tax Digital (auf Englisch)",
     ledgerViewOptions: "Ansicht der Monatsübersicht",

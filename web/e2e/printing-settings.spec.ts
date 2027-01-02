@@ -151,7 +151,11 @@ async function pretendPrinters(page: Page, canAsk = false) {
     }
     if (path === "/api/settings/nursery") {
       await route.fulfill({
-        json: { name: "Croft Plants", hasLogo: false, paymentTermsDays: 30 },
+        json: {
+          name: "Meadowbrook Plants",
+          hasLogo: false,
+          paymentTermsDays: 30,
+        },
       });
       return;
     }
@@ -371,6 +375,8 @@ test("the owner ticks which printer prints each label", async ({ page }) => {
   await expect(
     page.getByRole("heading", { name: /Potting shed Zebra/ }).last(),
   ).toBeInViewport();
+  // The presets are only offered for a new printer, and so is the advice about them.
+  await expect(page.getByText("Choosing a preset above")).toHaveCount(0);
   await expectFits(page, "printers-edit");
   await button(page, "Edit Office TSC").click();
   await expect(page.getByLabel("Printer name")).toHaveValue("Office TSC");

@@ -23,6 +23,7 @@ export const settings = {
       "Не удалось загрузить настройки ИИ-помощника.",
     openroutersListOfModelsCouldntBe:
       "Не удалось получить список моделей OpenRouter. Попробуйте позже.",
+    free: "бесплатно",
     under01AQuestion: "меньше 0.1¢ за вопрос",
     aboutAQuestion: "около {each}¢ за вопрос",
     thatKeyDoesntLookRightOpenrouter:

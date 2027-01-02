@@ -519,7 +519,7 @@ export const money = {
     salesLoggedInHortiplannerOverThe:
       "Las ventas registradas en Hortiplanner en los últimos 12 meses suman {rolling12Income}. Solo cuenta lo que se ha escrito aquí, no el efectivo ni otros ingresos del negocio que lleves en otro sitio. Compara la facturación total del negocio con el umbral británico de registro del IVA de £90,000 y consulta a tu asesoría si hace falta.",
     fromApril2027SoleTradersWith:
-      "Desde abril de 2027, los autónomos con ingresos computables de más de £30,000 también deben usar Making Tax Digital for Income Tax. Guarda los registros de impuestos e IVA al menos 6 años.",
+      "Los autónomos con ingresos computables superiores a £50,000 deben usar Making Tax Digital for Income Tax desde el 6 de abril de 2026; superiores a £30,000 desde el 6 de abril de 2027, y superiores a £20,000 desde el 6 de abril de 2028. Guarda los registros de impuestos e IVA al menos 6 años.",
     govUkRegisterForVat: "GOV.UK: registrarse a efectos de IVA (en inglés)",
     govUkMakingTaxDigital: "GOV.UK: Making Tax Digital (en inglés)",
     ledgerViewOptions: "Opciones del libro mensual",

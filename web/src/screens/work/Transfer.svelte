@@ -156,6 +156,7 @@
       editing = true;
       answer = null;
       asked = false;
+      cellsAsked = false;
       leftCount = 10;
       leftEntry = null;
       filling = 0;
@@ -179,6 +180,8 @@
   );
   let leftEntry = $state<string | null>(null);
   let asked = $state(false);
+  /** The tray size being filled in was held back for having no cell size. */
+  let cellsAsked = $state(false);
   const missingTrayAnswer = $derived(asked && counting && answer === null);
   const countEventId = crypto.randomUUID();
 
@@ -322,6 +325,7 @@
   function openSize(index: number) {
     filling = index;
     editing = true;
+    cellsAsked = false;
     void focus(`size-${index}`);
   }
 
@@ -331,6 +335,7 @@
     const size = sizes[index];
     const inCount = size.invalidEntry != null || size.quantity < 1 || tooMany;
     if (!inCount) brief = false;
+    cellsAsked = !inCount;
     void focus(inCount ? `count-${index}` : "layout");
   }
 
@@ -894,6 +899,7 @@
                   bind:customCellSize={size.customCellSize}
                   bind:cellsPerTray={size.cellsPerTray}
                   problemId={`${id}-layout`}
+                  asked={cellsAsked}
                   plants={size.invalidEntry == null ? size.quantity : null}
                 />
               </div>

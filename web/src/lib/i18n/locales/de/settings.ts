@@ -21,6 +21,7 @@ export const settings = {
       "Die Einstellungen des KI-Assistenten konnten nicht geladen werden.",
     openroutersListOfModelsCouldntBe:
       "Die Modellliste von OpenRouter konnte nicht geladen werden. Versuche es später noch einmal.",
+    free: "kostenlos",
     under01AQuestion: "unter 0.1¢ pro Frage",
     aboutAQuestion: "etwa {each}¢ pro Frage",
     thatKeyDoesntLookRightOpenrouter:

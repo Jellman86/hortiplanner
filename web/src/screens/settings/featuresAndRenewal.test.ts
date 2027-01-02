@@ -109,7 +109,7 @@ describe("Nursery details", () => {
   it("leaves the renewal date empty until someone chooses it", async () => {
     const details = {
       data: {
-        name: "Croft Nursery",
+        name: "Meadowbrook Nursery",
         address: "1 Nursery Lane",
         registrationNumber: "12345",
         authorisationRenewsOn: null,

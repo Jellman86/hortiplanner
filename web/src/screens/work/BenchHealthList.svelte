@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tick, untrack } from "svelte";
   import Pencil from "@lucide/svelte/icons/pencil";
   import {
     unexplained,
@@ -31,6 +32,9 @@
   let sharedNote = $state("");
   let expandedIds = $state<Record<string, boolean>>({});
   const needingNotes = $derived(unexplained(checks));
+  // One note for several trays is offered once two or more need one. A single tray has its own box, and this one, higher
+  // up the page, would only be mistaken for it. Once offered it stays, or writing a tray's own note would move the page.
+  let sharedNoteOffered = $state(untrack(() => unexplained(checks).length > 1));
   const allAre = (outcome: BenchChoice) =>
     checks.length > 0 && checks.every((check) => check.outcome === outcome);
   const allSameAnswer = $derived(
@@ -46,14 +50,45 @@
     return Boolean(expandedIds[check.id]) || Boolean(check.problem);
   }
 
+  let list = $state<HTMLElement>();
+
+  /** The button just pressed went away with its card, so a keyboard carries on from the tray's other one. */
+  async function keepPlace(id: string) {
+    await tick();
+    list
+      ?.querySelector<HTMLElement>(`[data-toggle="${CSS.escape(id)}"]`)
+      ?.focus();
+  }
+
   function openTray(id: string) {
     expandedIds = { ...expandedIds, [id]: true };
+    void keepPlace(id);
   }
 
   function closeTray(id: string) {
     const next = { ...expandedIds };
     delete next[id];
     expandedIds = next;
+    void keepPlace(id);
+  }
+
+  async function answer(
+    check: BenchCheck,
+    outcome: BenchChoice,
+    button: HTMLElement,
+  ) {
+    const before = button.getBoundingClientRect().top;
+    check.outcome = outcome;
+    if (needingNotes.length > 1) sharedNoteOffered = true;
+    if (outcome === "Clear" && check.problem) {
+      // Open only because it needed a note, so it stays open until they press Done.
+      expandedIds = { ...expandedIds, [check.id]: true };
+      check.problem = "";
+    }
+    // The shared note opens above the trays, so the tray being answered is kept where it was on the screen.
+    await tick();
+    const moved = button.getBoundingClientRect().top - before;
+    if (moved) window.scrollBy(0, moved);
   }
 
   function markAll(outcome: BenchChoice) {
@@ -61,6 +96,7 @@
       check.outcome = outcome;
       check.problem = "";
     }
+    sharedNoteOffered = needingNotes.length > 1;
     // Every tray now has the same answer, so collapse each tray back to one compact line.
     expandedIds = {};
   }
@@ -72,6 +108,7 @@
       check.findings = note;
       check.problem = "";
     }
+    sharedNoteOffered = false;
     if (allSameAnswer) {
       expandedIds = {};
     }
@@ -101,7 +138,7 @@
         </button>
       {/each}
     </div>
-    {#if needingNotes.length > 0}
+    {#if sharedNoteOffered}
       <label>
         {i18n.m.work.healthCheck.sharedNoteLabel}
         <textarea
@@ -113,7 +150,7 @@
       <button
         type="button"
         class="secondary"
-        disabled={!sharedNote.trim()}
+        disabled={!sharedNote.trim() || needingNotes.length === 0}
         onclick={useSharedNote}
       >
         {i18n.plural(
@@ -127,7 +164,7 @@
     {/if}
   </fieldset>
 
-  <fieldset class="stack bench-health-trays">
+  <fieldset class="stack bench-health-trays" bind:this={list}>
     <legend class="visually-hidden">
       {i18n.m.work.healthCheck.eachTrayLegend}
     </legend>
@@ -149,6 +186,7 @@
                 <button
                   type="button"
                   class="link-button bench-health-toggle"
+                  data-toggle={check.id}
                   onclick={() => closeTray(check.id)}
                 >
                   {i18n.m.common.done}
@@ -166,12 +204,8 @@
                 <button
                   type="button"
                   aria-pressed={check.outcome === choice.outcome}
-                  onclick={() => {
-                    check.outcome = choice.outcome;
-                    if (choice.outcome === "Clear") {
-                      check.problem = "";
-                    }
-                  }}
+                  onclick={(event) =>
+                    answer(check, choice.outcome, event.currentTarget)}
                 >
                   {choice.label}
                 </button>
@@ -221,6 +255,7 @@
             <button
               type="button"
               class="link-button bench-health-toggle"
+              data-toggle={check.id}
               aria-label={i18n.t(i18n.m.work.healthCheck.changeTrayAria, {
                 code: check.labelCode,
               })}

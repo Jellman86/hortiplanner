@@ -38,7 +38,7 @@ public sealed class MapPictureTests(PostgresFixture database)
     public async Task Places_drawn_on_the_picture_and_on_the_map_are_kept_apart()
     {
         await using var nursery = await TwoPersonNursery.CreateAsync(database);
-        var site = Json(await PostForTextAsync(nursery.Owner, "/api/locations", new { name = "Croft", kind = "Site" })).GetProperty("id").GetGuid();
+        var site = Json(await PostForTextAsync(nursery.Owner, "/api/locations", new { name = "Meadowbrook", kind = "Site" })).GetProperty("id").GetGuid();
 
         Assert.Equal(HttpStatusCode.NoContent, await PutStatusAsync(nursery.Owner, $"/api/locations/{site}/outline", new { points = OnEarth }));
         Assert.False((await MapAsync(nursery.Owner)).GetProperty("onPicture").GetBoolean());

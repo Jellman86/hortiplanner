@@ -269,7 +269,7 @@
   "readiness.passports.reviewRegulatedHint": "疑似管制类作物。请在“种子库”中将其关联到植物，以确认是否需要收到的护照。",
   "readiness.passports.reviewUnmatched": "尚未关联植物。请在“种子库”中匹配以确认植物护照规则。",
   "readiness.passports.reviewBroadBean": "请确认该蚕豆种子是否用于蔬菜播种并需要收到的植物护照。",
-  "readiness.passports.reviewBotanical": "请在植物资料中补充完整学名（含种加词），以确认所购种子是否需要收到的护照。",
+  "readiness.passports.reviewBotanical": "请在植物页面补充完整植物学名，以确认所购种子是否需要收到的英国植物护照。",
   "readiness.provenance.title": "批次的供应商和原产国",
   "readiness.provenance.passEmpty": "没有种植中的批次缺少供应商或原产国资料。",
   "readiness.provenance.failSummary": {

@@ -23,6 +23,7 @@ export const settings = {
       "Nie udało się wczytać ustawień asystenta AI.",
     openroutersListOfModelsCouldntBe:
       "Nie udało się pobrać listy modeli z OpenRouter. Spróbuj później.",
+    free: "darmowy",
     under01AQuestion: "mniej niż 0.1¢ za pytanie",
     aboutAQuestion: "około {each}¢ za pytanie",
     thatKeyDoesntLookRightOpenrouter:

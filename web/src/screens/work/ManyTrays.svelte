@@ -764,10 +764,12 @@
 
 <style>
   /* On a phone a form leaves the bottom of the screen and takes its place at the end of the page. Pinned there, the
-     keyboard would cover the button that saves it, with no way to scroll to it. */
+     keyboard would cover the button that saves it, with no way to scroll to it. It also has to give up the layer it
+     had there, or it would scroll over the bottom bar. */
   @media (max-width: 899.98px) {
     .many-trays.filling {
       position: static;
+      z-index: auto;
       max-height: none;
       overflow: visible;
     }

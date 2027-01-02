@@ -21,6 +21,7 @@ export const settings = {
       "Les paramètres de l'assistant IA n'ont pas pu être chargés.",
     openroutersListOfModelsCouldntBe:
       "La liste des modèles d'OpenRouter n'a pas pu être chargée. Réessayez plus tard.",
+    free: "gratuit",
     under01AQuestion: "moins de 0.1¢ par question",
     aboutAQuestion: "environ {each}¢ par question",
     thatKeyDoesntLookRightOpenrouter:

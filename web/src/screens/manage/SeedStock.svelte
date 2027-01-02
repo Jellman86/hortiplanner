@@ -32,7 +32,11 @@
   import { originCountries } from "../../lib/countries";
   import { isoDay } from "../../lib/days";
   import { isOn } from "../../lib/features.svelte";
-  import { homeCountry, rememberHomeCountry } from "../../lib/homeCountry";
+  import {
+    canLeaveOriginBlank,
+    homeCountry,
+    rememberHomeCountry,
+  } from "../../lib/homeCountry";
   import {
     filterSeedStock,
     isActiveSeedStock,
@@ -595,7 +599,9 @@
       }
     }
     if (upToStep >= 3) {
-      if (!/^[A-Za-z]{2}$/.test(originCountry.trim())) {
+      const leftBlank =
+        !originCountry.trim() && !otherCountry && canLeaveOriginBlank();
+      if (!leftBlank && !/^[A-Za-z]{2}$/.test(originCountry.trim())) {
         return {
           step: 3,
           field: "origin",
@@ -1313,7 +1319,11 @@
         </div>
       {/if}
       {#if filter === "needs-checking"}
-        <p class="muted">{helpCopy.seedStock.needsChecking}</p>
+        <p class="muted">
+          {isOn("Passports")
+            ? helpCopy.seedStock.needsChecking
+            : helpCopy.seedStock.needsCheckingNoPassports}
+        </p>
       {/if}
       {#if chosen.length}
         <div class="card options selection">

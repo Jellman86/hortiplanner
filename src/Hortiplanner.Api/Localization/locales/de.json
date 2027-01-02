@@ -321,7 +321,7 @@
   "readiness.passports.reviewRegulatedHint": "Sieht nach einer regulierten Kultur aus. Ordne sie im Saatgutlager einer Pflanze zu, um zu prüfen, ob ein Eingangspass nötig ist.",
   "readiness.passports.reviewUnmatched": "Noch keiner Pflanze zugeordnet. Ordne sie im Saatgutlager zu, um die Pflanzenpassregeln zu prüfen.",
   "readiness.passports.reviewBroadBean": "Prüfe, ob dieses Ackerbohnensaatgut zur Gemüseaussaat gedacht ist und einen eingegangenen Pflanzenpass braucht.",
-  "readiness.passports.reviewBotanical": "Trage den vollständigen botanischen Artnamen bei der Pflanze ein, um zu klären, ob zugekauftes Saatgut einen Eingangspass braucht.",
+  "readiness.passports.reviewBotanical": "Trage den vollständigen botanischen Namen auf der Seite der Pflanze ein, um zu klären, ob zugekauftes Saatgut einen britischen Eingangspass braucht.",
   "readiness.provenance.title": "Lieferant und Herkunft der Chargen",
   "readiness.provenance.passEmpty": "Bei keiner wachsenden Charge fehlen Angaben zu Lieferant oder Herkunft.",
   "readiness.provenance.failSummary": {

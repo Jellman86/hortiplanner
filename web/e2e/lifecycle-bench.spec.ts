@@ -499,6 +499,44 @@ test("owner sees 4-stage Lifecycle Bench, live counts, and launchers cleanly on 
   await expect(trays).toContainText("C000013");
 });
 
+test("a treatment started from + New belongs to Record work, and its form stays under the phone's bottom bar", async ({
+  page,
+}) => {
+  await mockBenchServer(page, { isOwner: false });
+  await page.setViewportSize({ width: 390, height: 600 });
+  await page.goto("/");
+
+  const bar = page.locator(".bottom-nav");
+  await bar.getByRole("button", { name: "+ New", exact: true }).click();
+  await page.getByRole("button", { name: /^Treatment/ }).click();
+  await expect(
+    page.getByRole("heading", { name: "Record a treatment" }),
+  ).toBeVisible();
+  const record = bar.getByRole("button", { name: "Record", exact: true });
+  await expect(record).toHaveAttribute("aria-current", "page");
+
+  await page.locator(".treatment-place-choices button").first().click();
+  await page
+    .locator(".many-trays")
+    .getByRole("button", { name: "Next" })
+    .click();
+  const form = page.locator(".many-trays.filling");
+  await expect(form).toBeVisible();
+
+  // With the form behind the bar, the bar is still what's pressed.
+  await form.evaluate((element) => {
+    const { top } = element.getBoundingClientRect();
+    window.scrollBy(0, top - 100);
+  });
+  const box = (await form.boundingBox())!;
+  const barBox = (await bar.boundingBox())!;
+  expect(box.y + box.height).toBeGreaterThan(barBox.y + 10);
+  await record.click({ timeout: 5_000 });
+  await expect(
+    page.getByRole("heading", { name: "Record a treatment" }),
+  ).toHaveCount(0);
+});
+
 test("staff see only 3 non-financial stages and never request /api/purchases", async ({
   page,
 }) => {

@@ -134,7 +134,8 @@ export const buying = {
     theNotForTheNurseryTick: "отметка «Не для питомника»",
     aBatchWasStartedFromThis:
       "По этой позиции начата партия, поэтому она остаётся в запасах питомника.",
-    suggestedAsSeedSeedsPkt: "Похоже на семена · {seedsPerPacket} сем./пакетик",
+    suggestedAsSeedSeedsPkt:
+      "Похоже на семена · {seedsPerPacket} семян в пакетике",
     suggestedAsSeed: "Похоже на семена",
     sowBy: "Посеять до {sowBy}",
     lot: "· Партия {sourceReference}.",
@@ -483,7 +484,7 @@ export const buying = {
     whereAreTheseKept: "Где они хранятся?",
     chooseAStoragePlace: "Выбрать место хранения…",
     applyToAll: "Применить ко всем",
-    seedsPkt: "{seedsPerPacket} сем./пакетик",
+    seedsPkt: "{seedsPerPacket} семян в пакетике",
     sowBy: "Посеять до {sowBy}",
     lot: "Партия {sourceReference}",
     plant: "Растение",

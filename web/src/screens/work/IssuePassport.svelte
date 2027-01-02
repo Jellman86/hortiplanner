@@ -425,9 +425,10 @@
       {#if pendingSale}
         <label class="tick">
           <input type="checkbox" bind:checked={alsoRecordSale} />
-          {i18n.t(i18n.m.compliance.issuePassport.alsoTakeThesePlantsOffThe, {
+          {i18n.plural(
+            i18n.m.compliance.issuePassport.alsoTakeThesePlantsOffThe,
             quantity,
-          })}
+          )}
         </label>
       {/if}
       <p class="muted">
@@ -494,15 +495,21 @@
           >
             <span>
               {passport.issuedTo
-                ? i18n.t(i18n.m.compliance.issuePassport.plantsTo, {
-                    quantity: passport.quantity,
-                    issuedTo: passport.issuedTo,
-                    issuedOn: dayLabel(passport.issuedOn),
-                  })
-                : i18n.t(i18n.m.compliance.issuePassport.plants, {
-                    quantity: passport.quantity,
-                    issuedOn: dayLabel(passport.issuedOn),
-                  })}
+                ? i18n.plural(
+                    i18n.m.compliance.issuePassport.plantsTo,
+                    passport.quantity,
+                    {
+                      issuedTo: passport.issuedTo,
+                      issuedOn: dayLabel(passport.issuedOn),
+                    },
+                  )
+                : i18n.plural(
+                    i18n.m.compliance.issuePassport.plants,
+                    passport.quantity,
+                    {
+                      issuedOn: dayLabel(passport.issuedOn),
+                    },
+                  )}
             </span>
             <span class="muted">
               {passport.issuedBy

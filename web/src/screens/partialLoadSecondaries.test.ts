@@ -679,6 +679,7 @@ describe("Item 8b: Secondary lists and detail reads report partial failures", ()
           purpose: "ForSale",
         },
         events: [],
+        timeline: [],
         batches: [],
         containers: [],
         certificateChanges: [],

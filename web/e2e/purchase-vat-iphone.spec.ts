@@ -882,6 +882,17 @@ test("a photographed invoice failure shows a focused red alert card when OCR is 
     page.getByRole("button", { name: "Read an invoice with AI" }),
   ).toHaveCount(0);
   await expectAccessible(page, "Purchases, invoice read failed");
+
+  // Going on to type it in leaves the failed reading behind, so it can't be taken for a problem with the next step.
+  await page
+    .locator("label", { hasText: /^\s*Supplier/ })
+    .locator("select")
+    .selectOption(hillside);
+  await page.getByRole("button", { name: "Next" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Items and costs" }),
+  ).toBeVisible();
+  await expect(alert).toHaveCount(0);
 });
 
 test("AI invoice reading is offered only when configured and sends engine=ai", async ({

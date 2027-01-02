@@ -792,10 +792,10 @@ export const compliance = {
     dateReceived: "Data otrzymania",
     partALabel: "A: Nazwa botaniczna",
     partBLabel: "B: Numer rejestracyjny (z etykiety)",
-    supplierHint: "W danych dostawcy jest {partB} (sprawdź etykietę).",
+    supplierHint: "Zapisane dane dostawcy podają {partB} (sprawdź etykietę).",
     partCLabel: "C: Kod identyfikowalności",
     partDLabel: "D: Pochodzenie (z etykiety)",
-    batchHint: "W danych partii jest {partD} (sprawdź etykietę).",
+    batchHint: "Zapisane dane partii podają {partD} (sprawdź etykietę).",
     partELabel: "E (jeśli jest)",
     copiedConfirmTick:
       "Dane są przepisane z etykiety paszportu roślin dostawcy",
@@ -1075,24 +1075,24 @@ export const compliance = {
       summary:
         "Sprawdź torebki, z których siano bez liczenia nasion lub ważenia, aby Magazyn nasion był dokładny.",
       whyItMatters:
-        "Gdy sieje się całymi torebkami lub bez liczenia, Hortiplanner czeka na sprawdzenie stanu, zanim spisze torebkę lub podzieli jej koszt między partie.",
+        "Gdy sieje się całymi torebkami lub bez liczenia, Hortiplanner czeka, aż sprawdzisz torebkę, zanim oznaczy ją jako pustą lub podzieli jej koszt między wysiane partie.",
       step1:
         "Obejrzyj torebkę w magazynie nasion i sprawdź, czy zostało w niej coś do użycia.",
       step2:
-        "Wybierz „Pusta (zostało 0)”, jeśli torebka się skończyła, albo wpisz w przybliżeniu, ile torebek lub gramów zostało.",
+        "Naciśnij „Pusta, oznacz jako zużytą”, jeśli nie zostało nic do wysiewu, albo naciśnij „Zostało inaczej” i wpisz, ile opakowań, nasion lub gramów zostało.",
       step3:
         "Jeśli kilka pojedynczych torebek wysiano w całości, użyj paska na górze tej listy, aby oznaczyć je wszystkie jako puste.",
     },
     SeedPlantUnmatched: {
       title: "Dopasowanie wysianych torebek nasion do listy roślin",
       summary:
-        "Powiąż każdą wysianą torebkę z rośliną, aby nazwa botaniczna, wskazówki uprawowe i zasady paszportowe szły w parze z uprawą.",
+        "Powiąż każde wysiane opakowanie nasion z rośliną z Twojej listy, aby jej nazwa botaniczna, wskazówki uprawowe i zasady paszportowe szły w parze z uprawą.",
       whyItMatters:
-        "Na fakturach od dostawców często są kody katalogowe i skrócone nazwy. Dopasowanie torebki do rośliny z katalogu nadaje właściwą nazwę botaniczną i podpowiada Hortiplannerowi, czy potrzebny jest UK Plant Passport lub kontrola Xylella.",
+        "Na fakturach od dostawców często widnieją kody produktów obok skróconych nazw. Powiązanie opakowania z rośliną z Twojej listy dodaje jej nazwę botaniczną i pozwala Hortiplannerowi sprawdzić, czy obowiązują zasady UK Plant Passport lub Xylella.",
       step1:
-        "Użyj wyszukiwarki w każdym wierszu, aby wybrać pasującą roślinę z katalogu.",
+        "Wyszukaj w każdym wierszu pasującą roślinę z Twojej listy roślin.",
       step2:
-        "Jeśli odmiany nie ma jeszcze w katalogu, dodaj ją od razu z tej wyszukiwarki, z nazwą botaniczną i stawką VAT.",
+        "Jeśli rośliny nie ma jeszcze na Twojej liście, dodaj ją prosto z wyszukiwarki wraz z nazwą botaniczną i stawką VAT.",
       step3:
         "Gdy w tekście faktury są dodatkowe kody opakowań, dokładnie sprawdź gatunek i odmianę w opisie.",
     },
@@ -1101,13 +1101,13 @@ export const compliance = {
       summary:
         "Przepisz części od A do D z etykiety, torebki nasion lub dowodu dostawy, aby można było ustalić, skąd przyjechały rośliny.",
       whyItMatters:
-        "Kupione rośliny do sadzenia i niektóre nasiona objęte przepisami (na przykład pomidora, papryki, chili, słonecznika jednorocznego, cebuli, pora, grochu, fasoli i roślin kapustnych) wymagają UK Plant Passport w handlu w Wielkiej Brytanii. Hortiplanner sprawdza przyjęcia, aby szkółka była gotowa na kontrolę APHA.",
+        "Kupione rośliny do sadzenia i niektóre nasiona objęte przepisami (na przykład pomidora, papryki, chili, słonecznika jednorocznego, cebuli, pora, grochu, fasoli, rzepy, brukwi i rzepaku) wymagają UK Plant Passport w handlu w Wielkiej Brytanii. Hortiplanner sprawdza to, co zapisujesz, aby szkółka była gotowa na wizytę APHA.",
       step1:
         "Poszukaj ramki UK Plant Passport (części A, B, C i D) na etykiecie, torebce nasion lub dokumentach dostawy.",
       step2:
-        "Wpisz nazwę botaniczną (część A), numer rejestracyjny APHA dostawcy bez przedrostka GB (część B), kod partii lub identyfikowalności (część C, jeśli jest) i dwuliterowy kod ISO kraju pochodzenia (część D). Potem zaznacz, że dane są przepisane z etykiety dostawcy.",
+        "Wpisz nazwę botaniczną (część A), numer rejestracyjny APHA dostawcy bez przedrostka GB (część B), kod partii lub identyfikowalności (część C, jeśli jest) i dwuliterowy kod kraju (część D). Potem zaznacz, że dane zostały przepisane z etykiety dostawcy.",
       step3:
-        "Jeśli paszport nie przyszedł, wybierz „Nie, wysłano zapytanie do dostawcy”, aby zapisać datę i skopiować wiadomość z przypomnieniem (sprawa zostaje otwarta, dopóki paszport nie nadejdzie). Przy imporcie bezpośrednim wybierz świadectwo fitosanitarne i podaj jego numer.",
+        "Jeśli paszport nie przyszedł, wybierz „Nie, wysłano zapytanie do dostawcy”, aby zapisać datę zapytania i skopiować wiadomość z przypomnieniem (sprawa zostaje otwarta, dopóki paszport nie nadejdzie). Przy imporcie bezpośrednim wybierz „Przyszły ze świadectwem fitosanitarnym (import bezpośredni)” i wpisz numer oraz datę świadectwa.",
       link1:
         "GOV.UK: Wydawanie paszportów roślin w handlu w Wielkiej Brytanii (po angielsku)",
       link2:
@@ -1120,11 +1120,11 @@ export const compliance = {
       whyItMatters:
         "Skrzynki obsiane na wagę, całymi torebkami lub bez liczenia nie mają liczby roślin, dopóki ktoś ich nie policzy. Liczenie aktualizuje liczbę żywych roślin, wschody i koszt jednej rośliny w partii.",
       step1:
-        "Jeśli siewki da się teraz łatwo policzyć, wpisz liczbę, a jeśli znasz ją tylko w przybliżeniu, włącz „Szacunek”.",
+        "Wpisz, ile roślin jest w skrzynce, i naciśnij „Zapisz liczbę”, albo naciśnij „Otwórz skrzynkę”, aby ją sprawdzić lub przepikować siewki.",
       step2:
         "Jeśli pikujesz część skrzynki w „Zapisz pracę”, policz to, co przenosisz, i wybierz „Zostaw niepoliczone”, jeśli na liczenie reszty jest za wcześnie.",
       step3:
-        "Jeśli nic nie wzeszło, zapisz 0 lub oznacz rośliny jako utracone w „Zapisz pracę”, aby skrzynka została zamknięta.",
+        "Jeśli nic nie wzeszło, naciśnij „Otwórz skrzynkę” i oznacz rośliny jako utracone, aby skrzynka zamknęła się czysto.",
     },
     BatchProvenanceGap: {
       title: "Zapisywanie, skąd pochodzi każda partia",
@@ -1159,11 +1159,11 @@ export const compliance = {
       whyItMatters:
         "Każdy UK Plant Passport musi mieć w części A nazwę botaniczną (rodzaj i gatunek albo rodzaj z dopiskiem „sp.”, gdy gatunek jest mieszany lub nieznany). Dzięki nazwom botanicznym Hortiplanner sam rozpoznaje też żywicieli Xylella i nasiona objęte przepisami.",
       step1:
-        "Użyj „Uzupełnij nazwy botaniczne”, aby wyszukać sprawdzone nazwy naukowe na podstawie opisów torebek i baz botanicznych.",
+        "Naciśnij „Uzupełnij nazwy botaniczne”, aby wyszukać nazwy botaniczne na podstawie opisów opakowań i list roślin.",
       step2:
-        "Jeśli wynik jest niejednoznaczny lub go brak, otwórz wyszukiwarkę gatunków w tym wierszu i wpisz rodzaj lub nazwę zwyczajową.",
+        "Jeśli brakuje dopasowania lub jest niejasne, naciśnij „Wybierz z list roślin” w tym wierszu i wyszukaj po nazwie zwyczajowej lub botanicznej.",
       step3:
-        "Przy zapisywaniu pilnuj poprawnej pisowni łacińskiej, na przykład Solanum lycopersicum lub Lavandula angustifolia.",
+        "Sprawdź, czy pisownia zawiera rodzaj i gatunek, na przykład Solanum lycopersicum lub Lavandula angustifolia.",
       link1:
         "GOV.UK: Wydawanie paszportów roślin w handlu w Wielkiej Brytanii (po angielsku)",
       link2:
@@ -1174,7 +1174,7 @@ export const compliance = {
       summary:
         "Potwierdź dla każdej aktywnej rośliny, czy jest żywicielem objętym przepisami, aby Hortiplanner stosował właściwe zasady pochodzenia w UK Plant Passport.",
       whyItMatters:
-        "Xylella fastidiosa to groźna bakteryjna choroba roślin, która nie występuje w Zjednoczonym Królestwie. Zakaża i zatyka naczynia ksylemu, którymi płynie woda w łodygach i liściach, powodując silne przypalenia, więdnięcie i zamieranie setek gatunków roślin ozdobnych, ziół i drzew. Przenoszą ją owady żerujące na soku ksylemu, na przykład pienik ślinianka (Philaenus spumarius). Według zasad GB Plant Passport rodzaje żywicieli wysokiego ryzyka objęte przepisami ({genera}) muszą spędzić rok w kraju i przejść ścisłe kontrole, zanim można podać pochodzenie GB.",
+        "Xylella fastidiosa to groźna bakteryjna choroba roślin, która nie występuje w Zjednoczonym Królestwie. Zatyka przewody doprowadzające wodę w łodygach i liściach, powodując przypalenie liści, więdnięcie i zamieranie setek roślin, ziół i drzew. Przenosi się między roślinami przez owady wysysające soki, takie jak pienik ślinianka (Philaenus spumarius). Według zasad GB Plant Passport żywiciele wysokiego ryzyka ({genera}) muszą rosnąć w Wielkiej Brytanii przez pełny rok, zanim będzie można podać GB jako kraj pochodzenia.",
       step1:
         "Hortiplanner sam porównuje jednoznaczne nazwy botaniczne z listą GB żywicieli wysokiego ryzyka. Naciśnij „Sprawdź żywicieli Xylella”, jeśli starsze, niesprawdzone rośliny mają już nazwy botaniczne.",
       step2:
@@ -1186,7 +1186,7 @@ export const compliance = {
       photo1Alt:
         "Liście oleandra (Nerium oleander) z brązowymi przypaleniami idącymi od końców i brzegów do środka, wywołanymi przez Xylella fastidiosa.",
       photo1Caption:
-        "Przypalenie brzegów liści Nerium oleander: zatkane naczynia odcinają wodę od brzegów, stąd wyraźne suche pasy.",
+        "Przypalenie liści Nerium oleander: zatkane przewody wodne odcinają wodę od brzegów liści, zostawiając wyraźne brązowe pasy.",
       photo1Credit: "Zdjęcie: Pompilid (CC BY-SA 3.0)",
       photo2Alt:
         "Drzewa oliwne z suchymi, zwiędłymi liśćmi i ogołoconymi pędami, zamierające przez Xylella fastidiosa.",
@@ -1196,7 +1196,7 @@ export const compliance = {
       photo3Alt:
         "Zbliżenie pienika ślinianki (Philaenus spumarius), pospolitego owada ssącego sok, który przenosi Xylella fastidiosa.",
       photo3Caption:
-        "Pienik ślinianka (Philaenus spumarius), pospolity w Zjednoczonym Królestwie. Żeruje na ksylemie i może przenosić Xylella między żywicielami.",
+        "Pienik ślinianka (Philaenus spumarius), pospolity w Zjednoczonym Królestwie owad wysysający soki roślinne, który może przenosić Xylella między roślinami żywicielskimi.",
       photo3Credit: "Zdjęcie: Charles J. Sharp (CC BY-SA 4.0)",
       link1:
         "GOV.UK: Wydawanie paszportów roślin w handlu w Wielkiej Brytanii (po angielsku)",
@@ -1269,10 +1269,10 @@ export const compliance = {
     youveSaidNobodyKnowsWhatBatch:
       "Zapisano, że nikt nie wie, ile kosztowała partia {traceabilityCode}.",
     filledInBotanicalNamesForAll: {
-      one: "Uzupełniono nazwę botaniczną {count} rośliny.",
-      few: "Uzupełniono nazwy botaniczne wszystkich {count} roślin.",
-      many: "Uzupełniono nazwy botaniczne wszystkich {count} roślin.",
-      other: "Uzupełniono nazwy botaniczne wszystkich {count} roślin.",
+      one: "Uzupełniono nazwę botaniczną dla 1 rośliny.",
+      few: "Uzupełniono nazwy botaniczne dla wszystkich {count} roślin.",
+      many: "Uzupełniono nazwy botaniczne dla wszystkich {count} roślin.",
+      other: "Uzupełniono nazwy botaniczne dla wszystkich {count} roślin.",
     },
     updatedPlants: {
       one: "Zaktualizowano {count} roślinę.",
@@ -1291,7 +1291,7 @@ export const compliance = {
     markedAsAXylellaHost: "{item}: oznaczono jako żywiciela Xylella.",
     markedAsNotAXylellaHost: "{item}: oznaczono, że to nie żywiciel Xylella.",
     confirmedNonHighRiskPlantsAs: {
-      one: "Potwierdzono, że {count} roślina bez wysokiego ryzyka nie jest żywicielem Xylella.",
+      one: "Potwierdzono, że 1 roślina bez wysokiego ryzyka nie jest żywicielem Xylella.",
       few: "Potwierdzono, że {count} rośliny bez wysokiego ryzyka nie są żywicielami Xylella.",
       many: "Potwierdzono, że {count} roślin bez wysokiego ryzyka nie jest żywicielami Xylella.",
       other:
@@ -1386,11 +1386,11 @@ export const compliance = {
     dateReceived: "Data otrzymania",
     copyFromLabel: "Przepisz z etykiety",
     supplierRecordSaysCheckTheLabel:
-      "W danych dostawcy jest {ppHintPartB} (sprawdź etykietę).",
+      "Zapisane dane dostawcy podają {ppHintPartB} (sprawdź etykietę).",
     lotNumber: "Numer partii",
     eGGbOrNl: "np. GB lub NL",
     batchRecordSaysCheckTheLabel:
-      "W danych partii jest {ppHintPartD} (sprawdź etykietę).",
+      "Zapisane dane partii podają {ppHintPartD} (sprawdź etykietę).",
     saveDateAsked: "Zapisz datę zapytania",
     savePassport: "Zapisz paszport",
     saveCount: "Zapisz liczbę",
@@ -1412,15 +1412,29 @@ export const compliance = {
     soldFrom: "Sprzedaż z {labelCode}: {what}",
     recordedAsSoldTo: "Zapisano sprzedaż do {issuedTo}: {what}.",
     goingTo: "Odbiorca",
-    alsoTakeThesePlantsOffThe:
-      "Zdejmij też te rośliny ze skrzynki jako sprzedane ({quantity})",
+    alsoTakeThesePlantsOffThe: {
+      one: "Zdejmij też tę 1 roślinę ze skrzynki jako sprzedaną",
+      few: "Zdejmij też te {count} rośliny ze skrzynki jako sprzedane",
+      many: "Zdejmij też te {count} roślin ze skrzynki jako sprzedane",
+      other: "Zdejmij też te {count} roślin ze skrzynki jako sprzedane",
+    },
     issuePassport: "Wydaj paszport",
     thePassportHasBeenIssued: "Paszport został wydany.",
     printItToGoWithThe: "Wydrukuj go i dołącz do roślin. {saleNote}",
     printItToGoWithThe2: "Wydrukuj go i dołącz do roślin.",
     passportIssued: "Paszport wydany {issuedOn}",
-    plantsTo: "Rośliny: {quantity}, odbiorca: {issuedTo}, {issuedOn}",
-    plants: "Rośliny: {quantity}, {issuedOn}",
+    plantsTo: {
+      one: "1 roślina dla {issuedTo}, {issuedOn}",
+      few: "{count} rośliny dla {issuedTo}, {issuedOn}",
+      many: "{count} roślin dla {issuedTo}, {issuedOn}",
+      other: "{count} roślin dla {issuedTo}, {issuedOn}",
+    },
+    plants: {
+      one: "1 roślina, {issuedOn}",
+      few: "{count} rośliny, {issuedOn}",
+      many: "{count} roślin, {issuedOn}",
+      other: "{count} roślin, {issuedOn}",
+    },
     fromIssuedBy: "Z {labelCode}, wydający: {issuedBy}",
     from: "Z {labelCode}",
     notUsed: "Nieużyty",

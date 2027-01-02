@@ -316,7 +316,7 @@ internal static class McpToolCatalog
                 packetSays = NullableProp("string", "Wording printed on the packet."),
                 sourceReference = NullableProp("string", "Lot number or supplier reference."),
                 sowBy = NullableProp("string", "Sow-by date in YYYY-MM-DD or YYYY-MM format."),
-                originCountry = Prop("string", "Two-letter ISO country code, such as GB."),
+                originCountry = NullableProp("string", "Two-letter ISO country code, such as GB. It can only be null while UK plant passports are turned off, or if it was never set."),
                 supplierDocumentRef = NullableProp("string", "Supplier invoice or document reference."),
                 notes = NullableProp("string", "Notes about this seed stock."),
                 syncPurchaseLineQuantity = Prop("boolean", "When true on purchase-linked Packets stock, also atomically updates the linked purchase line quantity to match initialAmount while keeping line totals intact."),

@@ -1199,9 +1199,9 @@
               </code>
             {/each}
           </div>
-        {:else}
+        {:else if item.originCountry}
           <span class="muted lifecycle-row-meta">
-            {originCountryWords(item.originCountry || "GB")}
+            {originCountryWords(item.originCountry)}
           </span>
         {/if}
         {#if asNum(item.soldTotal) > 0 || asNum(item.lostTotal) > 0}
@@ -1486,7 +1486,9 @@
               </button>
               <HelpTip
                 topic={i18n.m.production.lifecycles.missingDetailsHelpTopic}
-                text={helpCopy.terms.provenanceGaps}
+                text={isOn("Passports")
+                  ? helpCopy.terms.provenanceGaps
+                  : helpCopy.terms.provenanceGapsNoPassports}
               />
               <button
                 type="button"
@@ -1633,7 +1635,7 @@
             {@const growingStage = isGrowingLifecycleStage(item.stage)}
             {@const wash = shown === "list" ? washOf(item) : null}
             {@const key = `${item.kind}:${item.id}`}
-            {@const stops = milestoneStops(item)}
+            {@const stops = milestoneStops(item, isOwner)}
             <li>
               <article
                 class="card lifecycle-row-card rich"

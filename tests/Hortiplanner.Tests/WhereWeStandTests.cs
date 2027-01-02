@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Xunit;
 using static Hortiplanner.Tests.AccountHarness;
 
@@ -160,7 +161,7 @@ public sealed class WhereWeStandTests(PostgresFixture database)
         var clock = new TestClock(new DateTimeOffset(2026, 12, 25, 10, 0, 0, TimeSpan.Zero));
         await using var nursery = await TwoPersonNursery.CreateAsync(database, clock: clock);
 
-        var site = await AddAsync(nursery.Owner, "/api/locations", new { name = "Croft", kind = "Site" });
+        var site = await AddAsync(nursery.Owner, "/api/locations", new { name = "Meadowbrook", kind = "Site" });
         var bench = await AddAsync(nursery.Owner, "/api/locations", new { name = "Bench 1", kind = "Bench", parentId = site });
         await NameNurseryAsync(nursery.Owner);
         var customer = await AddAsync(nursery.Owner, "/api/customers", new { name = "Secret Trade Customer Ltd", address = "1 Secret Road" });
@@ -183,7 +184,8 @@ public sealed class WhereWeStandTests(PostgresFixture database)
 
         var raw = await nursery.Staff.GetStringAsync(Route("/api/staff-home-health"), Cancellation);
         Assert.DoesNotContain("Secret Trade Customer", raw, StringComparison.OrdinalIgnoreCase);
-        Assert.DoesNotContain("250", raw, StringComparison.Ordinal);
+        // The invoice's total. A record's id can have the same digits in it by chance, so ids are left out.
+        Assert.DoesNotContain("250", Regex.Replace(raw, "[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}", "", RegexOptions.ExplicitCapture, TimeSpan.FromSeconds(1)), StringComparison.Ordinal);
 
         var data = Json(raw);
         Assert.Equal(1, data.GetProperty("duePlacesCount").GetInt32());

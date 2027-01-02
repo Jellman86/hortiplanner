@@ -292,6 +292,7 @@ beforeEach(() => {
             purpose: "ForSale",
           },
           events: [],
+          timeline: [],
           batches: [],
           containers: [],
           passports: [],

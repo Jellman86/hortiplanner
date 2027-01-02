@@ -23,7 +23,7 @@ When you've finished, the card goes away. To hide it sooner, press **Put this aw
 
 Look at the first screen each morning. On a phone, press **Record** to get there.
 
-- The line at the top says if there's anything the law asks you to do today. Press **Open Where we stand** to see it. Legal passport duties summarised there aren't repeated below under **Sort first** or **Needs a look**.
+- The line at the top says if there's anything the law asks you to do today. Press **Open Where we stand** to see it. Legal passport duties shown there aren't repeated below under **Sort first**, though the **Needs a look** bell at the top still lists everything.
 - On a phone, **Find a tray or place** sits above the compliance and setup cards so scanning is always first.
 - **Sort first** shows urgent things, such as plants that need checking.
 - **Jobs due** shows the jobs you've set for today. Press **Done** when you've finished one.

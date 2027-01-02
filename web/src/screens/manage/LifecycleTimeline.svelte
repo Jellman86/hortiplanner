@@ -31,6 +31,7 @@
   import { isoDay } from "../../lib/days";
   import { listWords } from "../../lib/familyTree";
   import { isOn } from "../../lib/features.svelte";
+  import { homeCountry } from "../../lib/homeCountry";
   import { i18n } from "../../lib/i18n";
   import { certificateProblem } from "../../lib/passports";
   import LoadError from "../LoadError.svelte";
@@ -141,7 +142,9 @@
   let seedPerPacket = $state("");
   let seedPacketSays = $state("");
   let seedSowBy = $state("");
-  let seedOrigin = $state("GB");
+  let seedOrigin = $state("");
+  /** The country isn't one in the list, so its code is typed instead. */
+  let seedOtherOrigin = $state(false);
   let seedNotes = $state("");
   let seedOwnSaved = $state(false);
   let seedParentBatchId = $state("");
@@ -151,9 +154,6 @@
   );
   const sortedSeedParentBatches = $derived(
     sortParentBatchOptions(parentBatches, seedPlantId || null),
-  );
-  const seedOtherOrigin = $derived(
-    !originCountries.some((c) => c.code === seedOrigin),
   );
 
   // Stock adjustment & standalone seed cost state
@@ -217,7 +217,7 @@
 
   const summary = $derived(detail.summary);
   const title = $derived(formatLifecycleTitle(summary));
-  const stops = $derived(milestoneStops(summary));
+  const stops = $derived(milestoneStops(summary, isOwner));
   const isUnsownSeedStock = $derived(
     summary.kind === "seed-stock" &&
       asNum(summary.batchCount) === 0 &&
@@ -274,8 +274,14 @@
       null,
   );
   const visibleTimeline = $derived.by(() => {
-    if (batchFilter === "all") return detail.timeline;
-    return detail.timeline.filter(
+    // Nobody is shown something missing that only the owner can put right.
+    const timeline = detail.timeline.filter(
+      (item) =>
+        item.kind !== "ProvenanceGap" ||
+        provenanceGapMessage(item.actionNeeded, summary, isOwner) !== null,
+    );
+    if (batchFilter === "all") return timeline;
+    return timeline.filter(
       (item) =>
         (!item.batchId && item.batchIds.length === 0) ||
         item.batchId === batchFilter ||
@@ -660,10 +666,16 @@
     seedPerPacket = s.seedsPerPacket != null ? String(s.seedsPerPacket) : "";
     seedPacketSays = s.packetSays ?? "";
     seedSowBy = s.sowBy ?? "";
-    seedOrigin = s.originCountry || "GB";
+    setSeedOrigin(s.originCountry);
     seedNotes = s.notes ?? "";
     seedOwnSaved = s.ownSavedSeed ?? false;
     seedParentBatchId = s.parentBatchId ?? "";
+  }
+
+  function setSeedOrigin(code: string) {
+    seedOrigin = code;
+    seedOtherOrigin =
+      code !== "" && !originCountries.some((c) => c.code === code);
   }
 
   function openQuickMatchPlant() {
@@ -794,7 +806,7 @@
               packetSays: optional(seedPacketSays),
               sourceReference: optional(seedLot),
               sowBy: seedSowBy || null,
-              originCountry: seedOrigin.trim().toUpperCase() || "GB",
+              originCountry: seedOrigin.trim().toUpperCase(),
               supplierDocumentRef: seedOwnSaved
                 ? null
                 : (s.supplierDocumentRef ?? null),
@@ -1296,7 +1308,7 @@
 
 <div class="stack lifecycle-detail">
   <div class="row lifecycle-detail-head">
-    <button type="button" class="secondary" onclick={onBack}>
+    <button type="button" class="secondary detail-back" onclick={onBack}>
       <ArrowLeft size={16} aria-hidden="true" />
       {i18n.m.production.timeline.backToProduction}
     </button>
@@ -2176,7 +2188,9 @@
                           onchange={() => {
                             if (seedOwnSaved) {
                               seedSupplierId = "";
-                              if (!seedOrigin.trim()) seedOrigin = "GB";
+                              if (!seedOrigin.trim()) {
+                                setSeedOrigin(homeCountry());
+                              }
                             } else {
                               seedParentBatchId = "";
                             }
@@ -2261,9 +2275,15 @@
                         value={seedOtherOrigin ? "other" : seedOrigin}
                         onchange={(e) => {
                           const chosen = e.currentTarget.value;
+                          seedOtherOrigin = chosen === "other";
                           seedOrigin = chosen === "other" ? "" : chosen;
                         }}
                       >
+                        {#if !seedOrigin && !seedOtherOrigin}
+                          <option value="">
+                            {i18n.m.production.timeline.notSet}
+                          </option>
+                        {/if}
                         {#each originCountries as country (country.code)}
                           <option value={country.code}>
                             {country.code} · {country.name}

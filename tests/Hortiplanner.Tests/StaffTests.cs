@@ -226,7 +226,7 @@ public sealed class StaffTests(PostgresFixture database)
         await SetUpOwnerAsync(owner, ownerKey);
         var id = await AddStaffAsync(owner);
         using var redeemed = await RedeemInviteAsync(phone, staffKey, id, await InviteAsync(owner, id));
-        var site = Json(await PostForTextAsync(owner, "/api/locations", new { name = "Croft", kind = "Site" })).GetProperty("id").GetGuid();
+        var site = Json(await PostForTextAsync(owner, "/api/locations", new { name = "Meadowbrook", kind = "Site" })).GetProperty("id").GetGuid();
 
         Assert.Equal(HttpStatusCode.Forbidden, await PutStatusAsync(phone, $"/api/locations/{site}", new { name = "Renamed" }));
 
@@ -264,7 +264,7 @@ public sealed class StaffTests(PostgresFixture database)
         await SetUpOwnerAsync(owner, ownerKey);
         const string password = "a long enough password";
         var id = Json(await PostForTextAsync(owner, "/api/staff", new { name = "Jo Reed", password })).GetProperty("id").GetGuid();
-        var site = Json(await PostForTextAsync(owner, "/api/locations", new { name = "Croft", kind = "Site" })).GetProperty("id").GetGuid();
+        var site = Json(await PostForTextAsync(owner, "/api/locations", new { name = "Meadowbrook", kind = "Site" })).GetProperty("id").GetGuid();
 
         using var promoted = await SetOwnerAsync(owner, id, isOwner: true);
         Assert.Equal(HttpStatusCode.NoContent, promoted.StatusCode);

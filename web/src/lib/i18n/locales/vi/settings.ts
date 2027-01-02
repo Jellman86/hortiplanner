@@ -18,6 +18,7 @@ export const settings = {
     theAiAssistantSettingsCouldntBe: "Không tải được cài đặt trợ lý AI.",
     openroutersListOfModelsCouldntBe:
       "Không lấy được danh sách mô hình của OpenRouter. Hãy thử lại sau.",
+    free: "miễn phí",
     under01AQuestion: "dưới 0.1¢ mỗi câu hỏi",
     aboutAQuestion: "khoảng {each}¢ mỗi câu hỏi",
     thatKeyDoesntLookRightOpenrouter:

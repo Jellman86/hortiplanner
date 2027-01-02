@@ -508,7 +508,7 @@ export const production = {
     partALabel: "学名（A）",
     partBLabel: "仕入先の登録番号（B）",
     partBHintNote:
-      "仕入先の記録には参考として{hint}があります。種袋か納品書に印刷されているとおりに書き写してください。",
+      "保存済みの仕入先情報には参考として {hint} が表示されています。種袋か納品書に印刷されているとおりに書き写してください。",
     partCLabel: "追跡コード／ロット番号（C、任意）",
     partDLabel: "原産国（D）",
     partDPlaceholder: "例：GB",

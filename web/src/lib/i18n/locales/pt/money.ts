@@ -517,7 +517,7 @@ export const money = {
     salesLoggedInHortiplannerOverThe:
       "As vendas registadas no Hortiplanner nos últimos 12 meses somam {rolling12Income}. Só conta o que foi escrito aqui, não o dinheiro vivo nem outras receitas do negócio guardadas noutro lado. Compare a faturação total do negócio com o limite britânico de registo do IVA de £90,000 e fale com o contabilista se for preciso.",
     fromApril2027SoleTradersWith:
-      "A partir de abril de 2027, os empresários em nome individual com rendimentos abrangidos acima de £30,000 também têm de usar o Making Tax Digital for Income Tax. Guarde os registos de impostos e IVA pelo menos 6 anos.",
+      "Os empresários em nome individual com rendimentos abrangidos superiores a £50,000 têm de usar o Making Tax Digital for Income Tax a partir de 6 de abril de 2026, superiores a £30,000 a partir de 6 de abril de 2027 e superiores a £20,000 a partir de 6 de abril de 2028. Guarde os registos de impostos e IVA pelo menos 6 anos.",
     govUkRegisterForVat: "GOV.UK: registar-se para o IVA (em inglês)",
     govUkMakingTaxDigital: "GOV.UK: Making Tax Digital (em inglês)",
     ledgerViewOptions: "Opções do livro mensal",

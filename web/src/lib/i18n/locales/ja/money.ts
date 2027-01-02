@@ -472,7 +472,7 @@ export const money = {
     salesLoggedInHortiplannerOverThe:
       "過去12か月にHortiplannerに記録した販売の合計は{rolling12Income}です。ここに入力した販売だけの合計で、ほかで管理している現金やその他の事業収入は含みません。事業全体の売上高を英国のVAT登録基準額£90,000と照らし合わせ、必要に応じて会計士に相談してください。",
     fromApril2027SoleTradersWith:
-      "2027年4月から、対象収入が£30,000を超える個人事業主はMaking Tax Digital for Income Taxも利用する必要があります。税金とVATの記録は6年以上保管してください。",
+      "対象収入が£50,000を超える個人事業主は2026年4月6日から、£30,000を超える場合は2027年4月6日から、£20,000を超える場合は2028年4月6日から Making Tax Digital for Income Tax を利用する必要があります。税金とVATの記録は6年以上保管してください。",
     govUkRegisterForVat: "GOV.UK：VATの登録（英語）",
     govUkMakingTaxDigital: "GOV.UK：Making Tax Digital（英語）",
     ledgerViewOptions: "月別帳簿の表示設定",

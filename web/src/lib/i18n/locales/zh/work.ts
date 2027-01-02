@@ -376,7 +376,7 @@ export const work = {
   },
   plantCreation: {
     conditionalHerbVatNote:
-      "薰衣草、月桂、洋甘菊、神香草和香蜂花只有作为烹饪香草、装在 2 升以下的花盆中出售时才适用零税率。如果作为观赏植物或用更大的花盆出售，请咨询会计。",
+      "薰衣草、月桂、洋甘菊、神香草和香蜂花只有作为烹饪香草种植并装在 2 升以下的单个花盆中出售时才适用零税率；月桂还必须不超过 50 厘米高且未经修剪造型。如作为观赏植物、用更大花盆，或作为更高或经造型的月桂出售，请咨询会计。",
   },
   familyTree: {
     ranks: {
@@ -503,7 +503,9 @@ export const work = {
     otherPlacesHeading: "其他位置",
     tickAllDue: "全部勾选",
     untickAllDue: "全部取消勾选",
-    traysDue: { other: "{count} 盘待检查" },
+    traysDue: {
+      other: "{count} 盘待检查",
+    },
     includedWithParent: "已包含在 {parent} 中。",
     inParent: "位于 {parent}",
     traysCount: {

@@ -414,7 +414,7 @@ export const work = {
   },
   plantCreation: {
     conditionalHerbVatNote:
-      "ラベンダー、月桂樹、カモミール、ヒソップ、レモンバームがゼロ税率になるのは、2リットル未満の鉢で料理用ハーブとして売る場合だけです。観賞用や大きい鉢で売る場合は、会計士に確認してください。",
+      "ラベンダー、月桂樹、カモミール、ヒソップ、レモンバームがゼロ税率になるのは、2リットル未満の個別の鉢で料理用ハーブとして栽培・販売する場合だけです。月桂樹はさらに高さ50 cm以下で、刈り込みや整形をしていないものに限られます。観賞用、大きい鉢、または高さ50 cm超・整形済みの月桂樹として売る場合は、会計士に確認してください。",
   },
   familyTree: {
     ranks: {
@@ -548,7 +548,9 @@ export const work = {
     otherPlacesHeading: "ほかの場所",
     tickAllDue: "すべて選ぶ",
     untickAllDue: "すべて外す",
-    traysDue: { other: "点検する{count}トレイ" },
+    traysDue: {
+      other: "点検する{count}トレイ",
+    },
     includedWithParent: "{parent} に含まれます。",
     inParent: "{parent} の中",
     traysCount: {

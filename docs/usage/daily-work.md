@@ -265,7 +265,7 @@ You'll see how many trays moved, with an **Undo** button.
 ### Treat several trays
 
 1. Press **New**, then **Treatment**.
-2. Scan a tray or bench label, tap a bench or place below, or press each tray you treated in the list. To pick every tray shown, press **Choose all**.
+2. Scan a tray or bench label, tap a bench or place below, or press each tray you treated in the list. To pick every tray shown, press the button that starts **Choose all**.
 3. Press **Next**.
 4. Fill in the **Product**, the **Dose** and the **Area treated**, or tap one of the recently used choices shown beneath each box.
 5. Press **Record treatment**.
@@ -292,7 +292,7 @@ Plant health rules ask nurseries to look over their plants regularly. Hortiplann
 4. Look at the plants. Each tray starts as **No concerns**, collapsed onto one line so you can scan the whole bench quickly.
 5. To record a problem on a tray, press **Change** beside it. If it has greenfly, mildew or something else you see every year, press **Minor problem** and write what you saw.
 6. If you think it could be something serious, press **I suspect a serious pest or disease that must be reported**.
-7. If every tray on the bench has the same answer, use the buttons under **Every tray at once** and every tray folds back onto one line again.
+7. If every tray on the bench has the same answer, press one of the three buttons at the top (under "Give every tray the same answer, then change any that differ.") and every tray folds back onto one line again.
 8. Press **Next**.
 9. Tick **I've looked at the plants in these places.**
 10. Press the button that starts **Save the check**.

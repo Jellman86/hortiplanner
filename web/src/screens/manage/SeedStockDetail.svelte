@@ -35,6 +35,7 @@
     certificateProblem,
   } from "../../lib/passports";
   import { originCountries, originCountryName } from "../../lib/countries";
+  import { canLeaveOriginBlank, homeCountry } from "../../lib/homeCountry";
   import { receivedStatus } from "../../lib/register";
   import {
     canSyncLinkedInvoiceQuantity,
@@ -282,7 +283,7 @@
     packetSays = item.packetSays ?? "";
     sourceReference = item.sourceReference ?? "";
     sowBy = item.sowBy ?? "";
-    const savedOrigin = (item.originCountry ?? "GB").trim().toUpperCase();
+    const savedOrigin = item.originCountry.trim().toUpperCase();
     originCountry = savedOrigin;
     otherCountry =
       savedOrigin.length > 0 &&
@@ -342,9 +343,13 @@
       return;
     }
     const normalizedOrigin = (
-      originCountry.trim() || (ownSavedSeed ? "GB" : "")
+      originCountry.trim() || (ownSavedSeed && isOn("Passports") ? "GB" : "")
     ).toUpperCase();
-    if (!/^[A-Za-z]{2}$/.test(normalizedOrigin)) {
+    const leftBlank =
+      !normalizedOrigin &&
+      !otherCountry &&
+      canLeaveOriginBlank(item.originCountry);
+    if (!leftBlank && !/^[A-Z]{2}$/.test(normalizedOrigin)) {
       problem = i18n.m.production.seedStock.detail.twoLetterOriginError;
       return;
     }
@@ -1079,7 +1084,10 @@
       </div>
       <div>
         <dt>{i18n.m.production.timeline.countryOfOriginLabel}</dt>
-        <dd>{originCountryName(item.originCountry)}</dd>
+        <dd>
+          {originCountryName(item.originCountry) ||
+            i18n.m.production.timeline.notSet}
+        </dd>
       </div>
       {#if item.packetSays}
         <div>
@@ -1314,8 +1322,12 @@
             if (ownSavedSeed) {
               supplierId = "";
               if (!originCountry.trim()) {
-                originCountry = "GB";
-                otherCountry = false;
+                originCountry = homeCountry();
+                otherCountry =
+                  originCountry !== "" &&
+                  !originCountries.some(
+                    (country) => country.code === originCountry,
+                  );
               }
             } else {
               parentBatchId = "";
@@ -1455,13 +1467,16 @@
                     (country) => country.code === originCountry,
                   )
                 ? originCountry
-                : "other"}
+                : ""}
             onchange={(event) => {
               const chosen = event.currentTarget.value;
               otherCountry = chosen === "other";
               originCountry = chosen === "other" ? "" : chosen;
             }}
           >
+            {#if !originCountry && !otherCountry}
+              <option value="">{i18n.m.production.timeline.notSet}</option>
+            {/if}
             {#each originCountries as country (country.code)}
               <option value={country.code}>{country.name}</option>
             {/each}

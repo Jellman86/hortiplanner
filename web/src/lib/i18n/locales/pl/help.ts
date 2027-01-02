@@ -95,7 +95,7 @@ export const help = {
     register:
       "Zobacz wydane i otrzymane paszporty roślin, świadectwa fitosanitarne z bezpośredniego importu i kontrole zdrowia roślin na potrzeby kontroli APHA.",
     consignments:
-      "Pakuj zamówienia klientów w skrzynki lub pudła i drukuj UK Plant Passports do wysyłek handlowych.",
+      "Pakuj zamówienia w skrzynki lub pudła i drukuj UK Plant Passports do zamówień handlowych, sprzedaży przez internet, telefonicznej lub listownej albo przewozów dalej niż 10 mil (16 km).",
     money:
       "Zobacz obok siebie faktury od dostawców, faktury sprzedaży i miesięczne wpływy.",
     figures:
@@ -107,7 +107,9 @@ export const help = {
     trayLayout:
       "Skrzynki wysiewne to otwarte skrzynki do siewu. Multiplaty mają osobną komórkę na każdą roślinę przy siewie lub pikowaniu. Podaj, ile skrzynek wypełniono, a przy multiplatach także ile komórek ma każdy.",
     provenanceGaps:
-      "Pokazuje uprawy, którym brakuje dostawcy, faktury od dostawcy, dopasowanej rośliny, kraju pochodzenia lub wymaganego paszportu nasion.",
+      "Ten filtr pokazuje uprawy, którym brakuje dostawcy, faktury od dostawcy, dopasowanej rośliny, kraju pochodzenia lub wymaganego paszportu nasion.",
+    provenanceGapsNoPassports:
+      "Ten filtr pokazuje uprawy, którym brakuje dostawcy, faktury od dostawcy lub dopasowanej rośliny.",
     productionLayout:
       "„Tabela” pokazuje jedną partię w wierszu i pozwala sortować według dowolnej kolumny. „Lista” pokazuje wszystkie dane i zdjęcia miejsc, a „Karty” mieszczą dwie lub trzy obok siebie. Wąskie ekrany zawsze używają „Listy”, a to urządzenie pamięta Twój wybór.",
     includeFinished:
@@ -127,7 +129,7 @@ export const help = {
     receivedPassports:
       "To paszporty roślin otrzymane z zakupionymi roślinami lub regulowanymi nasionami, umożliwiające inspektorom prześledzenie pochodzenia materiału.",
     issuedPassports:
-      "To UK Plant Passports wydrukowane przez szkółkę do zamówień handlowych, przechowywane tutaj co najmniej przez trzy lata do kontroli APHA.",
+      "To UK Plant Passports wydrukowane przez szkółkę do zamówień handlowych, sprzedaży przez internet, telefonicznej lub listownej oraz przewozów dalej niż 10 mil (16 km), przechowywane tutaj co najmniej trzy lata do kontroli APHA.",
     plantHealthHolds:
       "Gdy podejrzewa się groźnego szkodnika lub chorobę, blokada fitosanitarna izoluje skrzynkę i wszystkie powiązane skrzynki. Wstrzymuje przenoszenie, przesadzanie, sprzedaż, faktury, wysyłki, paszporty i późniejsze zabiegi, dopóki właściciel nie zapisze zgody inspektora. Wcześniejsze zabiegi nadal można dopisać.",
     healthCheckWizard:
@@ -201,11 +203,13 @@ export const help = {
     photos:
       "Najpierw widać główne zdjęcie torebki, potem zdjęcie rośliny ze szkółki lub obraz gatunku z internetu. Na stronie rośliny można zmienić zdjęcie lub ukryć błędne. Zapytaj Hortiplanner potrafi odczytać zdjęcie torebki i zaproponować brakujące dane.",
     needsChecking:
-      "Pokazuje torebki bez dopasowanej rośliny, bez wymaganego paszportu, z ilością do sprawdzenia albo z bliskim lub minionym terminem siewu.",
+      "Tym opakowaniom brakuje dopasowanej rośliny, wymaganego paszportu albo sprawdzenia pozostałej ilości, lub mają bliski albo miniony termin wysiewu.",
+    needsCheckingNoPassports:
+      "Tym opakowaniom brakuje dopasowanej rośliny albo sprawdzenia pozostałej ilości, lub mają bliski albo miniony termin wysiewu.",
     sowFromThis:
       "Zacznij siew nowej partii z tej torebki. Roślina, dostawca, numer partii i koszt nasion są już wpisane.",
     openLifecycle:
-      "Otwiera pełną historię tej torebki: zużycie nasion, miejsca, zabiegi, kontrole zdrowia roślin i sprzedaż.",
+      "Otwórz pełną historię tego opakowania nasion: ile nasion zużyto, miejsca, zabiegi, kontrole zdrowia roślin i sprzedaż.",
     plantInfo:
       "Otwórz stronę tej rośliny, aby zobaczyć pielęgnację, wskazówki uprawy, ceny doniczek i zasady fitosanitarne.",
     openDetails:

@@ -437,7 +437,7 @@ export const money = {
     salesLoggedInHortiplannerOverThe:
       "最近 12 个月在 Hortiplanner 中记录的销售额合计 {rolling12Income}。这里只计算在此输入的销售，不包括记在别处的现金或其他经营收入。请将全部营业额与英国 £90,000 的增值税登记门槛对照，如有需要请咨询会计。",
     fromApril2027SoleTradersWith:
-      "自 2027 年 4 月起，符合条件的收入超过 £30,000 的个体经营者还必须使用 Making Tax Digital for Income Tax。请将税务和增值税记录至少保存 6 年。",
+      "符合条件的收入超过 £50,000 的个体经营者须自 2026 年 4 月 6 日起使用 Making Tax Digital for Income Tax，超过 £30,000 须自 2027 年 4 月 6 日起使用，超过 £20,000 须自 2028 年 4 月 6 日起使用。请将税务和增值税记录至少保存 6 年。",
     govUkRegisterForVat: "GOV.UK：登记增值税（英文）",
     govUkMakingTaxDigital: "GOV.UK：Making Tax Digital（英文）",
     ledgerViewOptions: "月度账目显示选项",

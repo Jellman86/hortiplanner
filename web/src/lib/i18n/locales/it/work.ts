@@ -428,7 +428,7 @@ export const work = {
   },
   plantCreation: {
     conditionalHerbVatNote:
-      "Lavanda, alloro, camomilla, issopo e melissa hanno aliquota zero solo se vendute come erbe da cucina in vasi sotto i 2 litri. Chiedi al commercialista se le vendi come ornamentali o in vasi più grandi.",
+      "Lavanda, alloro, camomilla, issopo e melissa hanno aliquota zero solo quando sono coltivate e vendute come erbe da cucina in vasi singoli sotto i 2 litri; inoltre l'alloro non deve superare i 50 cm di altezza né essere potato o sagomato. Chiedi al commercialista se le vendi come ornamentali, in vasi più grandi o come alloro più alto o sagomato.",
   },
   familyTree: {
     ranks: {

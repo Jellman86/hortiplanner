@@ -553,7 +553,7 @@ export const production = {
     partALabel: "Nazwa botaniczna (Część A)",
     partBLabel: "Numer rejestracyjny dostawcy (Część B)",
     partBHintNote:
-      "W danych dostawcy jest {hint}, tylko dla porównania. Przepisz to, co wydrukowano na torebce lub dowodzie dostawy.",
+      "Zapisane dane dostawcy pokazują {hint} wyłącznie poglądowo. Przepisz to, co wydrukowano na opakowaniu lub dowodzie dostawy.",
     partCLabel: "Kod identyfikacyjny / partia (Część C, opcjonalnie)",
     partDLabel: "Kraj pochodzenia (Część D)",
     partDPlaceholder: "np. GB",

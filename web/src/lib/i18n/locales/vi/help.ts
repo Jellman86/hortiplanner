@@ -91,7 +91,7 @@ export const help = {
     register:
       "Xem hộ chiếu thực vật đã cấp và đã nhận, giấy chứng nhận kiểm dịch thực vật khi nhập khẩu trực tiếp và các lần kiểm tra sức khỏe cây để phục vụ thanh tra APHA.",
     consignments:
-      "Đóng gói đơn hàng khách vào khay hoặc thùng và in UK Plant Passports cho các chuyến giao thương mại.",
+      "Đóng gói đơn hàng vào khay hoặc thùng và in UK Plant Passports cho đơn hàng thương mại, đơn đặt qua mạng, điện thoại hoặc thư, hoặc vận chuyển quá 10 dặm (16 km).",
     money:
       "Xem cạnh nhau hóa đơn nhà cung cấp, hóa đơn bán hàng và tiền thu từng tháng.",
     figures:
@@ -103,7 +103,9 @@ export const help = {
     trayLayout:
       "Khay gieo là khay hở để gieo hạt. Khay bầu có ô riêng cho từng cây khi gieo hoặc tách cấy. Hãy chọn số khay đã dùng và, với khay bầu, số ô mỗi khay.",
     provenanceGaps:
-      "Hiện các cây trồng thiếu nhà cung cấp, hóa đơn nhà cung cấp, cây được gắn, nước xuất xứ hoặc hộ chiếu hạt giống bắt buộc.",
+      "Mục này hiện các cây trồng thiếu nhà cung cấp, hóa đơn nhà cung cấp, cây đã gắn, nước xuất xứ hoặc hộ chiếu hạt giống bắt buộc.",
+    provenanceGapsNoPassports:
+      "Mục này hiện các cây trồng thiếu nhà cung cấp, hóa đơn nhà cung cấp hoặc cây đã gắn.",
     productionLayout:
       "“Bảng” hiện mỗi lô một dòng và sắp xếp được theo mọi cột. “Danh sách” hiện đầy đủ thông tin và ảnh vị trí, còn “Thẻ” xếp hai hoặc ba thẻ một hàng. Màn hình hẹp luôn dùng “Danh sách”, và thiết bị này ghi nhớ lựa chọn của bạn.",
     includeFinished:
@@ -123,7 +125,7 @@ export const help = {
     receivedPassports:
       "Đây là các hộ chiếu thực vật đi kèm cây giống mua vào hoặc hạt thuộc diện quản lý để thanh tra truy xuất nguồn gốc đầu vào.",
     issuedPassports:
-      "Đây là các UK Plant Passports vườn ươm đã in cho đơn hàng thương mại, lưu tại đây ít nhất ba năm phục vụ kiểm tra của APHA.",
+      "Đây là các UK Plant Passports vườn ươm đã in cho đơn hàng thương mại, đơn đặt qua mạng, điện thoại hoặc thư và vận chuyển quá 10 dặm (16 km), được lưu tại đây ít nhất ba năm phục vụ kiểm tra của APHA.",
     plantHealthHolds:
       "Nếu nghi có sâu bệnh nghiêm trọng, lệnh tạm giữ kiểm dịch thực vật cách ly khay đó và các khay liên quan. Lệnh chặn việc di chuyển, chuyển chậu, bán, hóa đơn, lô giao hàng, hộ chiếu và việc phun thuốc, bón phân sau đó cho đến khi chủ vườn ghi nhận thanh tra cho phép. Các lần phun thuốc, bón phân trước đó vẫn ghi bổ sung được.",
     healthCheckWizard:
@@ -196,11 +198,13 @@ export const help = {
     photos:
       "Ảnh chính của gói hiện trước, rồi đến ảnh cây của vườn hoặc ảnh loài trên mạng. Mở trang của cây để đổi ảnh hoặc ẩn ảnh sai. Hỏi Hortiplanner có thể đọc ảnh gói hạt và gợi ý thông tin còn thiếu.",
     needsChecking:
-      "Hiện các gói chưa ghép với cây, thiếu hộ chiếu bắt buộc, cần kiểm tra số còn lại, hoặc sắp hay đã qua hạn gieo.",
+      "Những gói này chưa gắn với cây, thiếu hộ chiếu bắt buộc hoặc chưa kiểm tra lượng còn lại, hay đã gần hoặc quá hạn gieo.",
+    needsCheckingNoPassports:
+      "Những gói này chưa gắn với cây hoặc chưa kiểm tra lượng còn lại, hay đã gần hoặc quá hạn gieo.",
     sowFromThis:
       "Bắt đầu gieo lô mới từ gói hạt này, với cây, nhà cung cấp, số lô và chi phí hạt đã điền sẵn.",
     openLifecycle:
-      "Mở toàn bộ câu chuyện của gói hạt này: hạt đã dùng, vị trí, xử lý, kiểm tra sức khỏe cây và bán hàng.",
+      "Mở toàn bộ lịch sử của gói hạt này, gồm lượng hạt đã dùng, vị trí, xử lý, kiểm tra sức khỏe cây và bán hàng.",
     plantInfo:
       "Mở trang cây trồng để xem ghi chú chăm sóc, mẹo trồng, giá theo cỡ chậu và quy định kiểm dịch.",
     openDetails:

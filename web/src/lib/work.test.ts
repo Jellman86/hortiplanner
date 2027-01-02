@@ -406,7 +406,7 @@ const place = (
 
 describe("places", () => {
   const all = [
-    place("s", "Croft", "Site", null),
+    place("s", "Meadowbrook", "Site", null),
     place("g", "Greenhouse 2", "Greenhouse", "s"),
     place("b", "Bench 1", "Bench", "g"),
   ];

@@ -9,7 +9,7 @@ You don't need a special printer to start with. Any label can be printed on shee
 1. Press **Record**.
 2. Press **Print labels on A4**.
 3. Press **Trays**, **Places** or **Plants**.
-4. Tick the ones you want, or press **Choose all**.
+4. Tick the ones you want, or press the button that starts **Choose all**.
 5. Under **Sticker sheet**, choose the one that matches your pack. The label size is on the packet.
 6. If some stickers on the sheet are already used, press the first free one in the picture.
 7. Press **Make the labels**.
@@ -98,8 +98,8 @@ If the printer's print head is open, it's paused, it's jammed or it has run out 
 1. Open **Settings** and press **Labels**.
 2. Press the kind of label, such as **Plant label**.
 3. Choose the size, or the roll it's printed on.
-4. In the list under the picture, tick the lines you want on the label. Use the arrows to move them up or down.
-5. Press **Exact print preview** to see how it will look.
+4. For a **Plant label** or **Bench card**, tick the lines you want in the list under the picture and use the arrows to move them up or down. For a **Tray label** or **Place label**, tick what you want under **Show**.
+5. On a **Plant label** or **Bench card**, press **Exact print preview** to see how it will print.
 6. Press the save button at the bottom.
 
 You can't move things about on a plant passport. The law says how it has to look.

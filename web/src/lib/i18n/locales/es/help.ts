@@ -97,7 +97,7 @@ export const help = {
     register:
       "Consulta los pasaportes fitosanitarios emitidos y recibidos, los certificados fitosanitarios de importación directa y los controles fitosanitarios para las inspecciones de la APHA.",
     consignments:
-      "Prepara los pedidos de clientes en bandejas o cajas e imprime UK Plant Passports para los envíos comerciales.",
+      "Prepara pedidos en bandejas o cajas e imprime UK Plant Passports para pedidos comerciales, ventas por internet, teléfono o correo, o traslados de más de 10 millas (16 km).",
     money:
       "Consulta juntas las facturas de proveedores, las de venta y los ingresos de cada mes.",
     figures:
@@ -109,7 +109,9 @@ export const help = {
     trayLayout:
       "Las bandejas de siembra son bandejas abiertas. Las bandejas de alvéolos tienen un hueco para cada planta, tanto al sembrar como al repicar. Indica cuántas bandejas has llenado y, si son de alvéolos, cuántos alvéolos tiene cada una.",
     provenanceGaps:
-      "Muestra los cultivos a los que les falta el proveedor, la factura de proveedor, la planta asociada, el país de origen o el pasaporte de semilla obligatorio.",
+      "Aquí se muestran los cultivos a los que les falta el proveedor, la factura de proveedor, la planta asociada, el país de origen o el pasaporte de semilla obligatorio.",
+    provenanceGapsNoPassports:
+      "Aquí se muestran los cultivos a los que les falta el proveedor, la factura de proveedor o la planta asociada.",
     productionLayout:
       "«Tabla» muestra un lote por línea y se puede ordenar por cualquier columna. «Lista» muestra todos los datos y fotos de la ubicación, y «Tarjetas» pone dos o tres por fila. Las pantallas estrechas usan siempre «Lista», y este dispositivo recuerda tu elección.",
     includeFinished:
@@ -129,7 +131,7 @@ export const help = {
     receivedPassports:
       "Son los pasaportes fitosanitarios recibidos con plantas compradas o semillas reguladas, para que los inspectores puedan rastrear el origen del material entrante.",
     issuedPassports:
-      "Son los UK Plant Passports que tu vivero ha impreso para pedidos comerciales, guardados aquí al menos tres años para controles de la APHA.",
+      "Son los UK Plant Passports que tu vivero ha impreso para pedidos comerciales, ventas por internet, teléfono o correo y traslados de más de 10 millas (16 km), guardados aquí al menos tres años para controles de la APHA.",
     plantHealthHolds:
       "Si se sospecha una plaga o enfermedad grave, la retención fitosanitaria aísla la bandeja y las bandejas relacionadas. Bloquea traslados, trasplantes, ventas, facturas, envíos, pasaportes y tratamientos posteriores hasta que el propietario registre el visto bueno del inspector. Los tratamientos anteriores aún se pueden anotar.",
     healthCheckWizard:
@@ -203,11 +205,13 @@ export const help = {
     photos:
       "Primero sale la foto principal del sobre, luego una foto de la planta en el vivero o una imagen de la especie de internet. Abre la página de la planta para cambiar una foto u ocultar una equivocada. Preguntar a Hortiplanner puede leer la foto de un sobre y proponer los datos que faltan.",
     needsChecking:
-      "Muestra los sobres sin planta asociada, sin un pasaporte obligatorio, con la cantidad por comprobar o con la fecha límite de siembra cercana o pasada.",
+      "A estos sobres les falta asociar una planta, un pasaporte obligatorio o comprobar la cantidad, o tienen la fecha límite de siembra cercana o pasada.",
+    needsCheckingNoPassports:
+      "A estos sobres les falta asociar una planta o comprobar la cantidad, o tienen la fecha límite de siembra cercana o pasada.",
     sowFromThis:
       "Empieza a sembrar un lote con este sobre, con la planta, el proveedor, el lote y el coste de la semilla ya puestos.",
     openLifecycle:
-      "Abre la historia completa de este sobre: lo gastado, ubicaciones, tratamientos, controles fitosanitarios y ventas.",
+      "Abre el historial completo de este sobre: cuánta semilla se ha usado, ubicaciones, tratamientos, controles fitosanitarios y ventas.",
     plantInfo:
       "Abre la ficha de esta planta para consultar cuidados, consejos de cultivo, precios por maceta y reglas fitosanitarias.",
     openDetails:

@@ -515,7 +515,7 @@ export const money = {
     salesLoggedInHortiplannerOverThe:
       "Sales logged in Hortiplanner over the last 12 months total {rolling12Income}. Remember this only counts sales entered here, not cash or other business income kept elsewhere. Check your full business turnover against the £90,000 UK VAT registration threshold and speak to your accountant if needed.",
     fromApril2027SoleTradersWith:
-      "From April 2027, sole traders with qualifying income over £30,000 must also use Making Tax Digital for Income Tax. Keep tax and VAT records for at least 6 years.",
+      "Sole traders with qualifying income over £50,000 must use Making Tax Digital for Income Tax from 6 April 2026, over £30,000 from 6 April 2027, and over £20,000 from 6 April 2028. Keep tax and VAT records for at least 6 years.",
     govUkRegisterForVat: "GOV.UK: Register for VAT",
     govUkMakingTaxDigital: "GOV.UK: Making Tax Digital",
     ledgerViewOptions: "Ledger view options",

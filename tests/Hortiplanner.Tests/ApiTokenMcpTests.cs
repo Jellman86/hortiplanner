@@ -310,7 +310,7 @@ public sealed class ApiTokenMcpTests(PostgresFixture database)
         Guid supplierId,
         Guid plantId)
     {
-        var locationId = Json(await PostForTextAsync(nursery.Owner, "/api/locations", new { name = "Croft", kind = "Site" }))
+        var locationId = Json(await PostForTextAsync(nursery.Owner, "/api/locations", new { name = "Meadowbrook", kind = "Site" }))
             .GetProperty("id").GetGuid();
 
         var purchaseId = Json(await PostForTextAsync(nursery.Owner, "/api/purchases", new
@@ -348,6 +348,8 @@ public sealed class ApiTokenMcpTests(PostgresFixture database)
         Assert.Equal(plantId, updatedItem.GetProperty("plantId").GetGuid());
         Assert.Equal("LOT-42", updatedItem.GetProperty("sourceReference").GetString());
 
+        await VerifyClearingOriginAsync(nursery.Owner, agent, stockId);
+
         var (linkStockStatus, linkStockBody) = await CallMcpToolAsync(agent, "link_seed_stock_purchase", new
         {
             seedStockId = stockId,
@@ -357,6 +359,27 @@ public sealed class ApiTokenMcpTests(PostgresFixture database)
         Assert.Equal(purchaseLineId, ParseToolText(linkStockBody).GetProperty("purchaseLineId").GetGuid());
 
         await VerifyBatchLinkingAndAuditAsync(nursery, agent, supplierId, plantId, stockId);
+    }
+
+    /// <summary>The country can be cleared only while UK plant passports are off.</summary>
+    private static async Task VerifyClearingOriginAsync(HttpClient owner, HttpClient agent, Guid seedStockId)
+    {
+        var (_, refusedBody) = await CallMcpToolAsync(agent, "update_seed_stock", new { seedStockId, originCountry = (string?)null });
+        ParseToolError(refusedBody);
+
+        await SetPassportsAsync(on: false);
+        var (_, clearedBody) = await CallMcpToolAsync(agent, "update_seed_stock", new { seedStockId, originCountry = (string?)null });
+        Assert.Equal(string.Empty, ParseToolText(clearedBody).GetProperty("item").GetProperty("originCountry").GetString());
+
+        await SetPassportsAsync(on: true);
+        var (_, setBody) = await CallMcpToolAsync(agent, "update_seed_stock", new { seedStockId, originCountry = "GB" });
+        Assert.Equal("GB", ParseToolText(setBody).GetProperty("item").GetProperty("originCountry").GetString());
+
+        async Task SetPassportsAsync(bool on)
+        {
+            using var saved = await owner.PutAsJsonAsync(Route("/api/settings/features/Passports"), new { on }, Cancellation);
+            Assert.Equal(HttpStatusCode.NoContent, saved.StatusCode);
+        }
     }
 
     private static async Task VerifyBatchLinkingAndAuditAsync(

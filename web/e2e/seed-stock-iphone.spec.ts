@@ -293,6 +293,28 @@ test("seed stock purchase check, passport recording and sowing drawdown work at 
   await expect(
     page.getByRole("heading", { name: "Check and start" }),
   ).toBeVisible();
+
+  // Each answer has most of the phone's width, rather than a few letters a line beside its Change button.
+  const answers = page.locator(".batch-check dd > span");
+  await expect(answers.first()).toBeVisible();
+  const list = (await page.locator(".batch-check").boundingBox())!;
+  for (const answer of await answers.all()) {
+    expect((await answer.boundingBox())!.width).toBeGreaterThan(list.width / 2);
+  }
+
+  // Changing one answer leads straight back here. Back would only go a step further away, so it isn't offered.
+  await page.getByRole("button", { name: /^Change seed sown/ }).click();
+  const backToCheck = page.getByRole("button", { name: "Back to check" });
+  await expect(backToCheck).toBeVisible();
+  await expect(page.getByRole("button", { name: "Next" })).toHaveCount(0);
+  const tops = await page
+    .locator(".form-footer-actions button")
+    .evaluateAll((buttons) =>
+      buttons.map((button) => Math.round(button.getBoundingClientRect().top)),
+    );
+  expect(tops).toHaveLength(2);
+  expect(new Set(tops).size).toBe(1);
+  await backToCheck.click();
   await page.getByRole("button", { name: "Start batch" }).click();
 
   await expect(page.getByText(/T-001/)).toBeVisible();

@@ -87,7 +87,7 @@ public sealed class ComplianceHoldsTests(PostgresFixture database)
     {
         var clock = new TestClock(new DateTimeOffset(2026, 12, 10, 10, 0, 0, TimeSpan.Zero));
         await using var nursery = await TwoPersonNursery.CreateAsync(database, clock: clock);
-        var site = await AddAsync(nursery.Owner, "/api/locations", new { name = "Croft", kind = "Site" });
+        var site = await AddAsync(nursery.Owner, "/api/locations", new { name = "Meadowbrook", kind = "Site" });
         var house = await AddAsync(nursery.Owner, "/api/locations", new { name = "House 1", kind = "Greenhouse", parentId = site });
         var isolation = await AddAsync(nursery.Owner, "/api/locations", new { name = "Isolation Bay", kind = "Greenhouse", parentId = site });
         var (batch, tray, _) = await StartBatchAsync(nursery, "Lavender", "Lavandula angustifolia", new DateTimeOffset(2026, 11, 20, 9, 0, 0, TimeSpan.Zero), house);
