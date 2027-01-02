@@ -54,7 +54,9 @@ for (const action of ["Prick out", "Pot on"] as Transfer[]) {
       const question = page.getByRole("group", { name: "Cells in each tray" });
       await expect(question).toBeFocused();
       await expect(
-        page.getByText("Choose how many cells each tray has."),
+        page
+          .getByRole("alert")
+          .filter({ hasText: "Choose how many cells each tray has." }),
       ).toBeVisible();
       await expectClearOfBar(page, question);
     }

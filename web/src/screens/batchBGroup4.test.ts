@@ -733,17 +733,15 @@ describe("H7: Buttons that act at once ask first, and grey buttons explain why u
 
     // 4. BenchHealthList Use this note
     const healthInst = render(BenchHealthList, {
-      checks: [
-        {
-          id: "c-1",
-          labelCode: "C000001",
-          placeName: "Bench 1",
-          plants: ["Mint"],
-          outcome: "MinorProblem",
-          findings: "",
-          problem: "",
-        },
-      ],
+      checks: ["C000001", "C000002"].map((labelCode) => ({
+        id: labelCode,
+        labelCode,
+        placeName: "Bench 1",
+        plants: ["Mint"],
+        outcome: "MinorProblem",
+        findings: "",
+        problem: "",
+      })),
     });
     await settle();
     expect(findButton(/Use this note/)?.disabled).toBe(true);

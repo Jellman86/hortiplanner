@@ -192,7 +192,7 @@ describe("a seed packet picked after a batch whose reply never came", () => {
     });
     const goToLastStep = async () => {
       for (let i = 0; i < 8 && !button(/^Start batch$/); i += 1) {
-        await press(/^(Next|Skip photos)$/);
+        await press(/^(Next|Skip photos|Back to check)$/);
       }
     };
 

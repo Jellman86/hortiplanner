@@ -2060,7 +2060,8 @@
         >
           <p class="visually-hidden" role="status">{announcement}</p>
 
-          {#if !progress && readOutcome && outcomeTone}
+          <!-- Once they've gone on to type the invoice in, there's nothing left to do about a reading that failed. -->
+          {#if !progress && readOutcome && outcomeTone && (outcomeTone !== "problem" || purchaseStep === 1)}
             <div
               bind:this={outcomeElement}
               role={outcomeTone === "problem" ? "alert" : undefined}

@@ -25,6 +25,7 @@
     complete = $bindable(true),
     plants = null,
     problemId,
+    asked = false,
   }: {
     trays: number;
     /** Whether the person has overridden the tray suggestion. */
@@ -40,6 +41,8 @@
     plants?: number | null;
     /** The transfer can focus the unanswered question when Save, Add or Done is pressed. */
     problemId?: string;
+    /** Done has been pressed, so a question still unanswered is now a problem rather than a hint. */
+    asked?: boolean;
   } = $props();
 
   const id = $props.id();
@@ -99,6 +102,14 @@
     return `${whole}${value !== whole ? "½" : ""}`;
   }
 </script>
+
+{#snippet cellsHint(words: string)}
+  {#if asked}
+    <p class="hint missing" role="alert" id={`${id}-cell-size`}>{words}</p>
+  {:else}
+    <p class="muted hint" id={`${id}-cell-size`}>{words}</p>
+  {/if}
+{/snippet}
 
 <div class="layout-picker">
   <div class="question">
@@ -177,14 +188,10 @@
         />
       </label>
       {#if cellsPerTray == null}
-        <p class="muted hint" id={`${id}-cell-size`}>
-          {i18n.m.work.trayLayoutPicker.cellsHintRange}
-        </p>
+        {@render cellsHint(i18n.m.work.trayLayoutPicker.cellsHintRange)}
       {/if}
     {:else if cellsPerTray == null}
-      <p class="muted hint" id={`${id}-cell-size`}>
-        {i18n.m.work.trayLayoutPicker.cellsHintChoose}
-      </p>
+      {@render cellsHint(i18n.m.work.trayLayoutPicker.cellsHintChoose)}
     {/if}
   {/if}
 
@@ -318,6 +325,11 @@
 
   .hint {
     margin: 0;
+  }
+
+  .missing {
+    color: var(--warning);
+    font-weight: 600;
   }
 
   .tray-count {

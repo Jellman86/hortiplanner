@@ -2433,6 +2433,20 @@
       !costProblem,
   );
 
+  /** Here from the check step to change one answer, with nothing else left to fill in on the way back. */
+  const changingOneAnswer = $derived(
+    editingFromCheck &&
+      stage > 1 &&
+      stage < stages.length &&
+      Boolean(picked) &&
+      (stage === 2 || sowingReady) &&
+      (stage === 3 || (whereFromDone && !costProblem)),
+  );
+  const nextLabel = $derived(
+    changingOneAnswer ? i18n.m.work.startBatch.backToCheck : i18n.m.common.next,
+  );
+  const nextOrCheck = () => void (changingOneAnswer ? returnToCheck() : next());
+
   /** Everything about to be recorded, each with the step that changes it. */
   const summary = $derived.by(() => {
     const sm = i18n.m.work.startBatch.summary;
@@ -3936,27 +3950,15 @@
           <p class="muted">{step2BlockedReason}</p>
         {/if}
         <FormFooter
-          primaryLabel={i18n.m.common.next}
+          primaryLabel={nextLabel}
           primaryDisabled={!sowingReady}
-          onPrimary={next}
-          secondaryLabel={i18n.m.common.back}
-          onSecondary={back}
+          onPrimary={nextOrCheck}
+          backLabel={i18n.m.common.back}
+          onBack={back}
           cancelLabel={i18n.m.common.cancel}
           {onCancel}
           sticky={!embedded}
-        >
-          {#snippet extra()}
-            {#if canReturnToCheck}
-              <button
-                type="button"
-                class="secondary"
-                onclick={() => void returnToCheck()}
-              >
-                {i18n.m.work.startBatch.backToCheck}
-              </button>
-            {/if}
-          {/snippet}
-        </FormFooter>
+        />
       {:else if stage === 3}
         {#if alreadyGrowingMode}
           <p class="muted">{i18n.m.work.startBatch.alreadyGrowingStep3Hint}</p>
@@ -4237,27 +4239,15 @@
           <p class="muted">{step3BlockedReason}</p>
         {/if}
         <FormFooter
-          primaryLabel={i18n.m.common.next}
+          primaryLabel={nextLabel}
           primaryDisabled={!whereFromDone}
-          onPrimary={next}
-          secondaryLabel={i18n.m.common.back}
-          onSecondary={back}
+          onPrimary={nextOrCheck}
+          backLabel={i18n.m.common.back}
+          onBack={back}
           cancelLabel={i18n.m.common.cancel}
           {onCancel}
           sticky={!embedded}
-        >
-          {#snippet extra()}
-            {#if canReturnToCheck}
-              <button
-                type="button"
-                class="secondary"
-                onclick={() => void returnToCheck()}
-              >
-                {i18n.m.work.startBatch.backToCheck}
-              </button>
-            {/if}
-          {/snippet}
-        </FormFooter>
+        />
       {:else if stage === 4}
         <p class="muted">{i18n.m.work.startBatch.photosHint}</p>
         <div class="card-grid">
@@ -4284,28 +4274,16 @@
           {/each}
         </div>
         <FormFooter
-          primaryLabel={Object.keys(photos).length > 0
-            ? i18n.m.common.next
+          primaryLabel={Object.keys(photos).length > 0 || changingOneAnswer
+            ? nextLabel
             : i18n.m.work.startBatch.skipPhotos}
-          onPrimary={next}
-          secondaryLabel={i18n.m.common.back}
-          onSecondary={back}
+          onPrimary={nextOrCheck}
+          backLabel={i18n.m.common.back}
+          onBack={back}
           cancelLabel={i18n.m.common.cancel}
           {onCancel}
           sticky={!embedded}
-        >
-          {#snippet extra()}
-            {#if canReturnToCheck}
-              <button
-                type="button"
-                class="secondary"
-                onclick={() => void returnToCheck()}
-              >
-                {i18n.m.work.startBatch.backToCheck}
-              </button>
-            {/if}
-          {/snippet}
-        </FormFooter>
+        />
       {:else if stage === 5}
         {#if locationsFailed}
           <LoadError
@@ -4414,10 +4392,10 @@
           </fieldset>
         {/if}
         <FormFooter
-          primaryLabel={i18n.m.common.next}
-          onPrimary={next}
-          secondaryLabel={i18n.m.common.back}
-          onSecondary={back}
+          primaryLabel={nextLabel}
+          onPrimary={nextOrCheck}
+          backLabel={i18n.m.common.back}
+          onBack={back}
           cancelLabel={i18n.m.common.cancel}
           {onCancel}
           sticky={!embedded}
@@ -4485,8 +4463,8 @@
             !picked ||
             !sowingReady}
           onPrimary={start}
-          secondaryLabel={i18n.m.common.back}
-          onSecondary={back}
+          backLabel={i18n.m.common.back}
+          onBack={back}
           cancelLabel={i18n.m.common.cancel}
           {onCancel}
           {problem}

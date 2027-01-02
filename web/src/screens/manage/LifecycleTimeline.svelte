@@ -217,7 +217,7 @@
 
   const summary = $derived(detail.summary);
   const title = $derived(formatLifecycleTitle(summary));
-  const stops = $derived(milestoneStops(summary));
+  const stops = $derived(milestoneStops(summary, isOwner));
   const isUnsownSeedStock = $derived(
     summary.kind === "seed-stock" &&
       asNum(summary.batchCount) === 0 &&
@@ -274,8 +274,14 @@
       null,
   );
   const visibleTimeline = $derived.by(() => {
-    if (batchFilter === "all") return detail.timeline;
-    return detail.timeline.filter(
+    // Nobody is shown something missing that only the owner can put right.
+    const timeline = detail.timeline.filter(
+      (item) =>
+        item.kind !== "ProvenanceGap" ||
+        provenanceGapMessage(item.actionNeeded, summary, isOwner) !== null,
+    );
+    if (batchFilter === "all") return timeline;
+    return timeline.filter(
       (item) =>
         (!item.batchId && item.batchIds.length === 0) ||
         item.batchId === batchFilter ||
@@ -1302,7 +1308,7 @@
 
 <div class="stack lifecycle-detail">
   <div class="row lifecycle-detail-head">
-    <button type="button" class="secondary" onclick={onBack}>
+    <button type="button" class="secondary detail-back" onclick={onBack}>
       <ArrowLeft size={16} aria-hidden="true" />
       {i18n.m.production.timeline.backToProduction}
     </button>

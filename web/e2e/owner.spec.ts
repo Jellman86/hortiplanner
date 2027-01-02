@@ -440,7 +440,8 @@ test("the owner sets up the nursery and staff can sign in", async ({
   await expect(page.getByText("Total £54.00").first()).toBeVisible();
 
   // An invoice has to say who it's from, so the nursery's name and address come first. What's written so far is kept.
-  await expect(button(page, "Issue invoice")).toBeDisabled();
+  await expect(button(page, "Issue invoice")).toHaveCount(0);
+  await expect(button(page, "Open Nursery details")).toBeVisible();
   await button(page, "Go to Nursery details").click();
   await page.getByLabel("Name", { exact: true }).fill("Example Nursery");
   await page

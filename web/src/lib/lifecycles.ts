@@ -283,7 +283,10 @@ export function stageCounts(
   return counts;
 }
 
-export function milestoneStops(summary: LifecycleSummary): MilestoneStop[] {
+export function milestoneStops(
+  summary: LifecycleSummary,
+  isOwner = true,
+): MilestoneStop[] {
   const m = i18n.m.production.lifecycles;
   const s = m.stops;
   const { stage, source } = summary;
@@ -297,7 +300,9 @@ export function milestoneStops(summary: LifecycleSummary): MilestoneStop[] {
   const sold = asNum(summary.soldTotal);
   const lost = asNum(summary.lostTotal);
 
-  const missingInvoice = summary.provenanceGapReason === "MissingInvoice";
+  const missingInvoice =
+    summary.provenanceGapReason === "MissingInvoice" &&
+    provenanceGapMessage("MissingInvoice", summary, isOwner) !== null;
   const missingPlant = summary.provenanceGapReason === "MissingPlant";
   const missingOrigin = summary.provenanceGapReason === "MissingOrigin";
 

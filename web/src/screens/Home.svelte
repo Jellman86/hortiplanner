@@ -507,6 +507,13 @@
     });
   }
 
+  /** A treatment started from + New belongs to Record work, and goes back there. One started from a place or Production doesn't. */
+  const isTreatmentFromRecordWork = (from: View) =>
+    from.name === "production" &&
+    from.startWith === "treat" &&
+    !from.fromPlace &&
+    !from.fromLifecycles;
+
   /** The place the sidebar marks: where the trail starts, without double-marking screens that live in the top bar. */
   const currentHub = $derived.by((): HubName | "settings" | null => {
     switch (view.name) {
@@ -519,7 +526,7 @@
             : "production"
           : "home";
       case "production":
-        return "production";
+        return isTreatmentFromRecordWork(view) ? "home" : "production";
       case "plants":
         return "plants";
       case "place":
@@ -607,11 +614,7 @@
       case "camera":
         return [recordWorkCrumb, { label: t.camera }];
       case "production": {
-        if (
-          current.startWith === "treat" &&
-          !current.fromPlace &&
-          !current.fromLifecycles
-        ) {
+        if (isTreatmentFromRecordWork(current)) {
           return [
             recordWorkCrumb,
             { label: i18n.m.tray.production.treatmentHeading },
@@ -2492,11 +2495,7 @@
               fromLifecycles,
             })}
           onBack={() => {
-            if (
-              current.startWith === "treat" &&
-              !fromPlace &&
-              !fromLifecycles
-            ) {
+            if (isTreatmentFromRecordWork(current)) {
               void goHome();
               return;
             }
@@ -3093,11 +3092,13 @@
           })}
         </button>
         <button class="secondary" disabled={undoing} onclick={undoDone}>
+          <Undo2 size={16} aria-hidden="true" />
           {i18n.m.common.undo}
         </button>
       </div>
     {:else}
       <button class="secondary" disabled={undoing} onclick={undoDone}>
+        <Undo2 size={16} aria-hidden="true" />
         {i18n.m.common.undo}
       </button>
     {/if}

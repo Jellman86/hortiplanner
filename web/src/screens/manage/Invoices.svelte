@@ -950,6 +950,14 @@
   });
 
   const pagedInvoices = $derived(filteredInvoices.slice(0, shownCount));
+  /** Nothing can be issued until Nursery details are filled in, so the bar offers those instead of Issue invoice. */
+  const offerNurseryDetails = $derived(
+    canWriteInvoice &&
+      customers.length > 0 &&
+      !busy &&
+      sellerBlocked &&
+      Boolean(onOpenNurseryDetails),
+  );
   const issueBlockedReason = $derived(
     canWriteInvoice && customers.length > 0 && !busy && !customerId
       ? i18n.m.buying.invoices.chooseACustomerBeforeIssuingThis
@@ -1569,7 +1577,9 @@
       {/if}
 
       <FormFooter
-        primaryLabel={canWriteInvoice && customers.length > 0
+        primaryLabel={canWriteInvoice &&
+        customers.length > 0 &&
+        !offerNurseryDetails
           ? i18n.m.buying.invoices.issueInvoice
           : ""}
         primaryType="submit"
@@ -1584,7 +1594,7 @@
         confirming={asking ? issueQuestion : undefined}
       >
         {#snippet extra()}
-          {#if canWriteInvoice && customers.length > 0 && !busy && sellerBlocked && onOpenNurseryDetails}
+          {#if offerNurseryDetails && onOpenNurseryDetails}
             <button
               type="button"
               class="secondary"

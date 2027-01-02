@@ -103,6 +103,31 @@ describe("lifecycles helpers", () => {
     expect(openLifecycleLabel({ batchCount: 3 })).toBe("Open batches");
   });
 
+  it("tells only the owner that a supplier's invoice is missing", () => {
+    const boughtIn = sampleSummary({
+      kind: "batch",
+      source: "BoughtIn",
+      supplierName: "Hillside Plants",
+      hasPurchaseLink: false,
+      purchaseReference: null,
+      originCountry: "GB",
+      hasProvenanceGap: true,
+      provenanceGapReason: "MissingInvoice",
+      provenanceComplete: false,
+    });
+    expect(milestoneStops(boughtIn, true)[0]).toMatchObject({
+      state: "gap",
+      sub: "Missing",
+    });
+    expect(milestoneStops(boughtIn, false)[0]).toMatchObject({
+      state: "done",
+      sub: "Great Britain",
+    });
+    // Anyone can say which packet a batch was sown from, so that one is shown to everybody.
+    const sown = { ...boughtIn, source: "SeedLot" as const };
+    expect(milestoneStops(sown, false)[0].state).toBe("gap");
+  });
+
   it("marks Origin done for confirmed own or leftover seed without a supplier", () => {
     const stops = milestoneStops(
       sampleSummary({
