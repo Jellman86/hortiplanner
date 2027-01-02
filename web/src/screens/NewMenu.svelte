@@ -32,7 +32,9 @@
     if (!trigger || !panel || !items.length) return;
     const rect = trigger.getBoundingClientRect();
     panel.style.setProperty("--new-top", `${rect.bottom + 8}px`);
-    panel.style.setProperty("--new-right", `${innerWidth - rect.right}px`);
+    // Measured from the page's own edge, as innerWidth counts the scrollbar too.
+    const edge = document.documentElement.getBoundingClientRect().right;
+    panel.style.setProperty("--new-right", `${edge - rect.right}px`);
     panel.showPopover();
     expanded = true;
     entries()[0]?.focus();
