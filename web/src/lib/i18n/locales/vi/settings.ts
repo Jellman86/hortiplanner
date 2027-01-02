@@ -361,7 +361,9 @@ export const settings = {
     brotherTj4020tn203DpiEthernetZpl:
       "Brother TJ-4020TN (203 dpi, Ethernet, ZPL)",
     brotherTj4020tnNote:
-      "Máy in truyền nhiệt công nghiệp vỏ kim loại này kết nối qua Ethernet, dùng cuộn lõi 76 mm hoặc 45 mm cùng ruy băng 450 m. Máy chạy ở chế độ ZPL với tốc độ từ 2 đến 10; hãy tắt chế độ xé nhãn trên máy in nếu nhãn ngắn bị kéo lệch.",
+      "Máy in truyền nhiệt công nghiệp vỏ kim loại này kết nối qua Ethernet, dùng cuộn lõi 76 mm hoặc 45 mm cùng ruy băng 450 m. Máy in ở tốc độ từ 2 đến 10. Ở mục Chỉnh và thử, bạn có thể tắt việc kéo ngược nhãn ngắn hơn 50 mm.",
+    stopAtTheTearBar: "Dừng ở thanh xé nhãn",
+    dontPullTheNextLabelBack: "Không kéo ngược nhãn tiếp theo",
     brotherTj4020tn: "Brother TJ-4020TN",
     usbPrinterViaRaspberryPiP910nd: "Máy in USB qua Raspberry Pi (p910nd)",
     connectsAUsbLabelPrinterThrough:
@@ -409,6 +411,9 @@ export const settings = {
       "Nhãn vị trí dễ quét hơn khi in trên cuộn rộng, như 100 × 149 mm.",
     itsSwitchedOnAndAnsweringIt:
       "Máy đang bật và có phản hồi. Máy không báo được về nhãn hay ruy băng, hãy tự kiểm tra bằng mắt.",
+    itsLabelsHaveJammed: "Nhãn bị kẹt.",
+    itReportsAFault: "Máy báo lỗi. Hãy xem màn hình hoặc đèn báo trên máy in.",
+    itsPrintingNow: "Máy đang in.",
     itHasRunOutOfLabels: "Máy đã hết nhãn.",
     itHasRunOutOfRibbon: "Máy đã hết ruy băng.",
     itsPrintHeadIsOpen: "Đầu in đang mở.",
@@ -1094,6 +1099,16 @@ export const settings = {
     anOrderTakenOnlineCounts:
       "Đơn đặt qua mạng, điện thoại hoặc thư cũng tính, kể cả khi bạn tự giao.",
   },
+  printerPanel: {
+    thePrinterNow: "Máy in hiện tại",
+    askingThePrinterHowItIs: "Đang hỏi tình trạng máy in…",
+    feedOneLabel: "Đẩy một nhãn",
+    thePrinterIsFeedingOneLabel: "Máy in đang đẩy một nhãn.",
+    pausePrinting: "Tạm dừng in",
+    thePrinterStopsAfterTheLabel:
+      "Máy in sẽ tạm dừng sau khi in xong nhãn đang in, nếu có.",
+    checkAgain: "Kiểm tra lại",
+  },
   printerAdjust: {
     thisPrintersSettingsCouldntBeLoaded:
       "Không tải được cài đặt của máy in này. Hãy thử lại sau giây lát.",
@@ -1133,18 +1148,13 @@ export const settings = {
     loadingPrinterSettings: "Đang tải cài đặt máy in…",
     workThroughTheseInOrderWhen:
       "Làm lần lượt các bước này khi máy in mới hoặc khi vừa đổi cuộn. Sau đó chỉ dùng phần bạn cần.",
-    isItReady: "Máy đã sẵn sàng chưa?",
-    hortiplannerAsksThePrinterHowIt:
-      "Hortiplanner hỏi tình trạng máy in mà không tốn nhãn nào.",
     checking: "Đang kiểm tra…",
-    checkThePrinter: "Kiểm tra máy in",
     resumePrinting: "In tiếp",
     itsAPrintingDotsAnInch:
       "Đây là {model}, in {dotsPerInch} điểm mỗi inch, firmware {firmware}.",
     itsAPrintingDotsAnInch2: "Đây là {model}, in {dotsPerInch} điểm mỗi inch.",
     itsAWithFirmware: "Đây là {model}, firmware {firmware}.",
     itsA: "Đây là {model}.",
-    itAnsweredFromInMs: "Máy trả lời từ {resolvedAddress} sau {latencyMs} ms.",
     roll: "Cuộn",
     rollLoadedInThisPrinter: "Cuộn đang lắp trong máy này",
     noRollChosen: "Chưa chọn cuộn",
@@ -1164,13 +1174,24 @@ export const settings = {
     ifNotMoveThePrintingAnd: "Nếu chưa đúng, hãy dịch bản in rồi in lại thước.",
     theAlignmentRulerIsOnIts: "Thước căn chỉnh đang được gửi tới máy in.",
     printAlignmentRuler: "In thước căn chỉnh",
+    theseLabelsAreShort:
+      "Nhãn này chỉ dài {length} mm. Nếu nhãn bị kẹt, bỏ cách hoặc lệch dần, hãy tắt việc kéo ngược nhãn của máy in.",
+    dontPullLabelsBack: "Không kéo ngược nhãn",
+    theLastLabelStaysInside:
+      "Máy in này không kéo ngược nhãn, nên nhãn cuối cùng sẽ nằm một phần bên trong. Bấm “Đẩy một nhãn” để đưa nhãn ra.",
+    theAfterPrintingSettingCouldnt: "Không lưu được cài đặt đó. Hãy thử lại.",
     moveThePrinting: "Dịch bản in",
+    left: "Trái",
+    right: "Phải",
+    up: "Lên",
+    down: "Xuống",
+    halfAMillimetre: "0.5 mm",
     left05Mm: "Trái 0.5 mm",
     right05Mm: "Phải 0.5 mm",
     up05Mm: "Lên 0.5 mm",
     down05Mm: "Xuống 0.5 mm",
     undoAllMoves: "Hoàn tác mọi dịch chuyển",
-    orTypeTheExactPosition: "Hoặc nhập vị trí chính xác",
+    typeThePositionOrTurnTheLabel: "Nhập vị trí chính xác hoặc xoay nhãn",
     rightMm: "Phải (mm)",
     downMm: "Xuống (mm)",
     turnTheLabel: "Xoay nhãn",
@@ -1185,8 +1206,6 @@ export const settings = {
     theDarknessIsOnAScale:
       "Độ đậm là {darkness}, trên thang từ 0 đến {darkest}.",
     saveDarknessAndSpeedForThis: "Lưu độ đậm và tốc độ cho cuộn này",
-    eachTimeYouLoadTheDarkness:
-      "Mỗi lần bạn chọn {name}, độ đậm và tốc độ lưu ở đây sẽ được dùng lại.",
     thisChangesThePrinterForNow:
       "Chỉ thay đổi máy in lúc này. Chọn lại {name} sẽ trở về độ đậm và tốc độ của cuộn.",
     changeTheDarkness: "Đổi độ đậm",
@@ -1208,9 +1227,21 @@ export const settings = {
     samplesAreTheSizeSavedUnder:
       "Bản mẫu có kích thước đã lưu trong mục Tem nhãn, vì chưa chọn cuộn nào.",
     kindOfLabel: "Loại nhãn",
-    theSampleIsOnItsWay: "Bản mẫu đang được gửi tới máy in.",
+    alignmentRuler: "Thước căn chỉnh",
+    howMany: "Số lượng",
+    printTenRulersInARow:
+      "In 10 tờ liên tiếp để kiểm tra nhãn không bị lệch dần hay bỏ cách. Các đường kẻ phải nằm cùng một vị trí trên tất cả các nhãn.",
+    samplesOnTheirWay: {
+      other: "{count} bản mẫu đang được gửi tới máy in.",
+    },
     printSample: "In bản mẫu",
     morePrinterControls: "Các điều khiển máy in khác",
+    afterPrinting: "Sau khi in",
+    stoppingAtTheTearBar:
+      "Nếu máy in dừng ở thanh xé nhãn, máy sẽ kéo ngược nhãn tiếp theo trước khi in. Nhãn ngắn hơn khoảng 50 mm có thể quá ngắn cho cách này.",
+    restartThePrinter: "Khởi động lại máy in",
+    thePrinterIsRestarting:
+      "Máy in đang khởi động lại. Máy sẽ sẵn sàng sau khoảng một phút.",
     printMethod: "Cách in",
     leaveThePrintersOwnSetting: "Giữ nguyên cài đặt của máy in",
     howItFindsEachLabel: "Cách máy tìm từng nhãn",

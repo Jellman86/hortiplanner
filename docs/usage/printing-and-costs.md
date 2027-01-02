@@ -42,7 +42,7 @@ Only the owner can do this, and you only do it once. The printer has to be on th
 7. Choose the roll that's in it, and tick the kinds of label it should print.
 8. Press **Save printer**.
 
-Built-in models cover Zebra, TSC, Citizen, Brother TJ-4020TN and USB printers connected through a Raspberry Pi. On a Brother TJ-4020TN, use ZPL mode over Ethernet and turn tear mode off on the printer if short labels misfeed.
+Built-in models cover Zebra, TSC, Citizen, Brother TJ-4020TN and USB printers connected through a Raspberry Pi. On a Brother TJ-4020TN, use ZPL mode over Ethernet. If your labels are shorter than 50 mm, see [Short labels](#short-labels).
 
 ### Tell Hortiplanner about your label rolls
 
@@ -63,13 +63,35 @@ Do this when the printer is new, when you change the roll, or when labels come o
 
 1. Open **Settings** and press **Printers**.
 2. Press **Adjust and test** beside the printer.
-3. Press **Check the printer**. It tells you if anything's wrong, such as an open lid.
+3. Look at **The printer now** at the top. It tells you if anything's wrong, such as an open print head or no labels left, and keeps itself up to date.
 4. Choose the roll that's in the printer.
 5. Press **Calibrate sensors**. A few labels feed through while the printer finds where each one starts.
-6. Press **Print alignment ruler**. If the print is off to one side, use the arrows to move it.
+6. Press **Print alignment ruler**. If the print is off to one side, use the arrows to move it, then print the ruler again.
 7. If labels are faint or smudged, press **Print darkness sweep**. Rub all five with a wet thumb, then press the number of the best one.
 8. Leave **Save darkness and speed for this roll** ticked, so it remembers.
-9. Press **Print sample** to check.
+9. Choose a kind of label and how many you want, then press **Print sample** to check.
+
+The buttons in **The printer now** save you walking to the printer. **Feed one label** moves the roll on by one. **Pause printing** stops the printer after any label it's printing, and **Resume printing** starts it again. **Clear the print queue** throws away any labels it hasn't printed yet.
+
+Most printers tell Hortiplanner how they are. Some can only take labels, so check those by eye.
+
+### Short labels
+
+Most printers push each label out to the tear bar, then pull the roll back before the next one. Labels shorter than about 50 mm can jam, skip or drift when they're pulled back.
+
+1. On **Adjust and test**, open **More printer controls**.
+2. Under **After printing**, choose **Don't pull the next label back**.
+3. Press **Save printer settings**.
+
+If the roll you've loaded has short labels, you can press **Don't pull labels back** under **Roll** instead.
+
+The last label now stays partly inside the printer. Press **Feed one label** (or the feed button on the printer) to bring it out.
+
+To check that it worked, choose **Alignment ruler** under **Print a sample** and print 10. The lines should be in the same place on all of them.
+
+### When you print and nothing comes out
+
+If the printer's print head is open, it's paused, it's jammed or it has run out of labels or ribbon, Hortiplanner says so beside the **Print** button. Put it right at the printer and the label comes out. You don't need to print it again.
 
 ## Change what's on your labels
 

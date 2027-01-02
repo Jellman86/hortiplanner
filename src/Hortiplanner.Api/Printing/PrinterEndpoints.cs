@@ -4,6 +4,7 @@ using Hortiplanner.Api.Accounts;
 using Hortiplanner.Api.Data;
 using Hortiplanner.Api.Labels;
 using Hortiplanner.Api.Operations;
+using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hortiplanner.Api.Printing;
@@ -17,6 +18,13 @@ internal static partial class PrinterEndpoints
     private const int LongestName = 100;
     private static readonly int[] Resolutions = [203, 300, 600];
     private static readonly int[] Rotations = [0, 90, 180, 270];
+
+    /// <summary>Enough in a row to see whether labels drift, without using up a roll by mistake.</summary>
+    private const int MostTestCopies = 20;
+
+    /// <summary>How long someone pressing Print waits to hear how the printer is. Most answer in a few hundredths of a second.</summary>
+    private static readonly TimeSpan AfterPrintTimeLimit = TimeSpan.FromMilliseconds(700);
+
     private static readonly LabelKind[] Printable = [LabelKind.ContainerLabel, LabelKind.PlantLabel, LabelKind.BenchCard, LabelKind.PlaceLabel, LabelKind.PlantPassport, LabelKind.PackagePassport];
 
     public static void MapPrinterEndpoints(this IEndpointRouteBuilder app)
@@ -36,7 +44,7 @@ internal static partial class PrinterEndpoints
         printers.MapPost("/{id:guid}/calibrate", CalibrateAsync).Produces<PrintProblem>(StatusCodes.Status502BadGateway).RequireAuthorization(AccountServices.OwnerPolicy);
         printers.MapPost("/{id:guid}/action", ActionAsync).Produces<PrinterActionResponse>().Produces<PrintProblem>(StatusCodes.Status502BadGateway).RequireAuthorization(AccountServices.OwnerPolicy);
         printers.MapPost("/{id:guid}/test", TestAsync).Produces<PrintProblem>(StatusCodes.Status502BadGateway).RequireAuthorization(AccountServices.OwnerPolicy);
-        printers.MapPost("/{id:guid}/print", PrintAsync).Produces<PrintProblem>(StatusCodes.Status502BadGateway).Produces<PrintProblem>(StatusCodes.Status422UnprocessableEntity);
+        printers.MapPost("/{id:guid}/print", PrintAsync).Produces<PrintSent>().Produces<PrintProblem>(StatusCodes.Status502BadGateway).Produces<PrintProblem>(StatusCodes.Status422UnprocessableEntity);
     }
 
     [GeneratedRegex(@"^[A-Za-z0-9][A-Za-z0-9.\-:]{0,252}$", RegexOptions.None, matchTimeoutMilliseconds: TextPattern.TimeLimit)]
@@ -64,7 +72,8 @@ internal static partial class PrinterEndpoints
             printer.OffsetXMm,
             printer.OffsetYMm,
             printer.Rotation,
-            printer.MaxWidthMm));
+            printer.MaxWidthMm,
+            printer.AfterPrinting));
     }
 
     private static bool IsSensible(PrinterRequest request, IConfiguration configuration) =>
@@ -87,7 +96,8 @@ internal static partial class PrinterEndpoints
     private static bool IsCalibrationSensible(PrinterRequest request)
     {
         if ((request.PrintMethod is not null && !Enum.IsDefined(request.PrintMethod.Value))
-            || (request.MediaType is not null && !Enum.IsDefined(request.MediaType.Value)))
+            || (request.MediaType is not null && !Enum.IsDefined(request.MediaType.Value))
+            || (request.AfterPrinting is not null && !Enum.IsDefined(request.AfterPrinting.Value)))
         {
             return false;
         }
@@ -101,15 +111,9 @@ internal static partial class PrinterEndpoints
             && request.MaxWidthMm is >= 20 and <= 300;
     }
 
-    private static int MaxDarkness(PrinterLanguage language) => language == PrinterLanguage.Tspl ? 15 : 30;
-
     private static bool IsDarknessAndSpeedSensible(PrinterLanguage language, int? darkness, int? speedIps) =>
-        (darkness is null || (darkness >= 0 && darkness <= MaxDarkness(language)))
+        (darkness is null || (darkness >= 0 && darkness <= PrinterDarkness.Max(language)))
         && (speedIps is null or (>= 1 and <= 12));
-
-    /// <summary>A roll's darkness as this printer uses it: rolls are kept on a scale to 30, and TSPL printers stop at 15.</summary>
-    private static int? DarknessOn(PrinterLanguage language, int? darkness) =>
-        darkness is { } value ? Math.Min(MaxDarkness(language), value) : null;
 
     private static bool IsAddressPortSensible(string? address, int port, IConfiguration configuration) =>
         !string.IsNullOrWhiteSpace(address)
@@ -134,6 +138,7 @@ internal static partial class PrinterEndpoints
         printer.OffsetYMm = request.OffsetYMm;
         printer.Rotation = request.Rotation;
         printer.MaxWidthMm = request.MaxWidthMm;
+        printer.AfterPrinting = request.AfterPrinting;
     }
 
     private static async Task<IResult> AddAsync(PrinterRequest request, HortiplannerDbContext db, IConfiguration configuration, CancellationToken cancellationToken)
@@ -190,7 +195,7 @@ internal static partial class PrinterEndpoints
             printer.PrintMethod = stock.PrintMethod;
             if (stock.Darkness is not null)
             {
-                printer.Darkness = DarknessOn(printer.Language, stock.Darkness);
+                printer.Darkness = PrinterDarkness.FromRoll(printer.Language, stock.Darkness);
             }
             if (stock.SpeedIps is not null)
             {
@@ -223,10 +228,10 @@ internal static partial class PrinterEndpoints
         if (request.SaveToRoll && printer.LoadedStockId is { } stockId
             && await db.LabelStocks.FindAsync([stockId], cancellationToken) is { } stock)
         {
-            // Changing only the speed on a TSPL printer mustn't lower the darkness a Zebra uses with the same roll.
-            if (DarknessOn(printer.Language, stock.Darkness) != request.Darkness)
+            // Changing only the speed on a TSPL printer mustn't round the darkness a Zebra uses with the same roll.
+            if (PrinterDarkness.FromRoll(printer.Language, stock.Darkness) != request.Darkness)
             {
-                stock.Darkness = request.Darkness;
+                stock.Darkness = PrinterDarkness.ToRoll(printer.Language, request.Darkness);
             }
 
             stock.SpeedIps = request.SpeedIps;
@@ -291,39 +296,23 @@ internal static partial class PrinterEndpoints
             return TypedResults.BadRequest();
         }
 
-        return await QueryStatusResultAsync(request.Address.Trim(), request.Port, request.Language, connection, cancellationToken);
+        return await QueryStatusResultAsync(request.Address.Trim(), request.Port, request.Language, stateOnly: false, connection, cancellationToken);
     }
 
-    private static async Task<IResult> StatusAsync(Guid id, HortiplannerDbContext db, PrinterConnection connection, CancellationToken cancellationToken)
+    /// <param name="stateOnly">Leaves out the model and firmware, for a page that asks again every few seconds.</param>
+    private static async Task<IResult> StatusAsync(Guid id, HortiplannerDbContext db, PrinterConnection connection, CancellationToken cancellationToken, bool stateOnly = false)
     {
         if (await db.Printers.AsNoTracking().FirstOrDefaultAsync(printer => printer.Id == id, cancellationToken) is not { } printer)
         {
             return TypedResults.NotFound();
         }
 
-        return await QueryStatusResultAsync(printer.Address, printer.Port, printer.Language, connection, cancellationToken);
+        return await QueryStatusResultAsync(printer.Address, printer.Port, printer.Language, stateOnly, connection, cancellationToken);
     }
 
-    private static async Task<IResult> QueryStatusResultAsync(string address, int port, PrinterLanguage language, PrinterConnection connection, CancellationToken cancellationToken)
+    private static async Task<IResult> QueryStatusResultAsync(string address, int port, PrinterLanguage language, bool stateOnly, PrinterConnection connection, CancellationToken cancellationToken)
     {
-        if (language != PrinterLanguage.Zpl)
-        {
-            var ping = await connection.PingAsync(address, port, cancellationToken);
-            if (ping.Outcome != PrintOutcome.Sent)
-            {
-                return ToPingResult(ping);
-            }
-
-            return TypedResults.Ok(new PrinterStatusResponse(
-                Online: true,
-                LatencyMs: ping.LatencyMs ?? 0,
-                ResolvedAddress: ping.ResolvedAddress ?? string.Empty,
-                TwoWaySupported: false,
-                Identity: null,
-                LiveStatus: null));
-        }
-
-        var query = await connection.QueryAsync(address, port, PrinterCommands.IdentifyAndStatus(), expectedFrames: 4, cancellationToken);
+        var query = await connection.QueryAsync(address, port, PrinterCommands.Status(language, stateOnly), cancellationToken);
         if (query.Outcome != PrintOutcome.Sent)
         {
             return query.Outcome switch
@@ -334,7 +323,7 @@ internal static partial class PrinterEndpoints
             };
         }
 
-        var (identity, liveStatus) = ZplStatusParser.Parse(query.Response);
+        var (identity, liveStatus) = ParseStatus(language, query.Response);
         return TypedResults.Ok(new PrinterStatusResponse(
             Online: true,
             LatencyMs: query.LatencyMs,
@@ -343,6 +332,9 @@ internal static partial class PrinterEndpoints
             Identity: identity,
             LiveStatus: liveStatus));
     }
+
+    private static (PrinterIdentity? Identity, PrinterLiveStatus? Status) ParseStatus(PrinterLanguage language, string response) =>
+        language == PrinterLanguage.Tspl ? TsplStatusParser.Parse(response) : ZplStatusParser.Parse(response);
 
     private static async Task<IResult> ActionAsync(
         Guid id,
@@ -466,9 +458,10 @@ internal static partial class PrinterEndpoints
         }
 
         var stock = await LoadStockAsync(printer.LoadedStockId, db, cancellationToken);
+        var copies = Math.Clamp(request?.Copies ?? 1, 1, MostTestCopies);
         if (request?.AlignmentGrid == true)
         {
-            return await SendAlignmentGridAsync(printer, stock, db, renderer, connection, cancellationToken);
+            return await SendAlignmentGridAsync(printer, stock, copies, db, renderer, connection, cancellationToken);
         }
 
         var kind = request?.Kind is { } chosen && Printable.Contains(chosen)
@@ -492,12 +485,13 @@ internal static partial class PrinterEndpoints
         }
 
         var job = LabelEndpoints.Sample(kind, context);
-        return await SendAsync(printer, stock, job, copies: 1, renderer, connection, cancellationToken);
+        return await SendAsync(printer, stock, job, copies, renderer, connection, cancellationToken);
     }
 
     private static async Task<IResult> SendAlignmentGridAsync(
         Printer printer,
         LabelStock? stock,
+        int copies,
         HortiplannerDbContext db,
         LabelPrinter renderer,
         PrinterConnection connection,
@@ -525,7 +519,7 @@ internal static partial class PrinterEndpoints
         };
 
         var picture = await renderer.RenderAlignmentGridAsync(widthMm, heightMm, printer.DotsPerInch, gridInfo, cancellationToken);
-        var commands = PrinterCommands.For(printer.Language, LabelBitmap.FromPng(picture), copies: 1, printer.DotsPerInch, options);
+        var commands = PrinterCommands.For(printer.Language, LabelBitmap.FromPng(picture), copies, printer.DotsPerInch, options);
         return ToSendResult(await connection.SendAsync(printer.Address, printer.Port, commands, cancellationToken));
     }
 
@@ -562,7 +556,7 @@ internal static partial class PrinterEndpoints
             }
 
             var passportStock = await LoadStockAsync(printer.LoadedStockId, db, cancellationToken);
-            return await SendAsync(printer, passportStock, resolved.Job, Math.Clamp(request.Copies, 1, LabelPrinter.MostCopies), renderer, connection, cancellationToken);
+            return await PrintAndReportAsync(printer, passportStock, resolved.Job, request.Copies, renderer, connection, cancellationToken);
         }
 
         var job = request.Kind switch
@@ -580,7 +574,23 @@ internal static partial class PrinterEndpoints
         }
 
         var stock = await LoadStockAsync(printer.LoadedStockId, db, cancellationToken);
-        return await SendAsync(printer, stock, job, Math.Clamp(request.Copies, 1, LabelPrinter.MostCopies), renderer, connection, cancellationToken);
+        return await PrintAndReportAsync(printer, stock, job, request.Copies, renderer, connection, cancellationToken);
+    }
+
+    /// <summary>
+    /// Prints, then asks the printer whether anything is stopping the labels coming out, as whoever pressed Print may be
+    /// nowhere near it. A printer that doesn't answer has still been sent its labels.
+    /// </summary>
+    private static async Task<IResult> PrintAndReportAsync(Printer printer, LabelStock? stock, LabelJob job, int copies, LabelPrinter renderer, PrinterConnection connection, CancellationToken cancellationToken)
+    {
+        var sent = await SendAsync(printer, stock, job, Math.Clamp(copies, 1, LabelPrinter.MostCopies), renderer, connection, cancellationToken);
+        if (sent is not NoContent)
+        {
+            return sent;
+        }
+
+        var query = await connection.QueryAsync(printer.Address, printer.Port, PrinterCommands.Status(printer.Language, stateOnly: true), cancellationToken, AfterPrintTimeLimit);
+        return TypedResults.Ok(new PrintSent(ParseStatus(printer.Language, query.Response).Status?.Attention));
     }
 
     private static async Task<IResult> SendAsync(Printer printer, LabelStock? stock, LabelJob job, int copies, LabelPrinter renderer, PrinterConnection connection, CancellationToken cancellationToken)
@@ -640,11 +650,12 @@ internal static partial class PrinterEndpoints
         printer.PrintMethod,
         printer.MediaType,
         printer.GapMm,
-        printer.Darkness ?? stock?.Darkness,
+        printer.Darkness ?? PrinterDarkness.FromRoll(printer.Language, stock?.Darkness),
         printer.SpeedIps ?? stock?.SpeedIps,
         printer.OffsetXMm,
         printer.OffsetYMm,
-        printer.Rotation);
+        printer.Rotation,
+        printer.AfterPrinting);
 
     private static Task<bool> StockExistsAsync(Guid? stockId, HortiplannerDbContext db, CancellationToken cancellationToken) =>
         stockId is { } id
@@ -677,7 +688,7 @@ internal static partial class PrinterEndpoints
         _ => Problem("unreachable"),
     };
 
-    private static Microsoft.AspNetCore.Http.HttpResults.JsonHttpResult<PrintProblem> Problem(string problem) =>
+    private static JsonHttpResult<PrintProblem> Problem(string problem) =>
         TypedResults.Json(new PrintProblem(problem), statusCode: StatusCodes.Status502BadGateway);
 
     internal sealed record PrinterDetails(
@@ -698,7 +709,8 @@ internal static partial class PrinterEndpoints
         decimal OffsetXMm = 0m,
         decimal OffsetYMm = 0m,
         int Rotation = 0,
-        int MaxWidthMm = 104);
+        int MaxWidthMm = 104,
+        PrinterAfterPrinting? AfterPrinting = null);
 
     internal sealed record PrinterRequest(
         string Name,
@@ -716,7 +728,8 @@ internal static partial class PrinterEndpoints
         decimal OffsetXMm = 0m,
         decimal OffsetYMm = 0m,
         int Rotation = 0,
-        int MaxWidthMm = 104);
+        int MaxWidthMm = 104,
+        PrinterAfterPrinting? AfterPrinting = null);
 
     internal sealed record LoadedStockRequest(Guid? StockId, bool ApplyStockSettings = true);
 
@@ -738,8 +751,8 @@ internal static partial class PrinterEndpoints
         int LatencyMs,
         string ResolvedAddress,
         bool TwoWaySupported,
-        ZplHostIdentity? Identity,
-        ZplLiveStatus? LiveStatus);
+        PrinterIdentity? Identity,
+        PrinterLiveStatus? LiveStatus);
 
     internal sealed record PrinterActionRequest(PrinterAction Action);
 
@@ -748,12 +761,16 @@ internal static partial class PrinterEndpoints
     internal sealed record TestPrintRequest(
         LabelKind? Kind = null,
         bool AlignmentGrid = false,
-        bool UseLoadedStock = false);
+        bool UseLoadedStock = false,
+        int Copies = 1);
 
     internal sealed record PrinterAdded(Guid Id);
 
     /// <summary>A label to print: a tray's code, or a place's, plant's or bench card's id, and for a plant label the pot size priced.</summary>
     internal sealed record PrintRequest(LabelKind Kind, string Target, Guid? PotSizeId, int Copies = 1);
+
+    /// <param name="Attention">What has to be put right before the labels come out, or null if nothing is in the way or the printer didn't say.</param>
+    internal sealed record PrintSent(PrinterAttention? Attention);
 
     /// <summary>Why it didn't print: not-found, not-allowed, unreachable, or PassportNotUsed.</summary>
     internal sealed record PrintProblem(

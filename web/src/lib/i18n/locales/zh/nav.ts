@@ -227,6 +227,13 @@ export const nav = {
     sentCopies: {
       other: "已向 {name} 发送 {count} 份。",
     },
+    attention: {
+      HeadOpen: "打印头未关闭。合上前不会打印出标签。",
+      Jammed: "标签卡住了。清除卡纸前不会打印出标签。",
+      OutOfLabels: "标签已用完。装入新标签前不会打印出标签。",
+      OutOfRibbon: "碳带已用完。装入新碳带前不会打印出标签。",
+      Paused: "打印机已暂停。按下打印机上的暂停键前不会打印出标签。",
+    },
     printFailed: "未能打印，请改为打开 PDF。",
     noConnection: "当前无网络连接，无法发送打印。请稍后重试。",
     problems: {

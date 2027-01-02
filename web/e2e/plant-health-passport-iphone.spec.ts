@@ -27,6 +27,7 @@ test("plant health hold and consignment passport preview work end to end", async
   let onHold = false;
   let released = false;
   let passportIssued = false;
+  let prints = 0;
 
   await page.route("**/api/**", async (route) => {
     const request = route.request();
@@ -53,7 +54,10 @@ test("plant health hold and consignment passport preview work end to end", async
     }
     if (path.endsWith("/print") && method === "POST") {
       expect(path).toContain("00000000-0000-0000-0000-000000000802");
-      return json({ problem: "MultiPagePassport" }, 422);
+      prints += 1;
+      return prints === 1
+        ? json({ problem: "MultiPagePassport" }, 422)
+        : json({ attention: "HeadOpen" });
     }
     if (path === "/api/account/me") {
       return json({
@@ -300,11 +304,21 @@ test("plant health hold and consignment passport preview work end to end", async
   await expect(
     page.getByRole("link", { name: "Open the PDF instead" }),
   ).toHaveAttribute("href", new RegExp("/api/labels/passports/" + packageId));
+  // The label was taken, but the printer can't get it out until someone goes to it.
+  await button(page, "Print the passport").click();
+  await expect(page.getByText("It has been sent to Dispatch.")).toBeVisible();
+  await expect(
+    page.getByText(
+      "Its print head is open. Nothing will come out until you close it.",
+    ),
+  ).toBeVisible();
 });
 
 test("a consignment sent on a past date offers no way to issue a late passport", async ({
   page,
 }) => {
+  // Held in the year the plants went, so their date is said without it whenever the test runs.
+  await page.clock.setFixedTime(new Date("2026-12-10T10:00:00Z"));
   const consignmentId = "00000000-0000-0000-0000-000000000299";
   const packageId = "00000000-0000-0000-0000-000000000298";
   const batchId = "00000000-0000-0000-0000-000000000102";

@@ -13,9 +13,10 @@ export type LabelStockForm = Schemas["LabelStockForm"];
 export type PrinterMediaType = Schemas["PrinterMediaType"];
 export type PrinterPrintMethod = Schemas["PrinterPrintMethod"];
 export type PrinterAction = Schemas["PrinterAction"];
+export type PrinterAfterPrinting = NonNullable<Schemas["PrinterAfterPrinting"]>;
+export type PrinterAttention = NonNullable<Schemas["PrinterAttention"]>;
 export type PrinterStatusResponse = Schemas["PrinterStatusResponse"];
-export type ZplLiveStatus = Schemas["ZplLiveStatus"];
-export type ZplHostIdentity = Schemas["ZplHostIdentity"];
+export type PrinterIdentity = Schemas["PrinterIdentity"];
 
 /** What a label link prints, so the same label can go straight to a printer instead. */
 export function labelOf(
@@ -131,6 +132,25 @@ export const printProblems: Record<string, string> = {
   },
   get unreachable() {
     return i18n.m.nav.printButton.problems.unreachable;
+  },
+};
+
+/** Said after printing, when the printer has the labels but can't get them out. */
+export const attentionMessages: Record<PrinterAttention, string> = {
+  get HeadOpen() {
+    return i18n.m.nav.printButton.attention.HeadOpen;
+  },
+  get Jammed() {
+    return i18n.m.nav.printButton.attention.Jammed;
+  },
+  get OutOfLabels() {
+    return i18n.m.nav.printButton.attention.OutOfLabels;
+  },
+  get OutOfRibbon() {
+    return i18n.m.nav.printButton.attention.OutOfRibbon;
+  },
+  get Paused() {
+    return i18n.m.nav.printButton.attention.Paused;
   },
 };
 
@@ -254,6 +274,15 @@ export const printMethodLabels: Record<PrinterPrintMethod, string> = {
   },
   get DirectThermal() {
     return i18n.m.settings.printing.directThermalNoRibbonIndoor;
+  },
+};
+
+export const afterPrintingLabels: Record<PrinterAfterPrinting, string> = {
+  get StopAtTearBar() {
+    return i18n.m.settings.printing.stopAtTheTearBar;
+  },
+  get DontPullBack() {
+    return i18n.m.settings.printing.dontPullTheNextLabelBack;
   },
 };
 
@@ -786,6 +815,7 @@ export function describeLiveStatus(status: PrinterStatusResponse): {
   }
 
   const alerts: string[] = [];
+  if (live.jammed) alerts.push(i18n.m.settings.printing.itsLabelsHaveJammed);
   if (live.paperOut) alerts.push(i18n.m.settings.printing.itHasRunOutOfLabels);
   if (live.ribbonOut) alerts.push(i18n.m.settings.printing.itHasRunOutOfRibbon);
   if (live.headOpen) alerts.push(i18n.m.settings.printing.itsPrintHeadIsOpen);
@@ -795,6 +825,7 @@ export function describeLiveStatus(status: PrinterStatusResponse): {
   if (live.headTooCold)
     alerts.push(i18n.m.settings.printing.itsPrintHeadIsTooCold);
   if (live.bufferFull) alerts.push(i18n.m.settings.printing.itsMemoryIsFull);
+  if (live.otherFault) alerts.push(i18n.m.settings.printing.itReportsAFault);
   const queued = Number(live.formatsInBuffer ?? 0);
   if (queued > 0) {
     alerts.push(
@@ -804,7 +835,12 @@ export function describeLiveStatus(status: PrinterStatusResponse): {
 
   if (alerts.length > 0) {
     const stopped =
-      live.paperOut || live.ribbonOut || live.headOpen || live.headTooHot;
+      live.jammed ||
+      live.paperOut ||
+      live.ribbonOut ||
+      live.headOpen ||
+      live.headTooHot ||
+      live.otherFault;
     return {
       level: stopped ? "problem" : "warn",
       summary: alerts.join(" "),
@@ -814,11 +850,44 @@ export function describeLiveStatus(status: PrinterStatusResponse): {
 
   return {
     level: "ready",
-    summary: live.thermalTransferMode
-      ? i18n.m.settings.printing.itsReadyToPrintWithLabels
-      : i18n.m.settings.printing.itsReadyToPrintWithLabels2,
+    summary: live.printing
+      ? i18n.m.settings.printing.itsPrintingNow
+      : live.thermalTransferMode
+        ? i18n.m.settings.printing.itsReadyToPrintWithLabels
+        : i18n.m.settings.printing.itsReadyToPrintWithLabels2,
     alerts: [],
   };
+}
+
+/** What a printer says it is, such as "It's a TJ-4020TN printing 203 dots an inch, with firmware 2.12.S70." */
+export function describeIdentity(identity: PrinterIdentity): string {
+  const { model, dotsPerInch, firmware } = identity;
+  const words = i18n.m.settings.printerAdjust;
+  if (dotsPerInch) {
+    return firmware
+      ? i18n.t(words.itsAPrintingDotsAnInch, { model, dotsPerInch, firmware })
+      : i18n.t(words.itsAPrintingDotsAnInch2, { model, dotsPerInch });
+  }
+  return firmware
+    ? i18n.t(words.itsAWithFirmware, { model, firmware })
+    : i18n.t(words.itsA, { model });
+}
+
+/**
+ * Under this, some printers can't pull a label back reliably after feeding it on to the tear bar. Brother asks for at
+ * least 50 mm on its industrial printers. Others manage shorter ones, so it's only ever suggested.
+ */
+const SHORTEST_PULLED_BACK_MM = 50;
+
+/** How long the loaded labels are, in the direction they feed, when that's short enough to be worth a warning. */
+export function shortLabelMm(
+  printer: Pick<PrinterDetails, "loadedStock" | "rotation">,
+): number | null {
+  const stock = printer.loadedStock;
+  if (!stock || stock.mediaType === "Continuous") return null;
+  const sideways = [90, 270].includes(Number(printer.rotation ?? 0));
+  const length = Number(sideways ? stock.widthMm : stock.heightMm);
+  return length < SHORTEST_PULLED_BACK_MM ? length : null;
 }
 
 const inWords = (kinds: readonly { kind: LabelKind }[]) =>
@@ -856,6 +925,7 @@ export const printerRequest = (printer: PrinterDetails): PrinterRequest => ({
   offsetYMm: Number(printer.offsetYMm ?? 0),
   rotation: Number(printer.rotation ?? 0),
   maxWidthMm: Number(printer.maxWidthMm ?? 104),
+  afterPrinting: printer.afterPrinting ?? null,
 });
 
 /** A number box left empty means the printer's own setting. */
@@ -865,6 +935,12 @@ export const numberOrNull = (
   value === null || value === undefined || String(value).trim() === ""
     ? null
     : Number(value);
+
+/** A roll's darkness on a printer's own scale. Rolls are kept out of 30, and TSPL printers count to 15. */
+export const darknessFromRoll = (
+  language: Schemas["PrinterLanguage"],
+  darkness: number,
+): number => (language === "Tspl" ? Math.floor((darkness + 1) / 2) : darkness);
 
 /** The darkest a printer goes: TSPL printers stop at 15. */
 export const maxDarknessFor = (language: Schemas["PrinterLanguage"]): number =>

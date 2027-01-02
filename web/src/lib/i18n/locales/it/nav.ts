@@ -236,6 +236,18 @@ export const nav = {
       one: "Inviata {count} copia a {name}.",
       other: "Inviate {count} copie a {name}.",
     },
+    attention: {
+      HeadOpen:
+        "La testina di stampa è aperta. Non uscirà nulla finché non la chiudi.",
+      Jammed:
+        "Le etichette si sono inceppate. Non uscirà nulla finché non liberi l'inceppamento.",
+      OutOfLabels:
+        "Ha finito le etichette. Non uscirà nulla finché non ne carichi altre.",
+      OutOfRibbon:
+        "Ha finito il nastro. Non uscirà nulla finché non monti un nuovo nastro.",
+      Paused:
+        "È in pausa. Non uscirà nulla finché non premi il tasto pausa sulla stampante.",
+    },
     printFailed: "Stampa non riuscita. Prova invece con il PDF.",
     noConnection:
       "Non c'è connessione, quindi non è stato possibile inviare. Riprova tra poco.",

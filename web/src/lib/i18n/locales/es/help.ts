@@ -260,6 +260,6 @@ export const help = {
     stockRolls:
       "Guarda los rollos de etiquetas que compras, como adhesivos impermeables para macetas o etiquetas para clavar. De cada rollo se recuerdan el tamaño, la intensidad, la velocidad y la punta sin imprimir. Elige qué rollo está puesto en la página Ajustar y probar de esa impresora.",
     calibration:
-      "Recorre esta página tras configurar una impresora o cambiar de rollo: comprueba que esté lista, elige el rollo, alinea la impresión, ajusta la intensidad y haz una prueba.",
+      "Recorre esta página tras configurar una impresora o cambiar de rollo: comprueba que la impresora esté lista, elige el rollo, alinea la impresión, ajusta la intensidad e imprime una muestra.",
   },
 } as const;

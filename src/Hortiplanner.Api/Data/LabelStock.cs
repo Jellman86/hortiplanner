@@ -36,7 +36,7 @@ internal sealed class LabelStock : IAudited
 
     public int UnprintableBottomMm { get; set; }
 
-    /// <summary>Optional recommended print darkness (0-30 for ZPL, 0-15 for TSPL).</summary>
+    /// <summary>Optional recommended print darkness from 0 to 30. A TSPL printer uses half of it, as its own scale stops at 15.</summary>
     public int? Darkness { get; set; }
 
     /// <summary>Optional recommended print speed in inches per second (1-12).</summary>

@@ -53,6 +53,7 @@ const printer = (id: number, name: string, changes: object = {}) => ({
   offsetYMm: 0,
   rotation: 0,
   maxWidthMm: 104,
+  afterPrinting: null as string | null,
   ...changes,
 });
 
@@ -101,7 +102,7 @@ async function pretendPrinters(page: Page, canAsk = false) {
       labels: ["PackagePassport"],
     }),
   ];
-  const state = { printers, rolls, paused: true };
+  const state = { printers, rolls, paused: true, headOpen: false };
   const sent: { method: string; path: string; body: unknown }[] = [];
 
   await pretendNursery(page);
@@ -203,7 +204,7 @@ async function pretendPrinters(page: Page, canAsk = false) {
           liveStatus: {
             paperOut: false,
             paused: state.paused,
-            headOpen: false,
+            headOpen: state.headOpen,
             ribbonOut: false,
             bufferFull: false,
             headTooHot: false,
@@ -211,11 +212,15 @@ async function pretendPrinters(page: Page, canAsk = false) {
             thermalTransferMode: true,
             formatsInBuffer: 0,
             labelLengthDots: 295,
+            jammed: false,
+            printing: false,
+            otherFault: false,
           },
         },
       });
     } else if (part === "action") {
       if (body.action === "Resume") state.paused = false;
+      if (body.action === "Pause") state.paused = true;
       await route.fulfill({
         json: {
           action: body.action,
@@ -265,6 +270,7 @@ async function openPrinting(
 /** Nothing sticks out sideways at any of these widths. Each is pictured too, when asked. */
 async function expectFits(page: Page, name: string) {
   for (const [width, theme] of [
+    [320, "light"],
     [390, "light"],
     [768, "light"],
     [1280, "light"],
@@ -383,17 +389,39 @@ test("a printer is checked, lined up, tuned and tested on its own page", async (
   await expect(trail).toContainText("Settings");
   await expect(trail).toContainText("Printers");
   await expect(trail).toContainText("Potting shed Zebra");
+  // The printer is asked how it is as soon as the page opens, and again after each press.
+  const now = page.getByRole("region", { name: "The printer now" });
+  await expect(now).toContainText("It's paused.");
+  await expect(now).toContainText("ZT230-300dpi");
   await expectFits(page, "adjust");
-
-  await button(page, "Check the printer").click();
-  await expect(page.getByText("ZT230-300dpi")).toBeVisible();
   await button(page, "Resume printing").click();
+  await expect(now).toContainText("It's ready to print");
   await expect(button(page, "Resume printing")).toHaveCount(0);
+  await button(page, "Pause printing").click();
+  await expect(now).toContainText("It's paused.");
+  await button(page, "Resume printing").click();
+  await expect(button(page, "Pause printing")).toBeVisible();
+
+  // It keeps itself up to date while someone is at the printer.
+  state.headOpen = true;
+  await expect(now).toContainText("Its print head is open.", {
+    timeout: 12_000,
+  });
+  state.headOpen = false;
+  await expect(now).toContainText("It's ready to print", { timeout: 12_000 });
 
   await button(page, "Calibrate sensors").click();
   await expect(page.locator(".adjust-grid")).toContainText(
     "The printer is feeding a few labels",
   );
+
+  // These tags are 25 mm long, so the page offers to stop the printer pulling them back.
+  await expect(
+    page.getByText("These labels are only 25 mm long."),
+  ).toBeVisible();
+  await button(page, "Don't pull labels back").click();
+  await expect(button(page, "Don't pull labels back")).toHaveCount(0);
+  expect(sent.at(-1)!.body).toMatchObject({ afterPrinting: "DontPullBack" });
 
   await button(page, "Right 0.5 mm").click();
   await expect(
@@ -438,10 +466,31 @@ test("a printer is checked, lined up, tuned and tested on its own page", async (
     kind: "PlantLabel",
     alignmentGrid: false,
     useLoadedStock: true,
+    copies: 1,
+  });
+  // The last label stays inside, so the way to bring it out is beside the result.
+  const samples = page
+    .locator("section")
+    .filter({ has: page.getByRole("heading", { name: "Print a sample" }) });
+  await samples.getByRole("button", { name: "Feed one label" }).click();
+  await expect(samples).toContainText("The printer is feeding one label.");
+  expect(sent.at(-1)!.body).toEqual({ action: "FeedLabel" });
+
+  await page
+    .getByRole("combobox", { name: "Kind of label" })
+    .selectOption("Alignment ruler");
+  await page.getByLabel("How many").fill("10");
+  await button(page, "Print sample").click();
+  await expect(samples).toContainText("10 samples are on their way");
+  expect(sent.at(-1)!.body).toMatchObject({
+    kind: null,
+    alignmentGrid: true,
+    copies: 10,
   });
 
   await page.getByText("More printer controls").click();
-  await expect(button(page, "Clear the print queue")).toBeVisible();
+  await expect(page.getByLabel("After printing")).toHaveValue("DontPullBack");
+  await expect(button(page, "Restart the printer")).toBeVisible();
   // The printer's own command codes stay out of sight.
   expect(await page.locator("main").innerText()).not.toMatch(
     /~[A-Z]{2}|\^[A-Z]{2}|GAPDETECT|ZPL|TSPL/,

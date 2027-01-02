@@ -9,7 +9,8 @@ internal sealed record PrinterJobOptions(
     int? SpeedIps = null,
     decimal OffsetXMm = 0m,
     decimal OffsetYMm = 0m,
-    int Rotation = 0)
+    int Rotation = 0,
+    PrinterAfterPrinting? AfterPrinting = null)
 {
     public static PrinterJobOptions Default { get; } = new();
 }

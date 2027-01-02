@@ -7,4 +7,7 @@ internal enum PrinterAction
     PrintConfig,
     SaveDefaults,
     DarknessSweep,
+    Pause,
+    FeedLabel,
+    Restart,
 }

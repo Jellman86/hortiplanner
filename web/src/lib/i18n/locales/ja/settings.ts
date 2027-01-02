@@ -370,7 +370,9 @@ export const settings = {
     brotherTj4020tn203DpiEthernetZpl:
       "Brother TJ-4020TN（203 dpi、Ethernet、ZPL）",
     brotherTj4020tnNote:
-      "Ethernet で接続する金属製の業務用熱転写プリンターで、76 mm または 45 mm のロールと 450 m のリボンに対応します。ZPL モードで速度 2〜10 で動作し、短いラベルの送りずれが起きる場合はプリンター側のティアモードをオフにしてください。",
+      "Ethernet で接続する金属製の業務用熱転写プリンターで、76 mm または 45 mm のロールと 450 m のリボンに対応します。速度 2〜10 で印刷できます。「調整とテスト」で、50 mm 未満のラベルを巻き戻さないように設定できます。",
+    stopAtTheTearBar: "切り取りバーで止める",
+    dontPullTheNextLabelBack: "次のラベルを巻き戻さない",
     brotherTj4020tn: "Brother TJ-4020TN",
     usbPrinterViaRaspberryPiP910nd: "Raspberry Pi経由のUSBプリンター（p910nd）",
     connectsAUsbLabelPrinterThrough:
@@ -418,6 +420,10 @@ export const settings = {
       "場所ラベルは、100 × 149 mm など幅の広いロールのほうが読み取りやすくなります。",
     itsSwitchedOnAndAnsweringIt:
       "電源が入っていて応答します。ラベルやリボンの状態は取得できないので、目で確認してください。",
+    itsLabelsHaveJammed: "ラベルが詰まっています。",
+    itReportsAFault:
+      "エラーが出ています。プリンターの画面やランプを確認してください。",
+    itsPrintingNow: "ただいま印刷中です。",
     itHasRunOutOfLabels: "ラベルがなくなりました。",
     itHasRunOutOfRibbon: "リボンがなくなりました。",
     itsPrintHeadIsOpen: "印字ヘッドが開いています。",
@@ -1111,6 +1117,16 @@ export const settings = {
     anOrderTakenOnlineCounts:
       "インターネット、電話、郵便で受けた注文は、自分で届ける場合も含みます。",
   },
+  printerPanel: {
+    thePrinterNow: "今のプリンター",
+    askingThePrinterHowItIs: "プリンターの状態を確認しています…",
+    feedOneLabel: "ラベルを1枚送る",
+    thePrinterIsFeedingOneLabel: "ラベルを1枚送っています。",
+    pausePrinting: "印刷を一時停止",
+    thePrinterStopsAfterTheLabel:
+      "印刷中のラベルがあれば、その1枚が終わったところで一時停止します。",
+    checkAgain: "もう一度確認",
+  },
   printerAdjust: {
     thisPrintersSettingsCouldntBeLoaded:
       "このプリンターの設定を読み込めませんでした。少し待ってからもう一度お試しください。",
@@ -1154,11 +1170,7 @@ export const settings = {
     loadingPrinterSettings: "プリンターの設定を読み込んでいます…",
     workThroughTheseInOrderWhen:
       "プリンターが新しいときやロールを替えたときは、順番に進めてください。その後は必要なところだけ使えます。",
-    isItReady: "準備はできていますか？",
-    hortiplannerAsksThePrinterHowIt:
-      "ラベルを使わずに、プリンターの状態を確認します。",
     checking: "確認しています…",
-    checkThePrinter: "プリンターを確認",
     resumePrinting: "印刷を再開",
     itsAPrintingDotsAnInch:
       "機種は {model}、1インチあたり {dotsPerInch} ドット、ファームウェアは {firmware} です。",
@@ -1166,8 +1178,6 @@ export const settings = {
       "機種は {model}、1インチあたり {dotsPerInch} ドットです。",
     itsAWithFirmware: "機種は {model}、ファームウェアは {firmware} です。",
     itsA: "機種は {model} です。",
-    itAnsweredFromInMs:
-      "{resolvedAddress} から {latencyMs} ms で応答がありました。",
     roll: "ロール",
     rollLoadedInThisPrinter: "このプリンターのロール",
     noRollChosen: "ロール未選択",
@@ -1188,13 +1198,25 @@ export const settings = {
       "ずれていたら、印刷位置を動かしてもう一度印刷します。",
     theAlignmentRulerIsOnIts: "位置合わせ用の目盛りをプリンターに送りました。",
     printAlignmentRuler: "位置合わせの目盛りを印刷",
+    theseLabelsAreShort:
+      "このラベルの長さは {length} mm です。詰まり・空送り・ずれが起きる場合は、プリンターがラベルを巻き戻さないようにしてください。",
+    dontPullLabelsBack: "ラベルを巻き戻さない",
+    theLastLabelStaysInside:
+      "このプリンターはラベルを巻き戻さないため、最後の1枚が途中まで中に残ります。「ラベルを1枚送る」を押して出してください。",
+    theAfterPrintingSettingCouldnt:
+      "その設定を保存できませんでした。もう一度お試しください。",
     moveThePrinting: "印刷位置を動かす",
+    left: "左",
+    right: "右",
+    up: "上",
+    down: "下",
+    halfAMillimetre: "0.5 mm",
     left05Mm: "左へ 0.5 mm",
     right05Mm: "右へ 0.5 mm",
     up05Mm: "上へ 0.5 mm",
     down05Mm: "下へ 0.5 mm",
     undoAllMoves: "移動をすべて元に戻す",
-    orTypeTheExactPosition: "または正確な位置を入力",
+    typeThePositionOrTurnTheLabel: "正確な位置を入力、またはラベルを回転",
     rightMm: "右（mm）",
     downMm: "下（mm）",
     turnTheLabel: "ラベルの向き",
@@ -1208,8 +1230,6 @@ export const settings = {
     thisPrinterIsUsingItsOwn: "このプリンターは本体の濃さ設定を使っています。",
     theDarknessIsOnAScale: "濃さは {darkness} です（0〜{darkest}）。",
     saveDarknessAndSpeedForThis: "このロールの濃さと速度として保存する",
-    eachTimeYouLoadTheDarkness:
-      "{name} を選ぶたびに、ここで保存した濃さと速度に戻ります。",
     thisChangesThePrinterForNow:
       "今だけプリンターの設定を変えます。{name} を選び直すと、ロールの濃さと速度に戻ります。",
     changeTheDarkness: "濃さを変える",
@@ -1231,9 +1251,21 @@ export const settings = {
     samplesAreTheSizeSavedUnder:
       "ロールが選ばれていないため、見本は「ラベル」に保存したサイズになります。",
     kindOfLabel: "ラベルの種類",
-    theSampleIsOnItsWay: "見本をプリンターに送りました。",
+    alignmentRuler: "位置合わせの目盛り",
+    howMany: "枚数",
+    printTenRulersInARow:
+      "10枚続けて印刷し、ラベルがずれたり空送りしたりしないか確認します。どのラベルでも線が同じ位置にあるはずです。",
+    samplesOnTheirWay: {
+      other: "見本を {count} 枚プリンターに送りました。",
+    },
     printSample: "見本を印刷",
     morePrinterControls: "その他のプリンター操作",
+    afterPrinting: "印刷後",
+    stoppingAtTheTearBar:
+      "切り取りバーで止める設定では、次のラベルを印刷する前に巻き戻します。約 50 mm より短いラベルでは短すぎる場合があります。",
+    restartThePrinter: "プリンターを再起動",
+    thePrinterIsRestarting:
+      "プリンターを再起動しています。1分ほどでまた使えるようになります。",
     printMethod: "印刷方式",
     leaveThePrintersOwnSetting: "プリンター本体の設定のまま",
     howItFindsEachLabel: "ラベルの見つけ方",

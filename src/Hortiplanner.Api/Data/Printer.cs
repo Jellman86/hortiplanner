@@ -32,6 +32,9 @@ internal sealed class Printer : IAudited
     /// <summary>How the printer senses label boundaries: gap/web, black mark, continuous, or null to leave the printer's own setting.</summary>
     public PrinterMediaType? MediaType { get; set; }
 
+    /// <summary>Whether it pulls the next label back after printing, or null to leave the printer's own setting.</summary>
+    public PrinterAfterPrinting? AfterPrinting { get; set; }
+
     /// <summary>Gap or black-mark length in millimetres (null defaults to 2 mm for TSPL gap sensing).</summary>
     public decimal? GapMm { get; set; }
 

@@ -8281,7 +8281,9 @@ export interface paths {
         };
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    stateOnly?: boolean;
+                };
                 header?: never;
                 path: {
                     id: string;
@@ -8470,6 +8472,15 @@ export interface paths {
                 };
             };
             responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PrintSent"];
+                    };
+                };
                 /** @description Unprocessable Entity */
                 422: {
                     headers: {
@@ -15842,7 +15853,7 @@ export interface components {
             needsCount: boolean;
         };
         /** @enum {unknown} */
-        PrinterAction: "Resume" | "CancelQueue" | "PrintConfig" | "SaveDefaults" | "DarknessSweep";
+        PrinterAction: "Resume" | "CancelQueue" | "PrintConfig" | "SaveDefaults" | "DarknessSweep" | "Pause" | "FeedLabel" | "Restart";
         PrinterActionRequest: {
             action: components["schemas"]["PrinterAction"];
         };
@@ -15854,6 +15865,10 @@ export interface components {
             /** Format: uuid */
             id: string;
         };
+        /** @enum {unknown} */
+        PrinterAfterPrinting: "StopAtTearBar" | "DontPullBack" | null;
+        /** @enum {unknown} */
+        PrinterAttention: "HeadOpen" | "Jammed" | "OutOfLabels" | "OutOfRibbon" | "Paused" | null;
         PrinterDarknessRequest: {
             /** Format: int32 */
             darkness: null | number | string;
@@ -15904,12 +15919,50 @@ export interface components {
              * @default 104
              */
             maxWidthMm: number | string;
+            afterPrinting?: null | components["schemas"]["PrinterAfterPrinting"];
+        };
+        PrinterIdentity: {
+            model: string;
+            firmware: string;
+            /** Format: int32 */
+            dotsPerInch: null | number | string;
+            memory: string;
         };
         PrinterLabelsRequest: {
             labels: components["schemas"]["LabelKind"][];
         };
         /** @enum {unknown} */
         PrinterLanguage: "Zpl" | "Tspl";
+        PrinterLiveStatus: {
+            paperOut: boolean;
+            paused: boolean;
+            headOpen: boolean;
+            ribbonOut: boolean;
+            /** @default false */
+            bufferFull: boolean;
+            /** @default false */
+            headTooHot: boolean;
+            /** @default false */
+            headTooCold: boolean;
+            thermalTransferMode?: null | boolean;
+            /**
+             * Format: int32
+             * @default 0
+             */
+            formatsInBuffer: number | string;
+            /**
+             * Format: int32
+             * @default 0
+             */
+            labelLengthDots: number | string;
+            /** @default false */
+            jammed: boolean;
+            /** @default false */
+            printing: boolean;
+            /** @default false */
+            otherFault: boolean;
+            attention?: components["schemas"]["PrinterAttention"];
+        };
         /** @enum {unknown} */
         PrinterMediaType: "Gap" | "BlackMark" | "Continuous";
         PrinterPingResponse: {
@@ -15958,6 +16011,7 @@ export interface components {
              * @default 104
              */
             maxWidthMm: number | string;
+            afterPrinting?: null | components["schemas"]["PrinterAfterPrinting"];
         };
         PrinterStatusResponse: {
             online: boolean;
@@ -15965,8 +16019,8 @@ export interface components {
             latencyMs: number | string;
             resolvedAddress: string;
             twoWaySupported: boolean;
-            identity: null | components["schemas"]["ZplHostIdentity"];
-            liveStatus: null | components["schemas"]["ZplLiveStatus"];
+            identity: null | components["schemas"]["PrinterIdentity"];
+            liveStatus: null | components["schemas"]["PrinterLiveStatus"];
         };
         PrintProblem: {
             problem: string;
@@ -15982,6 +16036,9 @@ export interface components {
              * @default 1
              */
             copies: number | string;
+        };
+        PrintSent: {
+            attention: null | components["schemas"]["PrinterAttention"];
         };
         ProductionRow: {
             /** Format: uuid */
@@ -17034,6 +17091,11 @@ export interface components {
             alignmentGrid: boolean;
             /** @default false */
             useLoadedStock: boolean;
+            /**
+             * Format: int32
+             * @default 1
+             */
+            copies: number | string;
         };
         Till: {
             /** Format: double */
@@ -17391,27 +17453,6 @@ export interface components {
             thisMonth: number | string;
             /** Format: double */
             inAll: number | string;
-        };
-        ZplHostIdentity: {
-            model: string;
-            firmware: string;
-            /** Format: int32 */
-            dotsPerInch: null | number | string;
-            memory: string;
-        };
-        ZplLiveStatus: {
-            paperOut: boolean;
-            paused: boolean;
-            headOpen: boolean;
-            ribbonOut: boolean;
-            bufferFull: boolean;
-            headTooHot: boolean;
-            headTooCold: boolean;
-            thermalTransferMode: boolean;
-            /** Format: int32 */
-            formatsInBuffer: number | string;
-            /** Format: int32 */
-            labelLengthDots: number | string;
         };
     };
     responses: never;

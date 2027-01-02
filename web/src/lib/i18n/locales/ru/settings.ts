@@ -421,7 +421,9 @@ export const settings = {
     brotherTj4020tn203DpiEthernetZpl:
       "Brother TJ-4020TN (203 dpi, Ethernet, ZPL)",
     brotherTj4020tnNote:
-      "Этот промышленный термотрансферный принтер в металлическом корпусе подключается по Ethernet и работает с рулонами на втулке 76 мм или 45 мм и лентами 450 м. Он работает в режиме ZPL на скорости от 2 до 10; отключите режим отрыва на принтере, если короткие этикетки подаются со сбоем.",
+      "Этот промышленный термотрансферный принтер в металлическом корпусе подключается по Ethernet и работает с рулонами на втулке 76 мм или 45 мм и лентами 450 м. Он печатает на скорости от 2 до 10. В разделе «Настройка и проверка» можно запретить ему отматывать назад этикетки короче 50 мм.",
+    stopAtTheTearBar: "Останавливаться у планки отрыва",
+    dontPullTheNextLabelBack: "Не отматывать следующую этикетку назад",
     brotherTj4020tn: "Brother TJ-4020TN",
     usbPrinterViaRaspberryPiP910nd: "USB-принтер через Raspberry Pi (p910nd)",
     connectsAUsbLabelPrinterThrough:
@@ -469,6 +471,10 @@ export const settings = {
       "Этикетку места проще сканировать на более широком рулоне, например 100 × 149 мм.",
     itsSwitchedOnAndAnsweringIt:
       "Он включён и отвечает. Сообщить об этикетках и ленте он не может, поэтому проверьте их сами.",
+    itsLabelsHaveJammed: "Этикетки застряли.",
+    itReportsAFault:
+      "Принтер сообщает о неисправности. Посмотрите на экран или индикаторы на принтере.",
+    itsPrintingNow: "Сейчас идёт печать.",
     itHasRunOutOfLabels: "Закончились этикетки.",
     itHasRunOutOfRibbon: "Закончилась лента.",
     itsPrintHeadIsOpen: "Печатающая головка открыта.",
@@ -1179,6 +1185,16 @@ export const settings = {
     anOrderTakenOnlineCounts:
       "Заказ через интернет, по телефону или по почте тоже считается, даже если вы доставляете его сами.",
   },
+  printerPanel: {
+    thePrinterNow: "Принтер сейчас",
+    askingThePrinterHowItIs: "Запрашиваем состояние принтера…",
+    feedOneLabel: "Протянуть одну этикетку",
+    thePrinterIsFeedingOneLabel: "Принтер протягивает одну этикетку.",
+    pausePrinting: "Приостановить печать",
+    thePrinterStopsAfterTheLabel:
+      "Принтер встанет на паузу, когда допечатает текущую этикетку.",
+    checkAgain: "Проверить снова",
+  },
   printerAdjust: {
     thisPrintersSettingsCouldntBeLoaded:
       "Не удалось загрузить настройки этого принтера. Попробуйте ещё раз чуть позже.",
@@ -1222,18 +1238,13 @@ export const settings = {
     loadingPrinterSettings: "Загружаем настройки принтера…",
     workThroughTheseInOrderWhen:
       "Пройдите эти шаги по порядку, если принтер новый или вы сменили рулон. Потом пользуйтесь только тем, что нужно.",
-    isItReady: "Готов ли он?",
-    hortiplannerAsksThePrinterHowIt:
-      "Hortiplanner спрашивает у принтера его состояние, не тратя этикетку.",
     checking: "Проверка…",
-    checkThePrinter: "Проверить принтер",
     resumePrinting: "Продолжить печать",
     itsAPrintingDotsAnInch:
       "Это {model}, {dotsPerInch} точек на дюйм, прошивка {firmware}.",
     itsAPrintingDotsAnInch2: "Это {model}, {dotsPerInch} точек на дюйм.",
     itsAWithFirmware: "Это {model}, прошивка {firmware}.",
     itsA: "Это {model}.",
-    itAnsweredFromInMs: "Ответ пришёл с {resolvedAddress} за {latencyMs} мс.",
     roll: "Рулон",
     rollLoadedInThisPrinter: "Рулон в этом принтере",
     noRollChosen: "Рулон не выбран",
@@ -1254,13 +1265,26 @@ export const settings = {
       "Если нет, сдвиньте печать и напечатайте её ещё раз.",
     theAlignmentRulerIsOnIts: "Линейка выравнивания отправлена на принтер.",
     printAlignmentRuler: "Напечатать линейку выравнивания",
+    theseLabelsAreShort:
+      "Эти этикетки длиной всего {length} мм. Если они застревают, проскакивают или съезжают, отключите их отмотку назад.",
+    dontPullLabelsBack: "Не отматывать этикетки назад",
+    theLastLabelStaysInside:
+      "Этот принтер не отматывает этикетки назад, поэтому последняя остаётся частично внутри. Нажмите «Протянуть одну этикетку», чтобы выдвинуть её.",
+    theAfterPrintingSettingCouldnt:
+      "Эту настройку не удалось сохранить. Попробуйте ещё раз.",
     moveThePrinting: "Сдвинуть печать",
+    left: "Влево",
+    right: "Вправо",
+    up: "Вверх",
+    down: "Вниз",
+    halfAMillimetre: "0.5 мм",
     left05Mm: "Влево 0.5 мм",
     right05Mm: "Вправо 0.5 мм",
     up05Mm: "Вверх 0.5 мм",
     down05Mm: "Вниз 0.5 мм",
     undoAllMoves: "Отменить все сдвиги",
-    orTypeTheExactPosition: "Или введите точное положение",
+    typeThePositionOrTurnTheLabel:
+      "Ввести точное положение или повернуть этикетку",
     rightMm: "Вправо (мм)",
     downMm: "Вниз (мм)",
     turnTheLabel: "Повернуть этикетку",
@@ -1278,8 +1302,6 @@ export const settings = {
       "Насыщенность {darkness} по шкале от 0 до {darkest}.",
     saveDarknessAndSpeedForThis:
       "Сохранять насыщенность и скорость для этого рулона",
-    eachTimeYouLoadTheDarkness:
-      "Каждый раз, когда вы выбираете {name}, возвращаются сохранённые здесь насыщенность и скорость.",
     thisChangesThePrinterForNow:
       "Это меняет принтер только сейчас. Если снова выбрать {name}, вернутся насыщенность и скорость рулона.",
     changeTheDarkness: "Изменить насыщенность",
@@ -1301,9 +1323,24 @@ export const settings = {
     samplesAreTheSizeSavedUnder:
       "Образцы имеют размер из раздела «Этикетки», потому что рулон не выбран.",
     kindOfLabel: "Вид этикетки",
-    theSampleIsOnItsWay: "Образец отправлен на принтер.",
+    alignmentRuler: "Линейка выравнивания",
+    howMany: "Сколько",
+    printTenRulersInARow:
+      "Напечатайте 10 подряд, чтобы проверить, не съезжают и не проскакивают ли этикетки. Линии должны быть на одном и том же месте на всех.",
+    samplesOnTheirWay: {
+      one: "{count} образец отправлен на принтер.",
+      few: "{count} образца отправлены на принтер.",
+      many: "{count} образцов отправлено на принтер.",
+      other: "{count} образцов отправлено на принтер.",
+    },
     printSample: "Напечатать образец",
     morePrinterControls: "Другие функции принтера",
+    afterPrinting: "После печати",
+    stoppingAtTheTearBar:
+      "Если принтер останавливается у планки отрыва, перед следующей печатью он отматывает следующую этикетку назад. Этикетки короче примерно 50 мм могут оказаться для этого слишком короткими.",
+    restartThePrinter: "Перезапустить принтер",
+    thePrinterIsRestarting:
+      "Принтер перезапускается. Он снова будет готов примерно через минуту.",
     printMethod: "Способ печати",
     leaveThePrintersOwnSetting: "Оставить настройку принтера",
     howItFindsEachLabel: "Как он находит каждую этикетку",

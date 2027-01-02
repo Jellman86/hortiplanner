@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  darknessFromRoll,
+  shortLabelMm,
   describeLiveStatus,
   describeOffset,
   describePrints,
@@ -264,6 +266,7 @@ describe("printing", () => {
       offsetXMm: 1.5,
       rotation: 90,
       maxWidthMm: 104,
+      afterPrinting: null,
     });
     expect(numberOrNull("")).toBeNull();
     expect(numberOrNull(0)).toBe(0);
@@ -278,7 +281,7 @@ describe("printing", () => {
     expect(preset).toBeDefined();
     expect(preset?.label).toBe("Brother TJ-4020TN (203 dpi, Ethernet, ZPL)");
     expect(preset?.note).toContain("Ethernet");
-    expect(preset?.note).toContain("ZPL");
+    expect(preset?.note).toContain("50 mm");
     expect(preset?.defaults).toEqual({
       name: "Brother TJ-4020TN",
       port: 9100,
@@ -292,6 +295,34 @@ describe("printing", () => {
       maxWidthMm: 104,
       labels: ["PlantLabel", "ContainerLabel", "PlantPassport"],
     });
+  });
+
+  it("keeps a roll as dark on a TSPL printer as on a Zebra", () => {
+    expect([0, 16, 17, 30].map((n) => darknessFromRoll("Tspl", n))).toEqual([
+      0, 8, 9, 15,
+    ]);
+    expect(darknessFromRoll("Zpl", 17)).toBe(17);
+  });
+
+  it("warns about labels too short for some printers to pull back", () => {
+    const loaded = (widthMm: number, heightMm: number, mediaType = "Gap") =>
+      ({
+        widthMm,
+        heightMm,
+        mediaType,
+      }) as LabelStockDetails;
+    expect(shortLabelMm({ loadedStock: loaded(51, 25), rotation: 0 })).toBe(25);
+    // Turned a quarter, the label feeds by its long side.
+    expect(shortLabelMm({ loadedStock: loaded(98, 25), rotation: 90 })).toBe(
+      null,
+    );
+    expect(shortLabelMm({ loadedStock: loaded(100, 149), rotation: 0 })).toBe(
+      null,
+    );
+    expect(
+      shortLabelMm({ loadedStock: loaded(51, 25, "Continuous"), rotation: 0 }),
+    ).toBe(null);
+    expect(shortLabelMm({ loadedStock: null, rotation: 0 })).toBe(null);
   });
 
   it("offers only the ready-made rolls that aren't added yet", () => {
@@ -326,6 +357,9 @@ describe("printing", () => {
         thermalTransferMode: true,
         formatsInBuffer: 0,
         labelLengthDots: 200,
+        jammed: false,
+        printing: false,
+        otherFault: false,
       },
     };
     expect(describeLiveStatus(ready).level).toBe("ready");
@@ -351,6 +385,25 @@ describe("printing", () => {
       level: "warn",
       summary: "1 label is waiting to print.",
     });
+
+    const jammed: PrinterStatusResponse = {
+      ...ready,
+      liveStatus: { ...ready.liveStatus!, jammed: true },
+    };
+    expect(describeLiveStatus(jammed)).toMatchObject({
+      level: "problem",
+      summary: "Its labels have jammed.",
+    });
+    // A TSPL printer doesn't say whether it uses a ribbon.
+    const printing: PrinterStatusResponse = {
+      ...ready,
+      liveStatus: {
+        ...ready.liveStatus!,
+        printing: true,
+        thermalTransferMode: null,
+      },
+    };
+    expect(describeLiveStatus(printing).summary).toBe("It's printing now.");
 
     const oneWay: PrinterStatusResponse = {
       ...ready,

@@ -89,7 +89,7 @@ public sealed class ConsignmentTests(PostgresFixture database)
         var words = pdf.GetPages().SelectMany(page => page.GetWords()).Select(word => word.Text).ToList();
         Assert.All(codes, code => Assert.Equal(2, words.Count(word => string.Equals(word, code, StringComparison.Ordinal))));
 
-        Assert.Equal(HttpStatusCode.NoContent, await PostStatusAsync(nursery.Owner, print, new { kind = "PackagePassport", target = small, copies = 1 }));
+        Assert.Equal(HttpStatusCode.OK, await PostStatusAsync(nursery.Owner, print, new { kind = "PackagePassport", target = small, copies = 1 }));
         Assert.True(listener.Pending());
     }
 

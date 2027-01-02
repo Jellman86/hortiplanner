@@ -235,6 +235,18 @@ export const nav = {
       one: "It has been sent to {name}.",
       other: "{count} copies have been sent to {name}.",
     },
+    attention: {
+      HeadOpen:
+        "Its print head is open. Nothing will come out until you close it.",
+      Jammed:
+        "Its labels have jammed. Nothing will come out until you clear the jam.",
+      OutOfLabels:
+        "It has run out of labels. Nothing will come out until you load some more.",
+      OutOfRibbon:
+        "It has run out of ribbon. Nothing will come out until you fit a new ribbon.",
+      Paused:
+        "It's paused. Nothing will come out until you press the pause button on the printer.",
+    },
     printFailed: "That didn't print. Try the PDF instead.",
     noConnection:
       "There's no connection, so it couldn't be sent. Please try again shortly.",

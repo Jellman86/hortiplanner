@@ -1,6 +1,7 @@
 namespace Hortiplanner.Api.Printing;
 
-internal sealed record ZplHostIdentity(
+/// <summary>What a printer says it is, when it answers questions.</summary>
+internal sealed record PrinterIdentity(
     string Model,
     string Firmware,
     int? DotsPerInch,

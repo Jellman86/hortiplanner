@@ -253,6 +253,6 @@ export const help = {
     stockRolls:
       "Lưu các cuộn nhãn bạn mua, như nhãn dán chậu chống nước và thẻ cắm. Mỗi cuộn nhớ kích thước, độ đậm, tốc độ và phần đầu cắm để trống. Chọn cuộn đang lắp ở trang Chỉnh và thử của máy in đó.",
     calibration:
-      "Thực hiện lần lượt từ trên xuống sau khi cài máy in hoặc thay cuộn tem: kiểm tra sẵn sàng, chọn cuộn, căn lề in, chỉnh độ đậm rồi in thử một mẫu.",
+      "Thực hiện lần lượt từ trên xuống sau khi cài máy in hoặc thay cuộn nhãn: kiểm tra máy in đã sẵn sàng chưa, chọn cuộn, căn chỉnh bản in, chỉnh độ đậm rồi in một bản mẫu.",
   },
 } as const;

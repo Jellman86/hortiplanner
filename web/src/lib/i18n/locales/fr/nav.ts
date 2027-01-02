@@ -235,6 +235,18 @@ export const nav = {
       one: "{count} exemplaire envoyé à {name}.",
       other: "{count} exemplaires envoyés à {name}.",
     },
+    attention: {
+      HeadOpen:
+        "Sa tête d'impression est ouverte. Rien ne sortira tant que vous ne la fermez pas.",
+      Jammed:
+        "Ses étiquettes sont coincées. Rien ne sortira tant que vous ne retirez pas le bourrage.",
+      OutOfLabels:
+        "Elle n'a plus d'étiquettes. Rien ne sortira tant que vous n'en remettez pas.",
+      OutOfRibbon:
+        "Elle n'a plus de ruban. Rien ne sortira tant que vous ne posez pas un nouveau ruban.",
+      Paused:
+        "Elle est en pause. Rien ne sortira tant que vous n'appuyez pas sur le bouton pause de l'imprimante.",
+    },
     printFailed: "L'impression a échoué. Essayez plutôt le PDF.",
     noConnection:
       "Sans connexion, l'envoi est impossible. Réessayez dans un instant.",

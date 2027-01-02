@@ -92,7 +92,7 @@ public sealed class PrinterTests(PostgresFixture database)
         var label = await StartBatchAsync(nursery.Staff);
 
         var received = shed.ReceiveAsync();
-        Assert.Equal(HttpStatusCode.NoContent, await PostStatusAsync(nursery.Staff, $"/api/printers/{printer}/print", new { kind = "ContainerLabel", target = label, copies = 3 }));
+        Assert.Equal(HttpStatusCode.OK, await PostStatusAsync(nursery.Staff, $"/api/printers/{printer}/print", new { kind = "ContainerLabel", target = label, copies = 3 }));
         var job = Encoding.ASCII.GetString(await received);
 
         // 50 mm at 300 dots an inch is 591 dots wide.

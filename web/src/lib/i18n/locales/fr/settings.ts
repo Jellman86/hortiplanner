@@ -400,7 +400,9 @@ export const settings = {
     brotherTj4020tn203DpiEthernetZpl:
       "Brother TJ-4020TN (203 dpi, Ethernet, ZPL)",
     brotherTj4020tnNote:
-      "Cette imprimante industrielle en métal à transfert thermique se connecte par Ethernet et accepte les rouleaux de 76 mm ou 45 mm avec des rubans de 450 m. Elle fonctionne en mode ZPL à une vitesse de 2 à 10, et désactivez le mode déchirure sur l'imprimante si les étiquettes courtes s'alimentent mal.",
+      "Cette imprimante industrielle en métal à transfert thermique se connecte par Ethernet et accepte les rouleaux de 76 mm ou 45 mm avec des rubans de 450 m. Elle imprime à une vitesse de 2 à 10. Dans Régler et tester, vous pouvez l'empêcher de faire reculer les étiquettes de moins de 50 mm.",
+    stopAtTheTearBar: "S'arrêter à la barre de déchirure",
+    dontPullTheNextLabelBack: "Ne pas faire reculer l'étiquette suivante",
     brotherTj4020tn: "Brother TJ-4020TN",
     usbPrinterViaRaspberryPiP910nd: "Imprimante USB via Raspberry Pi (p910nd)",
     connectsAUsbLabelPrinterThrough:
@@ -450,6 +452,10 @@ export const settings = {
       "Une étiquette d'emplacement se scanne mieux sur un rouleau plus large, comme 100 × 149 mm.",
     itsSwitchedOnAndAnsweringIt:
       "Elle est allumée et répond. Elle ne peut rien dire à Hortiplanner sur les étiquettes ou le ruban, vérifiez-les donc vous-même.",
+    itsLabelsHaveJammed: "Ses étiquettes sont coincées.",
+    itReportsAFault:
+      "Elle signale une erreur. Regardez l'écran ou les voyants de l'imprimante.",
+    itsPrintingNow: "Elle imprime en ce moment.",
     itHasRunOutOfLabels: "Elle n'a plus d'étiquettes.",
     itHasRunOutOfRibbon: "Elle n'a plus de ruban.",
     itsPrintHeadIsOpen: "Sa tête d'impression est ouverte.",
@@ -1187,6 +1193,16 @@ export const settings = {
     anOrderTakenOnlineCounts:
       "Une commande passée en ligne, par téléphone ou par courrier compte, même si vous la livrez vous-même.",
   },
+  printerPanel: {
+    thePrinterNow: "L'imprimante maintenant",
+    askingThePrinterHowItIs: "Demande d'état à l'imprimante…",
+    feedOneLabel: "Avancer d'une étiquette",
+    thePrinterIsFeedingOneLabel: "L'imprimante fait avancer une étiquette.",
+    pausePrinting: "Mettre l'impression en pause",
+    thePrinterStopsAfterTheLabel:
+      "L'imprimante se mettra en pause après toute étiquette en cours d'impression.",
+    checkAgain: "Vérifier à nouveau",
+  },
   printerAdjust: {
     thisPrintersSettingsCouldntBeLoaded:
       "Les paramètres de cette imprimante n'ont pas pu être chargés. Veuillez réessayer dans un instant.",
@@ -1230,11 +1246,7 @@ export const settings = {
     loadingPrinterSettings: "Chargement des réglages de l'imprimante…",
     workThroughTheseInOrderWhen:
       "Suivez ces étapes dans l'ordre quand l'imprimante est neuve ou que vous avez changé de rouleau. Ensuite, n'utilisez que ce qu'il vous faut.",
-    isItReady: "Est-elle prête ?",
-    hortiplannerAsksThePrinterHowIt:
-      "Hortiplanner demande son état à l'imprimante, sans utiliser d'étiquette.",
     checking: "Vérification…",
-    checkThePrinter: "Vérifier l'imprimante",
     resumePrinting: "Reprendre l'impression",
     itsAPrintingDotsAnInch:
       "C'est une {model} qui imprime {dotsPerInch} points par pouce, avec le micrologiciel {firmware}.",
@@ -1242,8 +1254,6 @@ export const settings = {
       "C'est une {model} qui imprime {dotsPerInch} points par pouce.",
     itsAWithFirmware: "C'est une {model}, avec le micrologiciel {firmware}.",
     itsA: "C'est une {model}.",
-    itAnsweredFromInMs:
-      "Elle a répondu depuis {resolvedAddress} en {latencyMs} ms.",
     roll: "Rouleau",
     rollLoadedInThisPrinter: "Rouleau posé dans cette imprimante",
     noRollChosen: "Aucun rouleau choisi",
@@ -1265,13 +1275,26 @@ export const settings = {
     theAlignmentRulerIsOnIts:
       "La règle d'alignement est en route vers l'imprimante.",
     printAlignmentRuler: "Imprimer la règle d'alignement",
+    theseLabelsAreShort:
+      "Ces étiquettes ne mesurent que {length} mm de long. Si elles se coincent, sautent ou dérivent, empêchez l'imprimante de les faire reculer.",
+    dontPullLabelsBack: "Ne pas faire reculer les étiquettes",
+    theLastLabelStaysInside:
+      "Cette imprimante ne fait pas reculer les étiquettes, donc la dernière reste en partie à l'intérieur. Appuyez sur Avancer d'une étiquette pour la faire sortir.",
+    theAfterPrintingSettingCouldnt:
+      "Ce réglage n'a pas pu être enregistré. Veuillez réessayer.",
     moveThePrinting: "Déplacer l'impression",
+    left: "Gauche",
+    right: "Droite",
+    up: "Haut",
+    down: "Bas",
+    halfAMillimetre: "0.5 mm",
     left05Mm: "Gauche 0.5 mm",
     right05Mm: "Droite 0.5 mm",
     up05Mm: "Haut 0.5 mm",
     down05Mm: "Bas 0.5 mm",
     undoAllMoves: "Annuler tous les déplacements",
-    orTypeTheExactPosition: "Ou saisissez la position exacte",
+    typeThePositionOrTurnTheLabel:
+      "Saisir la position exacte ou tourner l'étiquette",
     rightMm: "Droite (mm)",
     downMm: "Bas (mm)",
     turnTheLabel: "Tourner l'étiquette",
@@ -1288,8 +1311,6 @@ export const settings = {
       "L'intensité est de {darkness}, sur une échelle de 0 à {darkest}.",
     saveDarknessAndSpeedForThis:
       "Garder l'intensité et la vitesse pour ce rouleau",
-    eachTimeYouLoadTheDarkness:
-      "Chaque fois que vous choisissez {name}, l'intensité et la vitesse enregistrées ici reviennent.",
     thisChangesThePrinterForNow:
       "Ceci règle l'imprimante pour l'instant. Choisir à nouveau {name} rétablit l'intensité et la vitesse du rouleau.",
     changeTheDarkness: "Changer l'intensité",
@@ -1311,9 +1332,22 @@ export const settings = {
     samplesAreTheSizeSavedUnder:
       "Les exemples ont la taille enregistrée dans Étiquettes, car aucun rouleau n'est choisi.",
     kindOfLabel: "Type d'étiquette",
-    theSampleIsOnItsWay: "L'exemple est en route vers l'imprimante.",
+    alignmentRuler: "Règle d'alignement",
+    howMany: "Combien",
+    printTenRulersInARow:
+      "Imprimez-en 10 à la suite pour vérifier que les étiquettes ne dérivent pas et ne sautent pas. Les lignes doivent être au même endroit sur toutes.",
+    samplesOnTheirWay: {
+      one: "{count} exemple est en route vers l'imprimante.",
+      other: "{count} exemples sont en route vers l'imprimante.",
+    },
     printSample: "Imprimer un exemple",
     morePrinterControls: "Autres commandes de l'imprimante",
+    afterPrinting: "Après l'impression",
+    stoppingAtTheTearBar:
+      "Si l'imprimante s'arrête à la barre de déchirure, elle fait reculer l'étiquette suivante avant de l'imprimer. Les étiquettes de moins d'environ 50 mm peuvent être trop courtes pour cela.",
+    restartThePrinter: "Redémarrer l'imprimante",
+    thePrinterIsRestarting:
+      "L'imprimante redémarre. Elle sera de nouveau prête dans environ une minute.",
     printMethod: "Mode d'impression",
     leaveThePrintersOwnSetting: "Laisser le réglage de l'imprimante",
     howItFindsEachLabel: "Comment elle repère chaque étiquette",

@@ -217,6 +217,8 @@ internal static partial class AssistantHelpDocs
         [("printing-and-costs", "Tell Hortiplanner about your label rolls")] = OwnerOnly(),
         [("printing-and-costs", "Choose which printer prints each label")] = OwnerOnly(),
         [("printing-and-costs", "Adjusting and testing a printer")] = OwnerOnly(),
+        [("printing-and-costs", "Short labels")] = OwnerOnly(),
+        [("printing-and-costs", "When you print and nothing comes out")] = Everyone(),
         [("printing-and-costs", "Change what's on your labels")] = OwnerOnly(),
         [("printing-and-costs", "See what a batch has cost")] = OwnerOnly(NurseryFeature.Costs),
         [("printing-and-costs", "Fill in missing costs")] = OwnerOnly(NurseryFeature.Costs),

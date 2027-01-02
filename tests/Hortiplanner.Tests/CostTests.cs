@@ -16,9 +16,9 @@ public sealed class CostTests(PostgresFixture database)
     private static async Task<Guid> AddPlantAsync(HttpClient owner, string name = "Lavender", string vatBand = "Standard") =>
         Json(await PostForTextAsync(owner, "/api/plants", new { commonName = name, protectedVariety = false, vatBand })).GetProperty("id").GetGuid();
 
-    private static async Task<(Guid Batch, Guid Tray)> StartAsync(HttpClient client, Guid plant, string source = "SeedLot", int quantity = 40, Guid? purchaseLineId = null, Guid? supplierId = null)
+    private static async Task<(Guid Batch, Guid Tray)> StartAsync(HttpClient client, Guid plant, string source = "SeedLot", int quantity = 40, Guid? purchaseLineId = null, Guid? supplierId = null, int daysAgo = 5)
     {
-        var started = Json(await PostForTextAsync(client, "/api/batches", new { eventId = Guid.NewGuid(), occurredAt = DateTimeOffset.UtcNow.AddDays(-5), plantId = plant, quantity, source, supplierId, originCountry = "GB", containerKind = "Tray", purchaseLineId }));
+        var started = Json(await PostForTextAsync(client, "/api/batches", new { eventId = Guid.NewGuid(), occurredAt = DateTimeOffset.UtcNow.AddDays(-daysAgo), plantId = plant, quantity, source, supplierId, originCountry = "GB", containerKind = "Tray", purchaseLineId }));
         return (started.GetProperty("batchId").GetGuid(), started.GetProperty("containerId").GetGuid());
     }
 
@@ -1328,10 +1328,11 @@ public sealed class CostTests(PostgresFixture database)
         var customer = Json(await PostForTextAsync(nursery.Owner, "/api/customers", new { name = "Hilltop" })).GetProperty("id").GetGuid();
         await PostForTextAsync(nursery.Owner, "/api/invoices", new { customerId = customer, lines = new[] { new { description = "Lavender", quantity = 2, unitPrice = 5m, vatRate = 0m, plantId = (Guid?)lavender, containerId = (Guid?)null, batchId = (Guid?)null } } });
 
+        // All started today, so they're this year's batches even when it's the first few days of January.
         var rosemary = await AddPlantAsync(nursery.Owner, "Rosemary");
-        await StartAsync(nursery.Staff, rosemary);
+        await StartAsync(nursery.Staff, rosemary, daysAgo: 0);
         var thyme = await AddPlantAsync(nursery.Owner, "Thyme");
-        var (unknown, _) = await StartAsync(nursery.Staff, thyme);
+        var (unknown, _) = await StartAsync(nursery.Staff, thyme, daysAgo: 0);
         Assert.Equal(HttpStatusCode.Created, await AddCostAsync(nursery.Owner, unknown, Cost(answer: "NotKnown", amount: null)));
         return (lavender, rosemary, thyme, tray);
     }

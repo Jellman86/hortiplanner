@@ -11,7 +11,7 @@ internal static class ZplStatusParser
     private const char Stx = '\x02';
     private const char Etx = '\x03';
 
-    public static (ZplHostIdentity? Identity, ZplLiveStatus? Status) Parse(string raw)
+    public static (PrinterIdentity? Identity, PrinterLiveStatus? Status) Parse(string raw)
     {
         if (string.IsNullOrWhiteSpace(raw))
         {
@@ -24,7 +24,7 @@ internal static class ZplStatusParser
             return (null, null);
         }
 
-        ZplHostIdentity? identity = null;
+        PrinterIdentity? identity = null;
         string[]? statusLine1 = null;
         string[]? statusLine2 = null;
 
@@ -81,11 +81,12 @@ internal static class ZplStatusParser
         return frames;
     }
 
-    private static ZplHostIdentity ParseIdentity(string[] fields)
+    private static PrinterIdentity ParseIdentity(string[] fields)
     {
         var model = fields[0].Trim();
         var firmware = fields[1].Trim();
-        int? dpi = int.TryParse(fields[2].Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var dpmm)
+        // Dots per millimetre. A Zebra says "8", and a Brother that copies it says "8.0".
+        int? dpi = decimal.TryParse(fields[2].Trim(), NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var dpmm)
             ? dpmm switch
             {
                 6 => 152,
@@ -96,10 +97,10 @@ internal static class ZplStatusParser
             }
             : null;
         var memory = fields.Length >= 4 ? fields[3].Trim() : string.Empty;
-        return new ZplHostIdentity(model, firmware, dpi, memory);
+        return new PrinterIdentity(model, firmware, dpi, memory);
     }
 
-    private static ZplLiveStatus ParseStatus(string[] line1, string[] line2) => new(
+    private static PrinterLiveStatus ParseStatus(string[] line1, string[] line2) => new(
         PaperOut: Flag(line1[1]),
         Paused: Flag(line1[2]),
         HeadOpen: Flag(line2[2]),

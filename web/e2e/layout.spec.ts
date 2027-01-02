@@ -395,6 +395,8 @@ test("the screens fit the width of a phone, a tablet and a desk", async ({
   // Costs to fill in has no place in the sidebar: it's reached from Figures, as from the bell.
   await sidebar(page, "Money and figures").click();
   await row("Money and figures", "Figures").click();
+  // In the first days of a year the example batches were all started last year.
+  await page.getByRole("button", { name: "All of them", exact: true }).click();
   await page.getByRole("button", { name: "Go to Costs to fill in" }).click();
   await expect(
     page.getByRole("heading", { name: "Costs to fill in" }),

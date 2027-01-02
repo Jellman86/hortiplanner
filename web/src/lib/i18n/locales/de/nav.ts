@@ -236,6 +236,18 @@ export const nav = {
       one: "{count} Exemplar wurde an {name} gesendet.",
       other: "{count} Exemplare wurden an {name} gesendet.",
     },
+    attention: {
+      HeadOpen:
+        "Der Druckkopf ist offen. Es kommt nichts heraus, bis du ihn schließt.",
+      Jammed:
+        "Die Etiketten haben sich gestaut. Es kommt nichts heraus, bis du den Stau behebst.",
+      OutOfLabels:
+        "Die Etiketten sind aus. Es kommt nichts heraus, bis du neue einlegst.",
+      OutOfRibbon:
+        "Das Farbband ist aus. Es kommt nichts heraus, bis du ein neues Farbband einlegst.",
+      Paused:
+        "Er ist angehalten. Es kommt nichts heraus, bis du am Drucker die Pause-Taste drückst.",
+    },
     printFailed: "Das wurde nicht gedruckt. Versuche stattdessen das PDF.",
     noConnection:
       "Keine Verbindung, daher konnte es nicht gesendet werden. Bitte versuche es gleich noch einmal.",

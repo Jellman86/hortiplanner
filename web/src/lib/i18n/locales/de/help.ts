@@ -260,6 +260,6 @@ export const help = {
     stockRolls:
       "Speichere die Etikettenrollen, die du kaufst, zum Beispiel wasserfeste Topfaufkleber und Steckschilder. Zu jeder Rolle werden Größe, Schwärzung, Geschwindigkeit und die unbedruckte Spitze gespeichert. Welche Rolle eingelegt ist, wählst du beim Drucker unter „Anpassen und testen“.",
     calibration:
-      "Arbeite diese Seite nach dem Einrichten eines Druckers oder Rollenwechsel von oben nach unten ab: Bereitschaft prüfen, Rolle wählen, Druck ausrichten, Schwärzung einstellen und Probedruck machen.",
+      "Arbeite diese Seite nach dem Einrichten eines Druckers oder Rollenwechsel von oben nach unten ab. Prüfe, ob der Drucker bereit ist, wähle die Rolle, richte den Druck aus, stelle die Schwärzung ein und drucke ein Muster.",
   },
 } as const;
