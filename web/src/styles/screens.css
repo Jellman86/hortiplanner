@@ -83,6 +83,12 @@
   white-space: nowrap;
 }
 
+/* Level with the answer, which is centred beside its Change button. */
+.batch-check dt {
+  display: flex;
+  align-items: center;
+}
+
 /* On a phone the name goes above its answer. Side by side with Change, the answer would have room for a few letters. */
 @media (max-width: 639.98px) {
   .batch-check {
