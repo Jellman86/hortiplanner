@@ -451,9 +451,11 @@
         />
       </label>
     </div>
-    <p class="muted">
-      {i18n.m.settings.printerWizard.choosingAPresetAboveFillsIn}
-    </p>
+    {#if !editing}
+      <p class="muted">
+        {i18n.m.settings.printerWizard.choosingAPresetAboveFillsIn}
+      </p>
+    {/if}
   {:else if step === 1}
     <p class="muted">
       {i18n.m.settings.printerWizard.reserveAFixedIpAddressFor}
