@@ -40,6 +40,8 @@ All notable changes to Hortiplanner are recorded in this file.
 - **Treated** and **New**, then **Treatment** remember products, doses and areas you used recently. **New**, then **Treatment** also lets you scan a tray or bench or pick a place, and returns to **Record work** with **Undo**.
 - **Choosing another place while recording a treatment** keeps the trays you've already chosen.
 - **Plant health check** starts every tray on one line with **Change** beside it, and folds them back onto one line whenever every tray has the same answer.
+- **Prick out and Pot on** say in red if you press **Done** before choosing how many cells each tray has.
+- **Staff** aren't told a batch is missing its supplier invoice, as only the owner can add one.
 - **Jobs** has its own link under **Daily work** on a computer and under **More** on a phone.
 - **Nursery overview** renames slow-germinating trays to **Slow to germinate**, and pressing **owed to suppliers** opens unpaid **Supplier invoices**.
 - **Empty lists** across **Customers**, **Trade invoices**, **Consignments**, **Mother plants** and **Jobs** show a button to add your first entry.
@@ -53,8 +55,6 @@ All notable changes to Hortiplanner are recorded in this file.
 - **Add a supplier invoice** lays out **Items and costs** as a table on wide computer screens, keeping stacked cards on phones and beside an invoice preview.
 - **A cost typed with a pound sign** on a new supplier invoice is saved as you typed it.
 - **A photo of an invoice that couldn't be read** no longer keeps saying so after you go on to type the invoice in.
-- **Prick out and Pot on** say in red if you press **Done** before choosing how many cells each tray has.
-- **Staff** aren't told a batch is missing its supplier invoice, as only the owner can add one.
 - **Supplier invoices** keep items in the order printed on the invoice, and **Check your new seed** lets you press **Create new plant** beside a packet without leaving the page.
 - **Trade invoices:** saving missing details in **Nursery details** brings you straight back to your draft invoice. **Cancel the invoice** now asks you to confirm on the page instead of in a browser pop-up.
 - **Seed added from a supplier invoice** is left with no country of origin instead of Great Britain when **UK plant passports** is switched off.
