@@ -3,9 +3,12 @@
 }
 
 /* The scrollbar's space is kept free from the start, so the page doesn't get narrower when it grows long enough to
-   scroll. Safari keeps a stretched card's old height when that happens, and its words spill out of the bottom. */
-:root {
-  scrollbar-gutter: stable;
+   scroll. Safari keeps a stretched card's old height when that happens, and its words spill out of the bottom.
+   Phones lay their scrollbars over the page, so at their width nothing is kept. */
+@media (min-width: 30rem) {
+  :root {
+    scrollbar-gutter: stable;
+  }
 }
 
 body {
