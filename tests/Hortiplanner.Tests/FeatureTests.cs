@@ -43,7 +43,7 @@ public sealed class FeatureTests(PostgresFixture database)
     public async Task A_part_turned_off_is_refused_everywhere_and_comes_back_when_turned_on()
     {
         await using var nursery = await TwoPersonNursery.CreateAsync(database);
-        var site = Json(await PostForTextAsync(nursery.Owner, "/api/locations", new { name = "Croft", kind = "Site" })).GetProperty("id").GetGuid();
+        var site = Json(await PostForTextAsync(nursery.Owner, "/api/locations", new { name = "Meadowbrook", kind = "Site" })).GetProperty("id").GetGuid();
         var key = Json(await PostForTextAsync(nursery.Owner, "/api/sensors", new { name = "Sensor", locationId = site })).GetProperty("key").GetString()!;
 
         Assert.Equal(HttpStatusCode.NoContent, await SetAsync(nursery.Owner, "Climate", on: false));

@@ -27,7 +27,7 @@ public sealed class SensorTests(PostgresFixture database)
     {
         var clock = new TestClock();
         await using var nursery = await TwoPersonNursery.CreateAsync(database, clock: clock);
-        var site = Json(await PostForTextAsync(nursery.Owner, "/api/locations", new { name = "Croft", kind = "Site" })).GetProperty("id").GetGuid();
+        var site = Json(await PostForTextAsync(nursery.Owner, "/api/locations", new { name = "Meadowbrook", kind = "Site" })).GetProperty("id").GetGuid();
         var greenhouse = Json(await PostForTextAsync(nursery.Owner, "/api/locations", new { name = "Greenhouse 1", kind = "Greenhouse", parentId = site })).GetProperty("id").GetGuid();
 
         Assert.Equal(HttpStatusCode.Forbidden, await PostStatusAsync(nursery.Staff, "/api/sensors", new { name = "Greenhouse sensor", locationId = greenhouse }));

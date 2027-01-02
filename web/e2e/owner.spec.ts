@@ -267,20 +267,20 @@ test("the owner sets up the nursery and staff can sign in", async ({
   );
   await openManage(page, "Places");
   await page.getByLabel("Type").selectOption("Site");
-  await page.getByLabel("Name", { exact: true }).fill("Croft");
+  await page.getByLabel("Name", { exact: true }).fill("Meadowbrook");
   await button(page, "Add this place").click();
   await expect(
-    page.getByRole("heading", { name: "Where is Croft?" }),
+    page.getByRole("heading", { name: "Where is Meadowbrook?" }),
   ).toBeVisible();
   await expectAccessible(page, "Place map");
   await button(page, "Skip the map for now").click();
   await expect(
-    page.locator(".place-row strong", { hasText: "Croft" }),
+    page.locator(".place-row strong", { hasText: "Meadowbrook" }),
   ).toBeVisible();
   // On a phone the form waits behind its button again.
   await button(page, "Add a place").click();
   await page.getByLabel("Type").selectOption("Greenhouse");
-  await page.getByLabel("Inside").selectOption({ label: "Croft" });
+  await page.getByLabel("Inside").selectOption({ label: "Meadowbrook" });
   await page.getByLabel("Name", { exact: true }).fill("Greenhouse 2");
   await button(page, "Add this place").click();
   await expect(
@@ -332,13 +332,15 @@ test("the owner sets up the nursery and staff can sign in", async ({
   ).toBeVisible();
   await expectAccessible(page, "Place page");
 
-  // On a phone the compact breadcrumb steps back one parent at a time: Greenhouse 2 -> Croft -> Places.
+  // On a phone the compact breadcrumb steps back one parent at a time: Greenhouse 2 -> Meadowbrook -> Places.
   const crumbs = page.getByRole("navigation", { name: "Breadcrumb" });
   await expect(
-    crumbs.getByRole("button", { name: "Back to Croft" }),
+    crumbs.getByRole("button", { name: "Back to Meadowbrook" }),
   ).toBeVisible();
-  await crumbs.getByRole("button", { name: "Back to Croft" }).click();
-  await expect(page.getByRole("heading", { name: "Croft" })).toBeVisible();
+  await crumbs.getByRole("button", { name: "Back to Meadowbrook" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Meadowbrook" }),
+  ).toBeVisible();
   await crumbs.getByRole("button", { name: "Back to Places" }).click();
   await expect(page.getByRole("heading", { name: "Places" })).toBeVisible();
   await page.locator(".place-row strong", { hasText: "Greenhouse 2" }).click();
@@ -351,8 +353,10 @@ test("the owner sets up the nursery and staff can sign in", async ({
   await expect(
     page.getByRole("heading", { name: "Greenhouse 2" }),
   ).toBeVisible();
-  await crumbs.getByRole("button", { name: "Back to Croft" }).click();
-  await expect(page.getByRole("heading", { name: "Croft" })).toBeVisible();
+  await crumbs.getByRole("button", { name: "Back to Meadowbrook" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Meadowbrook" }),
+  ).toBeVisible();
   await crumbs.getByRole("button", { name: "Back to Places" }).click();
   await expect(page.getByRole("heading", { name: "Places" })).toBeVisible();
   await leaveManage(page);
@@ -738,8 +742,10 @@ test("the owner sets up the nursery and staff can sign in", async ({
     page.getByRole("link", { name: "Open the PDF instead" }),
   ).toBeVisible();
   await expectAccessible(page, "Place label printing");
-  await page.getByRole("button", { name: "Back to Croft" }).click();
-  await expect(page.getByRole("heading", { name: "Croft" })).toBeVisible();
+  await page.getByRole("button", { name: "Back to Meadowbrook" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Meadowbrook" }),
+  ).toBeVisible();
   await page.getByRole("button", { name: "Back to Places" }).click();
   await expect(page.getByRole("heading", { name: "Places" })).toBeVisible();
   await leaveManage(page);

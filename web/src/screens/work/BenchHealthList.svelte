@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tick } from "svelte";
   import Pencil from "@lucide/svelte/icons/pencil";
   import {
     unexplained,
@@ -46,14 +47,35 @@
     return Boolean(expandedIds[check.id]) || Boolean(check.problem);
   }
 
+  let list = $state<HTMLElement>();
+
+  /** The button just pressed went away with its card, so a keyboard carries on from the tray's other one. */
+  async function keepPlace(id: string) {
+    await tick();
+    list
+      ?.querySelector<HTMLElement>(`[data-toggle="${CSS.escape(id)}"]`)
+      ?.focus();
+  }
+
   function openTray(id: string) {
     expandedIds = { ...expandedIds, [id]: true };
+    void keepPlace(id);
   }
 
   function closeTray(id: string) {
     const next = { ...expandedIds };
     delete next[id];
     expandedIds = next;
+    void keepPlace(id);
+  }
+
+  function answer(check: BenchCheck, outcome: BenchChoice) {
+    check.outcome = outcome;
+    if (outcome === "Clear" && check.problem) {
+      // Open only because it needed a note, so it stays open until they press Done.
+      expandedIds = { ...expandedIds, [check.id]: true };
+      check.problem = "";
+    }
   }
 
   function markAll(outcome: BenchChoice) {
@@ -127,7 +149,7 @@
     {/if}
   </fieldset>
 
-  <fieldset class="stack bench-health-trays">
+  <fieldset class="stack bench-health-trays" bind:this={list}>
     <legend class="visually-hidden">
       {i18n.m.work.healthCheck.eachTrayLegend}
     </legend>
@@ -149,6 +171,7 @@
                 <button
                   type="button"
                   class="link-button bench-health-toggle"
+                  data-toggle={check.id}
                   onclick={() => closeTray(check.id)}
                 >
                   {i18n.m.common.done}
@@ -166,12 +189,7 @@
                 <button
                   type="button"
                   aria-pressed={check.outcome === choice.outcome}
-                  onclick={() => {
-                    check.outcome = choice.outcome;
-                    if (choice.outcome === "Clear") {
-                      check.problem = "";
-                    }
-                  }}
+                  onclick={() => answer(check, choice.outcome)}
                 >
                   {choice.label}
                 </button>
@@ -221,6 +239,7 @@
             <button
               type="button"
               class="link-button bench-health-toggle"
+              data-toggle={check.id}
               aria-label={i18n.t(i18n.m.work.healthCheck.changeTrayAria, {
                 code: check.labelCode,
               })}

@@ -16,6 +16,14 @@ export function homeCountry(): string {
   }
 }
 
+/**
+ * Whether a seed packet's country can be left blank. It has to be known for UK plant passports, unless the packet was
+ * saved without one while they were off.
+ */
+export function canLeaveOriginBlank(savedOrigin?: string | null): boolean {
+  return !isOn("Passports") || savedOrigin === "";
+}
+
 /** Remembers the country chosen for something grown here, to start from next time. */
 export function rememberHomeCountry(code: string) {
   const country = code.trim().toUpperCase();

@@ -38,6 +38,8 @@
   let shownCount = $state(25);
   let amount = $state<number | undefined>();
   let problem = $state("");
+  /** Why a count couldn't be saved, shown in the card being counted. */
+  let countProblem = $state("");
   let busy = $state(false);
   let loaded = $state(false);
   let archived = $state(false);
@@ -86,22 +88,28 @@
     }
     busy = true;
     problem = "";
-    await attempt(
-      async () => {
-        const { response, error } = await api.PUT("/api/consumables/{id}", {
-          params: { path: { id: item.id } },
-          body: { quantity: amount ?? null, archived: archive },
-        });
-        if (!response.ok) {
-          problem = error?.message ?? i18n.m.production.consumables.saveFailed;
-          return;
-        }
-        counting = "";
-        moreFor = "";
-        await load();
-      },
-      (m) => (problem = m),
-    );
+    countProblem = "";
+    // A count that couldn't be saved says so in its own card. Anything else says so at the top.
+    const fail = (message: string) => {
+      if (archive === undefined) countProblem = message;
+      else problem = message;
+    };
+    await attempt(async () => {
+      const { response, error } = await api.PUT("/api/consumables/{id}", {
+        params: { path: { id: item.id } },
+        body: {
+          quantity: archive === undefined ? (amount ?? null) : null,
+          archived: archive,
+        },
+      });
+      if (!response.ok) {
+        fail(error?.message ?? i18n.m.production.consumables.saveFailed);
+        return;
+      }
+      if (archive === undefined) counting = "";
+      moreFor = "";
+      await load();
+    }, fail);
     busy = false;
   }
 </script>
@@ -160,7 +168,7 @@
           </button>
         </div>
       {/if}
-      {#if problem && !counting}<p class="problem" role="alert">
+      {#if problem}<p class="problem" role="alert">
           {problem}
         </p>{/if}
       {#if archived || items.some((i) => i.archived)}
@@ -224,8 +232,8 @@
                       bind:value={amount}
                     />
                   </label>
-                  {#if problem}<p class="problem" role="alert">
-                      {problem}
+                  {#if countProblem}<p class="problem" role="alert">
+                      {countProblem}
                     </p>{/if}
                   <div class="form-actions">
                     <button disabled={busy} type="submit">
@@ -261,6 +269,7 @@
                     onclick={() => {
                       counting = item.id;
                       problem = "";
+                      countProblem = "";
                       moreFor = "";
                       amount = undefined;
                     }}

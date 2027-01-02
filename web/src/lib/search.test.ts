@@ -352,7 +352,7 @@ describe("search with codes as Hortiplanner makes them", () => {
       plant("lav", "Lavender", "Hidcote", null),
       plant("money", "Tomato", "Moneymaker", null),
     ],
-    places: [place("p12", "Bench 12", "Croft, Bench 12", "P0012")],
+    places: [place("p12", "Bench 12", "Meadowbrook, Bench 12", "P0012")],
   };
   const owner = { isOwner: true, canAsk: false };
   const first = (query: string) => search(query, sources, owner)[0].results[0];

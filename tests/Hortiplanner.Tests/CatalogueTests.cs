@@ -25,7 +25,7 @@ public sealed class CatalogueTests(PostgresFixture database)
         return Assert.IsType<PostgresException>(exception.InnerException);
     }
 
-    private static Location Site() => new() { Name = Unique("Croft"), Kind = LocationKind.Site };
+    private static Location Site() => new() { Name = Unique("Meadowbrook"), Kind = LocationKind.Site };
 
     private static Location Greenhouse(Location site, string? name = null) =>
         new() { Name = name ?? Unique("Greenhouse"), Kind = LocationKind.Greenhouse, ParentId = site.Id };

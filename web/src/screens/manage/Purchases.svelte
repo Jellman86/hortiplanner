@@ -1665,8 +1665,8 @@
                 description: line.description,
                 quantity:
                   line.quantity.trim() === "" ? null : Number(line.quantity),
-                netCost: Number(line.net),
-                vat: Number(vats[index] || 0),
+                netCost: parseStrictMoney(line.net) ?? 0,
+                vat: parseStrictMoney(vats[index] ?? "") ?? 0,
                 kind: line.kind,
                 notForNursery: line.notForNursery ?? false,
                 plantId:
@@ -2905,8 +2905,9 @@
                       <ul class="purchase-review-lines">
                         {#each lines as line, index (line.key)}
                           {@const qty = Number(line.quantity)}
-                          {@const netVal = Number(line.net) || 0}
-                          {@const vatVal = Number(vats[index] || 0)}
+                          {@const netVal = parseStrictMoney(line.net) ?? 0}
+                          {@const vatVal =
+                            parseStrictMoney(vats[index] ?? "") ?? 0}
                           <li>
                             <span>
                               {#if Number.isFinite(qty) && qty > 1}

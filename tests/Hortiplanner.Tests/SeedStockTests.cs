@@ -1063,6 +1063,36 @@ public sealed class SeedStockTests(PostgresFixture database)
         Assert.Equal("MissingOrigin", await LifecycleGapReasonAsync(nursery.Owner, blankStockId));
     }
 
+    [Fact]
+    public async Task Changing_a_packet_without_mentioning_its_country_leaves_the_country_as_it_was()
+    {
+        await using var nursery = await TwoPersonNursery.CreateAsync(database);
+        await SetPassportsFeatureAsync(nursery.Owner, on: false);
+        var french = await AddSeedAsync("Thyme", "FR");
+        var unknown = await AddSeedAsync("Foxglove", "");
+
+        await RenameAsync(french);
+        Assert.Equal("FR", await OriginAsync(french));
+
+        await SetPassportsFeatureAsync(nursery.Owner, on: true);
+        await RenameAsync(french);
+        await RenameAsync(unknown);
+        Assert.Equal("FR", await OriginAsync(french));
+        Assert.Equal(string.Empty, await OriginAsync(unknown));
+
+        async Task<Guid> AddSeedAsync(string description, string originCountry) =>
+            Json(await PostForTextAsync(nursery.Owner, "/api/seed-stock", new { description, unit = "Packets", initialAmount = 1m, originCountry })).GetProperty("id").GetGuid();
+
+        async Task RenameAsync(Guid id)
+        {
+            using var renamed = await nursery.Owner.PutAsJsonAsync(Route($"/api/seed-stock/{id}"), new { description = "Renamed", unit = "Packets", initialAmount = 1m }, Cancellation);
+            Assert.Equal(HttpStatusCode.NoContent, renamed.StatusCode);
+        }
+
+        async Task<string?> OriginAsync(Guid id) =>
+            (await nursery.Owner.GetFromJsonAsync<JsonElement>(Route($"/api/seed-stock/{id}"), Cancellation)).GetProperty("item").GetProperty("originCountry").GetString();
+    }
+
     private static async Task SetPassportsFeatureAsync(HttpClient owner, bool on)
     {
         using var res = await owner.PutAsJsonAsync(Route("/api/settings/features/Passports"), new { on }, Cancellation);

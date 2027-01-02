@@ -208,7 +208,7 @@ public sealed class AssistantTests(PostgresFixture database)
 
         async Task<Guid> PlaceAsync(string name, string kind, Guid? parentId) =>
             Json(await PostForTextAsync(nursery.Owner, "/api/locations", new { name, kind, parentId })).GetProperty("id").GetGuid();
-        var site = await PlaceAsync("Croft Test", "Site", null);
+        var site = await PlaceAsync("Meadowbrook Test", "Site", null);
         var greenhouse = await PlaceAsync("Greenhouse Nine", "Greenhouse", site);
         var bench = await PlaceAsync("Bench Seven", "Bench", greenhouse);
         var plant = Json(await PostForTextAsync(nursery.Owner, "/api/plants", new { commonName = "Cornflower", xylellaHost = false, protectedVariety = false })).GetProperty("id").GetGuid();
@@ -270,7 +270,7 @@ public sealed class AssistantTests(PostgresFixture database)
         Assert.Contains("Hidcote", aboutPlant, StringComparison.Ordinal);
         Assert.DoesNotContain("Munstead", aboutPlant, StringComparison.Ordinal);
 
-        var site = Json(await PostForTextAsync(nursery.Owner, "/api/locations", new { name = "Croft Test", kind = "Site", parentId = (Guid?)null })).GetProperty("id").GetGuid();
+        var site = Json(await PostForTextAsync(nursery.Owner, "/api/locations", new { name = "Meadowbrook Test", kind = "Site", parentId = (Guid?)null })).GetProperty("id").GetGuid();
         foreach (var feature in new[] { "Climate", "Jobs" })
         {
             using var off = await nursery.Owner.PutAsJsonAsync(Route($"/api/settings/features/{feature}"), new { on = false }, Cancellation);
@@ -293,7 +293,7 @@ public sealed class AssistantTests(PostgresFixture database)
             Assert.Equal(HttpStatusCode.NoContent, saved.StatusCode);
         }
 
-        var site = Json(await PostForTextAsync(nursery.Owner, "/api/locations", new { name = "Croft Test", kind = "Site", parentId = (Guid?)null })).GetProperty("id").GetGuid();
+        var site = Json(await PostForTextAsync(nursery.Owner, "/api/locations", new { name = "Meadowbrook Test", kind = "Site", parentId = (Guid?)null })).GetProperty("id").GetGuid();
         var greenhouse = Json(await PostForTextAsync(nursery.Owner, "/api/locations", new { name = "Greenhouse Nine", kind = "Greenhouse", parentId = site })).GetProperty("id").GetGuid();
         var bench = Json(await PostForTextAsync(nursery.Owner, "/api/locations", new { name = "Bench Seven", kind = "Bench", parentId = greenhouse })).GetProperty("id").GetGuid();
 
@@ -751,7 +751,7 @@ public sealed class AssistantTests(PostgresFixture database)
         await using var nursery = await TwoPersonNursery.CreateAsync(database, outsideWorld: openRouter);
         await SetUpAsync(nursery, openRouter);
 
-        var site = await AddAsync(nursery.Owner, "/api/locations", new { name = "Croft Nursery", kind = "Site", parentId = (Guid?)null });
+        var site = await AddAsync(nursery.Owner, "/api/locations", new { name = "Meadowbrook Nursery", kind = "Site", parentId = (Guid?)null });
         var greenhouse = await AddAsync(nursery.Owner, "/api/locations", new { name = "Glasshouse 1", kind = "Greenhouse", parentId = site });
         var bench = await AddAsync(nursery.Owner, "/api/locations", new { name = "Propagation Bench", kind = "Bench", parentId = greenhouse });
         var plant = await AddAsync(nursery.Owner, "/api/plants", new { commonName = "Lavender", botanicalName = "Lavandula angustifolia", xylellaHost = false, protectedVariety = false });
@@ -789,7 +789,7 @@ public sealed class AssistantTests(PostgresFixture database)
         await using var nursery = await TwoPersonNursery.CreateAsync(database, clock: clock, outsideWorld: openRouter);
         await SetUpAsync(nursery, openRouter);
 
-        var site = await AddAsync(nursery.Owner, "/api/locations", new { name = "Croft Nursery", kind = "Site", parentId = (Guid?)null });
+        var site = await AddAsync(nursery.Owner, "/api/locations", new { name = "Meadowbrook Nursery", kind = "Site", parentId = (Guid?)null });
         var house = await AddAsync(nursery.Owner, "/api/locations", new { name = "Tunnel A", kind = "Polytunnel", parentId = site });
         await using (var scope = nursery.App.Services.CreateAsyncScope())
         {

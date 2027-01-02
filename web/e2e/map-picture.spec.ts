@@ -37,10 +37,10 @@ async function pretendMap(page: Page, onPicture = true) {
 
     const site = {
       id: "site",
-      name: "Croft",
+      name: "Meadowbrook",
       kind: "Site",
       parentId: null,
-      path: "Croft",
+      path: "Meadowbrook",
       labelCode: "P0001",
       archived: false,
       photoIds: [],
@@ -81,11 +81,13 @@ test("a place is drawn on the nursery's own picture", async ({ page }) => {
     .getByRole("navigation", { name: "Main" })
     .getByRole("button", { name: "Places" })
     .click();
-  await page.locator(".place-row", { hasText: "Croft" }).click();
-  await expect(page.getByText("Croft isn't on the map yet.")).toBeVisible();
+  await page.locator(".place-row", { hasText: "Meadowbrook" }).click();
+  await expect(
+    page.getByText("Meadowbrook isn't on the map yet."),
+  ).toBeVisible();
   await page.getByRole("button", { name: "Draw it on the map" }).click();
   await expect(
-    page.getByRole("heading", { name: "Where is Croft?" }),
+    page.getByRole("heading", { name: "Where is Meadowbrook?" }),
   ).toBeVisible();
   await expect(
     page.getByText("This is the nursery's own picture."),
@@ -111,7 +113,9 @@ test("a place is drawn on the nursery's own picture", async ({ page }) => {
   await page.getByRole("button", { name: "Save the outline" }).click();
 
   await expect.poll(() => outline.saved).not.toBeNull();
-  await expect(page.getByRole("heading", { name: "Croft" })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Meadowbrook" }),
+  ).toBeVisible();
   // Back on the place's page, its outline shows on the picture.
   await expect(page.locator(".place-mini-map-canvas")).toBeVisible();
   await expect(
@@ -134,7 +138,7 @@ async function drawOnAPhone(page: Page) {
     .getByRole("button", { name: "More" })
     .click();
   await page.getByRole("button", { name: "Places", exact: true }).click();
-  await page.locator(".place-row", { hasText: "Croft" }).click();
+  await page.locator(".place-row", { hasText: "Meadowbrook" }).click();
   await page.getByRole("button", { name: "Draw it on the map" }).click();
   await expect(page.getByRole("button", { name: "Finish" })).toBeEnabled();
 }

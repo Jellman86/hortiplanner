@@ -46,7 +46,7 @@ public sealed class PassportTests(PostgresFixture database)
 
     private static async Task<(Guid Outside, Guid Tunnel)> PlacesAsync(HttpClient owner)
     {
-        var site = await AddAsync(owner, "/api/locations", new { name = "Croft", kind = "Site" });
+        var site = await AddAsync(owner, "/api/locations", new { name = "Meadowbrook", kind = "Site" });
         return (await AddAsync(owner, "/api/locations", new { name = "Standing ground", kind = "StandingBed", parentId = site }),
             await AddAsync(owner, "/api/locations", new { name = "Tunnel", kind = "Polytunnel", parentId = site }));
     }

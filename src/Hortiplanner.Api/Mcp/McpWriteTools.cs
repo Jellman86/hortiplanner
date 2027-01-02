@@ -661,9 +661,16 @@ internal static class McpWriteTools
             return false;
         }
 
-        if (HasProperty(args, "originCountry") && !TryGetRequiredText(args, "originCountry", 2, out originCountry, out error))
+        if (HasProperty(args, "originCountry"))
         {
-            return false;
+            // Whether it can be left blank depends on UK plant passports, which the update itself checks.
+            if (!TryGetOptionalNullableString(args, "originCountry", out var origin) || origin?.Trim().Length > 2)
+            {
+                error = "'originCountry' must be a two-letter country code, or null to leave it blank.";
+                return false;
+            }
+
+            originCountry = origin?.Trim() ?? string.Empty;
         }
 
         return true;

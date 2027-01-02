@@ -37,7 +37,7 @@ const button = (words: string) =>
 
 function nurseryPayload(overrides: Record<string, unknown> = {}) {
   return {
-    name: "Croft Nursery",
+    name: "Meadowbrook Nursery",
     address: "1 Nursery Lane",
     phone: null,
     email: null,
@@ -77,7 +77,10 @@ afterEach(() => {
 
 describe("Nursery details concurrency guard", () => {
   it("sends the loaded version, advances it from ETag on save, and offers Reload the latest details on a stale conflict", async () => {
-    let serverDetails = nurseryPayload({ version: 2, name: "Croft Nursery" });
+    let serverDetails = nurseryPayload({
+      version: 2,
+      name: "Meadowbrook Nursery",
+    });
     apiGetMock.mockImplementation((path: string) => {
       if (path === "/api/settings/nursery") {
         return Promise.resolve({

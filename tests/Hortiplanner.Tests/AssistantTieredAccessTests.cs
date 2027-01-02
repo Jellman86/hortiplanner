@@ -30,7 +30,7 @@ public sealed class AssistantTieredAccessTests(PostgresFixture database)
 
     private static async Task<SeededNursery> SeedNurseryAsync(HttpClient owner)
     {
-        var site = await AddAsync(owner, "/api/locations", new { name = "Croft Nursery", kind = "Site", parentId = (Guid?)null });
+        var site = await AddAsync(owner, "/api/locations", new { name = "Meadowbrook Nursery", kind = "Site", parentId = (Guid?)null });
         var house = await AddAsync(owner, "/api/locations", new { name = "House 1", kind = "Greenhouse", parentId = site });
         var plant = await AddAsync(owner, "/api/plants", new { commonName = "Lavender", variety = "Hidcote", botanicalName = "Lavandula angustifolia", xylellaHost = true, protectedVariety = false });
         var pot = await AddAsync(owner, "/api/pot-sizes", new { name = "9cm" });
@@ -233,7 +233,7 @@ public sealed class AssistantTieredAccessTests(PostgresFixture database)
         var openRouter = new PretendOpenRouter();
         await using var nursery = await TwoPersonNursery.CreateAsync(database, outsideWorld: openRouter);
         await SetUpAsync(nursery, openRouter, shareBusinessData: false);
-        var site = await AddAsync(nursery.Owner, "/api/locations", new { name = "Croft Nursery", kind = "Site", parentId = (Guid?)null });
+        var site = await AddAsync(nursery.Owner, "/api/locations", new { name = "Meadowbrook Nursery", kind = "Site", parentId = (Guid?)null });
         var house = await AddAsync(nursery.Owner, "/api/locations", new { name = "Glasshouse 1", kind = "Greenhouse", parentId = site });
         var plant = await AddAsync(nursery.Owner, "/api/plants", new { commonName = "Thyme", variety = "Common", botanicalName = "Thymus vulgaris", xylellaHost = false, protectedVariety = false });
         var supplier = await AddAsync(nursery.Owner, "/api/suppliers", new { name = "Chiltern Seeds", supplies = "Seed" });

@@ -187,7 +187,7 @@ public sealed class TraceTests(PostgresFixture database)
         await using var nursery = await TwoPersonNursery.CreateAsync(database);
         using var settings = await nursery.Owner.PutAsJsonAsync(Route("/api/settings/nursery"), new { registrationNumber = "123456", passportAuthorisationStatus = "Yes" }, Cancellation);
         settings.EnsureSuccessStatusCode();
-        var site = Json(await PostForTextAsync(nursery.Owner, "/api/locations", new { name = "Croft", kind = "Site" })).GetProperty("id").GetGuid();
+        var site = Json(await PostForTextAsync(nursery.Owner, "/api/locations", new { name = "Meadowbrook", kind = "Site" })).GetProperty("id").GetGuid();
         var house = Json(await PostForTextAsync(nursery.Owner, "/api/locations", new { name = "Glasshouse 2", kind = "Greenhouse", parentId = site })).GetProperty("id").GetGuid();
         var plant = Json(await PostForTextAsync(nursery.Owner, "/api/plants", new { commonName = "Rosemary", botanicalName = "Salvia rosmarinus", xylellaHost = true, protectedVariety = false })).GetProperty("id").GetGuid();
         var supplier = Json(await PostForTextAsync(nursery.Owner, "/api/suppliers", new { name = "Heritage Plugs", passportRegistrationNumber = "GB-88776" })).GetProperty("id").GetGuid();
@@ -272,7 +272,7 @@ public sealed class TraceTests(PostgresFixture database)
 
         Assert.Equal(HttpStatusCode.Created, await PostStatusAsync(nursery.Owner, $"/api/containers/{parentTray}/plant-health",
             new { eventId = Guid.NewGuid(), outcome = "Suspected", findings = "Suspected quarantine pest." }));
-        var site = Json(await PostForTextAsync(nursery.Owner, "/api/locations", new { name = "Croft", kind = "Site" })).GetProperty("id").GetGuid();
+        var site = Json(await PostForTextAsync(nursery.Owner, "/api/locations", new { name = "Meadowbrook", kind = "Site" })).GetProperty("id").GetGuid();
         var bench = Json(await PostForTextAsync(nursery.Owner, "/api/locations", new { name = "Bench 1", kind = "Bench", parentId = site })).GetProperty("id").GetGuid();
         using var moveChild = await PostAsync(nursery.Staff, $"/api/containers/{childTray}/move", new { eventId = Guid.NewGuid(), occurredAt = DateTimeOffset.UtcNow, locationId = bench });
         Assert.Equal(HttpStatusCode.Conflict, moveChild.StatusCode);

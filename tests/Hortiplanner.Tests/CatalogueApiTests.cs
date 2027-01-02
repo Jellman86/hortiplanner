@@ -211,7 +211,7 @@ public sealed class CatalogueApiTests(PostgresFixture database)
         await AssertArchivedNameReuseAndRestoreConflictAsync(nursery.Owner, "/api/plants", new { commonName = "Thyme", protectedVariety = false });
         await AssertArchivedNameReuseAndRestoreConflictAsync(nursery.Owner, "/api/pot-sizes", new { name = "9cm" });
         await AssertArchivedNameReuseAndRestoreConflictAsync(nursery.Owner, "/api/suppliers", new { name = "Hillside Plants" });
-        await AssertArchivedNameReuseAndRestoreConflictAsync(nursery.Owner, "/api/locations", new { name = "Croft", kind = "Site" });
+        await AssertArchivedNameReuseAndRestoreConflictAsync(nursery.Owner, "/api/locations", new { name = "Meadowbrook", kind = "Site" });
 
         var site = await AddAsync(nursery.Owner, "/api/locations", new { name = "Main Site", kind = "Site" });
         await AssertArchivedNameReuseAndRestoreConflictAsync(nursery.Owner, "/api/locations", new { name = "Greenhouse 1", kind = "Greenhouse", parentId = site });
@@ -255,7 +255,7 @@ public sealed class CatalogueApiTests(PostgresFixture database)
     public async Task A_location_must_sit_at_the_right_level(string kind, bool underSite)
     {
         await using var nursery = await TwoPersonNursery.CreateAsync(database);
-        var site = await AddAsync(nursery.Owner, "/api/locations", new { name = "Croft", kind = "Site" });
+        var site = await AddAsync(nursery.Owner, "/api/locations", new { name = "Meadowbrook", kind = "Site" });
 
         var status = await PostStatusAsync(nursery.Owner, "/api/locations", new { name = "Wrong", kind, parentId = underSite ? site : (Guid?)null });
 
@@ -266,7 +266,7 @@ public sealed class CatalogueApiTests(PostgresFixture database)
     public async Task A_bench_can_sit_on_a_site_but_a_site_stands_alone_and_others_need_a_place()
     {
         await using var nursery = await TwoPersonNursery.CreateAsync(database);
-        var site = await AddAsync(nursery.Owner, "/api/locations", new { name = "Croft", kind = "Site" });
+        var site = await AddAsync(nursery.Owner, "/api/locations", new { name = "Meadowbrook", kind = "Site" });
 
         Assert.Equal(HttpStatusCode.Created, await PostStatusAsync(nursery.Owner, "/api/locations", new { name = "Bench 1", kind = "Bench", parentId = site }));
         Assert.Equal(HttpStatusCode.BadRequest, await PostStatusAsync(nursery.Owner, "/api/locations", new { name = "Other farm", kind = "Site", parentId = site }));
@@ -277,7 +277,7 @@ public sealed class CatalogueApiTests(PostgresFixture database)
     public async Task Locations_build_from_site_to_greenhouse_to_bench()
     {
         await using var nursery = await TwoPersonNursery.CreateAsync(database);
-        var site = await AddAsync(nursery.Owner, "/api/locations", new { name = "Croft", kind = "Site" });
+        var site = await AddAsync(nursery.Owner, "/api/locations", new { name = "Meadowbrook", kind = "Site" });
         var greenhouse = await AddAsync(nursery.Owner, "/api/locations", new { name = "Greenhouse 2", kind = "Greenhouse", parentId = site });
         var bench = await AddAsync(nursery.Owner, "/api/locations", new { name = "Bench 1", kind = "Bench", parentId = greenhouse });
 

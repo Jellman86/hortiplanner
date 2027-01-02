@@ -1298,7 +1298,14 @@
     }
   }
 
-  function selectSeedStockItem(item: SeedStockItem) {
+  async function selectSeedStockItem(item: SeedStockItem) {
+    // Seed of another plant starts another batch, so first find out whether the last try was saved.
+    if (pending && item.plantId && item.plantId !== plantId) {
+      const resolved = await resolvePendingBeforeSwitch();
+      if (!resolved || !screenWork.isOpen()) {
+        return;
+      }
+    }
     applyStock({
       id: item.id,
       description: item.description,
@@ -1341,7 +1348,7 @@
     if (line.kind === "Seed" && line.seedStockId) {
       const matched = activeSeedStock.find((s) => s.id === line.seedStockId);
       if (matched) {
-        selectSeedStockItem(matched);
+        await selectSeedStockItem(matched);
         return;
       }
       const res = await api
@@ -1354,7 +1361,7 @@
         res.data?.item &&
         isActiveSeedStock(res.data.item)
       ) {
-        selectSeedStockItem(res.data.item);
+        await selectSeedStockItem(res.data.item);
         return;
       }
       if (!res || (!res.response.ok && res.response.status !== 404)) {
@@ -3367,7 +3374,7 @@
                         <button
                           type="button"
                           class="secondary origin-row"
-                          onclick={() => selectSeedStockItem(item)}
+                          onclick={() => void selectSeedStockItem(item)}
                         >
                           <PlantThumb
                             url={seedThumb(
@@ -3574,7 +3581,7 @@
             seedPackets={seedPacketsForSearch}
             onPickSeedPacket={(id) => {
               const item = activeSeedStock.find((stock) => stock.id === id);
-              if (item) selectSeedStockItem(item);
+              if (item) void selectSeedStockItem(item);
             }}
             initialQuery={searchFor}
           />

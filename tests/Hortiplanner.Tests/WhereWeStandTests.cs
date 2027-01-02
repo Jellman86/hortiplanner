@@ -160,7 +160,7 @@ public sealed class WhereWeStandTests(PostgresFixture database)
         var clock = new TestClock(new DateTimeOffset(2026, 12, 25, 10, 0, 0, TimeSpan.Zero));
         await using var nursery = await TwoPersonNursery.CreateAsync(database, clock: clock);
 
-        var site = await AddAsync(nursery.Owner, "/api/locations", new { name = "Croft", kind = "Site" });
+        var site = await AddAsync(nursery.Owner, "/api/locations", new { name = "Meadowbrook", kind = "Site" });
         var bench = await AddAsync(nursery.Owner, "/api/locations", new { name = "Bench 1", kind = "Bench", parentId = site });
         await NameNurseryAsync(nursery.Owner);
         var customer = await AddAsync(nursery.Owner, "/api/customers", new { name = "Secret Trade Customer Ltd", address = "1 Secret Road" });

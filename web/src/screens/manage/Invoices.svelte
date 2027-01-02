@@ -460,6 +460,7 @@
         writing = false;
         pendingDraftRates = null;
         activeWritingSession = 0;
+        returnedNurseryNotice = false;
         void attempt(load, setProblem);
       }
     }),
@@ -715,6 +716,7 @@
           );
           issued = { id: data.id, number: Number(data.number), hasTrayPlants };
           writing = false;
+          returnedNurseryNotice = false;
           pendingDraftRates = null;
           activeWritingSession = 0;
           replaceSteps({
@@ -781,6 +783,7 @@
 
     issued = { id: first.id, number: Number(first.number) };
     writing = false;
+    returnedNurseryNotice = false;
     pendingDraftRates = null;
     activeWritingSession = 0;
     replaceSteps({

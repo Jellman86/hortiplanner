@@ -151,7 +151,11 @@ async function pretendPrinters(page: Page, canAsk = false) {
     }
     if (path === "/api/settings/nursery") {
       await route.fulfill({
-        json: { name: "Croft Plants", hasLogo: false, paymentTermsDays: 30 },
+        json: {
+          name: "Meadowbrook Plants",
+          hasLogo: false,
+          paymentTermsDays: 30,
+        },
       });
       return;
     }

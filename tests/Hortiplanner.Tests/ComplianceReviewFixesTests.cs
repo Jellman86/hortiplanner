@@ -61,7 +61,7 @@ public sealed class ComplianceReviewFixesTests(PostgresFixture database)
     private static async Task<(Guid PlantId, Guid BatchId, Guid ContainerId)> StartBoughtInDutchLavenderAsync(
         TwoPersonNursery nursery, TestClock clock)
     {
-        var site = await AddAsync(nursery.Owner, "/api/locations", new { name = "Croft", kind = "Site" });
+        var site = await AddAsync(nursery.Owner, "/api/locations", new { name = "Meadowbrook", kind = "Site" });
         var greenhouse = await AddAsync(nursery.Owner, "/api/locations", new { name = "Glasshouse 1", kind = "Greenhouse", parentId = site });
         var plant = await AddAsync(nursery.Owner, "/api/plants", new { commonName = "Lavender", botanicalName = "Lavandula spica", xylellaHost = false });
         var supplier = await AddAsync(nursery.Owner, "/api/suppliers", new { name = "Dutch Plugs BV" });
@@ -658,7 +658,7 @@ public sealed class ComplianceReviewFixesTests(PostgresFixture database)
 
     private static async Task<Guid> SeedHeldTrayWithInspectorWorkAsync(HttpClient owner, TestClock clock)
     {
-        var siteId = await AddAsync(owner, "/api/locations", new { name = "Croft", kind = "Site" });
+        var siteId = await AddAsync(owner, "/api/locations", new { name = "Meadowbrook", kind = "Site" });
         var quarantineId = await AddAsync(owner, "/api/locations", new { name = "Quarantine bay", kind = "Greenhouse", parentId = siteId });
         var plantId = await AddAsync(owner, "/api/plants", new { commonName = "Lavender", botanicalName = "Lavandula angustifolia", xylellaHost = true });
         var started = Json(await PostForTextAsync(owner, "/api/batches", new
@@ -963,7 +963,7 @@ public sealed class ComplianceReviewFixesTests(PostgresFixture database)
 
     private static async Task<Guid> SeedItem19AssistantDataAsync(HttpClient owner, TestClock clock)
     {
-        var siteId = await AddAsync(owner, "/api/locations", new { name = "Croft", kind = "Site" });
+        var siteId = await AddAsync(owner, "/api/locations", new { name = "Meadowbrook", kind = "Site" });
         var houseId = await AddAsync(owner, "/api/locations", new { name = "House 1", kind = "Greenhouse", parentId = siteId });
         var plantId = await AddAsync(owner, "/api/plants", new { commonName = "Lavender", variety = "Hidcote", botanicalName = "Lavandula angustifolia", xylellaHost = true });
         var trayId = Json(await PostForTextAsync(owner, "/api/batches", new
@@ -1249,7 +1249,7 @@ public sealed class ComplianceReviewFixesTests(PostgresFixture database)
 
     private static async Task<(Guid OriginTray, string OriginLabel, string SiblingLabel)> SeedRelatedHoldTraysAsync(TwoPersonNursery nursery, TestClock clock)
     {
-        var site = await AddAsync(nursery.Owner, "/api/locations", new { name = "Croft", kind = "Site" });
+        var site = await AddAsync(nursery.Owner, "/api/locations", new { name = "Meadowbrook", kind = "Site" });
         var house = await AddAsync(nursery.Owner, "/api/locations", new { name = "Greenhouse 1", kind = "Greenhouse", parentId = site });
         var tunnel = await AddAsync(nursery.Owner, "/api/locations", new { name = "Tunnel 2", kind = "Polytunnel", parentId = site });
         var plant = await AddAsync(nursery.Owner, "/api/plants", new { commonName = "Lavender", botanicalName = "Lavandula angustifolia", xylellaHost = true });

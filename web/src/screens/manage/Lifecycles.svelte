@@ -1199,9 +1199,9 @@
               </code>
             {/each}
           </div>
-        {:else}
+        {:else if item.originCountry}
           <span class="muted lifecycle-row-meta">
-            {originCountryWords(item.originCountry || "GB")}
+            {originCountryWords(item.originCountry)}
           </span>
         {/if}
         {#if asNum(item.soldTotal) > 0 || asNum(item.lostTotal) > 0}

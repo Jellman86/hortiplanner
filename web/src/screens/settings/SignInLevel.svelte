@@ -126,6 +126,7 @@
         level = chosen;
         saved = i18n.m.settings.externalSignIn.savedThisAppliesStraightAway;
       } catch (error) {
+        pendingLevel = null;
         picked = level;
         throw error;
       }
@@ -133,6 +134,8 @@
     }, setProblem);
 
   const setLevel = (chosen: Schemas["SignInLevel"]) => {
+    // Another choice replaces the one that was waiting for a password.
+    pendingLevel = null;
     if (
       level !== null &&
       looser[chosen] < looser[level] &&

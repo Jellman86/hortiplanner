@@ -37,6 +37,8 @@
   let name = $state("");
   let nameInput = $state<HTMLInputElement>();
   let problem = $state("");
+  /** Why a count couldn't be saved, shown in the card being counted. */
+  let countProblem = $state("");
   let saved = $state("");
   let renaming = $state<string | null>(null);
   let newName = $state("");
@@ -147,24 +149,27 @@
     event.preventDefault();
     saved = "";
     problem = "";
+    countProblem = "";
 
-    return attempt(async () => {
-      const { response } = await api.PUT("/api/pot-sizes/{id}/quantity", {
-        params: { path: { id } },
-        body: {
-          quantity: optional(newCount) === null ? null : Number(newCount),
-        },
-      });
+    return attempt(
+      async () => {
+        const { response } = await api.PUT("/api/pot-sizes/{id}/quantity", {
+          params: { path: { id } },
+          body: {
+            quantity: optional(newCount) === null ? null : Number(newCount),
+          },
+        });
 
-      if (response.ok) {
-        counting = null;
-        problem = "";
-        saved = i18n.m.production.potSizes.savedCountNotice;
-        await load();
-      } else {
-        problem = i18n.m.production.potSizes.enterWholeNumber;
-      }
-    }, setProblem);
+        if (response.ok) {
+          counting = null;
+          saved = i18n.m.production.potSizes.savedCountNotice;
+          await load();
+        } else {
+          countProblem = i18n.m.production.potSizes.enterWholeNumber;
+        }
+      },
+      (message) => (countProblem = message),
+    );
   };
 
   const archive = (size: Schemas["PotSizeResponse"]) =>
@@ -252,7 +257,7 @@
 
     <section class="stack">
       {#if saved}<p class="card done" role="status">{saved}</p>{/if}
-      {#if problem && !counting}<p class="problem" role="alert">
+      {#if problem}<p class="problem" role="alert">
           {problem}
         </p>{/if}
 
@@ -353,8 +358,8 @@
                     {i18n.m.production.potSizes.howManyLabel}
                     <input bind:value={newCount} inputmode="numeric" />
                   </label>
-                  {#if problem}<p class="problem" role="alert">
-                      {problem}
+                  {#if countProblem}<p class="problem" role="alert">
+                      {countProblem}
                     </p>{/if}
                   <div class="row form-actions">
                     <button type="submit">
@@ -382,6 +387,7 @@
                       counting = size.id;
                       moreFor = "";
                       problem = "";
+                      countProblem = "";
                       newCount = size.quantityInStock?.toString() ?? "";
                     }}
                   >
