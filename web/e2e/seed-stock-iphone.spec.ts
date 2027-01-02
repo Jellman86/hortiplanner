@@ -302,7 +302,7 @@ test("seed stock purchase check, passport recording and sowing drawdown work at 
     expect((await answer.boundingBox())!.width).toBeGreaterThan(list.width / 2);
   }
 
-  // Changing one answer leads straight back here, and its buttons share one row.
+  // Changing one answer leads straight back here. Back would only go a step further away, so it isn't offered.
   await page.getByRole("button", { name: /^Change seed sown/ }).click();
   const backToCheck = page.getByRole("button", { name: "Back to check" });
   await expect(backToCheck).toBeVisible();
@@ -312,7 +312,7 @@ test("seed stock purchase check, passport recording and sowing drawdown work at 
     .evaluateAll((buttons) =>
       buttons.map((button) => Math.round(button.getBoundingClientRect().top)),
     );
-  expect(tops).toHaveLength(3);
+  expect(tops).toHaveLength(2);
   expect(new Set(tops).size).toBe(1);
   await backToCheck.click();
   await page.getByRole("button", { name: "Start batch" }).click();

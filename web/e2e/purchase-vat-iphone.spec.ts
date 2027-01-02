@@ -884,7 +884,10 @@ test("a photographed invoice failure shows a focused red alert card when OCR is 
   await expectAccessible(page, "Purchases, invoice read failed");
 
   // Going on to type it in leaves the failed reading behind, so it can't be taken for a problem with the next step.
-  await page.getByLabel("Supplier", { exact: true }).selectOption(hillside);
+  await page
+    .locator("label", { hasText: /^\s*Supplier/ })
+    .locator("select")
+    .selectOption(hillside);
   await page.getByRole("button", { name: "Next" }).click();
   await expect(
     page.getByRole("heading", { name: "Items and costs" }),

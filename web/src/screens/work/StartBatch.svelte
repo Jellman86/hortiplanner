@@ -3953,7 +3953,7 @@
           primaryLabel={nextLabel}
           primaryDisabled={!sowingReady}
           onPrimary={nextOrCheck}
-          backLabel={i18n.m.common.back}
+          backLabel={changingOneAnswer ? "" : i18n.m.common.back}
           onBack={back}
           cancelLabel={i18n.m.common.cancel}
           {onCancel}
@@ -4242,7 +4242,7 @@
           primaryLabel={nextLabel}
           primaryDisabled={!whereFromDone}
           onPrimary={nextOrCheck}
-          backLabel={i18n.m.common.back}
+          backLabel={changingOneAnswer ? "" : i18n.m.common.back}
           onBack={back}
           cancelLabel={i18n.m.common.cancel}
           {onCancel}
@@ -4278,7 +4278,7 @@
             ? nextLabel
             : i18n.m.work.startBatch.skipPhotos}
           onPrimary={nextOrCheck}
-          backLabel={i18n.m.common.back}
+          backLabel={changingOneAnswer ? "" : i18n.m.common.back}
           onBack={back}
           cancelLabel={i18n.m.common.cancel}
           {onCancel}
@@ -4394,7 +4394,7 @@
         <FormFooter
           primaryLabel={nextLabel}
           onPrimary={nextOrCheck}
-          backLabel={i18n.m.common.back}
+          backLabel={changingOneAnswer ? "" : i18n.m.common.back}
           onBack={back}
           cancelLabel={i18n.m.common.cancel}
           {onCancel}

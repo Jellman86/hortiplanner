@@ -255,9 +255,7 @@ test("a seed packet photo fills in New batch, to check before starting", async (
   await page.getByRole("button", { name: "Change seed cost" }).click();
   await expect(costBox).toHaveValue("0");
   await costBox.fill("£1.80");
-  await page.getByRole("button", { name: "Next" }).click();
-  await page.getByRole("button", { name: "Next" }).click();
-  await page.getByRole("button", { name: "Next" }).click();
+  await page.getByRole("button", { name: "Back to check" }).click();
   await expect(check).toContainText(/Seed cost\s*£1\.80/);
   await page.getByRole("button", { name: "Start batch" }).click();
   await expect(page.getByRole("status")).toContainText("Started");

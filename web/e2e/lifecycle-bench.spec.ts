@@ -507,7 +507,7 @@ test("a treatment started from + New belongs to Record work, and its form stays 
   await page.goto("/");
 
   const bar = page.locator(".bottom-nav");
-  await bar.getByRole("button", { name: "New", exact: true }).click();
+  await bar.getByRole("button", { name: "+ New", exact: true }).click();
   await page.getByRole("button", { name: /^Treatment/ }).click();
   await expect(
     page.getByRole("heading", { name: "Record a treatment" }),
