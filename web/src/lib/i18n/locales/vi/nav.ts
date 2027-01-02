@@ -228,6 +228,17 @@ export const nav = {
     sentCopies: {
       other: "Đã gửi {count} bản tới {name}.",
     },
+    attention: {
+      HeadOpen:
+        "Đầu in đang mở. Sẽ không có nhãn nào ra cho đến khi bạn đóng lại.",
+      Jammed: "Nhãn bị kẹt. Sẽ không có nhãn nào ra cho đến khi bạn gỡ kẹt.",
+      OutOfLabels:
+        "Máy đã hết nhãn. Sẽ không có nhãn nào ra cho đến khi bạn lắp thêm.",
+      OutOfRibbon:
+        "Máy đã hết ruy băng. Sẽ không có nhãn nào ra cho đến khi bạn lắp ruy băng mới.",
+      Paused:
+        "Máy đang tạm dừng. Sẽ không có nhãn nào ra cho đến khi bạn bấm nút tạm dừng trên máy in.",
+    },
     printFailed: "Không in được. Hãy thử mở tệp PDF thay thế.",
     noConnection:
       "Không có kết nối mạng nên chưa gửi in được. Vui lòng thử lại sau ít phút.",

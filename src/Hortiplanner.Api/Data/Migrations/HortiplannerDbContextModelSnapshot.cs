@@ -2706,6 +2706,10 @@ namespace Hortiplanner.Api.Data.Migrations
                         .HasColumnType("text")
                         .HasColumnName("address");
 
+                    b.Property<string>("AfterPrinting")
+                        .HasColumnType("text")
+                        .HasColumnName("after_printing");
+
                     b.Property<int?>("Darkness")
                         .HasColumnType("integer")
                         .HasColumnName("darkness");

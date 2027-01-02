@@ -397,7 +397,9 @@ export const settings = {
     brotherTj4020tn203DpiEthernetZpl:
       "Brother TJ-4020TN (203 dpi, Ethernet, ZPL)",
     brotherTj4020tnNote:
-      "Dieser industrielle Thermotransferdrucker aus Metall wird per Ethernet angeschlossen und nimmt Rollen mit 76 mm oder 45 mm Kern sowie 450 m Farbband. Er läuft im ZPL-Modus bei Geschwindigkeit 2 bis 10; schalte den Abreißmodus am Drucker aus, falls kurze Etiketten falsch eingezogen werden.",
+      "Dieser industrielle Thermotransferdrucker aus Metall wird per Ethernet angeschlossen und nimmt Rollen mit 76 mm oder 45 mm Kern sowie 450 m Farbband. Er druckt bei Geschwindigkeit 2 bis 10. Unter „Anpassen und testen“ kannst du verhindern, dass er Etiketten unter 50 mm zurückzieht.",
+    stopAtTheTearBar: "An der Abrisskante anhalten",
+    dontPullTheNextLabelBack: "Nächstes Etikett nicht zurückziehen",
     brotherTj4020tn: "Brother TJ-4020TN",
     usbPrinterViaRaspberryPiP910nd: "USB-Drucker über Raspberry Pi (p910nd)",
     connectsAUsbLabelPrinterThrough:
@@ -446,6 +448,10 @@ export const settings = {
       "Ein Standortetikett lässt sich auf einer breiteren Rolle leichter scannen, etwa 100 × 149 mm.",
     itsSwitchedOnAndAnsweringIt:
       "Er ist eingeschaltet und antwortet. Über Etiketten und Farbband kann er Hortiplanner nichts mitteilen, schau also bitte selbst nach.",
+    itsLabelsHaveJammed: "Die Etiketten haben sich gestaut.",
+    itReportsAFault:
+      "Er meldet eine Störung. Schau bitte auf das Display oder die Leuchten am Drucker.",
+    itsPrintingNow: "Er druckt gerade.",
     itHasRunOutOfLabels: "Die Etiketten sind aus.",
     itHasRunOutOfRibbon: "Das Farbband ist aus.",
     itsPrintHeadIsOpen: "Der Druckkopf ist offen.",
@@ -1175,6 +1181,16 @@ export const settings = {
     anOrderTakenOnlineCounts:
       "Eine Bestellung, die online, telefonisch oder per Post kam, zählt mit, auch wenn du sie selbst auslieferst.",
   },
+  printerPanel: {
+    thePrinterNow: "Der Drucker jetzt",
+    askingThePrinterHowItIs: "Zustand des Druckers wird abgefragt…",
+    feedOneLabel: "Ein Etikett vorschieben",
+    thePrinterIsFeedingOneLabel: "Der Drucker schiebt ein Etikett vor.",
+    pausePrinting: "Druck anhalten",
+    thePrinterStopsAfterTheLabel:
+      "Der Drucker hält an, sobald ein laufendes Etikett gedruckt ist.",
+    checkAgain: "Erneut prüfen",
+  },
   printerAdjust: {
     thisPrintersSettingsCouldntBeLoaded:
       "Die Einstellungen dieses Druckers konnten gerade nicht geladen werden. Bitte versuche es gleich noch einmal.",
@@ -1220,11 +1236,7 @@ export const settings = {
     loadingPrinterSettings: "Druckereinstellungen werden geladen…",
     workThroughTheseInOrderWhen:
       "Geh diese Schritte der Reihe nach durch, wenn der Drucker neu ist oder du die Rolle gewechselt hast. Danach nutzt du nur, was du brauchst.",
-    isItReady: "Ist er bereit?",
-    hortiplannerAsksThePrinterHowIt:
-      "Hortiplanner fragt den Drucker nach seinem Zustand, ohne ein Etikett zu verbrauchen.",
     checking: "Wird geprüft…",
-    checkThePrinter: "Drucker prüfen",
     resumePrinting: "Druck fortsetzen",
     itsAPrintingDotsAnInch:
       "Das ist ein {model} mit {dotsPerInch} Punkten pro Zoll und Firmware {firmware}.",
@@ -1232,8 +1244,6 @@ export const settings = {
       "Das ist ein {model} mit {dotsPerInch} Punkten pro Zoll.",
     itsAWithFirmware: "Das ist ein {model} mit Firmware {firmware}.",
     itsA: "Das ist ein {model}.",
-    itAnsweredFromInMs:
-      "Er hat von {resolvedAddress} in {latencyMs} ms geantwortet.",
     roll: "Rolle",
     rollLoadedInThisPrinter: "Eingelegte Rolle",
     noRollChosen: "Keine Rolle gewählt",
@@ -1254,13 +1264,26 @@ export const settings = {
       "Wenn nicht, verschiebe den Druck und drucke es noch einmal.",
     theAlignmentRulerIsOnIts: "Das Lineal ist unterwegs zum Drucker.",
     printAlignmentRuler: "Lineal drucken",
+    theseLabelsAreShort:
+      "Diese Etiketten sind nur {length} mm lang. Wenn sie sich stauen, überspringen oder wandern, lass den Drucker sie nicht zurückziehen.",
+    dontPullLabelsBack: "Etiketten nicht zurückziehen",
+    theLastLabelStaysInside:
+      "Dieser Drucker zieht Etiketten nicht zurück, daher bleibt das letzte teilweise drin. Drücke „Ein Etikett vorschieben“, um es herauszuholen.",
+    theAfterPrintingSettingCouldnt:
+      "Diese Einstellung konnte nicht gespeichert werden. Bitte versuche es noch einmal.",
     moveThePrinting: "Druck verschieben",
+    left: "Links",
+    right: "Rechts",
+    up: "Hoch",
+    down: "Runter",
+    halfAMillimetre: "0.5 mm",
     left05Mm: "Links 0.5 mm",
     right05Mm: "Rechts 0.5 mm",
     up05Mm: "Hoch 0.5 mm",
     down05Mm: "Runter 0.5 mm",
     undoAllMoves: "Alles zurücksetzen",
-    orTypeTheExactPosition: "Oder die genaue Position eingeben",
+    typeThePositionOrTurnTheLabel:
+      "Genaue Position eingeben oder Etikett drehen",
     rightMm: "Rechts (mm)",
     downMm: "Unten (mm)",
     turnTheLabel: "Etikett drehen",
@@ -1277,8 +1300,6 @@ export const settings = {
       "Die Schwärzung ist {darkness} auf einer Skala von 0 bis {darkest}.",
     saveDarknessAndSpeedForThis:
       "Schwärzung und Geschwindigkeit für diese Rolle merken",
-    eachTimeYouLoadTheDarkness:
-      "Jedes Mal, wenn du {name} einlegst, gelten Schwärzung und Geschwindigkeit, die du hier speicherst.",
     thisChangesThePrinterForNow:
       "Das ändert den Drucker nur vorerst. Wenn du {name} neu einlegst, gelten wieder die Werte der Rolle.",
     changeTheDarkness: "Schwärzung ändern",
@@ -1300,9 +1321,22 @@ export const settings = {
     samplesAreTheSizeSavedUnder:
       "Muster haben die unter Etiketten gespeicherte Größe, weil keine Rolle gewählt ist.",
     kindOfLabel: "Etikettenart",
-    theSampleIsOnItsWay: "Das Muster ist unterwegs zum Drucker.",
+    alignmentRuler: "Ausrichtlineal",
+    howMany: "Wie viele",
+    printTenRulersInARow:
+      "Drucke 10 hintereinander, um zu prüfen, ob die Etiketten wandern oder überspringen. Die Linien sollten bei allen an derselben Stelle sitzen.",
+    samplesOnTheirWay: {
+      one: "Das Muster ist unterwegs zum Drucker.",
+      other: "{count} Muster sind unterwegs zum Drucker.",
+    },
     printSample: "Muster drucken",
     morePrinterControls: "Weitere Druckerfunktionen",
+    afterPrinting: "Nach dem Druck",
+    stoppingAtTheTearBar:
+      "Wenn der Drucker an der Abrisskante anhält, zieht er das nächste Etikett vor dem Druck zurück. Etiketten unter etwa 50 mm können dafür zu kurz sein.",
+    restartThePrinter: "Drucker neu starten",
+    thePrinterIsRestarting:
+      "Der Drucker startet neu. Er ist in etwa einer Minute wieder bereit.",
     printMethod: "Druckverfahren",
     leaveThePrintersOwnSetting: "Einstellung des Druckers beibehalten",
     howItFindsEachLabel: "Wie er jedes Etikett findet",

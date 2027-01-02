@@ -47,6 +47,12 @@ All notable changes to Hortiplanner are recorded in this file.
 - **Settings on a phone or tablet** is a menu with one card for each group.
 - **Labels** draws your label at its true shape. Tick a line to show it. On a phone, only **Save** stays at the bottom, so more of the label can be seen.
 - **Nursery details** is split into cards for the nursery, money and plant passports, still with one save.
+- **Adjust and test starts with how the printer is now,** and keeps checking while the page is open. You can feed a label, pause, resume and clear the queue from there.
+- **Labels shorter than 50 mm:** **After printing** can stop the printer pulling them back, which is when they tend to jam, skip or drift. When the loaded roll's labels are that short, **Roll** offers **Don't pull labels back**.
+- **Print up to 20 samples at once,** including alignment rulers to see whether the labels drift.
+- **Print buttons tell you if nothing will come out,** because the print head is open, the printer is paused, its labels have jammed, or its labels or ribbon have run out.
+- **TSC printers** now report their model and how they are, as Zebra printers do.
+- **Darkness on TSC printers** now matches the roll. TSC printers count darkness to 15 and rolls count it to 30, so the printer now uses half the roll's number. If you have a TSC printer, run a darkness sweep after updating.
 - **Long lists start short.** The AI models and the problems found in a spreadsheet show the first few, with a button for the rest.
 
 ## [0.3.0] - 2026-12-29

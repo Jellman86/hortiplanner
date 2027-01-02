@@ -258,6 +258,6 @@ export const help = {
     stockRolls:
       "Save the label rolls you buy, such as waterproof pot stickers and stick-in soil tags. Each roll remembers its size, darkness, speed and any blank soil tip. Choose which roll is loaded on that printer's Adjust and test page.",
     calibration:
-      "Work down this page after setting up a printer or changing its roll. Check that it is ready, choose the roll, line up the print, set how dark it prints, then print a sample.",
+      "Work down this page after setting up a printer or changing its roll. Check that the printer is ready, choose the roll, line up the print, set how dark it prints, then print a sample.",
   },
 } as const;

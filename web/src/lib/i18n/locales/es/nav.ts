@@ -235,6 +235,17 @@ export const nav = {
       one: "Se ha enviado {count} copia a {name}.",
       other: "Se han enviado {count} copias a {name}.",
     },
+    attention: {
+      HeadOpen: "El cabezal está abierto. No saldrá nada hasta que lo cierres.",
+      Jammed:
+        "Las etiquetas se han atascado. No saldrá nada hasta que quites el atasco.",
+      OutOfLabels:
+        "Se ha quedado sin etiquetas. No saldrá nada hasta que cargues más.",
+      OutOfRibbon:
+        "Se ha quedado sin cinta. No saldrá nada hasta que pongas una cinta nueva.",
+      Paused:
+        "Está en pausa. No saldrá nada hasta que pulses el botón de pausa en la impresora.",
+    },
     printFailed: "No se pudo imprimir. Prueba con el PDF en su lugar.",
     noConnection:
       "No hay conexión, así que no se pudo enviar. Inténtalo de nuevo en un momento.",

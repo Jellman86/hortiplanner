@@ -330,7 +330,9 @@ export const settings = {
     brotherTj4020tn203DpiEthernetZpl:
       "Brother TJ-4020TN（203 dpi，以太网，ZPL）",
     brotherTj4020tnNote:
-      "这台金属机身工业热转印打印机通过以太网连接，支持 76 mm 或 45 mm 卷芯和 450 m 碳带。它在 ZPL 模式下以 2 到 10 的速度运行；如果短标签走纸异常，请在打印机上关闭撕纸模式。",
+      "这台金属机身工业热转印打印机通过以太网连接，支持 76 mm 或 45 mm 卷芯和 450 m 碳带，打印速度为 2 到 10。在“调整与测试”中，可以让它不再回拉短于 50 mm 的标签。",
+    stopAtTheTearBar: "停在撕纸口",
+    dontPullTheNextLabelBack: "不回拉下一张标签",
     brotherTj4020tn: "Brother TJ-4020TN",
     usbPrinterViaRaspberryPiP910nd:
       "通过 Raspberry Pi 连接的 USB 打印机（p910nd）",
@@ -368,6 +370,9 @@ export const settings = {
     aPlaceLabelIsEasierTo: "位置标签用更宽的卷（如 100 × 149 mm）更容易扫描。",
     itsSwitchedOnAndAnsweringIt:
       "打印机已开机并有响应。它无法报告标签和碳带的情况，请自行查看。",
+    itsLabelsHaveJammed: "标签卡住了。",
+    itReportsAFault: "打印机报告故障。请查看打印机上的屏幕或指示灯。",
+    itsPrintingNow: "正在打印。",
     itHasRunOutOfLabels: "标签已用完。",
     itHasRunOutOfRibbon: "碳带已用完。",
     itsPrintHeadIsOpen: "打印头未关闭。",
@@ -993,6 +998,15 @@ export const settings = {
     anOrderTakenOnlineCounts:
       "通过网络、电话或信函接的订单也算，即使由您亲自送货。",
   },
+  printerPanel: {
+    thePrinterNow: "打印机当前状态",
+    askingThePrinterHowItIs: "正在查询打印机状态…",
+    feedOneLabel: "走一张标签",
+    thePrinterIsFeedingOneLabel: "打印机正在走一张标签。",
+    pausePrinting: "暂停打印",
+    thePrinterStopsAfterTheLabel: "打印机将在打完正在打印的标签后暂停。",
+    checkAgain: "再次检查",
+  },
   printerAdjust: {
     thisPrintersSettingsCouldntBeLoaded:
       "暂时无法加载此打印机的设置。请稍后重试。",
@@ -1029,18 +1043,13 @@ export const settings = {
     loadingPrinterSettings: "正在加载打印机设置…",
     workThroughTheseInOrderWhen:
       "打印机是新的，或更换了标签卷时，请按顺序完成以下步骤。之后只用需要的部分即可。",
-    isItReady: "准备好了吗？",
-    hortiplannerAsksThePrinterHowIt:
-      "Hortiplanner 会查询打印机状态，不消耗标签。",
     checking: "正在核对…",
-    checkThePrinter: "检查打印机",
     resumePrinting: "继续打印",
     itsAPrintingDotsAnInch:
       "型号为 {model}，每英寸 {dotsPerInch} 点，固件 {firmware}。",
     itsAPrintingDotsAnInch2: "型号为 {model}，每英寸 {dotsPerInch} 点。",
     itsAWithFirmware: "型号为 {model}，固件 {firmware}。",
     itsA: "型号为 {model}。",
-    itAnsweredFromInMs: "{resolvedAddress} 在 {latencyMs} ms 内作出响应。",
     roll: "标签卷",
     rollLoadedInThisPrinter: "此打印机装入的标签卷",
     noRollChosen: "未选择标签卷",
@@ -1058,13 +1067,24 @@ export const settings = {
     ifNotMoveThePrintingAnd: "如果没有，请移动打印位置后再打印一次。",
     theAlignmentRulerIsOnIts: "对齐标尺已发往打印机。",
     printAlignmentRuler: "打印对齐标尺",
+    theseLabelsAreShort:
+      "这些标签只有 {length} mm 长。如果出现卡纸、跳张或偏移，请让打印机不要回拉标签。",
+    dontPullLabelsBack: "不回拉标签",
+    theLastLabelStaysInside:
+      "这台打印机不会回拉标签，因此最后一张会有一部分留在机内。请按“走一张标签”将其送出。",
+    theAfterPrintingSettingCouldnt: "无法保存该设置。请重试。",
     moveThePrinting: "移动打印位置",
+    left: "左",
+    right: "右",
+    up: "上",
+    down: "下",
+    halfAMillimetre: "0.5 mm",
     left05Mm: "向左 0.5 mm",
     right05Mm: "向右 0.5 mm",
     up05Mm: "向上 0.5 mm",
     down05Mm: "向下 0.5 mm",
     undoAllMoves: "撤销所有移动",
-    orTypeTheExactPosition: "或输入准确位置",
+    typeThePositionOrTurnTheLabel: "输入准确位置，或旋转标签",
     rightMm: "向右（mm）",
     downMm: "向下（mm）",
     turnTheLabel: "旋转标签",
@@ -1078,8 +1098,6 @@ export const settings = {
     thisPrinterIsUsingItsOwn: "此打印机使用自身的浓度设置。",
     theDarknessIsOnAScale: "浓度为 {darkness}，范围 0 到 {darkest}。",
     saveDarknessAndSpeedForThis: "为此标签卷保存浓度和速度",
-    eachTimeYouLoadTheDarkness:
-      "每次选择 {name} 时，都会恢复您在此保存的浓度和速度。",
     thisChangesThePrinterForNow:
       "这只是临时更改打印机。再次选择 {name} 会恢复该标签卷的浓度和速度。",
     changeTheDarkness: "调整浓度",
@@ -1101,9 +1119,20 @@ export const settings = {
     samplesAreTheSizeSavedUnder:
       "因为没有选定标签卷，样张使用“标签模板”中保存的尺寸。",
     kindOfLabel: "标签类型",
-    theSampleIsOnItsWay: "样张已发往打印机。",
+    alignmentRuler: "对齐标尺",
+    howMany: "数量",
+    printTenRulersInARow:
+      "连续打印 10 张，检查标签是否会偏移或跳张。每张上的线条位置都应该一致。",
+    samplesOnTheirWay: {
+      other: "{count} 张样张已发往打印机。",
+    },
     printSample: "打印样张",
     morePrinterControls: "更多打印机操作",
+    afterPrinting: "打印后",
+    stoppingAtTheTearBar:
+      "如果打印机停在撕纸口，它会在打印下一张标签前将其回拉。短于约 50 mm 的标签可能太短而不适合这样操作。",
+    restartThePrinter: "重启打印机",
+    thePrinterIsRestarting: "打印机正在重启，大约一分钟后恢复就绪。",
     printMethod: "打印方式",
     leaveThePrintersOwnSetting: "保留打印机自身的设置",
     howItFindsEachLabel: "如何识别每张标签",

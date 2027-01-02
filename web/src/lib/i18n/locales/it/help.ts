@@ -258,6 +258,6 @@ export const help = {
     stockRolls:
       "Salva i rotoli di etichette che compri, come adesivi impermeabili per vasi e cartellini da infilare. Ogni rotolo ricorda misura, intensità, velocità e la punta non stampata. Scegli quale rotolo è caricato nella pagina Regola e prova della stampante.",
     calibration:
-      "Segui questa pagina dopo aver configurato una stampante o cambiato rotolo: verifica che sia pronta, scegli il rotolo, allinea la stampa, regola il contrasto e stampa una prova.",
+      "Segui questa pagina dopo aver configurato una stampante o cambiato rotolo: verifica che la stampante sia pronta, scegli il rotolo, allinea la stampa, regola l'intensità e stampa una prova.",
   },
 } as const;

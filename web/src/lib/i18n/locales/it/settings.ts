@@ -390,7 +390,9 @@ export const settings = {
     brotherTj4020tn203DpiEthernetZpl:
       "Brother TJ-4020TN (203 dpi, Ethernet, ZPL)",
     brotherTj4020tnNote:
-      "Questa stampante industriale in metallo a trasferimento termico si collega via Ethernet e accetta rotoli da 76 mm o 45 mm con nastri da 450 m. Funziona in modalità ZPL a velocità da 2 a 10; disattiva la modalità strappo sulla stampante se le etichette corte scorrono male.",
+      "Questa stampante industriale in metallo a trasferimento termico si collega via Ethernet e accetta rotoli da 76 mm o 45 mm con nastri da 450 m. Stampa a velocità da 2 a 10. In Regola e prova puoi impedirle di tirare indietro le etichette più corte di 50 mm.",
+    stopAtTheTearBar: "Ferma alla barra di strappo",
+    dontPullTheNextLabelBack: "Non tirare indietro l'etichetta successiva",
     brotherTj4020tn: "Brother TJ-4020TN",
     usbPrinterViaRaspberryPiP910nd:
       "Stampante USB tramite Raspberry Pi (p910nd)",
@@ -440,6 +442,10 @@ export const settings = {
       "Un'etichetta spazio si scansiona meglio su un rotolo più largo, come 100 × 149 mm.",
     itsSwitchedOnAndAnsweringIt:
       "È accesa e risponde. Non può dire nulla a Hortiplanner su etichette e nastro, quindi controllali tu.",
+    itsLabelsHaveJammed: "Le etichette si sono inceppate.",
+    itReportsAFault:
+      "Segnala un guasto. Controlla lo schermo o le spie sulla stampante.",
+    itsPrintingNow: "Sta stampando adesso.",
     itHasRunOutOfLabels: "Ha finito le etichette.",
     itHasRunOutOfRibbon: "Ha finito il nastro.",
     itsPrintHeadIsOpen: "La testina di stampa è aperta.",
@@ -1165,6 +1171,17 @@ export const settings = {
     anOrderTakenOnlineCounts:
       "Un ordine fatto online, per telefono o per posta conta, anche se lo consegni tu.",
   },
+  printerPanel: {
+    thePrinterNow: "La stampante adesso",
+    askingThePrinterHowItIs: "Controllo come sta la stampante…",
+    feedOneLabel: "Avanza un'etichetta",
+    thePrinterIsFeedingOneLabel:
+      "La stampante sta facendo avanzare un'etichetta.",
+    pausePrinting: "Metti in pausa la stampa",
+    thePrinterStopsAfterTheLabel:
+      "La stampante si metterà in pausa dopo l'eventuale etichetta in stampa.",
+    checkAgain: "Controlla di nuovo",
+  },
   printerAdjust: {
     thisPrintersSettingsCouldntBeLoaded:
       "Non è stato possibile caricare le impostazioni di questa stampante. Riprova tra un momento.",
@@ -1209,11 +1226,7 @@ export const settings = {
     loadingPrinterSettings: "Caricamento delle impostazioni della stampante…",
     workThroughTheseInOrderWhen:
       "Segui questi passaggi in ordine quando la stampante è nuova o hai cambiato rotolo. Poi usa solo la parte che ti serve.",
-    isItReady: "È pronta?",
-    hortiplannerAsksThePrinterHowIt:
-      "Hortiplanner chiede alla stampante come sta, senza usare etichette.",
     checking: "Controllo in corso…",
-    checkThePrinter: "Controlla la stampante",
     resumePrinting: "Riprendi la stampa",
     itsAPrintingDotsAnInch:
       "È una {model} che stampa {dotsPerInch} punti per pollice, con firmware {firmware}.",
@@ -1221,7 +1234,6 @@ export const settings = {
       "È una {model} che stampa {dotsPerInch} punti per pollice.",
     itsAWithFirmware: "È una {model}, con firmware {firmware}.",
     itsA: "È una {model}.",
-    itAnsweredFromInMs: "Ha risposto da {resolvedAddress} in {latencyMs} ms.",
     roll: "Rotolo",
     rollLoadedInThisPrinter: "Rotolo montato in questa stampante",
     noRollChosen: "Nessun rotolo scelto",
@@ -1242,13 +1254,26 @@ export const settings = {
     theAlignmentRulerIsOnIts:
       "Il righello di allineamento sta arrivando alla stampante.",
     printAlignmentRuler: "Stampa righello di allineamento",
+    theseLabelsAreShort:
+      "Queste etichette sono lunghe solo {length} mm. Se si inceppano, saltano o si spostano, impedisci alla stampante di tirarle indietro.",
+    dontPullLabelsBack: "Non tirare indietro le etichette",
+    theLastLabelStaysInside:
+      "Questa stampante non tira indietro le etichette, quindi l'ultima resta in parte dentro. Premi Avanza un'etichetta per farla uscire.",
+    theAfterPrintingSettingCouldnt:
+      "Non è stato possibile salvare quell'impostazione. Riprova.",
     moveThePrinting: "Sposta la stampa",
+    left: "Sinistra",
+    right: "Destra",
+    up: "Su",
+    down: "Giù",
+    halfAMillimetre: "0.5 mm",
     left05Mm: "Sinistra 0.5 mm",
     right05Mm: "Destra 0.5 mm",
     up05Mm: "Su 0.5 mm",
     down05Mm: "Giù 0.5 mm",
     undoAllMoves: "Annulla tutti gli spostamenti",
-    orTypeTheExactPosition: "Oppure inserisci la posizione esatta",
+    typeThePositionOrTurnTheLabel:
+      "Inserisci la posizione esatta o ruota l'etichetta",
     rightMm: "Destra (mm)",
     downMm: "Giù (mm)",
     turnTheLabel: "Ruota l'etichetta",
@@ -1264,8 +1289,6 @@ export const settings = {
     theDarknessIsOnAScale:
       "L'intensità è {darkness}, su una scala da 0 a {darkest}.",
     saveDarknessAndSpeedForThis: "Salva intensità e velocità per questo rotolo",
-    eachTimeYouLoadTheDarkness:
-      "Ogni volta che scegli {name} tornano l'intensità e la velocità che salvi qui.",
     thisChangesThePrinterForNow:
       "Questo cambia la stampante solo per ora. Se scegli di nuovo {name}, tornano l'intensità e la velocità del rotolo.",
     changeTheDarkness: "Cambia l'intensità",
@@ -1287,9 +1310,22 @@ export const settings = {
     samplesAreTheSizeSavedUnder:
       "Le prove hanno la misura salvata in Etichette, perché non c'è nessun rotolo scelto.",
     kindOfLabel: "Tipo di etichetta",
-    theSampleIsOnItsWay: "La prova sta arrivando alla stampante.",
+    alignmentRuler: "Righello di allineamento",
+    howMany: "Quante",
+    printTenRulersInARow:
+      "Stampane 10 di fila per verificare che le etichette non si spostino né saltino. Le linee devono cadere nello stesso punto su tutte.",
+    samplesOnTheirWay: {
+      one: "La prova sta arrivando alla stampante.",
+      other: "{count} prove stanno arrivando alla stampante.",
+    },
     printSample: "Stampa prova",
     morePrinterControls: "Altri comandi della stampante",
+    afterPrinting: "Dopo la stampa",
+    stoppingAtTheTearBar:
+      "Se la stampante si ferma alla barra di strappo, tira indietro l'etichetta successiva prima di stamparla. Le etichette più corte di circa 50 mm possono essere troppo corte per questo.",
+    restartThePrinter: "Riavvia la stampante",
+    thePrinterIsRestarting:
+      "La stampante si sta riavviando. Sarà di nuovo pronta tra circa un minuto.",
     printMethod: "Metodo di stampa",
     leaveThePrintersOwnSetting: "Lascia l'impostazione della stampante",
     howItFindsEachLabel: "Come trova ogni etichetta",

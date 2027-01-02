@@ -55,15 +55,37 @@ internal static class PrinterCommands
         throw new ArgumentOutOfRangeException(nameof(language));
     }
 
-    /// <summary>Requests Zebra Host Identification (~HI) and Host Status (~HS) in one two-way exchange.</summary>
-    public static byte[] IdentifyAndStatus() => Encoding.ASCII.GetBytes("~HI\r\n~HS\r\n");
+    /// <summary>Asks the printer how it is, and for its model, firmware and dots per inch too unless only its state is wanted.</summary>
+    public static PrinterQuery Status(PrinterLanguage language, bool stateOnly = false) => (language, stateOnly) switch
+    {
+        // ~HS answers in three frames, and ~HI in one.
+        (PrinterLanguage.Zpl, true) => new PrinterQuery(Encoding.ASCII.GetBytes("~HS\r\n"), Frames: 3),
+        (PrinterLanguage.Zpl, false) => new PrinterQuery(Encoding.ASCII.GetBytes("~HI\r\n~HS\r\n"), Frames: 4),
+        (PrinterLanguage.Tspl, true) => new PrinterQuery(Encoding.ASCII.GetBytes(TsplStatus), Frames: 0),
+        (PrinterLanguage.Tspl, false) => new PrinterQuery(Encoding.ASCII.GetBytes(TsplStatus + TsplIdentity), Frames: 1),
+        _ => throw new ArgumentOutOfRangeException(nameof(language)),
+    };
+
+    /// <summary>Answered with one byte straight away, even while the printer is stopped or printing.</summary>
+    private const string TsplStatus = "\u001b!?";
+
+    private const string TsplIdentity =
+        "OUT CHR$(2);GETSETTING$(\"SYSTEM\",\"INFORMATION\",\"MODEL\");\",\";GETSETTING$(\"SYSTEM\",\"INFORMATION\",\"VERSION\");\",\";GETSETTING$(\"SYSTEM\",\"INFORMATION\",\"DPI\");CHR$(3)\r\n";
 
     /// <summary>Returns the printer's native immediate control or diagnostic command, or null if unsupported on that language.</summary>
     public static byte[]? ControlAction(PrinterLanguage language, PrinterAction action, int dotsPerInch, PrinterJobOptions options) =>
         (language, action) switch
         {
+            (PrinterLanguage.Zpl, PrinterAction.Pause) => Encoding.ASCII.GetBytes("~PP\r\n"),
             (PrinterLanguage.Zpl, PrinterAction.Resume) => Encoding.ASCII.GetBytes("~PS\r\n"),
             (PrinterLanguage.Zpl, PrinterAction.CancelQueue) => Encoding.ASCII.GetBytes("~JA\r\n"),
+            (PrinterLanguage.Zpl, PrinterAction.FeedLabel) => Encoding.ASCII.GetBytes("~PH\r\n"),
+            (PrinterLanguage.Zpl, PrinterAction.Restart) => Encoding.ASCII.GetBytes("~JR\r\n"),
+            (PrinterLanguage.Tspl, PrinterAction.Pause) => Encoding.ASCII.GetBytes("\u001b!P"),
+            (PrinterLanguage.Tspl, PrinterAction.Resume) => Encoding.ASCII.GetBytes("\u001b!O"),
+            (PrinterLanguage.Tspl, PrinterAction.CancelQueue) => Encoding.ASCII.GetBytes("\u001b!."),
+            (PrinterLanguage.Tspl, PrinterAction.FeedLabel) => Encoding.ASCII.GetBytes("\u001b!F"),
+            (PrinterLanguage.Tspl, PrinterAction.Restart) => Encoding.ASCII.GetBytes("\u001b!R"),
             (PrinterLanguage.Zpl, PrinterAction.PrintConfig) => Encoding.ASCII.GetBytes("~WC\r\n"),
             (PrinterLanguage.Tspl, PrinterAction.PrintConfig) => Encoding.ASCII.GetBytes("SELFTEST\r\n"),
             (PrinterLanguage.Zpl, PrinterAction.SaveDefaults) => ZplSaveDefaults(dotsPerInch, options),
@@ -73,7 +95,7 @@ internal static class PrinterCommands
     /// <summary>Returns five stepped darkness levels centred on the current setting so resin heat can be tuned in one sweep.</summary>
     public static int[] DarknessSweepLevels(PrinterLanguage language, int? currentDarkness)
     {
-        var max = language == PrinterLanguage.Tspl ? 15 : 30;
+        var max = PrinterDarkness.Max(language);
         var centre = Math.Clamp(currentDarkness ?? (language == PrinterLanguage.Tspl ? 10 : 20), 4, max - 4);
         int[] offsets = [-4, -2, 0, 2, 4];
         return offsets.Select(delta => Math.Clamp(centre + delta, 0, max)).Distinct().Order().ToArray();
@@ -142,6 +164,12 @@ internal static class PrinterCommands
             command.Append(CultureInfo.InvariantCulture, $"^PR{Math.Clamp(speed, 1, 12)}");
         }
 
+        if (options.AfterPrinting is { } afterPrinting)
+        {
+            // Rewind is the print mode without a backfeed, whether or not there's a rewinder to take the labels up.
+            command.Append(afterPrinting == PrinterAfterPrinting.DontPullBack ? "^MMR" : "^MMT");
+        }
+
         // In ZPL II, positive ^LS shifts left; negate OffsetXMm so positive OffsetXMm always moves right.
         // Always emit ^LS and ^LT (including 0) because Zebra retains both in printer RAM across jobs.
         var shiftX = Math.Clamp(-DotsFromMm(options.OffsetXMm, dotsPerInch), -9999, 9999);
@@ -182,6 +210,11 @@ internal static class PrinterCommands
         if (options.SpeedIps is { } speed)
         {
             header.Append(CultureInfo.InvariantCulture, $"SPEED {Math.Clamp(speed, 1, 12)}\r\n");
+        }
+
+        if (options.AfterPrinting is { } afterPrinting)
+        {
+            header.Append(afterPrinting == PrinterAfterPrinting.DontPullBack ? "SET TEAR OFF\r\n" : "SET TEAR ON\r\n");
         }
 
         // Always emit SHIFT (including 0) because TSPL retains SHIFT across subsequent jobs.

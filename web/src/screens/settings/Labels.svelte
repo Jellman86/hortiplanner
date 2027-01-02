@@ -293,7 +293,7 @@
       }
       const { response, error } = await api.POST("/api/printers/{id}/test", {
         params: { path: { id: printer.id } },
-        body: { kind, alignmentGrid: false, useLoadedStock: false },
+        body: { kind, alignmentGrid: false, useLoadedStock: false, copies: 1 },
       });
       said = response.ok
         ? {

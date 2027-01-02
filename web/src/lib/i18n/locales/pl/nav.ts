@@ -245,6 +245,18 @@ export const nav = {
       many: "Wysłano {count} kopii do {name}.",
       other: "Wysłano {count} kopii do {name}.",
     },
+    attention: {
+      HeadOpen:
+        "Głowica drukująca jest otwarta. Nic nie wyjdzie, dopóki jej nie zamkniesz.",
+      Jammed:
+        "Etykiety się zacięły. Nic nie wyjdzie, dopóki nie usuniesz zacięcia.",
+      OutOfLabels:
+        "Skończyły się etykiety. Nic nie wyjdzie, dopóki nie założysz nowych.",
+      OutOfRibbon:
+        "Skończyła się taśma. Nic nie wyjdzie, dopóki nie założysz nowej taśmy.",
+      Paused:
+        "Jest wstrzymana. Nic nie wyjdzie, dopóki nie naciśniesz przycisku pauzy na drukarce.",
+    },
     printFailed: "Nie udało się wydrukować. Spróbuj zamiast tego PDF.",
     noConnection:
       "Brak połączenia, więc nie udało się wysłać. Spróbuj ponownie za chwilę.",

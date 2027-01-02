@@ -391,7 +391,9 @@ export const settings = {
     brotherTj4020tn203DpiEthernetZpl:
       "Brother TJ-4020TN (203 dpi, Ethernet, ZPL)",
     brotherTj4020tnNote:
-      "Esta impresora industrial metálica de transferencia térmica se conecta por Ethernet y admite rollos de 76 mm o 45 mm con cintas de 450 m. Funciona en modo ZPL a velocidades de 2 a 10; desactiva el modo de rasgado en la impresora si las etiquetas cortas no avanzan bien.",
+      "Esta impresora industrial metálica de transferencia térmica se conecta por Ethernet y admite rollos de 76 mm o 45 mm con cintas de 450 m. Imprime a velocidades de 2 a 10. En Ajustar y probar puedes evitar que recoja hacia atrás las etiquetas de menos de 50 mm.",
+    stopAtTheTearBar: "Parar en el borde de corte",
+    dontPullTheNextLabelBack: "No recoger hacia atrás la siguiente etiqueta",
     brotherTj4020tn: "Brother TJ-4020TN",
     usbPrinterViaRaspberryPiP910nd: "Impresora USB con Raspberry Pi (p910nd)",
     connectsAUsbLabelPrinterThrough:
@@ -440,6 +442,10 @@ export const settings = {
       "Una etiqueta de ubicación se escanea mejor en un rollo más ancho, como 100 × 149 mm.",
     itsSwitchedOnAndAnsweringIt:
       "Está encendida y responde. No puede informar a Hortiplanner sobre las etiquetas ni la cinta, así que compruébalas tú.",
+    itsLabelsHaveJammed: "Las etiquetas se han atascado.",
+    itReportsAFault:
+      "Indica un fallo. Mira la pantalla o las luces de la impresora.",
+    itsPrintingNow: "Está imprimiendo ahora.",
     itHasRunOutOfLabels: "Se ha quedado sin etiquetas.",
     itHasRunOutOfRibbon: "Se ha quedado sin cinta.",
     itsPrintHeadIsOpen: "El cabezal está abierto.",
@@ -1160,6 +1166,16 @@ export const settings = {
     anOrderTakenOnlineCounts:
       "Un pedido hecho por internet, por teléfono o por correo cuenta, aunque lo entregues tú.",
   },
+  printerPanel: {
+    thePrinterNow: "La impresora ahora",
+    askingThePrinterHowItIs: "Preguntando a la impresora cómo está…",
+    feedOneLabel: "Avanzar una etiqueta",
+    thePrinterIsFeedingOneLabel: "La impresora está avanzando una etiqueta.",
+    pausePrinting: "Pausar la impresión",
+    thePrinterStopsAfterTheLabel:
+      "La impresora se pondrá en pausa cuando termine la etiqueta que esté imprimiendo.",
+    checkAgain: "Comprobar de nuevo",
+  },
   printerAdjust: {
     thisPrintersSettingsCouldntBeLoaded:
       "No se han podido cargar los ajustes de esta impresora. Vuelve a intentarlo en un momento.",
@@ -1204,11 +1220,7 @@ export const settings = {
     loadingPrinterSettings: "Cargando los ajustes de la impresora…",
     workThroughTheseInOrderWhen:
       "Sigue estos pasos en orden cuando la impresora sea nueva o hayas cambiado el rollo. Después, usa solo la parte que necesites.",
-    isItReady: "¿Está lista?",
-    hortiplannerAsksThePrinterHowIt:
-      "Hortiplanner le pregunta a la impresora cómo está, sin gastar ninguna etiqueta.",
     checking: "Comprobando…",
-    checkThePrinter: "Comprobar la impresora",
     resumePrinting: "Reanudar la impresión",
     itsAPrintingDotsAnInch:
       "Es una {model} que imprime {dotsPerInch} puntos por pulgada, con firmware {firmware}.",
@@ -1216,8 +1228,6 @@ export const settings = {
       "Es una {model} que imprime {dotsPerInch} puntos por pulgada.",
     itsAWithFirmware: "Es una {model}, con firmware {firmware}.",
     itsA: "Es una {model}.",
-    itAnsweredFromInMs:
-      "Ha respondido desde {resolvedAddress} en {latencyMs} ms.",
     roll: "Rollo",
     rollLoadedInThisPrinter: "Rollo puesto en esta impresora",
     noRollChosen: "Ningún rollo elegido",
@@ -1239,13 +1249,26 @@ export const settings = {
     theAlignmentRulerIsOnIts:
       "La regla de alineación va camino de la impresora.",
     printAlignmentRuler: "Imprimir regla de alineación",
+    theseLabelsAreShort:
+      "Estas etiquetas miden solo {length} mm de largo. Si se atascan, saltan o se desvían, evita que la impresora las recoja hacia atrás.",
+    dontPullLabelsBack: "No recoger etiquetas hacia atrás",
+    theLastLabelStaysInside:
+      "Esta impresora no recoge las etiquetas hacia atrás, así que la última queda en parte dentro. Pulsa Avanzar una etiqueta para sacarla.",
+    theAfterPrintingSettingCouldnt:
+      "No se ha podido guardar ese ajuste. Vuelve a intentarlo.",
     moveThePrinting: "Mover la impresión",
+    left: "Izquierda",
+    right: "Derecha",
+    up: "Arriba",
+    down: "Abajo",
+    halfAMillimetre: "0.5 mm",
     left05Mm: "Izquierda 0.5 mm",
     right05Mm: "Derecha 0.5 mm",
     up05Mm: "Arriba 0.5 mm",
     down05Mm: "Abajo 0.5 mm",
     undoAllMoves: "Deshacer todos los cambios",
-    orTypeTheExactPosition: "O escribe la posición exacta",
+    typeThePositionOrTurnTheLabel:
+      "Escribe la posición exacta o gira la etiqueta",
     rightMm: "Derecha (mm)",
     downMm: "Abajo (mm)",
     turnTheLabel: "Girar la etiqueta",
@@ -1262,8 +1285,6 @@ export const settings = {
       "La intensidad es {darkness}, en una escala de 0 a {darkest}.",
     saveDarknessAndSpeedForThis:
       "Guardar la intensidad y la velocidad para este rollo",
-    eachTimeYouLoadTheDarkness:
-      "Cada vez que elijas {name}, volverán la intensidad y la velocidad que guardes aquí.",
     thisChangesThePrinterForNow:
       "Esto cambia la impresora por ahora. Al volver a elegir {name} se recuperan la intensidad y la velocidad del rollo.",
     changeTheDarkness: "Cambiar la intensidad",
@@ -1285,9 +1306,22 @@ export const settings = {
     samplesAreTheSizeSavedUnder:
       "Las muestras tienen el tamaño guardado en Etiquetas, porque no hay ningún rollo elegido.",
     kindOfLabel: "Tipo de etiqueta",
-    theSampleIsOnItsWay: "La muestra va camino de la impresora.",
+    alignmentRuler: "Regla de alineación",
+    howMany: "Cuántas",
+    printTenRulersInARow:
+      "Imprime 10 seguidas para comprobar que las etiquetas no se desvían ni saltan. Las líneas deberían quedar en el mismo sitio en todas.",
+    samplesOnTheirWay: {
+      one: "La muestra va camino de la impresora.",
+      other: "{count} muestras van camino de la impresora.",
+    },
     printSample: "Imprimir muestra",
     morePrinterControls: "Más controles de la impresora",
+    afterPrinting: "Después de imprimir",
+    stoppingAtTheTearBar:
+      "Si la impresora para en el borde de corte, recoge la siguiente etiqueta hacia atrás antes de imprimirla. Las etiquetas de menos de unos 50 mm pueden ser demasiado cortas para eso.",
+    restartThePrinter: "Reiniciar la impresora",
+    thePrinterIsRestarting:
+      "La impresora se está reiniciando. Volverá a estar lista en alrededor de un minuto.",
     printMethod: "Método de impresión",
     leaveThePrintersOwnSetting: "Dejar el ajuste propio de la impresora",
     howItFindsEachLabel: "Cómo encuentra cada etiqueta",

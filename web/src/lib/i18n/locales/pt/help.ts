@@ -258,6 +258,6 @@ export const help = {
     stockRolls:
       "Guarde os rolos de etiquetas que compra, como autocolantes impermeáveis para vasos e etiquetas de espetar. Cada rolo lembra o tamanho, a intensidade, a velocidade e a ponta sem impressão. Escolha o rolo que está na impressora na página Ajustar e testar.",
     calibration:
-      "Percorra esta página após configurar uma impressora ou trocar de rolo: confirme que está pronta, escolha o rolo, alinhe a impressão, ajuste a intensidade e imprima uma amostra.",
+      "Percorra esta página após configurar uma impressora ou trocar de rolo: confirme que a impressora está pronta, escolha o rolo, alinhe a impressão, ajuste a intensidade e imprima uma amostra.",
   },
 } as const;

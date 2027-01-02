@@ -3,6 +3,8 @@
   import { onMount, tick, untrack } from "svelte";
   import { api } from "../../api/client";
   import {
+    darknessFromRoll,
+    describeIdentity,
     describeLiveStatus,
     kindsInUse,
     languages,
@@ -66,6 +68,7 @@
           offsetYMm: editing.offsetYMm ?? 0,
           rotation: editing.rotation ?? 0,
           maxWidthMm: editing.maxWidthMm ?? 104,
+          afterPrinting: editing.afterPrinting ?? null,
         }
       : {
           name: i18n.m.settings.printerWizard.zebraZt230,
@@ -88,6 +91,7 @@
           offsetYMm: 0,
           rotation: 0,
           maxWidthMm: 104,
+          afterPrinting: null,
         };
 
   let step = $state(0);
@@ -173,13 +177,27 @@
       form.gapMm = chosen.gapMm;
       form.printMethod = chosen.printMethod;
       if (chosen.darkness !== null && chosen.darkness !== undefined) {
-        const raw = Number(chosen.darkness);
-        form.darkness = form.language === "Tspl" ? Math.min(15, raw) : raw;
+        form.darkness = darknessFromRoll(
+          form.language,
+          Number(chosen.darkness),
+        );
       }
       if (chosen.speedIps !== null && chosen.speedIps !== undefined) {
         form.speedIps = chosen.speedIps;
       }
     }
+  }
+
+  /** Keeps labels as dark as they were: TSPL's darkness runs to 15, and ZPL's to 30. */
+  function chooseLanguage(language: PrinterRequest["language"]) {
+    if (language !== form.language && form.darkness != null) {
+      const darkness = Number(form.darkness);
+      form.darkness =
+        language === "Tspl"
+          ? darknessFromRoll(language, darkness)
+          : darkness * 2;
+    }
+    form.language = language;
   }
 
   async function checkConnection() {
@@ -214,26 +232,7 @@
           ),
         ];
         if (data.identity?.model) {
-          const { model, dotsPerInch, firmware } = data.identity;
-          parts.push(
-            dotsPerInch
-              ? firmware
-                ? i18n.t(i18n.m.settings.printerAdjust.itsAPrintingDotsAnInch, {
-                    model,
-                    dotsPerInch,
-                    firmware,
-                  })
-                : i18n.t(
-                    i18n.m.settings.printerAdjust.itsAPrintingDotsAnInch2,
-                    { model, dotsPerInch },
-                  )
-              : firmware
-                ? i18n.t(i18n.m.settings.printerAdjust.itsAWithFirmware, {
-                    model,
-                    firmware,
-                  })
-                : i18n.t(i18n.m.settings.printerWizard.itsA, { model }),
-          );
+          parts.push(describeIdentity(data.identity));
         }
         if (data.twoWaySupported && data.liveStatus) {
           parts.push(describeLiveStatus(data).summary);
@@ -398,7 +397,11 @@
     <div class="field-grid">
       <label>
         {i18n.m.settings.printerWizard.printerLanguage}
-        <select bind:value={form.language}>
+        <select
+          value={form.language}
+          onchange={(e) =>
+            chooseLanguage(e.currentTarget.value as PrinterRequest["language"])}
+        >
           {#each languages as item (item.language)}
             <option value={item.language}>{item.label}</option>
           {/each}

@@ -68,10 +68,11 @@ internal sealed class PrinterConnection(IConfiguration configuration)
     }
 
     /// <summary>
-    /// Sends a short two-way host query (such as Zebra ~HI / ~HS) and reads up to expectedFrames STX..ETX frames.
+    /// Asks the printer a short question and reads its answer.
     /// Falls back gracefully with an empty response if a bridge does not return two-way data over port 9100.
     /// </summary>
-    public async Task<PrinterQueryResult> QueryAsync(string address, int port, byte[] command, int expectedFrames, CancellationToken cancellationToken)
+    /// <param name="timeLimit">How long to wait to get through, and then for an answer. Null allows a slow network its time.</param>
+    public async Task<PrinterQueryResult> QueryAsync(string address, int port, PrinterQuery query, CancellationToken cancellationToken, TimeSpan? timeLimit = null)
     {
         var (outcome, usable) = await ResolveAsync(address, port, cancellationToken);
         if (outcome != PrintOutcome.Sent)
@@ -80,7 +81,7 @@ internal sealed class PrinterConnection(IConfiguration configuration)
         }
 
         using var connectTimeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        connectTimeout.CancelAfter(Timeout);
+        connectTimeout.CancelAfter(timeLimit ?? Timeout);
         var started = Stopwatch.StartNew();
 
         try
@@ -91,10 +92,10 @@ internal sealed class PrinterConnection(IConfiguration configuration)
             var remote = (client.Client.RemoteEndPoint as IPEndPoint)?.Address.ToString() ?? usable[0].ToString();
 
             await using var stream = client.GetStream();
-            await stream.WriteAsync(command, connectTimeout.Token);
+            await stream.WriteAsync(query.Command, connectTimeout.Token);
             await stream.FlushAsync(connectTimeout.Token);
 
-            var response = await ReadReplyAsync(stream, expectedFrames, cancellationToken);
+            var response = await ReadReplyAsync(stream, query.Frames, timeLimit ?? QueryReadTimeout, cancellationToken);
             return new PrinterQueryResult(PrintOutcome.Sent, (int)started.ElapsedMilliseconds, remote, response);
         }
         catch (Exception error) when (error is SocketException or IOException or OperationCanceledException && !cancellationToken.IsCancellationRequested)
@@ -103,10 +104,10 @@ internal sealed class PrinterConnection(IConfiguration configuration)
         }
     }
 
-    private static async Task<string> ReadReplyAsync(NetworkStream stream, int expectedFrames, CancellationToken cancellationToken)
+    private static async Task<string> ReadReplyAsync(NetworkStream stream, int frames, TimeSpan timeLimit, CancellationToken cancellationToken)
     {
         using var readTimeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        readTimeout.CancelAfter(QueryReadTimeout);
+        readTimeout.CancelAfter(timeLimit);
 
         var buffer = new byte[512];
         using var received = new MemoryStream();
@@ -114,7 +115,7 @@ internal sealed class PrinterConnection(IConfiguration configuration)
 
         try
         {
-            while (received.Length < MaxQueryBytes && etxCount < expectedFrames)
+            while (received.Length < MaxQueryBytes && (frames == 0 ? received.Length == 0 : etxCount < frames))
             {
                 var read = await stream.ReadAsync(buffer, readTimeout.Token);
                 if (read == 0)
@@ -138,7 +139,8 @@ internal sealed class PrinterConnection(IConfiguration configuration)
             // Normal when a printer sends fewer frames or a unidirectional USB bridge sends no reply.
         }
 
-        return received.Length == 0 ? string.Empty : Encoding.ASCII.GetString(received.ToArray());
+        // Latin 1 keeps every byte as it came. A TSPL printer uses the top one to report a fault.
+        return received.Length == 0 ? string.Empty : Encoding.Latin1.GetString(received.ToArray());
     }
 
     private async Task<(PrintOutcome Outcome, IPAddress[] Usable)> ResolveAsync(string address, int port, CancellationToken cancellationToken)

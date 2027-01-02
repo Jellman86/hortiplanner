@@ -279,16 +279,16 @@ public sealed class PrinterStockAndCalibrationTests(PostgresFixture database)
         var stockId = Json(await PostForTextAsync(nursery.Owner, "/api/label-stocks", BluepointStickIn())).GetProperty("id").GetGuid();
         var printerId = Json(await PostForTextAsync(nursery.Owner, "/api/printers", new { name = "TSC TE310", address = "127.0.0.1", port = 9100, language = "Tspl", dotsPerInch = 300, labels = PlantLabelsOnly })).GetProperty("id").GetGuid();
 
-        // The roll's darkness of 20 is as dark as this printer goes, 15.
+        // The roll's darkness is out of 30, and this printer's is out of 15.
         Assert.Equal(HttpStatusCode.NoContent, await PatchStatusAsync(nursery.Owner, $"/api/printers/{printerId}/loaded-stock", new { stockId }));
-        Assert.Equal((15, 3), DarknessAndSpeed(await OnlyAsync(nursery, "/api/printers")));
+        Assert.Equal((10, 3), DarknessAndSpeed(await OnlyAsync(nursery, "/api/printers")));
 
-        Assert.Equal(HttpStatusCode.NoContent, await PatchStatusAsync(nursery.Owner, $"/api/printers/{printerId}/darkness", new { darkness = 15, speedIps = 4, saveToRoll = true }));
+        Assert.Equal(HttpStatusCode.NoContent, await PatchStatusAsync(nursery.Owner, $"/api/printers/{printerId}/darkness", new { darkness = 10, speedIps = 4, saveToRoll = true }));
         Assert.Equal((20, 4), DarknessAndSpeed(await OnlyAsync(nursery, "/api/label-stocks")));
 
         Assert.Equal(HttpStatusCode.BadRequest, await PatchStatusAsync(nursery.Owner, $"/api/printers/{printerId}/darkness", new { darkness = 16, speedIps = 4 }));
         Assert.Equal(HttpStatusCode.NoContent, await PatchStatusAsync(nursery.Owner, $"/api/printers/{printerId}/darkness", new { darkness = 12, speedIps = 4, saveToRoll = true }));
-        Assert.Equal((12, 4), DarknessAndSpeed(await OnlyAsync(nursery, "/api/label-stocks")));
+        Assert.Equal((24, 4), DarknessAndSpeed(await OnlyAsync(nursery, "/api/label-stocks")));
     }
 
     [Fact]
@@ -342,7 +342,7 @@ public sealed class PrinterStockAndCalibrationTests(PostgresFixture database)
         Assert.Equal("~JA\r\n", Encoding.ASCII.GetString(PrinterCommands.ControlAction(PrinterLanguage.Zpl, PrinterAction.CancelQueue, 203, opts)!));
         Assert.Equal("~WC\r\n", Encoding.ASCII.GetString(PrinterCommands.ControlAction(PrinterLanguage.Zpl, PrinterAction.PrintConfig, 203, opts)!));
         Assert.Equal("SELFTEST\r\n", Encoding.ASCII.GetString(PrinterCommands.ControlAction(PrinterLanguage.Tspl, PrinterAction.PrintConfig, 300, opts)!));
-        Assert.Null(PrinterCommands.ControlAction(PrinterLanguage.Tspl, PrinterAction.Resume, 300, opts));
+        Assert.Null(PrinterCommands.ControlAction(PrinterLanguage.Tspl, PrinterAction.SaveDefaults, 300, opts));
 
         var saved = Encoding.ASCII.GetString(PrinterCommands.ControlAction(PrinterLanguage.Zpl, PrinterAction.SaveDefaults, 203, opts)!);
         Assert.Contains("~SD20\n", saved, StringComparison.Ordinal);
@@ -353,6 +353,93 @@ public sealed class PrinterStockAndCalibrationTests(PostgresFixture database)
         Assert.Equal([6, 8, 10, 12, 14], PrinterCommands.DarknessSweepLevels(PrinterLanguage.Tspl, 10));
     }
 
+    [Theory]
+    [InlineData(nameof(PrinterAction.FeedLabel), "~PH\r\n", "\u001b!F")]
+    [InlineData(nameof(PrinterAction.Pause), "~PP\r\n", "\u001b!P")]
+    [InlineData(nameof(PrinterAction.Resume), "~PS\r\n", "\u001b!O")]
+    [InlineData(nameof(PrinterAction.CancelQueue), "~JA\r\n", "\u001b!.")]
+    [InlineData(nameof(PrinterAction.Restart), "~JR\r\n", "\u001b!R")]
+    public void Everyday_controls_work_in_both_languages(string action, string zpl, string tspl)
+    {
+        string Sent(PrinterLanguage language) =>
+            Encoding.ASCII.GetString(PrinterCommands.ControlAction(language, Enum.Parse<PrinterAction>(action), 203, PrinterJobOptions.Default)!);
+        Assert.Equal((zpl, tspl), (Sent(PrinterLanguage.Zpl), Sent(PrinterLanguage.Tspl)));
+    }
+
+    [Fact]
+    public async Task After_printing_is_sent_with_each_label_only_when_it_has_been_chosen()
+    {
+        var renderer = new LabelPrinter(new ConfigurationBuilder().AddEnvironmentVariables().Build());
+        var picture = LabelBitmap.FromPng(await renderer.RenderDarknessSweepAsync(
+            51, 25, 203, new { heading = "DARKNESS 10", sample = "Lavender", safeLeft = 0, safeRight = 0, safeTop = 0, safeBottom = 0 }, "HP-TEST", Cancellation));
+        string Job(PrinterLanguage language, PrinterAfterPrinting? afterPrinting) =>
+            Encoding.ASCII.GetString(PrinterCommands.For(language, picture, copies: 1, 203, new PrinterJobOptions(AfterPrinting: afterPrinting)));
+
+        Assert.Contains("^MMR", Job(PrinterLanguage.Zpl, PrinterAfterPrinting.DontPullBack), StringComparison.Ordinal);
+        Assert.Contains("^MMT", Job(PrinterLanguage.Zpl, PrinterAfterPrinting.StopAtTearBar), StringComparison.Ordinal);
+        Assert.DoesNotContain("^MM", Job(PrinterLanguage.Zpl, null), StringComparison.Ordinal);
+        Assert.Contains("SET TEAR OFF\r\n", Job(PrinterLanguage.Tspl, PrinterAfterPrinting.DontPullBack), StringComparison.Ordinal);
+        Assert.Contains("SET TEAR ON\r\n", Job(PrinterLanguage.Tspl, PrinterAfterPrinting.StopAtTearBar), StringComparison.Ordinal);
+        Assert.DoesNotContain("SET TEAR", Job(PrinterLanguage.Tspl, null), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_brother_that_copies_a_zebra_says_its_resolution_with_a_decimal_point()
+    {
+        // As a Brother TJ-4020TN answers with its print head open.
+        const string reply =
+            "\u0002TJ-4020TN,B2.12.S70,8.0,80766KB\u0003\r\n" +
+            "\u0002030,0,0,0812,000,0,0,0,000,0,0,0\u0003\r\n" +
+            "\u0002000,0,1,0,0,2,0,0,00000000,1,000\u0003\r\n" +
+            "\u00021234,0\u0003\r\n";
+
+        var (identity, status) = ZplStatusParser.Parse(reply);
+        Assert.Equal(("TJ-4020TN", (int?)203), (identity!.Model, identity.DotsPerInch));
+        Assert.Equal(PrinterAttention.HeadOpen, status!.Attention);
+    }
+
+    [Theory]
+    [InlineData("\0", null)]
+    [InlineData("\u0001", PrinterAttentionName.HeadOpen)]
+    [InlineData("\u0002", PrinterAttentionName.Jammed)]
+    [InlineData("\u0003", PrinterAttentionName.HeadOpen)]
+    [InlineData("\u0004", PrinterAttentionName.OutOfLabels)]
+    [InlineData("\u0008", PrinterAttentionName.OutOfRibbon)]
+    [InlineData("\u0010", PrinterAttentionName.Paused)]
+    [InlineData("\u0020", null)]
+    public void Tspl_status_byte_says_what_needs_putting_right(string reply, string? expected)
+    {
+        var (nobody, alone) = TsplStatusParser.Parse(reply);
+        Assert.Null(nobody);
+        Assert.Equal(expected, alone!.Attention?.ToString());
+
+        // The same byte ahead of the printer's model, as a Brother TJ-4020TN answers.
+        var (identity, status) = TsplStatusParser.Parse(reply + "\u0002TJ-4020TN,2.12.S70,203\u0003\r\n");
+        Assert.Equal(new PrinterIdentity("TJ-4020TN", "2.12.S70", 203, string.Empty), identity);
+        Assert.Equal(expected, status!.Attention?.ToString());
+    }
+
+    [Fact]
+    public void A_tspl_printer_that_answers_only_part_of_the_question_is_still_understood()
+    {
+        Assert.Equal((null, null), TsplStatusParser.Parse(string.Empty));
+        Assert.True(TsplStatusParser.Parse("\u0020").Status!.Printing);
+        Assert.True(TsplStatusParser.Parse("\u0080").Status!.OtherFault);
+
+        var (identity, status) = TsplStatusParser.Parse("\u0002TE310,A1.0,300\u0003");
+        Assert.Equal(300, identity!.DotsPerInch);
+        Assert.Null(status);
+    }
+
+    private static class PrinterAttentionName
+    {
+        public const string HeadOpen = nameof(PrinterAttention.HeadOpen);
+        public const string Jammed = nameof(PrinterAttention.Jammed);
+        public const string OutOfLabels = nameof(PrinterAttention.OutOfLabels);
+        public const string OutOfRibbon = nameof(PrinterAttention.OutOfRibbon);
+        public const string Paused = nameof(PrinterAttention.Paused);
+    }
+
     private static async Task<string> AnswerOnceAsync(TcpListener listener, string? reply)
     {
         using var client = await listener.AcceptTcpClientAsync(Cancellation);
@@ -361,7 +448,7 @@ public sealed class PrinterStockAndCalibrationTests(PostgresFixture database)
         {
             var buf = new byte[1024];
             var n = await stream.ReadAsync(buf, Cancellation);
-            await stream.WriteAsync(Encoding.ASCII.GetBytes(reply), Cancellation);
+            await stream.WriteAsync(Encoding.Latin1.GetBytes(reply), Cancellation);
             await stream.FlushAsync(Cancellation);
             return Encoding.ASCII.GetString(buf, 0, n);
         }
@@ -452,5 +539,66 @@ public sealed class PrinterStockAndCalibrationTests(PostgresFixture database)
 
         Assert.Contains("^PW783", sweepZpl, StringComparison.Ordinal);
         Assert.Contains("^LL200", sweepZpl, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_tspl_printer_reports_its_state_and_prints_several_tests_in_a_row()
+    {
+        await using var nursery = await NurseryAsync(database);
+        using var tsc = new TcpListener(IPAddress.Loopback, 0);
+        tsc.Start();
+        var port = ((IPEndPoint)tsc.LocalEndpoint).Port;
+        var printerId = Json(await PostForTextAsync(nursery.Owner, "/api/printers", new { name = "Brother TJ-4020TN", address = "127.0.0.1", port, language = "Tspl", dotsPerInch = 203, labels = PlantLabelsOnly, afterPrinting = "DontPullBack" })).GetProperty("id").GetGuid();
+        Assert.Equal("DontPullBack", (await OnlyAsync(nursery, "/api/printers")).GetProperty("afterPrinting").GetString());
+
+        var asked = AnswerOnceAsync(tsc, "\u0080\u0002TJ-4020TN,2.12.S70,203\u0003\r\n");
+        var full = Json(await nursery.Owner.GetStringAsync($"/api/printers/{printerId}/status", Cancellation));
+        Assert.StartsWith("\u001b!?OUT ", await asked, StringComparison.Ordinal);
+        Assert.Equal("TJ-4020TN", full.GetProperty("identity").GetProperty("model").GetString());
+        Assert.True(full.GetProperty("liveStatus").GetProperty("otherFault").GetBoolean());
+
+        asked = AnswerOnceAsync(tsc, "\u0001");
+        var quick = Json(await nursery.Owner.GetStringAsync($"/api/printers/{printerId}/status?stateOnly=true", Cancellation));
+        Assert.Equal("\u001b!?", await asked);
+        Assert.True(quick.GetProperty("liveStatus").GetProperty("headOpen").GetBoolean());
+
+        foreach (var (copies, printed) in new[] { (10, 10), (500, 20) })
+        {
+            var ruler = AnswerOnceAsync(tsc, null);
+            Assert.Equal(HttpStatusCode.NoContent, await PostStatusAsync(nursery.Owner, $"/api/printers/{printerId}/test", new { alignmentGrid = true, copies }));
+            var job = await ruler;
+            Assert.Contains("SET TEAR OFF\r\n", job, StringComparison.Ordinal);
+            Assert.EndsWith($"PRINT 1,{printed}\r\n", job, StringComparison.Ordinal);
+        }
+    }
+
+    [Theory]
+    [InlineData("\u0001", "HeadOpen")]
+    [InlineData("\0", null)]
+    [InlineData(null, null)]
+    public async Task Printing_says_when_the_printer_cannot_get_the_label_out(string? answer, string? attention)
+    {
+        await using var nursery = await NurseryAsync(database);
+        using var tsc = new TcpListener(IPAddress.Loopback, 0);
+        tsc.Start();
+        var port = ((IPEndPoint)tsc.LocalEndpoint).Port;
+        var printerId = Json(await PostForTextAsync(nursery.Owner, "/api/printers", new { name = "Shed", address = "127.0.0.1", port, language = "Tspl", dotsPerInch = 203, labels = PlantLabelsOnly })).GetProperty("id").GetGuid();
+        var plant = Json(await PostForTextAsync(nursery.Staff, "/api/plants", new { commonName = "Lavender", variety = "Hidcote", xylellaHost = false, protectedVariety = false, prices = Array.Empty<object>() })).GetProperty("id").GetGuid();
+
+        async Task<string> PrintThenAnswerAsync()
+        {
+            var job = await AnswerOnceAsync(tsc, null);
+            if (answer is not null)
+            {
+                await AnswerOnceAsync(tsc, answer);
+            }
+
+            return job;
+        }
+
+        var printed = PrintThenAnswerAsync();
+        var sent = Json(await PostForTextAsync(nursery.Staff, $"/api/printers/{printerId}/print", new { kind = "PlantLabel", target = plant }));
+        Assert.EndsWith("PRINT 1,1\r\n", await printed, StringComparison.Ordinal);
+        Assert.Equal(attention, sent.GetProperty("attention").GetString());
     }
 }

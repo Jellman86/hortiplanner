@@ -420,7 +420,9 @@ export const settings = {
     brotherTj4020tn203DpiEthernetZpl:
       "Brother TJ-4020TN (203 dpi, Ethernet, ZPL)",
     brotherTj4020tnNote:
-      "Ta przemysłowa metalowa drukarka termotransferowa łączy się przez Ethernet i obsługuje rolki 76 mm lub 45 mm oraz taśmy 450 m. Działa w trybie ZPL z prędkością od 2 do 10; wyłącz tryb odrywania w drukarce, jeśli krótkie etykiety podają się nieprawidłowo.",
+      "Ta przemysłowa metalowa drukarka termotransferowa łączy się przez Ethernet i obsługuje rolki 76 mm lub 45 mm oraz taśmy 450 m. Drukuje z prędkością od 2 do 10. Na stronie „Dopasuj i przetestuj” możesz wyłączyć cofanie etykiet krótszych niż 50 mm.",
+    stopAtTheTearBar: "Zatrzymuj przy krawędzi do odrywania",
+    dontPullTheNextLabelBack: "Nie cofaj następnej etykiety",
     brotherTj4020tn: "Brother TJ-4020TN",
     usbPrinterViaRaspberryPiP910nd: "Drukarka USB przez Raspberry Pi (p910nd)",
     connectsAUsbLabelPrinterThrough:
@@ -469,6 +471,9 @@ export const settings = {
       "Etykietę miejsca łatwiej zeskanować na szerszej rolce, np. 100 × 149 mm.",
     itsSwitchedOnAndAnsweringIt:
       "Jest włączona i odpowiada. Nie potrafi przekazać informacji o etykietach ani taśmie, więc sprawdź je na oko.",
+    itsLabelsHaveJammed: "Etykiety się zacięły.",
+    itReportsAFault: "Zgłasza usterkę. Spójrz na ekran lub lampki na drukarce.",
+    itsPrintingNow: "Teraz drukuje.",
     itHasRunOutOfLabels: "Skończyły się etykiety.",
     itHasRunOutOfRibbon: "Skończyła się taśma.",
     itsPrintHeadIsOpen: "Głowica drukująca jest otwarta.",
@@ -1187,6 +1192,16 @@ export const settings = {
     anOrderTakenOnlineCounts:
       "Zamówienie złożone przez internet, telefonicznie lub listownie też się liczy, nawet jeśli dostarczasz je osobiście.",
   },
+  printerPanel: {
+    thePrinterNow: "Drukarka teraz",
+    askingThePrinterHowItIs: "Sprawdzanie stanu drukarki…",
+    feedOneLabel: "Wysuń jedną etykietę",
+    thePrinterIsFeedingOneLabel: "Drukarka wysuwa jedną etykietę.",
+    pausePrinting: "Wstrzymaj drukowanie",
+    thePrinterStopsAfterTheLabel:
+      "Drukarka wstrzyma druk po dokończeniu bieżącej etykiety.",
+    checkAgain: "Sprawdź ponownie",
+  },
   printerAdjust: {
     thisPrintersSettingsCouldntBeLoaded:
       "Nie udało się wczytać ustawień tej drukarki. Spróbuj ponownie za chwilę.",
@@ -1232,11 +1247,7 @@ export const settings = {
     loadingPrinterSettings: "Wczytywanie ustawień drukarki…",
     workThroughTheseInOrderWhen:
       "Przejdź te kroki po kolei, gdy drukarka jest nowa albo po zmianie rolki. Potem używaj tylko tego, co potrzebne.",
-    isItReady: "Czy jest gotowa?",
-    hortiplannerAsksThePrinterHowIt:
-      "Hortiplanner pyta drukarkę o jej stan, nie zużywając etykiety.",
     checking: "Sprawdzanie…",
-    checkThePrinter: "Sprawdź drukarkę",
     resumePrinting: "Wznów drukowanie",
     itsAPrintingDotsAnInch:
       "To {model}, drukuje {dotsPerInch} punktów na cal, oprogramowanie {firmware}.",
@@ -1244,8 +1255,6 @@ export const settings = {
       "To {model}, drukuje {dotsPerInch} punktów na cal.",
     itsAWithFirmware: "To {model}, oprogramowanie {firmware}.",
     itsA: "To {model}.",
-    itAnsweredFromInMs:
-      "Odpowiedź przyszła z {resolvedAddress} w {latencyMs} ms.",
     roll: "Rolka",
     rollLoadedInThisPrinter: "Rolka założona w tej drukarce",
     noRollChosen: "Nie wybrano rolki",
@@ -1267,13 +1276,26 @@ export const settings = {
     theAlignmentRulerIsOnIts:
       "Linijka do wyrównania jest w drodze do drukarki.",
     printAlignmentRuler: "Wydrukuj linijkę do wyrównania",
+    theseLabelsAreShort:
+      "Te etykiety mają tylko {length} mm długości. Jeśli się zacinają, przeskakują lub przesuwają, wyłącz ich cofanie w drukarce.",
+    dontPullLabelsBack: "Nie cofaj etykiet",
+    theLastLabelStaysInside:
+      "Ta drukarka nie cofa etykiet, więc ostatnia zostaje częściowo w środku. Naciśnij „Wysuń jedną etykietę”, żeby ją wysunąć.",
+    theAfterPrintingSettingCouldnt:
+      "Nie udało się zapisać tego ustawienia. Spróbuj ponownie.",
     moveThePrinting: "Przesuń druk",
+    left: "W lewo",
+    right: "W prawo",
+    up: "W górę",
+    down: "W dół",
+    halfAMillimetre: "0.5 mm",
     left05Mm: "W lewo 0.5 mm",
     right05Mm: "W prawo 0.5 mm",
     up05Mm: "W górę 0.5 mm",
     down05Mm: "W dół 0.5 mm",
     undoAllMoves: "Cofnij wszystkie przesunięcia",
-    orTypeTheExactPosition: "Albo wpisz dokładne położenie",
+    typeThePositionOrTurnTheLabel:
+      "Wpisz dokładne położenie albo obróć etykietę",
     rightMm: "W prawo (mm)",
     downMm: "W dół (mm)",
     turnTheLabel: "Obróć etykietę",
@@ -1289,8 +1311,6 @@ export const settings = {
     theDarknessIsOnAScale:
       "Zaczernienie wynosi {darkness} w skali od 0 do {darkest}.",
     saveDarknessAndSpeedForThis: "Zapisz zaczernienie i prędkość dla tej rolki",
-    eachTimeYouLoadTheDarkness:
-      "Za każdym razem, gdy wybierzesz rolkę {name}, wrócą zapisane tu zaczernienie i prędkość.",
     thisChangesThePrinterForNow:
       "To zmienia drukarkę tylko na razie. Ponowny wybór rolki {name} przywróci jej własne zaczernienie i prędkość.",
     changeTheDarkness: "Zmień zaczernienie",
@@ -1312,9 +1332,24 @@ export const settings = {
     samplesAreTheSizeSavedUnder:
       "Próbki mają rozmiar zapisany w Etykietach, bo nie wybrano rolki.",
     kindOfLabel: "Rodzaj etykiety",
-    theSampleIsOnItsWay: "Próbka jest w drodze do drukarki.",
+    alignmentRuler: "Linijka do wyrównania",
+    howMany: "Ile",
+    printTenRulersInARow:
+      "Wydrukuj 10 pod rząd, żeby sprawdzić, czy etykiety się nie przesuwają ani nie przeskakują. Linie powinny wypadać w tym samym miejscu na każdej z nich.",
+    samplesOnTheirWay: {
+      one: "Próbka jest w drodze do drukarki.",
+      few: "{count} próbki są w drodze do drukarki.",
+      many: "{count} próbek jest w drodze do drukarki.",
+      other: "{count} próbek jest w drodze do drukarki.",
+    },
     printSample: "Wydrukuj próbkę",
     morePrinterControls: "Więcej funkcji drukarki",
+    afterPrinting: "Po wydruku",
+    stoppingAtTheTearBar:
+      "Gdy drukarka zatrzymuje się przy krawędzi do odrywania, przed kolejnym wydrukiem cofa następną etykietę. Etykiety krótsze niż około 50 mm mogą być na to za krótkie.",
+    restartThePrinter: "Uruchom drukarkę ponownie",
+    thePrinterIsRestarting:
+      "Drukarka uruchamia się ponownie. Będzie znowu gotowa za około minutę.",
     printMethod: "Metoda druku",
     leaveThePrintersOwnSetting: "Zostaw własne ustawienie drukarki",
     howItFindsEachLabel: "Jak znajduje każdą etykietę",

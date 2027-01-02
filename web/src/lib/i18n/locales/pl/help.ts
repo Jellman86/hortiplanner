@@ -258,6 +258,6 @@ export const help = {
     stockRolls:
       "Zapisz rolki etykiet, które kupujesz, na przykład wodoodporne naklejki na doniczki i etykiety wbijane. Każda rolka pamięta rozmiar, zaczernienie, prędkość i niezadrukowaną końcówkę. Na stronie „Dopasuj i przetestuj” danej drukarki wybierz, która rolka jest założona.",
     calibration:
-      "Przejdź po kolei przez tę stronę po skonfigurowaniu drukarki lub wymianie rolki: sprawdź gotowość, wybierz rolkę, wyrównaj wydruk, ustaw zaczernienie i wydrukuj próbkę.",
+      "Przejdź po kolei przez tę stronę po skonfigurowaniu drukarki lub wymianie rolki: sprawdź, czy drukarka jest gotowa, wybierz rolkę, wyrównaj wydruk, ustaw zaczernienie i wydrukuj próbkę.",
   },
 } as const;

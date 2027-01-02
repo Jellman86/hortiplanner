@@ -259,6 +259,6 @@ export const help = {
     stockRolls:
       "Enregistrez les rouleaux d'étiquettes que vous achetez, comme des autocollants étanches pour pots ou des étiquettes à piquer. Chaque rouleau garde sa taille, son intensité, sa vitesse et sa pointe non imprimée. Choisissez le rouleau en place sur la page Régler et tester de l'imprimante.",
     calibration:
-      "Suivez cette page de haut en bas après avoir installé une imprimante ou changé de rouleau : vérifiez qu'elle est prête, choisissez le rouleau, alignez l'impression, réglez le contraste puis imprimez un essai.",
+      "Suivez cette page de haut en bas après avoir installé une imprimante ou changé de rouleau : vérifiez que l'imprimante est prête, choisissez le rouleau, alignez l'impression, réglez l'intensité puis imprimez un exemple.",
   },
 } as const;

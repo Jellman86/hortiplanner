@@ -6,6 +6,7 @@
   import { i18n } from "../lib/i18n";
   import { withCopies } from "../lib/labels";
   import {
+    attentionMessages,
     labelOf,
     labelStyles,
     printers,
@@ -35,7 +36,11 @@
   let styles = $state<Record<string, Schemas["LabelStyle"]>>({});
   let chosenId = $state("");
   let sending = $state(false);
-  let outcome = $state<{ ok: boolean; message: string } | null>(null);
+  let outcome = $state<{
+    ok: boolean;
+    message: string;
+    attention?: string;
+  } | null>(null);
 
   const what = $derived(labelOf(href, kind));
   const chosen = $derived(choices.find((printer) => printer.id === chosenId));
@@ -77,15 +82,18 @@
     outcome = null;
 
     try {
-      const { response, error } = await api.POST("/api/printers/{id}/print", {
-        params: { path: { id: chosen.id } },
-        body: {
-          kind: what.kind,
-          target: what.target,
-          potSizeId: what.potSizeId,
-          copies,
+      const { data, response, error } = await api.POST(
+        "/api/printers/{id}/print",
+        {
+          params: { path: { id: chosen.id } },
+          body: {
+            kind: what.kind,
+            target: what.target,
+            potSizeId: what.potSizeId,
+            copies,
+          },
         },
-      });
+      );
 
       outcome = response.ok
         ? {
@@ -93,6 +101,9 @@
             message: i18n.plural(i18n.m.nav.printButton.sentCopies, copies, {
               name: chosen.name,
             }),
+            attention: data?.attention
+              ? attentionMessages[data.attention]
+              : undefined,
           }
         : {
             ok: false,
@@ -180,5 +191,8 @@
     <span class={outcome.ok ? "muted" : "problem"} role="status">
       {outcome.message}
     </span>
+    {#if outcome.attention}
+      <span class="caution" role="status">{outcome.attention}</span>
+    {/if}
   {/if}
 </span>

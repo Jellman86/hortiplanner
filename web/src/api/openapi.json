@@ -6567,6 +6567,14 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          {
+            "name": "stateOnly",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
           }
         ],
         "responses": {
@@ -6746,6 +6754,16 @@
           "required": true
         },
         "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrintSent"
+                }
+              }
+            }
+          },
           "502": {
             "description": "Bad Gateway",
             "content": {
@@ -22595,7 +22613,10 @@
           "CancelQueue",
           "PrintConfig",
           "SaveDefaults",
-          "DarknessSweep"
+          "DarknessSweep",
+          "Pause",
+          "FeedLabel",
+          "Restart"
         ]
       },
       "PrinterActionRequest": {
@@ -22646,6 +22667,23 @@
             "format": "uuid"
           }
         }
+      },
+      "PrinterAfterPrinting": {
+        "enum": [
+          "StopAtTearBar",
+          "DontPullBack",
+          null
+        ]
+      },
+      "PrinterAttention": {
+        "enum": [
+          "HeadOpen",
+          "Jammed",
+          "OutOfLabels",
+          "OutOfRibbon",
+          "Paused",
+          null
+        ]
       },
       "PrinterDarknessRequest": {
         "required": [
@@ -22824,6 +22862,45 @@
             ],
             "format": "int32",
             "default": 104
+          },
+          "afterPrinting": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PrinterAfterPrinting"
+              }
+            ]
+          }
+        }
+      },
+      "PrinterIdentity": {
+        "required": [
+          "model",
+          "firmware",
+          "dotsPerInch",
+          "memory"
+        ],
+        "type": "object",
+        "properties": {
+          "model": {
+            "type": "string"
+          },
+          "firmware": {
+            "type": "string"
+          },
+          "dotsPerInch": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "memory": {
+            "type": "string"
           }
         }
       },
@@ -22846,6 +22923,80 @@
           "Zpl",
           "Tspl"
         ]
+      },
+      "PrinterLiveStatus": {
+        "required": [
+          "paperOut",
+          "paused",
+          "headOpen",
+          "ribbonOut"
+        ],
+        "type": "object",
+        "properties": {
+          "paperOut": {
+            "type": "boolean"
+          },
+          "paused": {
+            "type": "boolean"
+          },
+          "headOpen": {
+            "type": "boolean"
+          },
+          "ribbonOut": {
+            "type": "boolean"
+          },
+          "bufferFull": {
+            "type": "boolean",
+            "default": false
+          },
+          "headTooHot": {
+            "type": "boolean",
+            "default": false
+          },
+          "headTooCold": {
+            "type": "boolean",
+            "default": false
+          },
+          "thermalTransferMode": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "formatsInBuffer": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32",
+            "default": 0
+          },
+          "labelLengthDots": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32",
+            "default": 0
+          },
+          "jammed": {
+            "type": "boolean",
+            "default": false
+          },
+          "printing": {
+            "type": "boolean",
+            "default": false
+          },
+          "otherFault": {
+            "type": "boolean",
+            "default": false
+          },
+          "attention": {
+            "$ref": "#/components/schemas/PrinterAttention"
+          }
+        }
       },
       "PrinterMediaType": {
         "enum": [
@@ -23011,6 +23162,16 @@
             ],
             "format": "int32",
             "default": 104
+          },
+          "afterPrinting": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PrinterAfterPrinting"
+              }
+            ]
           }
         }
       },
@@ -23048,7 +23209,7 @@
                 "type": "null"
               },
               {
-                "$ref": "#/components/schemas/ZplHostIdentity"
+                "$ref": "#/components/schemas/PrinterIdentity"
               }
             ]
           },
@@ -23058,7 +23219,7 @@
                 "type": "null"
               },
               {
-                "$ref": "#/components/schemas/ZplLiveStatus"
+                "$ref": "#/components/schemas/PrinterLiveStatus"
               }
             ]
           }
@@ -23110,6 +23271,24 @@
             ],
             "format": "int32",
             "default": 1
+          }
+        }
+      },
+      "PrintSent": {
+        "required": [
+          "attention"
+        ],
+        "type": "object",
+        "properties": {
+          "attention": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PrinterAttention"
+              }
+            ]
           }
         }
       },
@@ -27497,6 +27676,15 @@
           "useLoadedStock": {
             "type": "boolean",
             "default": false
+          },
+          "copies": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32",
+            "default": 1
           }
         }
       },
@@ -28956,92 +29144,6 @@
               "string"
             ],
             "format": "double"
-          }
-        }
-      },
-      "ZplHostIdentity": {
-        "required": [
-          "model",
-          "firmware",
-          "dotsPerInch",
-          "memory"
-        ],
-        "type": "object",
-        "properties": {
-          "model": {
-            "type": "string"
-          },
-          "firmware": {
-            "type": "string"
-          },
-          "dotsPerInch": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "null",
-              "integer",
-              "string"
-            ],
-            "format": "int32"
-          },
-          "memory": {
-            "type": "string"
-          }
-        }
-      },
-      "ZplLiveStatus": {
-        "required": [
-          "paperOut",
-          "paused",
-          "headOpen",
-          "ribbonOut",
-          "bufferFull",
-          "headTooHot",
-          "headTooCold",
-          "thermalTransferMode",
-          "formatsInBuffer",
-          "labelLengthDots"
-        ],
-        "type": "object",
-        "properties": {
-          "paperOut": {
-            "type": "boolean"
-          },
-          "paused": {
-            "type": "boolean"
-          },
-          "headOpen": {
-            "type": "boolean"
-          },
-          "ribbonOut": {
-            "type": "boolean"
-          },
-          "bufferFull": {
-            "type": "boolean"
-          },
-          "headTooHot": {
-            "type": "boolean"
-          },
-          "headTooCold": {
-            "type": "boolean"
-          },
-          "thermalTransferMode": {
-            "type": "boolean"
-          },
-          "formatsInBuffer": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "format": "int32"
-          },
-          "labelLengthDots": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "format": "int32"
           }
         }
       }

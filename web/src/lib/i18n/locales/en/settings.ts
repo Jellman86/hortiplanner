@@ -385,7 +385,9 @@ export const settings = {
     brotherTj4020tn203DpiEthernetZpl:
       "Brother TJ-4020TN (203 dpi, Ethernet, ZPL)",
     brotherTj4020tnNote:
-      "This industrial metal thermal-transfer printer connects over Ethernet and takes 76 mm or 45 mm rolls with 450 m ribbons. It runs in ZPL mode at speeds from 2 to 10, and you should turn tear mode off on the printer if short labels misfeed.",
+      "This industrial metal thermal-transfer printer connects over Ethernet and takes 76 mm or 45 mm rolls with 450 m ribbons. It prints at speeds from 2 to 10. On Adjust and test, you can stop it pulling back labels shorter than 50 mm.",
+    stopAtTheTearBar: "Stop at the tear bar",
+    dontPullTheNextLabelBack: "Don't pull the next label back",
     brotherTj4020tn: "Brother TJ-4020TN",
     usbPrinterViaRaspberryPiP910nd: "USB printer via Raspberry Pi (p910nd)",
     connectsAUsbLabelPrinterThrough:
@@ -434,6 +436,10 @@ export const settings = {
       "A place label is easier to scan on a wider roll, such as 100 × 149 mm.",
     itsSwitchedOnAndAnsweringIt:
       "It's switched on and answering. It can't tell Hortiplanner about its labels or ribbon, so please check those by eye.",
+    itsLabelsHaveJammed: "Its labels have jammed.",
+    itReportsAFault:
+      "It reports a fault. Please look at the screen or lights on the printer.",
+    itsPrintingNow: "It's printing now.",
     itHasRunOutOfLabels: "It has run out of labels.",
     itHasRunOutOfRibbon: "It has run out of ribbon.",
     itsPrintHeadIsOpen: "Its print head is open.",
@@ -1136,6 +1142,16 @@ export const settings = {
     anOrderTakenOnlineCounts:
       "An order taken online, by phone or by post counts, even if you deliver it yourself.",
   },
+  printerPanel: {
+    thePrinterNow: "The printer now",
+    askingThePrinterHowItIs: "Asking the printer how it is…",
+    feedOneLabel: "Feed one label",
+    thePrinterIsFeedingOneLabel: "The printer is feeding one label.",
+    pausePrinting: "Pause printing",
+    thePrinterStopsAfterTheLabel:
+      "The printer will pause after any label it's printing.",
+    checkAgain: "Check again",
+  },
   printerAdjust: {
     thisPrintersSettingsCouldntBeLoaded:
       "This printer's settings couldn't be loaded just now. Please try again in a moment.",
@@ -1179,11 +1195,7 @@ export const settings = {
     loadingPrinterSettings: "Loading printer settings…",
     workThroughTheseInOrderWhen:
       "Work through these in order when the printer is new or you've changed its roll. After that, use whichever part you need.",
-    isItReady: "Is it ready?",
-    hortiplannerAsksThePrinterHowIt:
-      "Hortiplanner asks the printer how it is, without using a label.",
     checking: "Checking…",
-    checkThePrinter: "Check the printer",
     resumePrinting: "Resume printing",
     itsAPrintingDotsAnInch:
       "It's a {model} printing {dotsPerInch} dots an inch, with firmware {firmware}.",
@@ -1191,7 +1203,6 @@ export const settings = {
       "It's a {model} printing {dotsPerInch} dots an inch.",
     itsAWithFirmware: "It's a {model}, with firmware {firmware}.",
     itsA: "It's a {model}.",
-    itAnsweredFromInMs: "It answered from {resolvedAddress} in {latencyMs} ms.",
     roll: "Roll",
     rollLoadedInThisPrinter: "Roll loaded in this printer",
     noRollChosen: "No roll chosen",
@@ -1212,13 +1223,25 @@ export const settings = {
     theAlignmentRulerIsOnIts:
       "The alignment ruler is on its way to the printer.",
     printAlignmentRuler: "Print alignment ruler",
+    theseLabelsAreShort:
+      "These labels are only {length} mm long. If they jam, skip or drift, stop the printer pulling them back.",
+    dontPullLabelsBack: "Don't pull labels back",
+    theLastLabelStaysInside:
+      "This printer doesn't pull labels back, so the last one stays partly inside. Press Feed one label to bring it out.",
+    theAfterPrintingSettingCouldnt:
+      "That setting couldn't be saved. Please try again.",
     moveThePrinting: "Move the printing",
+    left: "Left",
+    right: "Right",
+    up: "Up",
+    down: "Down",
+    halfAMillimetre: "0.5 mm",
     left05Mm: "Left 0.5 mm",
     right05Mm: "Right 0.5 mm",
     up05Mm: "Up 0.5 mm",
     down05Mm: "Down 0.5 mm",
     undoAllMoves: "Undo all moves",
-    orTypeTheExactPosition: "Or type the exact position",
+    typeThePositionOrTurnTheLabel: "Type the exact position, or turn the label",
     rightMm: "Right (mm)",
     downMm: "Down (mm)",
     turnTheLabel: "Turn the label",
@@ -1233,8 +1256,6 @@ export const settings = {
     theDarknessIsOnAScale:
       "The darkness is {darkness}, on a scale of 0 to {darkest}.",
     saveDarknessAndSpeedForThis: "Save darkness and speed for this roll",
-    eachTimeYouLoadTheDarkness:
-      "Each time you load {name}, the darkness and speed you save here come back.",
     thisChangesThePrinterForNow:
       "This changes the printer for now. Loading {name} again brings back the roll's own darkness and speed.",
     changeTheDarkness: "Change the darkness",
@@ -1256,9 +1277,22 @@ export const settings = {
     samplesAreTheSizeSavedUnder:
       "Samples are the size saved under Labels, as no roll is chosen.",
     kindOfLabel: "Kind of label",
-    theSampleIsOnItsWay: "The sample is on its way to the printer.",
+    alignmentRuler: "Alignment ruler",
+    howMany: "How many",
+    printTenRulersInARow:
+      "Print 10 in a row to check that the labels don't drift or skip. The lines should be in the same place on all of them.",
+    samplesOnTheirWay: {
+      one: "The sample is on its way to the printer.",
+      other: "{count} samples are on their way to the printer.",
+    },
     printSample: "Print sample",
     morePrinterControls: "More printer controls",
+    afterPrinting: "After printing",
+    stoppingAtTheTearBar:
+      "If the printer stops at the tear bar, it pulls the next label back before printing it. Labels shorter than about 50 mm may be too short for that.",
+    restartThePrinter: "Restart the printer",
+    thePrinterIsRestarting:
+      "The printer is restarting. It will be ready again in about a minute.",
     printMethod: "Print method",
     leaveThePrintersOwnSetting: "Leave the printer's own setting",
     howItFindsEachLabel: "How it finds each label",
