@@ -15,6 +15,7 @@ export const settings = {
     theAiAssistantSettingsCouldntBe: "无法加载 AI 助手设置。",
     openroutersListOfModelsCouldntBe:
       "无法获取 OpenRouter 的模型列表。请稍后再试。",
+    free: "免费",
     under01AQuestion: "每个问题不到 0.1¢",
     aboutAQuestion: "每个问题约 {each}¢",
     thatKeyDoesntLookRightOpenrouter:

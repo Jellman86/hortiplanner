@@ -509,7 +509,7 @@ export const production = {
     partALabel: "Tên khoa học (Phần A)",
     partBLabel: "Số đăng ký của nhà cung cấp (Phần B)",
     partBHintNote:
-      "Hồ sơ nhà cung cấp ghi {hint}, chỉ để tham khảo. Hãy chép đúng những gì in trên gói hoặc phiếu giao hàng.",
+      "Thông tin nhà cung cấp đã lưu hiển thị {hint} chỉ để tham khảo. Hãy chép đúng những gì in trên gói hoặc phiếu giao hàng.",
     partCLabel: "Mã truy xuất / số lô (Phần C, tùy chọn)",
     partDLabel: "Nước xuất xứ (Phần D)",
     partDPlaceholder: "vd. GB",

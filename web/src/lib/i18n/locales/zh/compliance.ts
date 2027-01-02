@@ -689,10 +689,10 @@ export const compliance = {
     dateReceived: "收到日期",
     partALabel: "A：植物学名",
     partBLabel: "B：注册号（照标签）",
-    supplierHint: "供应商资料中为 {partB}（请核对标签）。",
+    supplierHint: "已保存的供应商信息显示 {partB}（请核对标签）。",
     partCLabel: "C：追溯代码",
     partDLabel: "D：原产地（照标签）",
-    batchHint: "批次资料中为 {partD}（请核对标签）。",
+    batchHint: "已保存的批次信息显示 {partD}（请核对标签）。",
     partELabel: "E（如有印刷）",
     copiedConfirmTick: "我是照供应商的植物护照标签抄写的",
     saveDateAsked: "保存询问日期",
@@ -927,21 +927,22 @@ export const compliance = {
       title: "确认已播种子袋的余量",
       summary: "请检查那些没有数粒或称重就播种的种子袋，让种子库保持准确。",
       whyItMatters:
-        "按袋播种或未清点就播种时，Hortiplanner 会等待盘点，然后才核销种子袋或把成本分摊到各批次。",
+        "按包播种或未清点就播种时，Hortiplanner 会等您核对种子包后，再将其标记为空或把成本分摊到已播批次。",
       step1: "请查看种子库中的实物种子袋，看看是否还有可用的种子。",
-      step2: "如果用完了，请选“已空（剩 0）”；否则输入大约还剩多少袋或多少克。",
+      step2:
+        "如果已无可用种子，请点“已空，标记为用完”；否则请点“剩余其他数量”，输入还剩多少包、多少粒或多少克。",
       step3:
         "如果有多个单袋已全部播完，可用此列表顶部的操作栏一次全部标记为空。",
     },
     SeedPlantUnmatched: {
       title: "将已播种子袋与植物列表匹配",
       summary:
-        "将每个已播的种子袋关联到一种植物，这样植物学名、养护提示和护照规则就会跟随作物。",
+        "将每个已播种子包关联到您列表中的植物，这样其植物学名、养护提示和护照规则就会跟随作物。",
       whyItMatters:
-        "供应商发票上常印有目录代码和缩写名称。将种子袋匹配到目录中的植物后，会附上正确的植物学名，并让 Hortiplanner 知道是否需要 UK Plant Passport 或 Xylella 核对。",
-      step1: "用每行的植物搜索，从您的目录中选出对应的植物。",
+        "供应商发票上常在缩写名称旁印有商品编号。将种子包关联到您列表中的植物后，会附上植物学名，并让 Hortiplanner 检查是否适用 UK Plant Passport 或 Xylella 规则。",
+      step1: "在每一行中搜索，从您的植物列表中选择对应的植物。",
       step2:
-        "如果目录中还没有该品种，可直接在搜索中添加，并填写植物学名和增值税税率。",
+        "如果列表中还没有该植物，可直接在搜索中添加，并填写植物学名和增值税税率。",
       step3: "供应商发票文字中夹有包装代码时，请仔细核对描述中的种名和品种名。",
     },
     SeedPassportMissing: {
@@ -949,13 +950,13 @@ export const compliance = {
       summary:
         "从供应商的植物标签、种子袋或送货单抄下 A 至 D 部分，便可追溯进货植物的来源。",
       whyItMatters:
-        "购入用于种植的植物和某些受管制的种子（如番茄、甜椒、辣椒、一年生向日葵、洋葱、韭葱、豌豆、菜豆和十字花科作物）在大不列颠交易时需要 UK Plant Passport。Hortiplanner 会检查进货记录，让您为 APHA 检查做好准备。",
+        "购入用于种植的植物和某些受管制的种子（如番茄、甜椒、辣椒、一年生向日葵、洋葱、韭葱、豌豆、菜豆、芜菁、芜菁甘蓝和油菜）在大不列颠交易时需要 UK Plant Passport。Hortiplanner 会检查您录入的信息，让您随时做好 APHA 检查准备。",
       step1:
         "请在植物标签、种子袋或送货文件上找到 UK Plant Passport 方框（A、B、C、D 部分）。",
       step2:
-        "请输入植物学名（A 部分）、供应商的 APHA 注册号（不含 GB 前缀，B 部分）、批号或追溯代码（C 部分，如有），以及两个字母的 ISO 原产国代码（D 部分），然后勾选确认是从供应商标签抄写的。",
+        "请输入植物学名（A 部分）、供应商的 APHA 注册号（不含 GB 前缀，B 部分）、批号或追溯代码（C 部分，如有）以及两位国家代码（D 部分），然后勾选确认是从供应商标签抄写的。",
       step3:
-        "如果没有附护照，请选“没有，我已向供应商索取”，记录询问日期并复制一条催询消息（护照到达前此项保持未完成）。直接进口的，请选附有植物检疫证书并输入证书编号。",
+        "如果没有附护照，请选择“没有，我已向供应商索取”来记录询问日期并复制催询消息（护照到达前此项保持未完成）。直接进口的，请选择“附有植物检疫证书（直接进口）”并输入证书编号和日期。",
       link1: "GOV.UK：在大不列颠买卖植物时签发植物护照（英文）",
       link2: "GOV.UK：需要 UK Plant Passport 的植物和种子清单（英文）",
     },
@@ -965,11 +966,11 @@ export const compliance = {
       whyItMatters:
         "按重量、按袋或未清点就播种的托盘，在有人清点之前没有株数。清点后会更新在育株数、发芽率和批次的单株成本。",
       step1:
-        "如果现在容易数清，请输入株数；如果只有大概数字，请打开“粗略估计”。",
+        "输入托盘中的株数并点“保存株数”，或点“打开托盘”查看详情或进行分苗移栽。",
       step2:
         "如果在“记录作业”中只移栽托盘的一部分，请清点移走的株数；如果剩下的还太小，请选“先不清点”。",
       step3:
-        "如果完全没有出苗，请记录 0，或在“记录作业”中标记为损失，以便妥善结束该托盘。",
+        "如果完全没有出苗，请点“打开托盘”并将其标记为损失，以便妥善关闭该托盘。",
     },
     BatchProvenanceGap: {
       title: "说明每个批次的来源",
@@ -998,12 +999,11 @@ export const compliance = {
       summary: "记录每种在育作物的属名和种名，让护照的 A 部分有效。",
       whyItMatters:
         "每份 UK Plant Passport 的 A 部分都必须写明植物学名（属名加种名；种不明或混合时写属名加“sp.”）。有了植物学名，Hortiplanner 还能自动识别 Xylella 寄主属和受管制的种子作物。",
-      step1:
-        "用“自动填写植物学名”可根据种子袋文字和分类数据库查找经核实的学名。",
+      step1: "点“自动填写植物学名”，根据种子包文字和植物名录查找植物学名。",
       step2:
-        "如果匹配不明确或没有结果，请打开该行的物种搜索，输入属名或俗名来选择正确的物种。",
+        "如果缺少匹配或结果不明确，请在该行点“从植物名录匹配”，按俗名或植物学名搜索。",
       step3:
-        "保存时请注意标准拉丁双名写法，例如 Solanum lycopersicum 或 Lavandula angustifolia。",
+        "请确认拼写包含属名和种加词，例如 Solanum lycopersicum 或 Lavandula angustifolia。",
       link1: "GOV.UK：在大不列颠买卖植物时签发植物护照（英文）",
       link2: "GOV.UK：需要 UK Plant Passport 的植物清单（英文）",
     },
@@ -1012,7 +1012,7 @@ export const compliance = {
       summary:
         "确认每种在用植物是否为受管制寄主，让 Hortiplanner 采用正确的 UK Plant Passport 原产地规则。",
       whyItMatters:
-        "Xylella fastidiosa 是一种严重的细菌性植物病害，英国境内没有。它感染并堵塞茎叶中输送水分的木质部导管，使数百种观赏植物、香草和树木出现严重焦枯、萎蔫和枯枝。它通过吸食木质部汁液的昆虫（如牧草沫蝉 Philaenus spumarius）在植物间传播。按照 GB Plant Passport 规则，受管制的高风险寄主属（{genera}）须在英国满一年并通过严格的移动检查，才能标明 GB 原产。",
+        "Xylella fastidiosa 是一种严重的细菌性植物病害，英国境内尚未发现。它会堵塞茎叶中输水的管道，导致数百种植物、香草和树木出现叶焦、萎蔫和枯枝。它通过吸食汁液的昆虫（如牧草沫蝉 Philaenus spumarius）在植物间传播。按照 GB Plant Passport 规则，高风险寄主植物（{genera}）必须在大不列颠种植满一年，才能将 GB 标明为原产国。",
       step1:
         "Hortiplanner 会自动将明确的植物学名与 GB 高风险寄主清单比对。如果以前未核对的植物已有学名，请点“自动核对 Xylella 寄主”。",
       step2:
@@ -1024,7 +1024,7 @@ export const compliance = {
       photo1Alt:
         "夹竹桃 （Nerium oleander） 叶片因 Xylella fastidiosa 从叶尖和叶缘向内褐变焦枯。",
       photo1Caption:
-        "Nerium oleander 叶缘焦枯：导管堵塞使叶缘缺水，形成界线分明的焦枯带。",
+        "Nerium oleander 叶焦：输水管道堵塞使叶缘缺水，留下界线分明的褐色带。",
       photo1Credit: "图片：Pompilid （CC BY-SA 3.0）",
       photo2Alt: "因 Xylella fastidiosa 而枯枝的油橄榄树，叶片干枯，枝条光秃。",
       photo2Caption:
@@ -1033,7 +1033,7 @@ export const compliance = {
       photo3Alt:
         "牧草沫蝉 （Philaenus spumarius） 特写，一种传播 Xylella fastidiosa 的常见吸汁昆虫。",
       photo3Caption:
-        "牧草沫蝉 （Philaenus spumarius），英国常见，吸食木质部汁液，可在寄主间传播 Xylella。",
+        "牧草沫蝉（Philaenus spumarius），英国常见，吸食植物汁液，可在寄主植物间传播 Xylella。",
       photo3Credit: "图片：Charles J. Sharp （CC BY-SA 4.0）",
       link1: "GOV.UK：在大不列颠买卖植物时签发植物护照（英文）",
       link2: "GOV.UK：需要 UK Plant Passport 的受管制植物（英文）",
@@ -1085,7 +1085,7 @@ export const compliance = {
     youveSaidNobodyKnowsWhatBatch:
       "您已说明没有人知道批次 {traceabilityCode} 的成本。",
     filledInBotanicalNamesForAll: {
-      other: "已为全部 {count} 种植物填写植物学名。",
+      other: "已为 {count} 种植物填写植物学名。",
     },
     updatedPlants: {
       other: "已更新 {count} 种植物。",
@@ -1168,10 +1168,11 @@ export const compliance = {
     dateReceived: "收到日期",
     copyFromLabel: "照标签抄写",
     supplierRecordSaysCheckTheLabel:
-      "供应商资料中为 {ppHintPartB}（请核对标签）。",
+      "已保存的供应商信息显示 {ppHintPartB}（请核对标签）。",
     lotNumber: "批号",
     eGGbOrNl: "例如 GB 或 NL",
-    batchRecordSaysCheckTheLabel: "批次资料中为 {ppHintPartD}（请核对标签）。",
+    batchRecordSaysCheckTheLabel:
+      "已保存的批次信息显示 {ppHintPartD}（请核对标签）。",
     saveDateAsked: "保存询问日期",
     savePassport: "保存护照",
     saveCount: "保存株数",
@@ -1193,14 +1194,20 @@ export const compliance = {
     soldFrom: "从 {labelCode} 售出 {what}",
     recordedAsSoldTo: "已将 {what} 记录为售给 {issuedTo}。",
     goingTo: "收货方",
-    alsoTakeThesePlantsOffThe: "同时将这 {quantity} 株作为已售从托盘中扣除",
+    alsoTakeThesePlantsOffThe: {
+      other: "同时将这 {count} 株作为已售从托盘中扣除",
+    },
     issuePassport: "签发护照",
     thePassportHasBeenIssued: "护照已签发。",
     printItToGoWithThe: "请打印并随植物附上。{saleNote}",
     printItToGoWithThe2: "请打印并随植物附上。",
     passportIssued: "护照于 {issuedOn} 签发",
-    plantsTo: "{quantity} 株给 {issuedTo}，{issuedOn}",
-    plants: "{quantity} 株，{issuedOn}",
+    plantsTo: {
+      other: "{count} 株给 {issuedTo}，{issuedOn}",
+    },
+    plants: {
+      other: "{count} 株，{issuedOn}",
+    },
     fromIssuedBy: "来自 {labelCode}，签发人 {issuedBy}",
     from: "来自 {labelCode}",
     notUsed: "未使用",

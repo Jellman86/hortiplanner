@@ -96,7 +96,7 @@ export const help = {
     register:
       "Voyez les passeports phytosanitaires délivrés et reçus, les certificats phytosanitaires d'importation directe et les contrôles phytosanitaires pour les inspections de l'APHA.",
     consignments:
-      "Préparez les commandes clients en plaques ou en caisses et imprimez les UK Plant Passports pour les envois professionnels.",
+      "Préparez les commandes en plaques ou en caisses et imprimez les UK Plant Passports pour les commandes professionnelles, les ventes en ligne, par téléphone ou par courrier, ou les déplacements de plus de 10 miles (16 km).",
     money:
       "Voyez côte à côte les factures fournisseur, les factures client et les recettes du mois.",
     figures:
@@ -108,7 +108,9 @@ export const help = {
     trayLayout:
       "Les terrines de semis sont des plaques ouvertes. Les plaques alvéolées ont une alvéole pour chaque plante, au semis comme au repiquage. Indiquez combien de plaques vous avez remplies et, pour les plaques alvéolées, le nombre d'alvéoles de chacune.",
     provenanceGaps:
-      "Montre les cultures auxquelles il manque un fournisseur, un lien vers une facture fournisseur, une plante associée, un pays d'origine ou un passeport de graines obligatoire.",
+      "Affiche les cultures auxquelles il manque un fournisseur, un lien vers une facture fournisseur, une plante associée, un pays d'origine ou un passeport de graines obligatoire.",
+    provenanceGapsNoPassports:
+      "Affiche les cultures auxquelles il manque un fournisseur, un lien vers une facture fournisseur ou une plante associée.",
     productionLayout:
       "« Tableau » affiche un lot par ligne et se trie par colonne. « Liste » affiche tous les détails et les photos d'emplacement, et « Cartes » en met deux ou trois côte à côte. Les écrans étroits utilisent toujours « Liste », et cet appareil retient votre choix.",
     includeFinished:
@@ -128,7 +130,7 @@ export const help = {
     receivedPassports:
       "Ce sont les passeports phytosanitaires arrivés avec des plantes achetées ou des semences réglementées. Ils permettent aux inspecteurs de remonter à l'origine de ce que vous recevez.",
     issuedPassports:
-      "Ce sont les UK Plant Passports imprimés par votre pépinière pour les commandes professionnelles, conservés ici au moins trois ans pour les contrôles de l'APHA.",
+      "Ce sont les UK Plant Passports imprimés par votre pépinière pour les commandes professionnelles, les ventes en ligne, par téléphone ou par courrier et les déplacements de plus de 10 miles (16 km), conservés ici au moins trois ans pour les contrôles de l'APHA.",
     plantHealthHolds:
       "En cas de suspicion d'un organisme nuisible ou d'une maladie grave, un blocage phytosanitaire isole la plaque et les plaques liées. Il empêche les déplacements, transferts, ventes, factures, expéditions, passeports et traitements ultérieurs jusqu'à ce que le propriétaire note l'accord de l'inspecteur. Les traitements antérieurs peuvent toujours être saisis.",
     healthCheckWizard:
@@ -202,11 +204,13 @@ export const help = {
     photos:
       "La photo principale du sachet s'affiche d'abord, puis une photo de la plante prise à la pépinière ou une image de l'espèce trouvée en ligne. Ouvrez la page de la plante pour changer une image ou masquer une photo erronée. Demander à Hortiplanner peut lire la photo d'un sachet et proposer les informations manquantes.",
     needsChecking:
-      "Affiche les sachets sans plante associée, sans passeport obligatoire, à la quantité à vérifier ou dont la date limite de semis approche ou est passée.",
+      "Ces sachets n'ont pas de plante associée, manquent d'un passeport obligatoire ou d'une vérification du reste, ou ont une date limite de semis proche ou dépassée.",
+    needsCheckingNoPassports:
+      "Ces sachets n'ont pas de plante associée, manquent d'une vérification du reste, ou ont une date limite de semis proche ou dépassée.",
     sowFromThis:
       "Commencez à semer un lot avec ce sachet : la plante, le fournisseur, le lot et le coût des graines sont déjà remplis.",
     openLifecycle:
-      "Ouvre toute l'histoire de ce sachet : graines utilisées, emplacements, traitements, contrôles phytosanitaires et ventes.",
+      "Ouvre l'historique complet de ce sachet : quantité de graines utilisée, emplacements, traitements, contrôles phytosanitaires et ventes.",
     plantInfo:
       "Ouvrir la fiche de cette plante pour consulter ses notes de culture, conseils, prix par pot et règles phytosanitaires.",
     openDetails:

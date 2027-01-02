@@ -440,7 +440,7 @@ export const work = {
   },
   plantCreation: {
     conditionalHerbVatNote:
-      "Für Lavendel, Lorbeer, Kamille, Ysop und Zitronenmelisse gilt der Nullsatz nur, wenn sie als Küchenkräuter in Töpfen unter 2 Litern verkauft werden. Frag deine Steuerberatung, wenn du sie als Zierpflanzen oder in größeren Töpfen verkaufst.",
+      "Für Lavendel, Lorbeer, Kamille, Ysop und Zitronenmelisse gilt der Nullsatz nur, wenn sie als Küchenkräuter in einzelnen Töpfen unter 2 Litern gezogen und verkauft werden; Lorbeer darf zudem höchstens 50 cm hoch und nicht geschnitten oder geformt sein. Frag deine Steuerberatung, wenn du sie als Zierpflanzen, in größeren Töpfen oder als größeren oder geformten Lorbeer verkaufst.",
   },
   familyTree: {
     ranks: {
@@ -586,7 +586,10 @@ export const work = {
     otherPlacesHeading: "Andere Standorte",
     tickAllDue: "Alle auswählen",
     untickAllDue: "Alle abwählen",
-    traysDue: { one: "{count} Schale fällig", other: "{count} Schalen fällig" },
+    traysDue: {
+      one: "{count} Schale fällig",
+      other: "{count} Schalen fällig",
+    },
     includedWithParent: "Gehört zu {parent}.",
     inParent: "In {parent}",
     traysCount: {

@@ -131,7 +131,7 @@ export const buying = {
     aBatchWasStartedFromThis:
       "Un lot a été démarré à partir de cet article : il reste donc dans le stock de la pépinière.",
     suggestedAsSeedSeedsPkt:
-      "Graines suggérées · {seedsPerPacket} graines/sachet",
+      "Graines suggérées · {seedsPerPacket} graines par sachet",
     suggestedAsSeed: "Graines suggérées",
     sowBy: "À semer avant le {sowBy}",
     lot: "· Lot {sourceReference}.",
@@ -467,7 +467,7 @@ export const buying = {
     whereAreTheseKept: "Où sont-ils rangés ?",
     chooseAStoragePlace: "Choisir un lieu de rangement…",
     applyToAll: "Appliquer à tous",
-    seedsPkt: "{seedsPerPacket} graines/sachet",
+    seedsPkt: "{seedsPerPacket} graines par sachet",
     sowBy: "À semer avant le {sowBy}",
     lot: "Lot {sourceReference}",
     plant: "Plante",

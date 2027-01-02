@@ -135,7 +135,7 @@ export const buying = {
     aBatchWasStartedFromThis:
       "Z tej pozycji rozpoczęto partię, więc zostaje w zapasach szkółki.",
     suggestedAsSeedSeedsPkt:
-      "Wygląda na nasiona · {seedsPerPacket} nasion/opak.",
+      "Wygląda na nasiona · {seedsPerPacket} nasion w opakowaniu",
     suggestedAsSeed: "Wygląda na nasiona",
     sowBy: "Wysiać do {sowBy}",
     lot: "· Partia {sourceReference}.",
@@ -482,7 +482,7 @@ export const buying = {
     whereAreTheseKept: "Gdzie są przechowywane?",
     chooseAStoragePlace: "Wybierz miejsce przechowywania…",
     applyToAll: "Zastosuj do wszystkich",
-    seedsPkt: "{seedsPerPacket} nasion/opak.",
+    seedsPkt: "{seedsPerPacket} nasion w opakowaniu",
     sowBy: "Wysiać do {sowBy}",
     lot: "Partia {sourceReference}",
     plant: "Roślina",

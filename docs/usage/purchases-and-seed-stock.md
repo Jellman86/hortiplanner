@@ -56,7 +56,7 @@ This sends that one invoice to the AI company the owner chose. The ordinary **Fi
 - To start growing plants from it, press **Start a batch** beside them. Beside seed, press **Sow from this**.
 - For anything else you can do with an item, press **More** beside it.
 
-To see only what you still owe, press **Filters**, then **Not paid**.
+To see only what you still owe, press **Not paid**. On a phone, press **Filters** first.
 
 ![A supplier's invoice. Mark paid and Change are near the top, and each item below has a button and More.](../images/supplier-invoice-desktop-light.png)
 

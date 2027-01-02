@@ -749,10 +749,11 @@ export const compliance = {
     dateReceived: "Ngày nhận",
     partALabel: "A: Tên khoa học",
     partBLabel: "B: Số đăng ký (từ nhãn)",
-    supplierHint: "Hồ sơ nhà cung cấp ghi {partB} (hãy kiểm tra nhãn).",
+    supplierHint:
+      "Thông tin nhà cung cấp đã lưu ghi {partB} (hãy kiểm tra nhãn).",
     partCLabel: "C: Mã truy xuất",
     partDLabel: "D: Nguồn gốc (từ nhãn)",
-    batchHint: "Hồ sơ lô cây ghi {partD} (hãy kiểm tra nhãn).",
+    batchHint: "Thông tin lô cây đã lưu ghi {partD} (hãy kiểm tra nhãn).",
     partELabel: "E (nếu có in)",
     copiedConfirmTick:
       "Tôi đã chép phần này từ nhãn hộ chiếu thực vật của nhà cung cấp",
@@ -1007,23 +1008,22 @@ export const compliance = {
       summary:
         "Hãy kiểm tra các gói đã gieo mà không đếm hạt hay cân gam để Kho hạt giống luôn chính xác.",
       whyItMatters:
-        "Khi gieo theo gói hoặc không đếm, Hortiplanner chờ kiểm tra tồn kho trước khi trừ gói hạt hoặc chia chi phí cho các lô đã gieo.",
+        "Khi gieo theo gói hoặc không đếm, Hortiplanner chờ bạn kiểm tra gói hạt trước khi đánh dấu gói đã hết hoặc chia chi phí cho các lô đã gieo.",
       step1: "Hãy xem gói hạt trong kho để biết còn hạt nào dùng được không.",
       step2:
-        "Chọn “Đã hết (còn 0)” nếu gói đã dùng hết, hoặc nhập số gói hay số gam còn lại, ước chừng.",
+        "Nhấn “Đã hết, đánh dấu xong” nếu không còn hạt dùng được, hoặc nhấn “Còn lượng khác” và nhập số gói, số hạt hay số gam còn lại.",
       step3:
         "Nếu nhiều gói lẻ đã gieo hết, hãy dùng thanh ở đầu danh sách để đánh dấu hết cho tất cả cùng lúc.",
     },
     SeedPlantUnmatched: {
       title: "Gắn các gói đã gieo với danh sách cây của bạn",
       summary:
-        "Liên kết mỗi gói đã gieo với một cây để tên khoa học, mẹo chăm sóc và quy định hộ chiếu đi theo cây trồng.",
+        "Liên kết mỗi gói hạt đã gieo với một cây trong danh sách để tên khoa học, mẹo chăm sóc và quy định hộ chiếu đi theo cây trồng.",
       whyItMatters:
-        "Hóa đơn nhà cung cấp thường ghi mã danh mục và tên viết tắt. Khi gắn gói hạt với cây trong danh mục, gói có đúng tên khoa học và Hortiplanner biết có cần UK Plant Passport hay kiểm tra Xylella không.",
-      step1:
-        "Dùng ô tìm cây trên từng dòng để chọn đúng cây trong danh mục của bạn.",
+        "Hóa đơn nhà cung cấp thường ghi mã sản phẩm cạnh tên viết tắt. Liên kết gói hạt với cây trong danh sách sẽ thêm tên khoa học và giúp Hortiplanner kiểm tra xem quy định UK Plant Passport hay Xylella có áp dụng không.",
+      step1: "Tìm trên từng dòng để chọn đúng cây trong danh sách cây của bạn.",
       step2:
-        "Nếu giống chưa có trong danh mục, hãy thêm ngay từ ô tìm kèm tên khoa học và mức VAT.",
+        "Nếu cây chưa có trong danh sách, hãy thêm ngay từ ô tìm kèm tên khoa học và mức VAT.",
       step3:
         "Hãy xem kỹ tên loài và giống trong phần mô tả khi hóa đơn có thêm mã đóng gói.",
     },
@@ -1032,13 +1032,13 @@ export const compliance = {
       summary:
         "Chép phần A đến D từ nhãn, gói hạt hoặc phiếu giao hàng của nhà cung cấp để truy được cây nhập về đến từ đâu.",
       whyItMatters:
-        "Cây mua về để trồng và một số hạt giống thuộc diện quản lý (như cà chua, ớt chuông, ớt cay, hướng dương hằng năm, hành tây, tỏi tây, đậu Hà Lan, đậu cô ve và họ cải) cần UK Plant Passport khi mua bán tại Đảo Anh. Hortiplanner kiểm tra dữ liệu nhập về để bạn sẵn sàng khi APHA kiểm tra.",
+        "Cây mua về để trồng và một số hạt giống thuộc diện quản lý (như cà chua, ớt chuông, ớt cay, hướng dương hằng năm, hành tây, tỏi tây, đậu Hà Lan, đậu cô ve, củ cải turnip, củ cải Thụy Điển và cải dầu) cần UK Plant Passport khi mua bán tại Đảo Anh. Hortiplanner kiểm tra những gì bạn ghi lại để sẵn sàng cho đợt kiểm tra của APHA.",
       step1:
         "Tìm khung UK Plant Passport (phần A, B, C và D) trên nhãn cây, gói hạt hoặc giấy tờ giao hàng.",
       step2:
-        "Nhập tên khoa học (phần A), số đăng ký APHA của nhà cung cấp không kèm tiền tố GB (phần B), mã lô hoặc mã truy xuất (phần C, nếu có) và mã ISO hai chữ cái của nước xuất xứ (phần D), rồi đánh dấu để xác nhận bạn đã chép từ nhãn của nhà cung cấp.",
+        "Nhập tên khoa học (phần A), số đăng ký APHA của nhà cung cấp không kèm tiền tố GB (phần B), mã lô hoặc mã truy xuất (phần C, nếu có) và mã quốc gia hai chữ cái (phần D), rồi đánh dấu để xác nhận bạn đã chép từ nhãn của nhà cung cấp.",
       step3:
-        "Nếu không có hộ chiếu, chọn “Không, tôi đã hỏi nhà cung cấp” để ghi ngày hỏi và sao chép tin nhắn nhắc họ (mục này vẫn mở cho đến khi hộ chiếu đến). Với hàng nhập khẩu trực tiếp, chọn có kèm giấy chứng nhận kiểm dịch thực vật và nhập số giấy.",
+        "Nếu không có hộ chiếu, chọn “Không, tôi đã hỏi nhà cung cấp” để ghi ngày hỏi và sao chép tin nhắn nhắc họ (mục này vẫn mở cho đến khi hộ chiếu đến). Với hàng nhập khẩu trực tiếp, chọn “Có kèm giấy chứng nhận kiểm dịch thực vật (nhập khẩu trực tiếp)” và nhập số cùng ngày cấp giấy chứng nhận.",
       link1:
         "GOV.UK: Cấp hộ chiếu thực vật để mua bán cây tại Đảo Anh (tiếng Anh)",
       link2:
@@ -1051,11 +1051,11 @@ export const compliance = {
       whyItMatters:
         "Khay gieo theo trọng lượng, theo gói hoặc không đếm sẽ chưa có số cây cho đến khi có người đếm. Việc đếm cập nhật số cây đang trồng, tỷ lệ nảy mầm và chi phí mỗi cây của lô.",
       step1:
-        "Nếu cây con đã dễ đếm, hãy nhập số cây, hoặc bật “Ước lượng” nếu bạn chỉ có con số gần đúng.",
+        "Nhập số cây trong khay rồi nhấn “Lưu số đếm”, hoặc nhấn “Mở khay” để kiểm tra hay tách cấy cây con.",
       step2:
         "Nếu bạn tách cấy một phần khay trong Ghi nhận công việc, hãy đếm số cây chuyển đi và chọn “Để chưa đếm” nếu còn quá sớm để đếm số ở lại.",
       step3:
-        "Nếu không có hạt nào mọc, hãy ghi 0 hoặc đánh dấu mất trong Ghi nhận công việc để khay được đóng gọn.",
+        "Nếu không có hạt nào nảy mầm, nhấn “Mở khay” và đánh dấu là mất để khay đóng lại gọn gàng.",
     },
     BatchProvenanceGap: {
       title: "Cho biết từng lô cây đến từ đâu",
@@ -1090,11 +1090,11 @@ export const compliance = {
       whyItMatters:
         "Mỗi UK Plant Passport phải ghi tên khoa học ở phần A (chi và loài, hoặc chi kèm “sp.” nếu loài lẫn lộn hoặc không rõ). Tên khoa học cũng giúp Hortiplanner tự nhận ra ký chủ Xylella và hạt giống thuộc diện quản lý.",
       step1:
-        "Dùng “Tự điền tên khoa học” để tra tên khoa học đã kiểm chứng từ chữ trên gói hạt và các cơ sở dữ liệu phân loại.",
+        "Nhấn “Tự điền tên khoa học” để tra tên khoa học từ chữ trên gói hạt và các danh mục cây.",
       step2:
-        "Nếu kết quả chưa rõ hoặc không có, hãy mở ô tìm loài trên dòng đó và nhập tên chi hoặc tên thường gọi.",
+        "Nếu chưa có kết quả phù hợp hoặc chưa rõ, nhấn “Chọn từ danh mục cây” ở dòng đó và tìm theo tên thường gọi hoặc tên khoa học.",
       step3:
-        "Hãy lưu đúng chính tả La-tinh, ví dụ Solanum lycopersicum hoặc Lavandula angustifolia.",
+        "Kiểm tra chính tả có đủ tên chi và tên loài, như Solanum lycopersicum hoặc Lavandula angustifolia.",
       link1:
         "GOV.UK: Cấp hộ chiếu thực vật để mua bán cây tại Đảo Anh (tiếng Anh)",
       link2: "GOV.UK: Danh sách cây cần UK Plant Passport (tiếng Anh)",
@@ -1104,7 +1104,7 @@ export const compliance = {
       summary:
         "Xác nhận từng cây đang dùng có phải ký chủ thuộc diện quản lý không để Hortiplanner áp dụng đúng quy định nguồn gốc của UK Plant Passport.",
       whyItMatters:
-        "Xylella fastidiosa là bệnh vi khuẩn nghiêm trọng ở cây, chưa có tại Vương quốc Anh. Vi khuẩn gây hại và làm tắc các mạch gỗ dẫn nước trong thân và lá, gây cháy lá, héo và chết cành ở hàng trăm loài cây cảnh, cây gia vị và cây thân gỗ. Bệnh lây qua côn trùng hút nhựa mạch gỗ như ve sầu bọt (Philaenus spumarius). Theo quy định GB Plant Passport, các chi ký chủ nguy cơ cao thuộc diện quản lý ({genera}) phải ở trong nước một năm và qua kiểm tra vận chuyển nghiêm ngặt trước khi được ghi nguồn gốc GB.",
+        "Xylella fastidiosa là bệnh vi khuẩn nghiêm trọng ở cây, chưa phát hiện tại Vương quốc Anh. Bệnh làm tắc các ống dẫn nước trong thân và lá, gây cháy lá, héo và chết cành trên hàng trăm loài cây, rau thơm và cây thân gỗ. Bệnh lây giữa các cây qua côn trùng hút nhựa như ve sầu bọt (Philaenus spumarius). Theo quy định GB Plant Passport, các cây ký chủ nguy cơ cao ({genera}) phải được trồng tại Đảo Anh trọn một năm trước khi có thể ghi xuất xứ GB.",
       step1:
         "Hortiplanner tự đối chiếu các tên khoa học rõ ràng với danh sách ký chủ nguy cơ cao của GB. Nhấn “Tự kiểm tra ký chủ Xylella” nếu các cây cũ chưa kiểm tra đã có tên khoa học.",
       step2:
@@ -1116,7 +1116,7 @@ export const compliance = {
       photo1Alt:
         "Lá trúc đào (Nerium oleander) bị cháy nâu lan từ đầu và mép lá vào trong do Xylella fastidiosa.",
       photo1Caption:
-        "Cháy mép lá ở Nerium oleander: mạch gỗ bị tắc khiến mép lá thiếu nước, tạo thành các dải cháy rõ nét.",
+        "Cháy lá trên Nerium oleander: các ống dẫn nước bị tắc khiến mép lá thiếu nước, tạo thành các dải nâu rõ nét.",
       photo1Credit: "Ảnh: Pompilid (CC BY-SA 3.0)",
       photo2Alt:
         "Cây ô liu có lá khô héo và cành trơ do Xylella fastidiosa gây chết cành.",
@@ -1126,7 +1126,7 @@ export const compliance = {
       photo3Alt:
         "Cận cảnh ve sầu bọt (Philaenus spumarius), loài côn trùng hút nhựa phổ biến làm lây lan Xylella fastidiosa.",
       photo3Caption:
-        "Ve sầu bọt (Philaenus spumarius), phổ biến tại Vương quốc Anh. Chúng hút nhựa mạch gỗ và có thể lây Xylella giữa các ký chủ.",
+        "Ve sầu bọt (Philaenus spumarius), loài phổ biến tại Vương quốc Anh, hút nhựa cây và có thể lây Xylella giữa các cây ký chủ.",
       photo3Credit: "Ảnh: Charles J. Sharp (CC BY-SA 4.0)",
       link1:
         "GOV.UK: Cấp hộ chiếu thực vật để mua bán cây tại Đảo Anh (tiếng Anh)",
@@ -1182,7 +1182,7 @@ export const compliance = {
     youveSaidNobodyKnowsWhatBatch:
       "Bạn đã ghi là không ai biết lô {traceabilityCode} tốn bao nhiêu.",
     filledInBotanicalNamesForAll: {
-      other: "Đã điền tên khoa học cho cả {count} cây.",
+      other: "Đã điền tên khoa học cho {count} cây.",
     },
     updatedPlants: {
       other: "Đã cập nhật {count} cây.",
@@ -1270,11 +1270,11 @@ export const compliance = {
     dateReceived: "Ngày nhận",
     copyFromLabel: "Chép từ nhãn",
     supplierRecordSaysCheckTheLabel:
-      "Hồ sơ nhà cung cấp ghi {ppHintPartB} (hãy kiểm tra nhãn).",
+      "Thông tin nhà cung cấp đã lưu ghi {ppHintPartB} (hãy kiểm tra nhãn).",
     lotNumber: "Số lô",
     eGGbOrNl: "vd. GB hoặc NL",
     batchRecordSaysCheckTheLabel:
-      "Hồ sơ lô cây ghi {ppHintPartD} (hãy kiểm tra nhãn).",
+      "Thông tin lô cây đã lưu ghi {ppHintPartD} (hãy kiểm tra nhãn).",
     saveDateAsked: "Lưu ngày hỏi",
     savePassport: "Lưu hộ chiếu",
     saveCount: "Lưu số đếm",
@@ -1296,15 +1296,20 @@ export const compliance = {
     soldFrom: "Bán từ {labelCode}: {what}",
     recordedAsSoldTo: "Đã ghi {what} là bán cho {issuedTo}.",
     goingTo: "Giao cho",
-    alsoTakeThesePlantsOffThe:
-      "Trừ luôn {quantity} cây này khỏi khay vì đã bán",
+    alsoTakeThesePlantsOffThe: {
+      other: "Trừ luôn {count} cây này khỏi khay vì đã bán",
+    },
     issuePassport: "Cấp hộ chiếu",
     thePassportHasBeenIssued: "Đã cấp hộ chiếu.",
     printItToGoWithThe: "Hãy in và gửi kèm cây. {saleNote}",
     printItToGoWithThe2: "Hãy in và gửi kèm cây.",
     passportIssued: "Hộ chiếu cấp ngày {issuedOn}",
-    plantsTo: "{quantity} cây cho {issuedTo}, {issuedOn}",
-    plants: "{quantity} cây, {issuedOn}",
+    plantsTo: {
+      other: "{count} cây cho {issuedTo}, {issuedOn}",
+    },
+    plants: {
+      other: "{count} cây, {issuedOn}",
+    },
     fromIssuedBy: "Từ {labelCode}, người cấp: {issuedBy}",
     from: "Từ {labelCode}",
     notUsed: "Không dùng",

@@ -404,7 +404,7 @@ export const work = {
   },
   plantCreation: {
     conditionalHerbVatNote:
-      "Oải hương, nguyệt quế, cúc La Mã, ngưu tất hương và tía tô đất chỉ được thuế suất 0% khi bán làm rau thơm nấu ăn trong chậu dưới 2 lít. Hãy hỏi kế toán nếu bạn bán làm cây cảnh hoặc trong chậu lớn hơn.",
+      "Oải hương, nguyệt quế, cúc La Mã, ngưu tất hương và tía tô đất chỉ được thuế suất 0% khi được trồng và bán làm rau thơm nấu ăn trong từng chậu riêng dưới 2 lít; ngoài ra, cây nguyệt quế phải cao không quá 50 cm và không cắt tỉa tạo dáng. Hãy hỏi kế toán nếu bán làm cây cảnh, trong chậu lớn hơn hoặc bán nguyệt quế cao hơn hay có tạo dáng.",
   },
   familyTree: {
     ranks: {
@@ -539,7 +539,9 @@ export const work = {
     otherPlacesHeading: "Vị trí khác",
     tickAllDue: "Chọn tất cả",
     untickAllDue: "Bỏ chọn tất cả",
-    traysDue: { other: "{count} khay đến hạn" },
+    traysDue: {
+      other: "{count} khay đến hạn",
+    },
     includedWithParent: "Đã gồm trong {parent}.",
     inParent: "Trong {parent}",
     traysCount: {

@@ -430,7 +430,7 @@ export const work = {
   },
   plantCreation: {
     conditionalHerbVatNote:
-      "A alfazema, o loureiro, a camomila, o hissopo e a erva-cidreira só têm taxa zero quando vendidos como ervas de cozinha em vasos com menos de 2 litros. Fale com o seu contabilista se os vende como ornamentais ou em vasos maiores.",
+      "A alfazema, o loureiro, a camomila, o hissopo e a erva-cidreira só têm taxa zero quando cultivados e vendidos como ervas de cozinha em vasos individuais com menos de 2 litros, e o loureiro também não pode ter mais de 50 cm de altura nem estar podado ou moldado. Fale com o seu contabilista se os vende como ornamentais, em vasos maiores ou como loureiro mais alto ou moldado.",
   },
   familyTree: {
     ranks: {

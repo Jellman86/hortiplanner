@@ -19,6 +19,7 @@ export const settings = {
       "AIアシスタントの設定を読み込めませんでした。",
     openroutersListOfModelsCouldntBe:
       "OpenRouterのモデル一覧を取得できませんでした。あとでもう一度お試しください。",
+    free: "無料",
     under01AQuestion: "質問1回あたり0.1¢未満",
     aboutAQuestion: "質問1回あたり約{each}¢",
     thatKeyDoesntLookRightOpenrouter:

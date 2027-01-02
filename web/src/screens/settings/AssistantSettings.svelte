@@ -136,7 +136,7 @@
   const price = (item: Model) => {
     const each = perQuestion(item);
     return each === 0
-      ? "free"
+      ? i18n.m.settings.assistantSettings.free
       : each < 0.001
         ? i18n.m.settings.assistantSettings.under01AQuestion
         : i18n.t(i18n.m.settings.assistantSettings.aboutAQuestion, {

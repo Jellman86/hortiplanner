@@ -55,7 +55,7 @@ export const compliance = {
       "O e-mail de saída ainda não está configurado. Configure primeiro o servidor SMTP para que o Hortiplanner possa escrever aos colegas.",
     setUpEmail: "Configurar o e-mail nas Definições",
     recipientName: "Nome do destinatário (opcional)",
-    emailAddresses: "Endereço(s) de e-mail",
+    emailAddresses: "Endereços de e-mail",
     emailAddressesPlaceholder: "colega@example.com",
     teamEmailsAria: "E-mails da equipa",
     personalNote: "Nota pessoal (opcional)",
@@ -785,10 +785,12 @@ export const compliance = {
     dateReceived: "Data de receção",
     partALabel: "A: Nome botânico",
     partBLabel: "B: Número de registo (da etiqueta)",
-    supplierHint: "Na ficha do fornecedor está {partB} (verifique a etiqueta).",
+    supplierHint:
+      "Os dados guardados do fornecedor indicam {partB} (verifique a etiqueta).",
     partCLabel: "C: Código de rastreabilidade",
     partDLabel: "D: Origem (da etiqueta)",
-    batchHint: "Na ficha do lote está {partD} (verifique a etiqueta).",
+    batchHint:
+      "Os dados guardados do lote indicam {partD} (verifique a etiqueta).",
     partELabel: "E (se estiver impressa)",
     copiedConfirmTick:
       "Copiei isto da etiqueta do passaporte fitossanitário do fornecedor",
@@ -1065,24 +1067,24 @@ export const compliance = {
       summary:
         "Verifique os pacotes semeados sem contar as sementes nem pesar os gramas, para o armazém de sementes ficar certo.",
       whyItMatters:
-        "Quando se semeia ao pacote ou sem contar, o Hortiplanner espera por uma verificação do stock antes de dar baixa do pacote ou de repartir o custo pelos lotes.",
+        "Quando se semeia ao pacote ou sem contar, o Hortiplanner aguarda que verifique o pacote antes de o marcar como vazio ou de repartir o custo pelos lotes semeados.",
       step1:
         "Veja o pacote no armazém de sementes para saber se resta algo aproveitável.",
       step2:
-        'Escolha "Vazio (restam 0)" se o pacote acabou, ou escreva aproximadamente quantos pacotes ou gramas restam.',
+        'Prima "Vazio, marcar como terminado" se não resta nada aproveitável, ou prima "Resta outra quantidade" e indique quantos pacotes, sementes ou gramas restam.',
       step3:
         "Se vários pacotes únicos foram semeados por inteiro, use a barra no topo desta lista para os marcar todos como vazios de uma vez.",
     },
     SeedPlantUnmatched: {
       title: "Associar pacotes semeados à sua lista de plantas",
       summary:
-        "Associe cada pacote semeado a uma planta para o nome botânico, os conselhos de cultivo e as regras de passaporte acompanharem a cultura.",
+        "Associe cada pacote semeado a uma planta da sua lista para que o nome botânico, os conselhos de cultivo e as regras de passaporte acompanhem a cultura.",
       whyItMatters:
-        "As faturas de fornecedor trazem muitas vezes códigos de catálogo e nomes abreviados. Ao associar o pacote a uma planta do catálogo, este fica com o nome botânico correto e o Hortiplanner sabe se é preciso um UK Plant Passport ou uma verificação de Xylella.",
+        "As faturas de fornecedor trazem muitas vezes códigos de produto junto a nomes abreviados. Associar o pacote a uma planta da sua lista acrescenta o nome botânico e permite ao Hortiplanner verificar se se aplicam as regras do UK Plant Passport ou de Xylella.",
       step1:
-        "Use a pesquisa em cada linha para escolher a planta correspondente do seu catálogo.",
+        "Pesquise em cada linha para escolher a planta correspondente da sua lista de plantas.",
       step2:
-        "Se a variedade ainda não está no catálogo, adicione-a diretamente na pesquisa com o nome botânico e a taxa de IVA.",
+        "Se a planta ainda não está na sua lista, adicione-a diretamente a partir da pesquisa com o nome botânico e a taxa de IVA.",
       step3:
         "Leia com atenção a espécie e a cultivar na descrição quando a fatura também traz códigos de embalagem.",
     },
@@ -1091,13 +1093,13 @@ export const compliance = {
       summary:
         "Copie as partes A a D da etiqueta, do pacote de sementes ou da guia de entrega, para saber de onde vieram as plantas que recebe.",
       whyItMatters:
-        "As plantas compradas para plantar e certas sementes regulamentadas (como as de tomate, pimento, malagueta, girassol anual, cebola, alho-francês, ervilha, feijão e couves) precisam de um UK Plant Passport quando são comercializadas na Grã-Bretanha. O Hortiplanner verifica o que recebe para estar preparado para uma inspeção da APHA.",
+        "As plantas compradas para plantar e certas sementes regulamentadas (como tomate, pimento, malagueta, girassol anual, cebola, alho-francês, ervilha, feijão, nabo, rutabaga e colza) precisam de um UK Plant Passport quando são comercializadas na Grã-Bretanha. O Hortiplanner verifica o que regista para estar preparado para uma visita da APHA.",
       step1:
         "Procure a caixa do UK Plant Passport (partes A, B, C e D) na etiqueta, no pacote de sementes ou nos papéis de entrega.",
       step2:
-        "Escreva o nome botânico (parte A), o número de registo APHA do fornecedor sem o prefixo GB (parte B), o código de lote ou de rastreabilidade (parte C, se existir) e o país de origem em duas letras ISO (parte D). Depois assinale a caixa para confirmar que os copiou da etiqueta do fornecedor.",
+        "Escreva o nome botânico (parte A), o número de registo APHA do fornecedor sem o prefixo GB (parte B), o código de lote ou rastreabilidade (parte C, se existir) e o código de país de duas letras (parte D). Depois assinale a caixa para confirmar que os copiou da etiqueta do fornecedor.",
       step3:
-        'Se não veio nenhum passaporte, escolha "Não, já o pedi ao fornecedor" para registar a data e copiar uma mensagem a insistir (fica em aberto até chegar). Nas importações diretas, escolha que vieram com um certificado fitossanitário e escreva o número.',
+        'Se não veio nenhum passaporte, escolha "Não, já o pedi ao fornecedor" para registar a data do pedido e copiar uma mensagem de insistência (a falha fica em aberto até chegar). Para uma importação direta, escolha "Vieram com um certificado fitossanitário (importação direta)" e indique o número e a data do certificado.',
       link1:
         "GOV.UK: Emitir passaportes fitossanitários para comercializar plantas na Grã-Bretanha (em inglês)",
       link2:
@@ -1110,11 +1112,11 @@ export const compliance = {
       whyItMatters:
         "Os tabuleiros semeados a peso, ao pacote ou sem contar não têm número de plantas até alguém as contar. A contagem atualiza as plantas vivas, a germinação e o custo por planta do lote.",
       step1:
-        'Se as plântulas já se contam bem, escreva o número, ou ative "Estimativa aproximada" se só tem um valor aproximado.',
+        'Indique quantas plantas há no tabuleiro e prima "Guardar contagem", ou prima "Abrir tabuleiro" para o verificar ou repicar plântulas.',
       step2:
         'Se repicar parte de um tabuleiro em Registar trabalho, conte o que muda e escolha "Deixar por contar" se ainda for cedo para contar as que ficam.',
       step3:
-        "Se nada nasceu, registe 0 ou marque as plantas como perdidas em Registar trabalho, para o tabuleiro ficar bem fechado.",
+        'Se nenhuma semente germinou, prima "Abrir tabuleiro" e marque as plantas como perdidas para o tabuleiro ficar bem fechado.',
     },
     BatchProvenanceGap: {
       title: "Indicar de onde veio cada lote",
@@ -1149,11 +1151,11 @@ export const compliance = {
       whyItMatters:
         'Todos os UK Plant Passports têm de indicar o nome botânico na parte A (género e espécie, ou género seguido de "sp." se a espécie for mista ou desconhecida). Com os nomes botânicos, o Hortiplanner também reconhece sozinho as hospedeiras de Xylella e as sementes regulamentadas.',
       step1:
-        'Use "Preencher nomes botânicos" para procurar nomes científicos verificados a partir dos seus pacotes e de bases de dados botânicas.',
+        'Prima "Preencher nomes botânicos" para procurar nomes botânicos a partir do texto dos pacotes de sementes e das listas de plantas.',
       step2:
-        "Se o resultado for ambíguo ou não existir, abra a pesquisa de espécies nessa linha e escreva o género ou o nome comum.",
+        'Se faltar uma correspondência ou for duvidosa, prima "Procurar nas listas de plantas" nessa linha e pesquise pelo nome comum ou botânico.',
       step3:
-        "Guarde com atenção à grafia latina, como Solanum lycopersicum ou Lavandula angustifolia.",
+        "Verifique se a grafia usa género e espécie, como Solanum lycopersicum ou Lavandula angustifolia.",
       link1:
         "GOV.UK: Emitir passaportes fitossanitários para comercializar plantas na Grã-Bretanha (em inglês)",
       link2:
@@ -1165,7 +1167,7 @@ export const compliance = {
       summary:
         "Confirme se cada planta ativa é uma hospedeira regulamentada, para o Hortiplanner aplicar as regras de origem corretas do UK Plant Passport.",
       whyItMatters:
-        "A Xylella fastidiosa é uma doença bacteriana grave das plantas que não existe no Reino Unido. Infeta e entope os vasos do xilema que levam a água nos caules e nas folhas, e causa queimaduras, murchidão e morte dos ramos em centenas de espécies ornamentais, aromáticas e árvores. É transmitida por insetos que se alimentam da seiva do xilema, como a cigarrinha-da-espuma (Philaenus spumarius). Segundo as regras do GB Plant Passport, os géneros hospedeiros de alto risco regulamentados ({genera}) têm de passar um ano no país e por controlos rigorosos antes de se poder indicar a origem GB.",
+        "A Xylella fastidiosa é uma doença bacteriana grave das plantas que não existe no Reino Unido. Entope os canais que levam a água nos caules e nas folhas, provocando queimaduras foliares, murchidão e morte dos ramos em centenas de plantas, ervas aromáticas e árvores. Propaga-se entre plantas através de insetos que se alimentam de seiva, como a cigarrinha-da-espuma (Philaenus spumarius). Segundo as regras do GB Plant Passport, as plantas hospedeiras de alto risco ({genera}) têm de ser cultivadas na Grã-Bretanha durante um ano completo antes de GB poder constar como país de origem.",
       step1:
         'O Hortiplanner compara sozinho os nomes botânicos claros com a lista GB de hospedeiras de alto risco. Toque em "Verificar hospedeiras de Xylella" se houver plantas antigas por verificar que já têm nome botânico.',
       step2:
@@ -1177,7 +1179,7 @@ export const compliance = {
       photo1Alt:
         "Folhas de loendro (Nerium oleander) com queimaduras castanhas que avançam das pontas e dos bordos, causadas por Xylella fastidiosa.",
       photo1Caption:
-        "Queimadura marginal em Nerium oleander: os vasos entupidos deixam os bordos das folhas sem água e formam faixas secas bem definidas.",
+        "Queimadura foliar em Nerium oleander: os canais de água entupidos deixam os bordos das folhas sem água, formando faixas castanhas bem definidas.",
       photo1Credit: "Fotografia: Pompilid (CC BY-SA 3.0)",
       photo2Alt:
         "Oliveiras com folhagem seca e murcha e ramos despidos, a morrer devido a Xylella fastidiosa.",
@@ -1187,7 +1189,7 @@ export const compliance = {
       photo3Alt:
         "Grande plano de uma cigarrinha-da-espuma (Philaenus spumarius), um inseto sugador comum que espalha Xylella fastidiosa.",
       photo3Caption:
-        "Cigarrinha-da-espuma (Philaenus spumarius), comum no Reino Unido. Alimenta-se do xilema e pode levar Xylella de uma hospedeira para outra.",
+        "Cigarrinha-da-espuma (Philaenus spumarius), comum no Reino Unido, que se alimenta de seiva vegetal e pode propagar Xylella entre plantas hospedeiras.",
       photo3Credit: "Fotografia: Charles J. Sharp (CC BY-SA 4.0)",
       link1:
         "GOV.UK: Emitir passaportes fitossanitários para comercializar plantas na Grã-Bretanha (em inglês)",
@@ -1251,8 +1253,8 @@ export const compliance = {
     youveSaidNobodyKnowsWhatBatch:
       "Indicou que ninguém sabe quanto custou o lote {traceabilityCode}.",
     filledInBotanicalNamesForAll: {
-      one: "Nome botânico preenchido para {count} planta.",
-      other: "Nomes botânicos preenchidos para as {count} plantas.",
+      one: "Nome botânico preenchido para 1 planta.",
+      other: "Nomes botânicos preenchidos para todas as {count} plantas.",
     },
     updatedPlants: {
       one: "{count} planta atualizada.",
@@ -1267,7 +1269,7 @@ export const compliance = {
     markedAsAXylellaHost: "{item} marcado como hospedeira de Xylella.",
     markedAsNotAXylellaHost: "{item} marcado como não hospedeira de Xylella.",
     confirmedNonHighRiskPlantsAs: {
-      one: "Confirmado que {count} planta sem alto risco não é hospedeira de Xylella.",
+      one: "Confirmado que 1 planta sem alto risco não é hospedeira de Xylella.",
       other:
         "Confirmado que {count} plantas sem alto risco não são hospedeiras de Xylella.",
     },
@@ -1349,11 +1351,11 @@ export const compliance = {
     dateReceived: "Data de receção",
     copyFromLabel: "Copiar da etiqueta",
     supplierRecordSaysCheckTheLabel:
-      "Na ficha do fornecedor está {ppHintPartB} (verifique a etiqueta).",
+      "Os dados guardados do fornecedor indicam {ppHintPartB} (verifique a etiqueta).",
     lotNumber: "Número de lote",
     eGGbOrNl: "p. ex. GB ou NL",
     batchRecordSaysCheckTheLabel:
-      "Na ficha do lote está {ppHintPartD} (verifique a etiqueta).",
+      "Os dados guardados do lote indicam {ppHintPartD} (verifique a etiqueta).",
     saveDateAsked: "Guardar a data",
     savePassport: "Guardar passaporte",
     saveCount: "Guardar contagem",
@@ -1375,15 +1377,23 @@ export const compliance = {
     soldFrom: "Venda de {labelCode}: {what}",
     recordedAsSoldTo: "{what}: venda a {issuedTo} registada.",
     goingTo: "Destinatário",
-    alsoTakeThesePlantsOffThe:
-      "Retirar também estas {quantity} plantas do tabuleiro como vendidas",
+    alsoTakeThesePlantsOffThe: {
+      one: "Retirar também esta 1 planta do tabuleiro como vendida",
+      other: "Retirar também estas {count} plantas do tabuleiro como vendidas",
+    },
     issuePassport: "Emitir passaporte",
     thePassportHasBeenIssued: "O passaporte foi emitido.",
     printItToGoWithThe: "Imprima-o para seguir com as plantas. {saleNote}",
     printItToGoWithThe2: "Imprima-o para seguir com as plantas.",
     passportIssued: "Passaporte emitido a {issuedOn}",
-    plantsTo: "{quantity} plantas para {issuedTo}, {issuedOn}",
-    plants: "{quantity} plantas, {issuedOn}",
+    plantsTo: {
+      one: "1 planta para {issuedTo}, {issuedOn}",
+      other: "{count} plantas para {issuedTo}, {issuedOn}",
+    },
+    plants: {
+      one: "1 planta, {issuedOn}",
+      other: "{count} plantas, {issuedOn}",
+    },
     fromIssuedBy: "De {labelCode}, emitido por {issuedBy}",
     from: "De {labelCode}",
     notUsed: "Não usado",

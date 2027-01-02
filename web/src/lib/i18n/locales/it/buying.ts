@@ -125,7 +125,7 @@ export const buying = {
     theNotForTheNurseryTick: 'la casella "Non per il vivaio"',
     aBatchWasStartedFromThis:
       "Da questo articolo è stato avviato un lotto, quindi resta tra le scorte del vivaio.",
-    suggestedAsSeedSeedsPkt: "Sembrano semi · {seedsPerPacket} semi/bustina",
+    suggestedAsSeedSeedsPkt: "Sembrano semi · {seedsPerPacket} semi a bustina",
     suggestedAsSeed: "Sembrano semi",
     sowBy: "Da seminare entro {sowBy}",
     lot: "· Lotto {sourceReference}.",
@@ -459,7 +459,7 @@ export const buying = {
     whereAreTheseKept: "Dove sono conservate?",
     chooseAStoragePlace: "Scegli un posto di conservazione…",
     applyToAll: "Applica a tutte",
-    seedsPkt: "{seedsPerPacket} semi/bustina",
+    seedsPkt: "{seedsPerPacket} semi a bustina",
     sowBy: "Da seminare entro {sowBy}",
     lot: "Lotto {sourceReference}",
     plant: "Pianta",

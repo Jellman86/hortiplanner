@@ -56,7 +56,7 @@ export const compliance = {
       "Der E-Mail-Versand ist noch nicht eingerichtet. Richte zuerst deinen SMTP-Server ein, damit Hortiplanner deinem Team mailen kann.",
     setUpEmail: "E-Mail in den Einstellungen einrichten",
     recipientName: "Name des Empfängers (freiwillig)",
-    emailAddresses: "E-Mail-Adresse(n)",
+    emailAddresses: "E-Mail-Adressen",
     emailAddressesPlaceholder: "kollegin@example.com",
     teamEmailsAria: "E-Mail-Adressen des Teams",
     personalNote: "Persönliche Notiz (freiwillig)",
@@ -795,10 +795,12 @@ export const compliance = {
     dateReceived: "Erhalten am",
     partALabel: "A: Botanischer Name",
     partBLabel: "B: Registriernummer (vom Etikett)",
-    supplierHint: "Beim Lieferanten steht {partB} (prüfe das Etikett).",
+    supplierHint:
+      "In den gespeicherten Lieferantendaten steht {partB} (prüfe das Etikett).",
     partCLabel: "C: Rückverfolgungscode",
     partDLabel: "D: Ursprung (vom Etikett)",
-    batchHint: "Bei der Charge steht {partD} (prüfe das Etikett).",
+    batchHint:
+      "In den gespeicherten Chargendaten steht {partD} (prüfe das Etikett).",
     partELabel: "E (falls aufgedruckt)",
     copiedConfirmTick:
       "Ich habe das vom Pflanzenpass-Etikett des Lieferanten abgeschrieben",
@@ -1077,23 +1079,24 @@ export const compliance = {
       summary:
         "Prüfe Tüten, aus denen ohne Zählen oder Wiegen ausgesät wurde, damit das Saatgutlager stimmt.",
       whyItMatters:
-        "Wenn tütenweise oder ohne Zählen ausgesät wird, wartet Hortiplanner auf eine Bestandsprüfung, bevor die Tüte abgeschrieben oder ihre Kosten auf die Chargen verteilt werden.",
+        "Wenn tütenweise oder ohne Zählen ausgesät wird, wartet Hortiplanner, bis du die Tüte prüfst, bevor sie als leer gekennzeichnet oder ihr Preis auf die Chargen verteilt wird.",
       step1:
         "Sieh dir die Samentüte im Lager an, ob noch etwas Brauchbares darin ist.",
       step2:
-        "Wähle „Leer (0 übrig)“, wenn die Tüte aufgebraucht ist, oder gib ungefähr an, wie viele Tüten oder Gramm noch da sind.",
+        "Tippe auf „Leer, als aufgebraucht kennzeichnen“, wenn nichts Brauchbares mehr übrig ist, oder auf „Andere Restmenge“ und gib an, wie viele Tüten, Korn oder Gramm noch da sind.",
       step3:
         "Wenn mehrere einzelne Tüten ganz ausgesät wurden, kannst du sie mit der Leiste oben in dieser Liste alle zusammen als leer kennzeichnen.",
     },
     SeedPlantUnmatched: {
       title: "Ausgesäte Samentüten deiner Pflanzenliste zuordnen",
       summary:
-        "Verknüpfe jede ausgesäte Samentüte mit einer Pflanze, damit botanischer Name, Pflegetipps und Passregeln zur Kultur passen.",
+        "Verknüpfe jede ausgesäte Samentüte mit einer Pflanze auf deiner Liste, damit botanischer Name, Pflegetipps und Passregeln zur Kultur passen.",
       whyItMatters:
-        "Auf Lieferantenrechnungen stehen oft Katalognummern neben abgekürzten Namen. Wenn du die Tüte einer Pflanze zuordnest, bekommt sie den richtigen botanischen Namen und Hortiplanner weiß, ob ein UK Plant Passport oder eine Xylella-Prüfung nötig ist.",
-      step1: "Suche in jeder Zeile die passende Pflanze aus deinem Katalog.",
+        "Auf Lieferantenrechnungen stehen oft Artikelnummern neben abgekürzten Namen. Wenn du die Tüte einer Pflanze auf deiner Liste zuordnest, bekommt sie den richtigen botanischen Namen und Hortiplanner weiß, ob ein UK Plant Passport oder eine Xylella-Prüfung nötig ist.",
+      step1:
+        "Suche in jeder Zeile die passende Pflanze aus deiner Pflanzenliste.",
       step2:
-        "Wenn die Sorte noch nicht im Katalog ist, füge sie direkt aus der Auswahl hinzu, mit botanischem Namen und MwSt.-Satz.",
+        "Wenn die Pflanze noch nicht auf deiner Liste steht, füge sie direkt aus der Suche mit botanischem Namen und MwSt.-Satz hinzu.",
       step3:
         "Achte in der Beschreibung genau auf Art und Sorte, wenn im Rechnungstext noch Verpackungscodes stehen.",
     },
@@ -1102,13 +1105,13 @@ export const compliance = {
       summary:
         "Schreibe die Teile A bis D vom Pflanzenetikett, von der Samentüte oder vom Lieferschein ab, damit du zurückverfolgen kannst, woher gelieferte Pflanzen kommen.",
       whyItMatters:
-        "Zugekaufte Pflanzen zum Anpflanzen und bestimmtes geregeltes Saatgut (zum Beispiel Tomate, Paprika, Chili, einjährige Sonnenblume, Zwiebel, Lauch, Erbse, Bohne und Kohlarten) brauchen im Handel in Großbritannien einen UK Plant Passport. Hortiplanner prüft die Eingänge, damit du für Kontrollen der APHA bereit bist.",
+        "Zugekaufte Pflanzen zum Anpflanzen und bestimmtes geregeltes Saatgut (zum Beispiel Tomate, Paprika, Chili, einjährige Sonnenblume, Zwiebel, Lauch, Erbse, Bohne, Speiserübe, Steckrübe und Raps) brauchen im Handel in Großbritannien einen UK Plant Passport. Hortiplanner prüft, was du erfasst, damit du für einen APHA-Besuch bereit bist.",
       step1:
         "Suche auf Pflanzenetikett, Samentüte oder Lieferpapieren nach dem Feld „UK Plant Passport“ (Teile A, B, C und D).",
       step2:
-        "Gib den botanischen Namen (Teil A), die APHA-Registriernummer des Lieferanten ohne vorangestelltes GB (Teil B), den Los- oder Rückverfolgungscode (Teil C, falls angegeben) und das Ursprungsland als zweistelligen ISO-Code (Teil D) ein. Kreuze dann an, dass du alles vom Etikett des Lieferanten abgeschrieben hast.",
+        "Gib den botanischen Namen (Teil A), die APHA-Registriernummer des Lieferanten ohne vorangestelltes GB (Teil B), den Los- oder Rückverfolgungscode (Teil C, falls angegeben) und den zweistelligen Ländercode (Teil D) ein. Kreuze dann an, dass du alles vom Etikett des Lieferanten abgeschrieben hast.",
       step3:
-        "Wenn kein Pass dabei war, wähle „Nein, ich habe beim Lieferanten nachgefragt“. Damit hältst du das Datum fest und kannst eine Nachricht zum Nachfassen kopieren (die Lücke bleibt offen, bis der Pass da ist). Bei Direktimporten wähle, dass sie mit einem Pflanzengesundheitszeugnis kamen, und gib dessen Nummer ein.",
+        "Wenn kein Pass dabei war, wähle „Nein, ich habe beim Lieferanten nachgefragt“, um das Datum festzuhalten und eine Nachricht zum Nachfassen zu kopieren (die Lücke bleibt offen, bis der Pass da ist). Bei Direktimporten wähle „Kam mit einem Pflanzengesundheitszeugnis (Direktimport)“ und gib Nummer und Datum des Zeugnisses ein.",
       link1:
         "GOV.UK: Pflanzenpässe für den Handel mit Pflanzen in Großbritannien ausstellen (Englisch)",
       link2:
@@ -1121,11 +1124,11 @@ export const compliance = {
       whyItMatters:
         "Nach Gewicht, tütenweise oder ohne Zählen ausgesäte Schalen haben keine Pflanzenzahl, bis jemand zählt. Mit der Zählung stimmen Bestand, Keimrate und Stückkosten der Charge.",
       step1:
-        "Wenn sich die Sämlinge jetzt gut zählen lassen, gib die Zahl ein. Wenn du nur einen ungefähren Wert hast, schalte „Grobe Schätzung“ ein.",
+        "Gib ein, wie viele Pflanzen in der Schale sind, und tippe auf „Zählung speichern“, oder tippe auf „Schale öffnen“, um sie zu prüfen oder Sämlinge zu pikieren.",
       step2:
         "Wenn du über „Arbeit erfassen“ einen Teil einer Schale pikierst, zähle, was du umsetzt, und wähle „Ungezählt lassen“, wenn es für den Rest noch zu früh ist.",
       step3:
-        "Wenn gar nichts aufgegangen ist, erfasse 0 oder kennzeichne die Schale unter „Arbeit erfassen“ als Verlust, damit sie sauber abgeschlossen wird.",
+        "Wenn nichts aufgegangen ist, tippe auf „Schale öffnen“ und kennzeichne die Pflanzen als Verlust, damit die Schale sauber abgeschlossen wird.",
     },
     BatchProvenanceGap: {
       title: "Angeben, woher jede Charge kommt",
@@ -1160,11 +1163,11 @@ export const compliance = {
       whyItMatters:
         "Jeder UK Plant Passport muss in Teil A den botanischen Namen nennen (Gattung und Art oder Gattung gefolgt von „sp.“, wenn die Art gemischt oder unbekannt ist). Mit botanischen Namen erkennt Hortiplanner auch Xylella-Wirte und geregeltes Saatgut automatisch.",
       step1:
-        "Mit „Botanische Namen automatisch ausfüllen“ werden geprüfte wissenschaftliche Namen anhand deiner Samentüten und botanischer Datenbanken gesucht.",
+        "Tippe auf „Botanische Namen automatisch ausfüllen“, um botanische Namen anhand deiner Samentüten und der Pflanzenlisten zu suchen.",
       step2:
-        "Wenn ein Treffer unklar ist oder fehlt, öffne in dieser Zeile die Artensuche und gib Gattung oder Trivialnamen ein.",
+        "Wenn ein Treffer fehlt oder unklar ist, tippe in dieser Zeile auf „Aus Pflanzenlisten zuordnen“ und suche nach dem deutschen oder botanischen Namen.",
       step3:
-        "Achte beim Speichern auf die richtige lateinische Schreibweise, zum Beispiel Solanum lycopersicum oder Lavandula angustifolia.",
+        "Prüfe, ob die Schreibweise Gattung und Art enthält, zum Beispiel Solanum lycopersicum oder Lavandula angustifolia.",
       link1:
         "GOV.UK: Pflanzenpässe für den Handel mit Pflanzen in Großbritannien ausstellen (Englisch)",
       link2:
@@ -1175,7 +1178,7 @@ export const compliance = {
       summary:
         "Bestätige für jede aktive Pflanze, ob sie ein geregelter Wirt ist, damit Hortiplanner die richtigen Ursprungsregeln für den UK Plant Passport anwendet.",
       whyItMatters:
-        "Xylella fastidiosa ist eine schwere bakterielle Pflanzenkrankheit, die es im Vereinigten Königreich nicht gibt. Sie befällt und verstopft die wasserführenden Gefäße (Xylem) in Stängeln und Blättern und führt bei Hunderten von Zierpflanzen, Kräutern und Bäumen zu starkem Blattbrand, Welke und Absterben. Übertragen wird sie von Insekten, die am Xylem saugen, etwa der Wiesenschaumzikade (Philaenus spumarius). Nach den Regeln für den GB Plant Passport müssen geregelte Hochrisiko-Wirtsgattungen ({genera}) ein Jahr im Land gewesen sein und strenge Prüfungen bestehen, bevor GB als Ursprung angegeben werden darf.",
+        "Xylella fastidiosa ist eine schwere bakterielle Pflanzenkrankheit, die es im Vereinigten Königreich nicht gibt. Sie verstopft die wasserführenden Leitungsbahnen in Stängeln und Blättern und verursacht Blattbrand, Welke und Absterben bei Hunderten von Pflanzen, Kräutern und Bäumen. Übertragen wird sie durch saftsaugende Insekten wie die Wiesenschaumzikade (Philaenus spumarius). Nach den Regeln für den GB Plant Passport müssen Hochrisiko-Wirtspflanzen ({genera}) ein volles Jahr in Großbritannien gewachsen sein, bevor GB als Ursprungsland angegeben werden darf.",
       step1:
         "Hortiplanner vergleicht eindeutige botanische Namen automatisch mit der GB-Liste der Hochrisiko-Wirte. Tippe auf „Xylella-Wirte automatisch prüfen“, wenn ältere, ungeprüfte Pflanzen schon einen botanischen Namen haben.",
       step2:
@@ -1187,7 +1190,7 @@ export const compliance = {
       photo1Alt:
         "Oleanderblätter (Nerium oleander) mit braunem Blattbrand durch Xylella fastidiosa, der von Spitzen und Rändern nach innen wandert.",
       photo1Caption:
-        "Blattrandbrand an Nerium oleander: Verstopfte Gefäße schneiden die Blattränder vom Wasser ab, so entstehen scharf begrenzte braune Streifen.",
+        "Blattbrand an Nerium oleander: Verstopfte Wasserbahnen lassen die Blattränder austrocknen, so entstehen scharf begrenzte braune Streifen.",
       photo1Credit: "Foto: Pompilid (CC BY-SA 3.0)",
       photo2Alt:
         "Olivenbäume mit trockenem, welkem Laub und kahlen Trieben durch Absterben nach Xylella-fastidiosa-Befall.",
@@ -1197,7 +1200,7 @@ export const compliance = {
       photo3Alt:
         "Nahaufnahme einer Wiesenschaumzikade (Philaenus spumarius), eines häufigen saftsaugenden Insekts, das Xylella fastidiosa überträgt.",
       photo3Caption:
-        "Wiesenschaumzikade (Philaenus spumarius), im Vereinigten Königreich häufig. Sie saugt am Xylem und kann Xylella von Wirt zu Wirt tragen.",
+        "Wiesenschaumzikade (Philaenus spumarius), im Vereinigten Königreich häufig. Sie saugt Pflanzensaft und kann Xylella zwischen Wirtspflanzen übertragen.",
       photo3Credit: "Foto: Charles J. Sharp (CC BY-SA 4.0)",
       link1:
         "GOV.UK: Pflanzenpässe für den Handel mit Pflanzen in Großbritannien ausstellen (Englisch)",
@@ -1261,7 +1264,7 @@ export const compliance = {
     youveSaidNobodyKnowsWhatBatch:
       "Du hast angegeben, dass niemand weiß, was Charge {traceabilityCode} gekostet hat.",
     filledInBotanicalNamesForAll: {
-      one: "Botanischer Name für {count} Pflanze ausgefüllt.",
+      one: "Botanischen Namen für 1 Pflanze ausgefüllt.",
       other: "Botanische Namen für alle {count} Pflanzen ausgefüllt.",
     },
     updatedPlants: {
@@ -1278,7 +1281,7 @@ export const compliance = {
     markedAsNotAXylellaHost:
       "{item} als Nicht-Wirt für Xylella gekennzeichnet.",
     confirmedNonHighRiskPlantsAs: {
-      one: "{count} Pflanze ohne hohes Risiko als Nicht-Wirt für Xylella bestätigt.",
+      one: "1 Pflanze ohne hohes Risiko als Nicht-Wirt für Xylella bestätigt.",
       other:
         "{count} Pflanzen ohne hohes Risiko als Nicht-Wirte für Xylella bestätigt.",
     },
@@ -1361,11 +1364,11 @@ export const compliance = {
     dateReceived: "Erhalten am",
     copyFromLabel: "Vom Etikett abschreiben",
     supplierRecordSaysCheckTheLabel:
-      "Beim Lieferanten steht {ppHintPartB} (prüfe das Etikett).",
+      "In den gespeicherten Lieferantendaten steht {ppHintPartB} (prüfe das Etikett).",
     lotNumber: "Losnummer",
     eGGbOrNl: "z. B. GB oder NL",
     batchRecordSaysCheckTheLabel:
-      "Bei der Charge steht {ppHintPartD} (prüfe das Etikett).",
+      "In den gespeicherten Chargendaten steht {ppHintPartD} (prüfe das Etikett).",
     saveDateAsked: "Anfragedatum speichern",
     savePassport: "Pass speichern",
     saveCount: "Zählung speichern",
@@ -1387,16 +1390,24 @@ export const compliance = {
     soldFrom: "{what} aus {labelCode} verkauft",
     recordedAsSoldTo: "{what} als verkauft an {issuedTo} erfasst.",
     goingTo: "Geht an",
-    alsoTakeThesePlantsOffThe:
-      "Diese {quantity} Pflanzen auch als verkauft aus der Schale nehmen",
+    alsoTakeThesePlantsOffThe: {
+      one: "Diese 1 Pflanze auch als verkauft aus der Schale nehmen",
+      other: "Diese {count} Pflanzen auch als verkauft aus der Schale nehmen",
+    },
     issuePassport: "Pass ausstellen",
     thePassportHasBeenIssued: "Der Pass ist ausgestellt.",
     printItToGoWithThe:
       "Drucke ihn aus und gib ihn den Pflanzen mit. {saleNote}",
     printItToGoWithThe2: "Drucke ihn aus und gib ihn den Pflanzen mit.",
     passportIssued: "Pass ausgestellt am {issuedOn}",
-    plantsTo: "{quantity} Pflanzen an {issuedTo}, {issuedOn}",
-    plants: "{quantity} Pflanzen, {issuedOn}",
+    plantsTo: {
+      one: "1 Pflanze an {issuedTo}, {issuedOn}",
+      other: "{count} Pflanzen an {issuedTo}, {issuedOn}",
+    },
+    plants: {
+      one: "1 Pflanze, {issuedOn}",
+      other: "{count} Pflanzen, {issuedOn}",
+    },
     fromIssuedBy: "Aus {labelCode}, ausgestellt von {issuedBy}",
     from: "Aus {labelCode}",
     notUsed: "Nicht verwendet",

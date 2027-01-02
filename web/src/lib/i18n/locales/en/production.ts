@@ -527,7 +527,7 @@ export const production = {
     partALabel: "Botanical name (Part A)",
     partBLabel: "Supplier registration (Part B)",
     partBHintNote:
-      "Supplier record shows {hint} for reference only. Copy what is printed on the packet or delivery note.",
+      "Saved supplier details show {hint} for reference only. Copy what is printed on the packet or delivery note.",
     partCLabel: "Traceability code / lot (Part C, optional)",
     partDLabel: "Country of origin (Part D)",
     partDPlaceholder: "e.g. GB",

@@ -436,7 +436,7 @@ export const work = {
   },
   plantCreation: {
     conditionalHerbVatNote:
-      "La lavande, le laurier, la camomille, l'hysope et la mélisse ne sont au taux zéro que vendues comme herbes culinaires en pots de moins de 2 litres. Voyez avec votre comptable si vous les vendez comme plantes ornementales ou en pots plus grands.",
+      "La lavande, le laurier, la camomille, l'hysope et la mélisse ne sont au taux zéro que cultivées et vendues comme herbes culinaires en pots individuels de moins de 2 litres ; le laurier ne doit pas non plus dépasser 50 cm de haut ni être taillé ou formé. Voyez avec votre comptable si vous les vendez comme plantes ornementales, en pots plus grands ou sous forme de laurier plus grand ou taillé.",
   },
   familyTree: {
     ranks: {

@@ -471,7 +471,7 @@ export const money = {
     salesLoggedInHortiplannerOverThe:
       "Doanh số ghi trong Hortiplanner 12 tháng qua là {rolling12Income}. Con số này chỉ tính doanh số nhập ở đây, không tính tiền mặt hay thu nhập khác theo dõi ở nơi khác. Hãy so toàn bộ doanh thu của cơ sở với ngưỡng đăng ký VAT £90,000 của Vương quốc Anh và hỏi kế toán nếu cần.",
     fromApril2027SoleTradersWith:
-      "Từ tháng 4/2027, người kinh doanh cá thể có thu nhập thuộc diện trên £30,000 cũng phải dùng Making Tax Digital for Income Tax. Hãy giữ hồ sơ thuế và VAT ít nhất 6 năm.",
+      "Người kinh doanh cá thể có thu nhập thuộc diện trên £50,000 phải dùng Making Tax Digital for Income Tax từ ngày 6/4/2026, trên £30,000 từ ngày 6/4/2027 và trên £20,000 từ ngày 6/4/2028. Hãy giữ hồ sơ thuế và VAT ít nhất 6 năm.",
     govUkRegisterForVat: "GOV.UK: Đăng ký VAT (bằng tiếng Anh)",
     govUkMakingTaxDigital: "GOV.UK: Making Tax Digital (bằng tiếng Anh)",
     ledgerViewOptions: "Tùy chọn xem sổ theo tháng",

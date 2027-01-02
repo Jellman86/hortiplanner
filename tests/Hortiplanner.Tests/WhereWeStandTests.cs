@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Xunit;
 using static Hortiplanner.Tests.AccountHarness;
 
@@ -183,7 +184,8 @@ public sealed class WhereWeStandTests(PostgresFixture database)
 
         var raw = await nursery.Staff.GetStringAsync(Route("/api/staff-home-health"), Cancellation);
         Assert.DoesNotContain("Secret Trade Customer", raw, StringComparison.OrdinalIgnoreCase);
-        Assert.DoesNotContain("250", raw, StringComparison.Ordinal);
+        // The invoice's total. A record's id can have the same digits in it by chance, so ids are left out.
+        Assert.DoesNotContain("250", Regex.Replace(raw, "[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}", "", RegexOptions.None, TimeSpan.FromSeconds(1)), StringComparison.Ordinal);
 
         var data = Json(raw);
         Assert.Equal(1, data.GetProperty("duePlacesCount").GetInt32());

@@ -269,7 +269,7 @@
   "readiness.passports.reviewRegulatedHint": "Có vẻ thuộc cây trồng diện quản lý. Ghép với cây trong Kho hạt giống để xác nhận có cần hộ chiếu đã nhận không.",
   "readiness.passports.reviewUnmatched": "Chưa ghép với cây trồng. Ghép trong Kho hạt giống để xác nhận quy định hộ chiếu thực vật.",
   "readiness.passports.reviewBroadBean": "Kiểm tra xem hạt đậu tằm này có dùng gieo làm rau và cần hộ chiếu thực vật đã nhận không.",
-  "readiness.passports.reviewBotanical": "Thêm đầy đủ tên khoa học của loài trên hồ sơ cây để xác nhận hạt mua vào có cần hộ chiếu đã nhận không.",
+  "readiness.passports.reviewBotanical": "Thêm đầy đủ tên khoa học trên trang của cây để xác nhận hạt mua vào có cần hộ chiếu thực vật Vương quốc Anh đã nhận không.",
   "readiness.provenance.title": "Nhà cung cấp và xuất xứ của các lô",
   "readiness.provenance.passEmpty": "Không có lô đang trồng nào thiếu thông tin nhà cung cấp hay xuất xứ.",
   "readiness.provenance.failSummary": {

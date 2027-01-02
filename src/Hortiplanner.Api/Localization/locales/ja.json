@@ -269,7 +269,7 @@
   "readiness.passports.reviewRegulatedHint": "規制対象の作物のようです。種子庫で植物に紐づけて、受領パスポートが必要か確認してください。",
   "readiness.passports.reviewUnmatched": "まだ植物に紐づいていません。種子庫で紐づけて、植物パスポートの規則を確認してください。",
   "readiness.passports.reviewBroadBean": "このソラマメ種子が野菜播種用で受領植物パスポートを必要とするか確認してください。",
-  "readiness.passports.reviewBotanical": "購入種子に受領パスポートが必要か判定できるよう、植物記録に完全な学名（種小名まで）を入力してください。",
+  "readiness.passports.reviewBotanical": "購入種子に受領した英国植物パスポートが必要か確認できるよう、植物のページに完全な学名を入力してください。",
   "readiness.provenance.title": "ロットの仕入先と原産国",
   "readiness.provenance.passEmpty": "仕入先や原産国の情報が足りない栽培中のロットはありません。",
   "readiness.provenance.failSummary": {

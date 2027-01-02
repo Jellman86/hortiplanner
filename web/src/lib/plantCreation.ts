@@ -134,8 +134,8 @@ export function defaultVatBandForCategory(
 }
 
 /**
- * Culinary herbs where HMRC VAT Notice 701/38 para 4.3 zero-rates plants only when sold as culinary herbs
- * in pots under 2 litres (ornamentals and larger pots are standard-rated).
+ * Culinary herbs where HMRC VAT Notice 701/38 para 4.3 zero-rates plants only when grown and sold as
+ * culinary herbs in individual pots under 2 litres (and for bay, no taller than 50 cm and not clipped or shaped).
  */
 export function isConditionalCulinaryHerb(
   commonName: string | null | undefined,

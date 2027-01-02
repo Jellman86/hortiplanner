@@ -131,7 +131,8 @@ export const buying = {
     theNotForTheNurseryTick: "das Häkchen „Nicht für die Gärtnerei“",
     aBatchWasStartedFromThis:
       "Aus diesem Posten wurde eine Charge angelegt, deshalb bleibt er im Bestand der Gärtnerei.",
-    suggestedAsSeedSeedsPkt: "Vorschlag: Saatgut · {seedsPerPacket} Korn/Tüte",
+    suggestedAsSeedSeedsPkt:
+      "Vorschlag: Saatgut · {seedsPerPacket} Korn pro Tüte",
     suggestedAsSeed: "Vorschlag: Saatgut",
     sowBy: "Aussaat bis {sowBy}",
     lot: "· Partie {sourceReference}.",
@@ -468,7 +469,7 @@ export const buying = {
     whereAreTheseKept: "Wo liegen sie?",
     chooseAStoragePlace: "Lagerplatz wählen…",
     applyToAll: "Für alle übernehmen",
-    seedsPkt: "{seedsPerPacket} Korn/Tüte",
+    seedsPkt: "{seedsPerPacket} Korn pro Tüte",
     sowBy: "Aussaat bis {sowBy}",
     lot: "Partie {sourceReference}",
     plant: "Pflanze",

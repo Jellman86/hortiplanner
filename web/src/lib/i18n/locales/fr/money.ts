@@ -522,7 +522,7 @@ export const money = {
     salesLoggedInHortiplannerOverThe:
       "Les ventes saisies dans Hortiplanner sur les 12 derniers mois totalisent {rolling12Income}. Seules les ventes saisies ici sont comptées, pas les espèces ni les autres recettes tenues ailleurs. Comparez le chiffre d'affaires complet de votre entreprise au seuil britannique de £90,000 et parlez-en à votre comptable si besoin.",
     fromApril2027SoleTradersWith:
-      "À partir d'avril 2027, les entrepreneurs individuels dont les revenus concernés dépassent £30,000 devront aussi utiliser Making Tax Digital for Income Tax. Conservez les documents fiscaux et de TVA au moins 6 ans.",
+      "Les entrepreneurs individuels dont les revenus concernés dépassent £50,000 doivent utiliser Making Tax Digital for Income Tax à partir du 6 avril 2026, au-delà de £30,000 à partir du 6 avril 2027, et au-delà de £20,000 à partir du 6 avril 2028. Conservez les documents fiscaux et de TVA au moins 6 ans.",
     govUkRegisterForVat: "GOV.UK : s'enregistrer à la TVA (en anglais)",
     govUkMakingTaxDigital: "GOV.UK : Making Tax Digital (en anglais)",
     ledgerViewOptions: "Options d'affichage du livre",

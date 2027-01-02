@@ -97,7 +97,7 @@ export const help = {
     register:
       "Sieh für Kontrollen der APHA die ausgestellten und eingegangenen Pflanzenpässe, Pflanzengesundheitszeugnisse für Direktimporte und die Pflanzengesundheitskontrollen.",
     consignments:
-      "Packe Kundenbestellungen in Schalen oder Kisten und drucke UK Plant Passports für Lieferungen an Geschäftskunden.",
+      "Packe Bestellungen in Schalen oder Kisten und drucke UK Plant Passports für Geschäftskunden, Online-, Telefon- oder Postbestellungen sowie Transporte über 10 Meilen (16 km).",
     money:
       "Sieh Lieferantenrechnungen, Kundenrechnungen und monatliche Einnahmen nebeneinander.",
     figures:
@@ -109,7 +109,9 @@ export const help = {
     trayLayout:
       "Saatschalen sind offene Schalen, in die du aussäst. Multitopfplatten haben eine eigene Zelle für jede Pflanze, ob du aussäst oder pikierst. Gib an, wie viele Schalen du gefüllt hast und bei Multitopfplatten, wie viele Zellen jede hat.",
     provenanceGaps:
-      "Zeigt Kulturen, denen Lieferant, Lieferantenrechnung, zugeordnete Pflanze, Ursprungsland oder ein nötiger Saatgutpass fehlt.",
+      "Hier siehst du Kulturen, denen Lieferant, Lieferantenrechnung, zugeordnete Pflanze, Ursprungsland oder ein nötiger Saatgutpass fehlt.",
+    provenanceGapsNoPassports:
+      "Hier siehst du Kulturen, denen Lieferant, Lieferantenrechnung oder zugeordnete Pflanze fehlt.",
     productionLayout:
       "„Tabelle“ zeigt eine Charge pro Zeile und lässt sich nach jeder Spalte sortieren. „Liste“ zeigt alle Angaben und Standortfotos, „Karten“ zeigt zwei oder drei nebeneinander. Schmale Bildschirme nutzen immer „Liste“, und dieses Gerät merkt sich deine Wahl.",
     includeFinished:
@@ -129,7 +131,7 @@ export const help = {
     receivedPassports:
       "Dies sind die Pflanzenpässe, die mit zugekauften Pflanzen oder geregeltem Saatgut eingetroffen sind, damit Kontrolleure die Herkunft nachvollziehen können.",
     issuedPassports:
-      "Dies sind die UK Plant Passports, die deine Gärtnerei für Handelsbestellungen gedruckt hat. Sie werden für APHA-Kontrollen mindestens drei Jahre aufbewahrt.",
+      "Dies sind die UK Plant Passports, die deine Gärtnerei für Handelsbestellungen, Online-, Telefon- oder Postbestellungen und Transporte über 10 Meilen (16 km) gedruckt hat. Sie werden für APHA-Kontrollen mindestens drei Jahre aufbewahrt.",
     plantHealthHolds:
       "Bei Verdacht auf einen ernsten Schädling oder eine ernste Krankheit isoliert eine Pflanzengesundheitssperre die Schale und alle verwandten Schalen. Sie blockiert Umstellen, Umsetzen, Verkäufe, Rechnungen, Lieferungen, Pässe und spätere Behandlungen, bis der Inhaber die Freigabe durch den Inspektor einträgt. Frühere Behandlungen lassen sich weiter nachtragen.",
     healthCheckWizard:
@@ -203,11 +205,13 @@ export const help = {
     photos:
       "Zuerst erscheint das Hauptfoto der Tüte, dann ein Pflanzenfoto der Gärtnerei oder ein Bild der Art aus dem Internet. Auf der Seite der Pflanze kannst du ein Bild ändern oder ein falsches ausblenden. Hortiplanner fragen kann ein Tütenfoto lesen und fehlende Angaben vorschlagen.",
     needsChecking:
-      "Zeigt Tüten ohne zugeordnete Pflanze, ohne nötigen Pass, ohne geprüften Restbestand oder mit bald erreichtem oder abgelaufenem Aussaatdatum.",
+      "Diese Tüten haben keine zugeordnete Pflanze, keinen nötigen Pass, keine geprüfte Restmenge oder ein bald erreichtes oder abgelaufenes Aussaatdatum.",
+    needsCheckingNoPassports:
+      "Diese Tüten haben keine zugeordnete Pflanze, keine geprüfte Restmenge oder ein bald erreichtes oder abgelaufenes Aussaatdatum.",
     sowFromThis:
       "Säe aus dieser Tüte eine neue Charge. Pflanze, Lieferant, Los und Saatgutkosten sind schon eingetragen.",
     openLifecycle:
-      "Öffnet den ganzen Verlauf dieser Tüte mit Verbrauch, Standorten, Behandlungen, Pflanzengesundheitskontrollen und Verkäufen.",
+      "Öffnet den ganzen Verlauf dieser Tüte mit verbrauchtem Saatgut, Standorten, Behandlungen, Pflanzengesundheitskontrollen und Verkäufen.",
     plantInfo:
       "Öffne die Seite dieser Pflanze für Pflegehinweise, Kulturtipps, Topfpreise und Pflanzengesundheitsregeln.",
     openDetails:

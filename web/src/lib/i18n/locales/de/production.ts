@@ -536,7 +536,7 @@ export const production = {
     partALabel: "Botanischer Name (Teil A)",
     partBLabel: "Registriernummer des Lieferanten (Teil B)",
     partBHintNote:
-      "Beim Lieferanten ist {hint} eingetragen, nur zum Vergleich. Übernimm, was auf der Tüte oder dem Lieferschein steht.",
+      "In den gespeicherten Lieferantendaten steht {hint}, nur zum Vergleich. Übernimm, was auf der Tüte oder dem Lieferschein steht.",
     partCLabel: "Rückverfolgungscode / Los (Teil C, freiwillig)",
     partDLabel: "Herkunftsland (Teil D)",
     partDPlaceholder: "z. B. GB",

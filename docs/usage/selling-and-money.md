@@ -48,7 +48,7 @@ If the plants need a plant passport, you'll see **Make the passport now**. Press
 1. Open **Trade invoices**.
 2. Press **Mark paid** beside the invoice.
 
-Each invoice is marked **Not paid**, **Overdue** or **Paid**. You can search by invoice number or customer, or press **Not paid** to see only what customers still owe.
+Each invoice is marked **Not paid**, **Overdue**, **Paid** or **Cancelled**, and credit notes are marked **Credit note**. You can search by invoice number or customer, or press **Not paid** to see only what customers still owe.
 
 ### If an invoice is wrong
 
@@ -56,7 +56,7 @@ You can't change an invoice once it's issued. Cancel it and write a new one.
 
 1. Open **Trade invoices**.
 2. Press **More** beside the invoice.
-3. Press **Cancel the invoice**, check the message on screen, and press the red confirm button to cancel it (or press **Keep this invoice** to leave it as it is).
+3. Press **Cancel the invoice**, check the message on screen, and press the button that starts **Yes, cancel invoice** (or press **Keep this invoice** to leave it as it is).
 4. Press **Open the credit note** and send it to the customer.
 
 A credit note is the paper that says the first invoice no longer counts. The plants go back on the tray.

@@ -483,7 +483,7 @@ export const production = {
     partALabel: "植物学名（A 部分）",
     partBLabel: "供应商登记号（B 部分）",
     partBHintNote:
-      "供应商记录中为 {hint}，仅供参考。请照抄种子袋或送货单上印的内容。",
+      "已保存的供应商信息显示 {hint}，仅供参考。请照抄种子包或送货单上印的内容。",
     partCLabel: "追溯代码 / 批号（C 部分，可选）",
     partDLabel: "原产国（D 部分）",
     partDPlaceholder: "例如 GB",

@@ -431,7 +431,7 @@ export const work = {
   },
   plantCreation: {
     conditionalHerbVatNote:
-      "Lawenda, wawrzyn, rumianek, hyzop i melisa mają stawkę zerową tylko wtedy, gdy są sprzedawane jako zioła kuchenne w doniczkach poniżej 2 litrów. Zapytaj księgowego, jeśli sprzedajesz je jako ozdobne lub w większych doniczkach.",
+      "Lawenda, wawrzyn, rumianek, hyzop i melisa mają stawkę zerową tylko wtedy, gdy są uprawiane i sprzedawane jako zioła kuchenne w pojedynczych doniczkach poniżej 2 litrów, a wawrzyn nie może być wyższy niż 50 cm ani przycinany czy formowany. Zapytaj księgowego, jeśli sprzedajesz je jako ozdobne, w większych doniczkach albo jako wyższy lub formowany wawrzyn.",
   },
   familyTree: {
     ranks: {

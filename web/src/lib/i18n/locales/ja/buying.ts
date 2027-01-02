@@ -118,7 +118,7 @@ export const buying = {
     theNotForTheNurseryTick: "「苗圃用ではない」のチェック",
     aBatchWasStartedFromThis:
       "この品目からロットを開始しているため、苗圃の在庫のままになります。",
-    suggestedAsSeedSeedsPkt: "種子の可能性 · {seedsPerPacket}粒/袋",
+    suggestedAsSeedSeedsPkt: "種子の可能性 · 1袋あたり{seedsPerPacket}粒",
     suggestedAsSeed: "種子の可能性",
     sowBy: "播種期限 {sowBy}",
     lot: "· ロット {sourceReference}",
@@ -251,7 +251,9 @@ export const buying = {
     theNurseryIsNoLongerRegistered:
       "苗圃はVAT登録をしていないため、各行からVATを外しました。請求書を確認して、もう一度発行してください。",
     issueThisInvoiceFor: "{customer}宛てに{total}の請求書を発行しますか？",
-    comeOffTray: { other: "トレイ{tray}から{count}株が引かれます。" },
+    comeOffTray: {
+      other: "トレイ{tray}から{count}株が引かれます。",
+    },
     comeOffTrays: "トレイ{trays}から合わせて{count}株が引かれます。",
     noTrayCountChanges: "トレイの株数は変わりません。",
     cantBeChangedOnceIssued:
@@ -435,7 +437,7 @@ export const buying = {
     whereAreTheseKept: "どこに保管していますか？",
     chooseAStoragePlace: "保管場所を選択…",
     applyToAll: "すべてに適用",
-    seedsPkt: "{seedsPerPacket}粒/袋",
+    seedsPkt: "1袋あたり{seedsPerPacket}粒",
     sowBy: "播種期限 {sowBy}",
     lot: "ロット {sourceReference}",
     plant: "植物",

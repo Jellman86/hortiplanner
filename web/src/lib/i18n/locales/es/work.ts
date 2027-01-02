@@ -431,7 +431,7 @@ export const work = {
   },
   plantCreation: {
     conditionalHerbVatNote:
-      "La lavanda, el laurel, la manzanilla, el hisopo y la melisa llevan tipo cero solo cuando se venden como hierbas de cocina en macetas de menos de 2 litros. Consulta a tu asesor si las vendes como ornamentales o en macetas más grandes.",
+      "La lavanda, el laurel, la manzanilla, el hisopo y la melisa llevan tipo cero solo cuando se cultivan y venden como hierbas de cocina en macetas individuales de menos de 2 litros; además, el laurel no debe superar los 50 cm de altura ni estar recortado o moldeado. Consulta a tu asesor si las vendes como ornamentales, en macetas más grandes o como laurel más alto o moldeado.",
   },
   familyTree: {
     ranks: {

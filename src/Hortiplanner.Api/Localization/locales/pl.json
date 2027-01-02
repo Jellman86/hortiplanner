@@ -425,7 +425,7 @@
   "readiness.passports.reviewRegulatedHint": "Wygląda na uprawę regulowaną. Dopasuj ją do rośliny w Magazynie nasion, aby potwierdzić, czy potrzebny jest otrzymany paszport.",
   "readiness.passports.reviewUnmatched": "Nie dopasowano jeszcze do rośliny. Dopasuj w Magazynie nasion, aby potwierdzić zasady paszportowe.",
   "readiness.passports.reviewBroadBean": "Sprawdź, czy te nasiona bobu są do wysiewu warzywnego i wymagają otrzymanego paszportu roślin.",
-  "readiness.passports.reviewBotanical": "Dodaj pełną nazwę botaniczną gatunku w karcie rośliny, aby potwierdzić, czy kupione nasiona wymagają otrzymanego paszportu.",
+  "readiness.passports.reviewBotanical": "Dodaj pełną nazwę botaniczną na stronie rośliny, aby potwierdzić, czy kupione nasiona wymagają otrzymanego brytyjskiego paszportu roślin.",
   "readiness.provenance.title": "Dostawcy i pochodzenie partii",
   "readiness.provenance.passEmpty": "Żadnej rosnącej partii nie brakuje danych dostawcy ani pochodzenia.",
   "readiness.provenance.failSummary": {

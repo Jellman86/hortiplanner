@@ -1319,7 +1319,11 @@
         </div>
       {/if}
       {#if filter === "needs-checking"}
-        <p class="muted">{helpCopy.seedStock.needsChecking}</p>
+        <p class="muted">
+          {isOn("Passports")
+            ? helpCopy.seedStock.needsChecking
+            : helpCopy.seedStock.needsCheckingNoPassports}
+        </p>
       {/if}
       {#if chosen.length}
         <div class="card options selection">

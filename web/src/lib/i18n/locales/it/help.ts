@@ -95,7 +95,7 @@ export const help = {
     register:
       "Consulta i passaporti delle piante emessi e ricevuti, i certificati fitosanitari di importazione diretta e i controlli fitosanitari per le ispezioni dell'APHA.",
     consignments:
-      "Prepara gli ordini clienti in vassoi o cassette e stampa gli UK Plant Passports per le spedizioni commerciali.",
+      "Prepara gli ordini in vassoi o cassette e stampa gli UK Plant Passports per ordini commerciali, vendite online, per telefono o per posta, o spostamenti oltre 10 miglia (16 km).",
     money:
       "Vedi insieme le fatture fornitori, le fatture clienti e gli incassi di ogni mese.",
     figures:
@@ -107,7 +107,9 @@ export const help = {
     trayLayout:
       "I semenzai sono vassoi aperti in cui semini. I vassoi alveolari hanno una cella per ogni pianta, sia per la semina sia per il ripicchettamento. Indica quanti vassoi hai riempito e, per quelli alveolari, quante celle ha ciascuno.",
     provenanceGaps:
-      "Mostra le colture a cui mancano il fornitore, la fattura fornitore, la pianta abbinata, il paese di origine o il passaporto dei semi richiesto.",
+      "Questo mostra le colture a cui mancano il fornitore, la fattura fornitore, la pianta abbinata, il paese di origine o il passaporto dei semi richiesto.",
+    provenanceGapsNoPassports:
+      "Questo mostra le colture a cui mancano il fornitore, la fattura fornitore o la pianta abbinata.",
     productionLayout:
       '"Tabella" mostra un lotto per riga e si ordina per qualsiasi colonna. "Elenco" mostra tutti i dati e le foto dello spazio, "Schede" ne affianca due o tre. Gli schermi stretti usano sempre "Elenco" e questo dispositivo ricorda la tua scelta.',
     includeFinished:
@@ -127,7 +129,7 @@ export const help = {
     receivedPassports:
       "Sono i passaporti delle piante arrivati con piante acquistate o semi regolamentati, così gli ispettori possono tracciare la provenienza del materiale in ingresso.",
     issuedPassports:
-      "Sono gli UK Plant Passports stampati dal tuo vivaio per ordini commerciali, conservati qui per almeno tre anni per i controlli APHA.",
+      "Sono gli UK Plant Passports stampati dal tuo vivaio per ordini commerciali, vendite online, per telefono o per posta e spostamenti oltre 10 miglia (16 km), conservati qui per almeno tre anni per i controlli APHA.",
     plantHealthHolds:
       "Se si sospetta un organismo nocivo o una malattia grave, il blocco fitosanitario isola il vassoio e quelli collegati. Impedisce spostamenti, trapianti, vendite, fatture, spedizioni, passaporti e trattamenti successivi finché il titolare non registra il via libera dell'ispettore. I trattamenti precedenti si possono ancora annotare.",
     healthCheckWizard:
@@ -201,11 +203,13 @@ export const help = {
     photos:
       "Prima compare la foto principale della bustina, poi una foto della pianta in vivaio o un'immagine della specie da internet. Apri la pagina della pianta per cambiare un'immagine o nascondere una foto sbagliata. Chiedi a Hortiplanner può leggere la foto di una bustina e proporre i dati mancanti.",
     needsChecking:
-      "Mostra le bustine senza pianta abbinata, senza un passaporto richiesto, con la quantità da controllare o con la data limite di semina vicina o passata.",
+      "Queste bustine non hanno una pianta abbinata, un passaporto richiesto o un controllo della quantità, oppure hanno la data limite di semina vicina o passata.",
+    needsCheckingNoPassports:
+      "Queste bustine non hanno una pianta abbinata o un controllo della quantità, oppure hanno la data limite di semina vicina o passata.",
     sowFromThis:
       "Inizia a seminare un lotto da questa bustina: pianta, fornitore, lotto e costo dei semi sono già inseriti.",
     openLifecycle:
-      "Apre la storia completa di questa bustina: semi usati, spazi, trattamenti, controlli fitosanitari e vendite.",
+      "Apri la cronologia completa di questa bustina, con quanti semi sono stati usati, spazi, trattamenti, controlli fitosanitari e vendite.",
     plantInfo:
       "Apri la pagina di questa pianta per vedere note di cura, consigli di coltivazione, prezzi per vaso e regole fitosanitarie.",
     openDetails:

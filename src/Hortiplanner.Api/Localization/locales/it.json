@@ -321,7 +321,7 @@
   "readiness.passports.reviewRegulatedHint": "Sembra una coltura regolamentata. Abbinala a una pianta in Deposito semi per confermare se serve un passaporto ricevuto.",
   "readiness.passports.reviewUnmatched": "Non ancora abbinata a una pianta. Abbinala in Deposito semi per confermare le regole del passaporto.",
   "readiness.passports.reviewBroadBean": "Verifica se questo seme di fava è per semina orticola e richiede un passaporto delle piante ricevuto.",
-  "readiness.passports.reviewBotanical": "Aggiungi il nome botanico completo della specie nella scheda pianta per confermare se il seme acquistato richiede un passaporto ricevuto.",
+  "readiness.passports.reviewBotanical": "Aggiungi il nome botanico completo nella pagina della pianta per confermare se i semi acquistati richiedono un passaporto fitosanitario britannico ricevuto.",
   "readiness.provenance.title": "Fornitore e origine dei lotti",
   "readiness.provenance.passEmpty": "A nessun lotto in crescita mancano i dati del fornitore o dell'origine.",
   "readiness.provenance.failSummary": {

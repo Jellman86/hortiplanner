@@ -582,7 +582,7 @@ export const money = {
     salesLoggedInHortiplannerOverThe:
       "Sprzedaż zapisana w Hortiplannerze z ostatnich 12 miesięcy to {rolling12Income}. Liczy się tu tylko sprzedaż wpisana w aplikacji, bez gotówki i innych przychodów firmy prowadzonych gdzie indziej. Porównaj cały obrót firmy z brytyjskim progiem rejestracji VAT £90,000 i w razie potrzeby porozmawiaj z księgowym.",
     fromApril2027SoleTradersWith:
-      "Od kwietnia 2027 przedsiębiorcy indywidualni z kwalifikującym się przychodem powyżej £30,000 muszą też korzystać z Making Tax Digital for Income Tax. Przechowuj dokumenty podatkowe i VAT co najmniej 6 lat.",
+      "Przedsiębiorcy indywidualni z kwalifikującym się przychodem powyżej £50,000 muszą korzystać z Making Tax Digital for Income Tax od 6 kwietnia 2026 r., powyżej £30,000 od 6 kwietnia 2027 r., a powyżej £20,000 od 6 kwietnia 2028 r. Przechowuj dokumenty podatkowe i VAT co najmniej 6 lat.",
     govUkRegisterForVat: "GOV.UK: rejestracja VAT (po angielsku)",
     govUkMakingTaxDigital: "GOV.UK: Making Tax Digital (po angielsku)",
     ledgerViewOptions: "Opcje widoku zestawienia",

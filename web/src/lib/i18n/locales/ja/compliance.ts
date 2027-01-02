@@ -757,10 +757,12 @@ export const compliance = {
     dateReceived: "受領日",
     partALabel: "A：学名",
     partBLabel: "B：登録番号（ラベルから）",
-    supplierHint: "仕入先の記録では{partB}です（ラベルを確認してください）。",
+    supplierHint:
+      "保存済みの仕入先情報では {partB} です（ラベルを確認してください）。",
     partCLabel: "C：トレーサビリティコード",
     partDLabel: "D：原産地（ラベルから）",
-    batchHint: "ロットの記録では{partD}です（ラベルを確認してください）。",
+    batchHint:
+      "保存済みのロット情報では {partD} です（ラベルを確認してください）。",
     partELabel: "E（印字されている場合）",
     copiedConfirmTick: "仕入先の植物パスポートのラベルから書き写しました",
     saveDateAsked: "依頼日を保存",
@@ -1019,23 +1021,23 @@ export const compliance = {
       summary:
         "種の数や重さを量らずにまいた種袋を確認し、種子庫の数字を正しく保ちましょう。",
       whyItMatters:
-        "袋単位で、または数えずに種をまいた場合、Hortiplannerは在庫の確認を待ってから、袋を使い切りにしたり費用をロットに分けたりします。",
+        "袋単位で、または数えずに種をまいた場合、Hortiplannerはあなたが種袋を確認するのを待ってから、空として印を付けたり費用をロットに分けたりします。",
       step1:
         "種子庫にある実際の種袋を見て、使える種が残っているか確かめてください。",
       step2:
-        "使い切った場合は「空（残り0）」を選び、残っている場合はおよその袋数またはグラム数を入力してください。",
+        "使える種が残っていなければ「空、使い切りにする」を押し、残っている場合は「その他の残量」を押して残りの袋数、粒数、またはグラム数を入力してください。",
       step3:
         "1袋だけの種袋をいくつも使い切った場合は、リストの上にあるバーでまとめて空にできます。",
     },
     SeedPlantUnmatched: {
       title: "種まき済みの種袋を植物リストに結び付ける",
       summary:
-        "まいた種袋を植物に結び付けると、学名、栽培のヒント、パスポートのルールが作物に引き継がれます。",
+        "まいた種袋を一覧の植物に結び付けると、学名、栽培のヒント、パスポートのルールが作物を追い続けます。",
       whyItMatters:
-        "仕入請求書には、カタログ番号や略した名前がよく書かれています。種袋をカタログの植物に結び付けると正しい学名が付き、UK Plant PassportやXylellaの確認が必要かどうかがHortiplannerに分かります。",
-      step1: "各行の検索で、カタログから該当する植物を選んでください。",
+        "仕入請求書には、略した名前の横に商品番号がよく書かれています。種袋を一覧の植物に結び付けると学名が付き、UK Plant PassportやXylellaのルールが当てはまるかHortiplannerが確認できます。",
+      step1: "各行で検索し、植物一覧から該当する植物を選んでください。",
       step2:
-        "品種がまだカタログにない場合は、選択画面から学名とVAT区分を付けて追加できます。",
+        "まだ一覧にない植物は、検索画面からそのまま学名とVAT区分を付けて追加できます。",
       step3:
         "請求書の文面に包装コードなどが入っているときは、種名と品種名をよく確かめてください。",
     },
@@ -1044,13 +1046,13 @@ export const compliance = {
       summary:
         "仕入先のラベル、種袋、納品書からA～Dを書き写しておくと、届いた植物がどこから来たかをたどれます。",
       whyItMatters:
-        "植え付け用に購入した植物と一部の規制対象の種子（トマト、ピーマン、トウガラシ、一年草のヒマワリ、タマネギ、リーキ、エンドウ、インゲン、アブラナ科など）は、グレートブリテン内で取引するときにUK Plant Passportが必要です。Hortiplannerは、APHAの検査に備えて受け入れ記録を確認します。",
+        "植え付け用に購入した植物と一部の規制対象の種子（トマト、ピーマン、トウガラシ、一年草のヒマワリ、タマネギ、リーキ、エンドウ、インゲン、カブ、ルタバガ、ナタネなど）は、グレートブリテン内で取引するときに UK Plant Passport が必要です。Hortiplannerはあなたが記録した内容を確認し、APHAの検査に備えられるようにします。",
       step1:
         "植物のラベル、種袋、納品書類でUK Plant Passportの枠（A、B、C、D）を探してください。",
       step2:
-        "学名（A）、先頭のGBを除いた仕入先のAPHA登録番号（B）、ロットまたはトレーサビリティコード（C、記載がある場合）、2文字のISO原産国コード（D）を入力し、仕入先のラベルから書き写したことを確認してチェックを入れてください。",
+        "学名（A）、先頭のGBを除いた仕入先のAPHA登録番号（B）、ロットまたはトレーサビリティコード（C、記載がある場合）、2文字の国コード（D）を入力し、仕入先のラベルから書き写したことを確認してチェックを入れてください。",
       step3:
-        "パスポートが届いていない場合は「いいえ、仕入先に依頼済み」を選ぶと、依頼日を記録し、催促用のメッセージをコピーできます（届くまで未完了のままです）。直接輸入の場合は、植物検疫証明書が付いていたことを選び、証明書の番号を入力してください。",
+        "パスポートが届いていない場合は「いいえ、仕入先に依頼済み」を選び、依頼日を記録して催促用のメッセージをコピーできます（届くまで未完了のままです）。直接輸入の場合は「植物検疫証明書が付いていた（直接輸入）」を選び、証明書番号と日付を入力してください。",
       link1:
         "GOV.UK：グレートブリテンで植物を取引するための植物パスポートの発行（英語）",
       link2: "GOV.UK：UK Plant Passportが必要な植物と種子の一覧（英語）",
@@ -1062,11 +1064,11 @@ export const compliance = {
       whyItMatters:
         "重さや袋単位で、または数えずにまいたトレイには、誰かが数えるまで株数がありません。数えると、栽培中の株数、発芽率、ロットの1株あたりの費用が更新されます。",
       step1:
-        "今数えやすいなら株数を入力し、おおよそしか分からない場合は「おおよその数」をオンにしてください。",
+        "トレイの株数を入力して「数を保存」を押すか、「トレイを開く」を押して状態の確認や苗の仮植えを行ってください。",
       step2:
         "「作業を記録」からトレイの一部を仮植えするときは、移す分を数え、残りを数えるにはまだ早い場合は「数えずにおく」を選んでください。",
       step3:
-        "まったく発芽しなかった場合は、0と記録するか、「作業を記録」で枯死にして、トレイをきちんと終えてください。",
+        "まったく発芽しなかった場合は、「トレイを開く」を押して枯死として記録するとトレイをきれいに閉じられます。",
     },
     BatchProvenanceGap: {
       title: "各ロットの入手元を記録する",
@@ -1101,11 +1103,11 @@ export const compliance = {
       whyItMatters:
         "UK Plant PassportのAには必ず学名（属名と種名、種が混ざっているか不明の場合は属名のあとに「sp.」）が必要です。学名があれば、HortiplannerがXylellaの宿主の属や規制対象の種子を自動で見分けることもできます。",
       step1:
-        "「学名を自動入力」を使うと、種袋の表記と分類データベースから確認済みの学名を探せます。",
+        "「学名を自動入力」を押すと、種袋の表記と植物一覧から学名を探せます。",
       step2:
-        "候補があいまい、または見つからない場合は、その行の種の検索を開き、属名か一般名を入力して正しい種を選んでください。",
+        "候補が見つからないか不明確な場合は、その行で「植物一覧から選ぶ」を押し、一般名または学名で検索してください。",
       step3:
-        "Solanum lycopersicumやLavandula angustifoliaのように、正しいラテン語の表記で保存してください。",
+        "Solanum lycopersicum や Lavandula angustifolia のように、属名と種小名のつづりを確認してください。",
       link1:
         "GOV.UK：グレートブリテンで植物を取引するための植物パスポートの発行（英語）",
       link2: "GOV.UK：UK Plant Passportが必要な植物の一覧（英語）",
@@ -1115,7 +1117,7 @@ export const compliance = {
       summary:
         "栽培中の各植物が規制対象の宿主かどうかを確認すると、HortiplannerがUK Plant Passportの正しい原産地ルールを適用します。",
       whyItMatters:
-        "Xylella fastidiosaは、英国には存在しない深刻な細菌性の植物病害です。茎や葉で水を運ぶ道管に感染して詰まらせ、数百種の観賞植物、ハーブ、樹木に激しい葉焼け、しおれ、枝枯れを起こします。アワフキムシ（Philaenus spumarius）など、道管の汁を吸う昆虫が植物から植物へ広げます。GB Plant Passportのルールでは、規制対象の高リスク宿主の属（{genera}）は、原産地をGBと示す前に、英国内での1年間の在国と移動の厳しい確認が必要です。",
+        "Xylella fastidiosaは、英国には見つかっていない深刻な細菌性の植物病害です。茎や葉で水を運ぶ管を詰まらせ、数百種の植物、ハーブ、樹木に葉焼け、しおれ、枝枯れを起こします。アワフキムシ（Philaenus spumarius）など、樹液を吸う昆虫が植物から植物へ広げます。GB Plant Passportのルールでは、高リスクの宿主植物（{genera}）は、原産国をGBと表示する前にグレートブリテンで丸1年間育てる必要があります。",
       step1:
         "Hortiplannerは、はっきりした学名をGBの高リスク宿主リストと自動で照合します。以前からある未確認の植物に学名が入っている場合は、「Xylellaの宿主を自動確認」を押してください。",
       step2:
@@ -1127,7 +1129,7 @@ export const compliance = {
       photo1Alt:
         "Xylella fastidiosaにより、先端と縁から内側へ褐色の葉焼けが広がったセイヨウキョウチクトウ（Nerium oleander）の葉。",
       photo1Caption:
-        "Nerium oleanderの葉縁の焼け：道管が詰まって葉の縁に水が届かず、はっきりした帯状の焼けができます。",
+        "Nerium oleanderの葉焼け：水を運ぶ管が詰まって葉の縁に水が届かず、はっきりした茶色の帯ができます。",
       photo1Credit: "写真：Pompilid （CC BY-SA 3.0）",
       photo2Alt:
         "Xylella fastidiosaによる枝枯れで葉が枯れ、枝が裸になったオリーブの木。",
@@ -1137,7 +1139,7 @@ export const compliance = {
       photo3Alt:
         "アワフキムシ（Philaenus spumarius）の拡大写真。Xylella fastidiosaを広げる、よく見られる吸汁昆虫です。",
       photo3Caption:
-        "アワフキムシ（Philaenus spumarius）。英国でよく見られ、道管の汁を吸い、Xylellaを宿主から宿主へ運ぶことがあります。",
+        "アワフキムシ（Philaenus spumarius）。英国でよく見られ、植物の汁を吸い、宿主植物の間でXylellaを広げることがあります。",
       photo3Credit: "写真：Charles J. Sharp （CC BY-SA 4.0）",
       link1:
         "GOV.UK：グレートブリテンで植物を取引するための植物パスポートの発行（英語）",
@@ -1192,7 +1194,7 @@ export const compliance = {
     youveSaidNobodyKnowsWhatBatch:
       "ロット {traceabilityCode} の費用は誰にも分からないと記録しました。",
     filledInBotanicalNamesForAll: {
-      other: "{count}種類の植物すべてに学名を入力しました。",
+      other: "{count}種類の植物に学名を入力しました。",
     },
     updatedPlants: {
       other: "{count}種類の植物を更新しました。",
@@ -1279,11 +1281,11 @@ export const compliance = {
     dateReceived: "受領日",
     copyFromLabel: "ラベルから書き写す",
     supplierRecordSaysCheckTheLabel:
-      "仕入先の記録では{ppHintPartB}です（ラベルを確認してください）。",
+      "保存済みの仕入先情報では {ppHintPartB} です（ラベルを確認してください）。",
     lotNumber: "ロット番号",
     eGGbOrNl: "例：GB または NL",
     batchRecordSaysCheckTheLabel:
-      "ロットの記録では{ppHintPartD}です（ラベルを確認してください）。",
+      "保存済みのロット情報では {ppHintPartD} です（ラベルを確認してください）。",
     saveDateAsked: "依頼日を保存",
     savePassport: "パスポートを保存",
     saveCount: "数を保存",
@@ -1305,15 +1307,20 @@ export const compliance = {
     soldFrom: "{labelCode}から{what}を販売",
     recordedAsSoldTo: "{what}を{issuedTo}への販売として記録しました。",
     goingTo: "出荷先",
-    alsoTakeThesePlantsOffThe:
-      "この{quantity}株を販売済みとしてトレイからも減らす",
+    alsoTakeThesePlantsOffThe: {
+      other: "この{count}株を販売済みとしてトレイからも減らす",
+    },
     issuePassport: "パスポートを発行",
     thePassportHasBeenIssued: "パスポートを発行しました。",
     printItToGoWithThe: "印刷して植物に添えてください。{saleNote}",
     printItToGoWithThe2: "印刷して植物に添えてください。",
     passportIssued: "{issuedOn}にパスポートを発行",
-    plantsTo: "{issuedTo}へ{quantity}株、{issuedOn}",
-    plants: "{quantity}株、{issuedOn}",
+    plantsTo: {
+      other: "{issuedTo}へ{count}株、{issuedOn}",
+    },
+    plants: {
+      other: "{count}株、{issuedOn}",
+    },
     fromIssuedBy: "{labelCode}から、発行者：{issuedBy}",
     from: "{labelCode}から",
     notUsed: "未使用",

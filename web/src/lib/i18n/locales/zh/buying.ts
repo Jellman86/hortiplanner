@@ -229,7 +229,9 @@ export const buying = {
     theNurseryIsNoLongerRegistered:
       "苗圃已不再登记增值税，因此已从每行去掉增值税。请检查发票后重新开具。",
     issueThisInvoiceFor: "要向 {customer} 开具这张 {total} 的发票吗？",
-    comeOffTray: { other: "将从托盘 {tray} 中扣除 {count} 株。" },
+    comeOffTray: {
+      other: "将从托盘 {tray} 中扣除 {count} 株。",
+    },
     comeOffTrays: "将从托盘 {trays} 中共扣除 {count} 株。",
     noTrayCountChanges: "不会从您的托盘中扣除植物。",
     cantBeChangedOnceIssued: "开具后无法更改，只能用贷记单取消。",

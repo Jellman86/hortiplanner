@@ -20,6 +20,7 @@ export const settings = {
       "Não foi possível carregar as definições do assistente de IA.",
     openroutersListOfModelsCouldntBe:
       "Não foi possível obter a lista de modelos do OpenRouter. Tente mais tarde.",
+    free: "gratuito",
     under01AQuestion: "menos de 0.1¢ por pergunta",
     aboutAQuestion: "cerca de {each}¢ por pergunta",
     thatKeyDoesntLookRightOpenrouter:

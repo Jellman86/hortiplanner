@@ -55,7 +55,7 @@ export const compliance = {
       "Outgoing mail is not set up yet. Configure your SMTP server first so Hortiplanner can email colleagues.",
     setUpEmail: "Set up email in Settings",
     recipientName: "Recipient name (optional)",
-    emailAddresses: "Email address(es)",
+    emailAddresses: "Email addresses",
     emailAddressesPlaceholder: "colleague@example.com",
     teamEmailsAria: "Team email addresses",
     personalNote: "Personal note (optional)",
@@ -777,10 +777,10 @@ export const compliance = {
     dateReceived: "Date received",
     partALabel: "A: Botanical name",
     partBLabel: "B: Registration number (from label)",
-    supplierHint: "Supplier record says {partB} (check the label).",
+    supplierHint: "Saved supplier details say {partB} (check the label).",
     partCLabel: "C: Traceability code",
     partDLabel: "D: Origin (from label)",
-    batchHint: "Batch record says {partD} (check the label).",
+    batchHint: "Saved batch details say {partD} (check the label).",
     partELabel: "E (if printed)",
     copiedConfirmTick: "I copied this from the supplier's plant passport label",
     saveDateAsked: "Save date asked",
@@ -913,10 +913,10 @@ export const compliance = {
       boughtInNoTray: "It arrived on {day} and isn't in a tray now.",
       boughtInOneTray: "It arrived on {day} and is in tray {trays}.",
       boughtInManyTrays: "It arrived on {day} and is in trays {trays}.",
-      cuttingsNoTray: "Cuttings were taken on {day} and isn't in a tray now.",
-      cuttingsOneTray: "Cuttings were taken on {day} and is in tray {trays}.",
+      cuttingsNoTray: "Cuttings were taken on {day} and aren't in a tray now.",
+      cuttingsOneTray: "Cuttings were taken on {day} and are in tray {trays}.",
       cuttingsManyTrays:
-        "Cuttings were taken on {day} and is in trays {trays}.",
+        "Cuttings were taken on {day} and are in trays {trays}.",
       sownNoTray: "It was sown on {day} and isn't in a tray now.",
       sownOneTray: "It was sown on {day} and is in tray {trays}.",
       sownManyTrays: "It was sown on {day} and is in trays {trays}.",
@@ -1050,24 +1050,24 @@ export const compliance = {
       summary:
         "Check packets that were sown without measuring out seeds or grams so Seed store stays accurate.",
       whyItMatters:
-        "When seeds are sown by the packet or without counting, Hortiplanner waits for a stock check before writing off the packet or sharing its cost across sown batches.",
+        "When seeds are sown by the packet or without counting, Hortiplanner waits for you to check the packet before marking it empty or sharing its cost across sown batches.",
       step1:
         "Look at the physical seed packet in the seed store to see whether anything usable is left.",
       step2:
-        "Choose Empty (0 left) if the packet is finished, or enter the approximate packets or grams remaining.",
+        'Press "Empty, mark finished" if nothing usable is left, or press "Other amount left" and enter how many packets, seeds or grams remain.',
       step3:
         "Where several single packets were completely sown, use the bulk confirmation bar at the top of this list to mark them all empty together.",
     },
     SeedPlantUnmatched: {
       title: "Matching sown seed packets to your plant list",
       summary:
-        "Link each sown seed packet to a plant record so botanical names, care tips and passport rules follow the crop.",
+        "Link each sown seed packet to a plant on your list so its botanical name, care tips and passport rules follow the crop.",
       whyItMatters:
-        "Supplier invoices often print catalogue codes alongside abbreviated names. Matching the packet to a catalogue plant attaches the correct botanical name and tells Hortiplanner whether UK Plant Passport or Xylella checks apply.",
+        "Supplier invoices often print product codes beside shortened names. Linking the packet to a plant on your list adds its botanical name and lets Hortiplanner check whether UK Plant Passport or Xylella rules apply.",
       step1:
-        "Use the inline plant search on each row to pick the matching plant from your catalogue.",
+        "Search on each row to pick the matching plant from your plant list.",
       step2:
-        "If the variety is not in your catalogue yet, add it straight from the picker with its botanical name and VAT band.",
+        "If the plant isn't on your list yet, add it straight from the search with its botanical name and VAT band.",
       step3:
         "Check the description carefully for species and cultivar names when supplier invoice text includes extra packaging codes.",
     },
@@ -1076,13 +1076,13 @@ export const compliance = {
       summary:
         "Copy parts A to D from the supplier's plant label, seed packet or delivery note so you can trace where incoming plants came from.",
       whyItMatters:
-        "Bought-in plants for planting and certain regulated seeds (such as tomato, pepper, chilli, annual sunflower, onion, leek, pea, bean and brassica crops) require a UK Plant Passport when traded in Great Britain. Hortiplanner checks incoming records for APHA inspection readiness.",
+        "Bought-in plants for planting and certain regulated seeds (such as tomato, pepper, chilli, annual sunflower, onion, leek, pea, bean, turnip, swede and oilseed rape) need a UK Plant Passport when traded in Great Britain. Hortiplanner checks what you record so you're ready for an APHA visit.",
       step1:
         "Check the plant label, seed packet or supplier delivery paperwork for the UK Plant Passport box (parts A, B, C and D).",
       step2:
-        "Enter the botanical name (Part A), supplier APHA registration number without a GB prefix (Part B), lot or traceability code (Part C, if shown), and two-letter ISO country of origin (Part D), then tick to confirm you copied them from the supplier's label.",
+        "Enter the botanical name (Part A), the supplier's APHA registration number without a GB prefix (Part B), the lot or traceability code (Part C, if shown), and the two-letter country code (Part D), then tick to confirm you copied them from the supplier's label.",
       step3:
-        "If no passport arrived, choose No, I've asked the supplier to record the date asked and copy a message to chase them (the gap stays open until it arrives), or choose They came with a phytosanitary certificate for direct imports and enter the certificate number.",
+        'If no passport arrived, choose "No, I\'ve asked the supplier for it" to record the date you asked and copy a chasing message (the gap stays open until it arrives). For a direct import, choose "Came with a phytosanitary certificate (direct import)" and enter the certificate number and date.',
       link1: "GOV.UK: Issuing plant passports to trade plants in Great Britain",
       link2: "GOV.UK: List of plants and seeds needing a UK Plant Passport",
     },
@@ -1093,11 +1093,11 @@ export const compliance = {
       whyItMatters:
         "Trays sown by weight, by packet or without counting have no plant count until someone counts them. Giving a count updates live crop totals, germination rates and batch unit costs.",
       step1:
-        "If seedlings are easy to count now, enter the count or toggle Rough estimate if you only have an approximate figure.",
+        'Enter how many plants are in the tray and press "Save count", or press "Open tray" to check it or prick seedlings out.',
       step2:
         "If you are pricking out part of a tray from Record work, count what you move and choose Leave uncounted if it is too soon to count the seedlings left behind.",
       step3:
-        "If all seeds failed to come up, record a count of 0 or mark them lost in Record work so the tray closes cleanly.",
+        'If no seeds came up, press "Open tray" and mark them as lost so the tray closes cleanly.',
     },
     BatchProvenanceGap: {
       title: "Saying where each batch came from",
@@ -1132,11 +1132,11 @@ export const compliance = {
       whyItMatters:
         "Every UK Plant Passport must state the botanical name in Part A (genus and species, or genus followed by 'sp.' if the species is mixed or unknown). Botanical names also allow Hortiplanner to flag Xylella host genera and regulated seed crops automatically.",
       step1:
-        "Use Auto-fill botanical names to look up verified scientific names from your seed packet wording and taxonomic databases.",
+        'Press "Auto-fill botanical names" to look up botanical names from your seed packet wording and the plant lists.',
       step2:
-        "Where a match is ambiguous or missing, open the inline species matcher on that row and type the genus or common name to pick the right species.",
+        'If a match is missing or unclear, press "Match from plant lists" on that row and search by common or botanical name.',
       step3:
-        "Save carefully so spellings match standard Latin binomial format such as Solanum lycopersicum or Lavandula angustifolia.",
+        "Check the spelling uses the genus and species, such as Solanum lycopersicum or Lavandula angustifolia.",
       link1: "GOV.UK: Issuing plant passports to trade plants in Great Britain",
       link2: "GOV.UK: List of plants needing a UK Plant Passport",
     },
@@ -1145,7 +1145,7 @@ export const compliance = {
       summary:
         "Confirm whether each active plant is a regulated host so Hortiplanner applies the correct UK Plant Passport origin rules.",
       whyItMatters:
-        "Xylella fastidiosa is a serious bacterial plant disease not present in the UK. It infects and blocks the water-carrying xylem vessels inside stems and leaves, causing severe scorching, wilting and dieback across hundreds of ornamental, herb and tree species. It spreads between plants via sap-feeding xylem insects such as the meadow froghopper (Philaenus spumarius). Under GB Plant Passport rules, regulated high-risk host genera ({genera}) have strict one-year UK residency and movement checks before GB origin can be shown.",
+        "Xylella fastidiosa is a serious bacterial plant disease not found in the UK. It blocks the tubes that carry water through stems and leaves, causing leaf scorch, wilting and dieback across hundreds of plants, herbs and trees. It spreads between plants through sap-feeding insects such as the meadow froghopper (Philaenus spumarius). Under GB Plant Passport rules, high-risk hosts ({genera}) must be grown in Great Britain for a full year before GB can be shown as their country of origin.",
       step1:
         "Hortiplanner checks clear botanical names automatically against the GB high-risk host list; tap Auto-check Xylella hosts if older unchecked plants already have botanical names.",
       step2:
@@ -1157,7 +1157,7 @@ export const compliance = {
       photo1Alt:
         "Nerium oleander leaves showing brown scorching advancing inward from tips and margins caused by Xylella fastidiosa.",
       photo1Caption:
-        "Marginal leaf scorch on Nerium oleander: blocked xylem vessels starve the leaf edges of water, creating sharp scorch bands.",
+        "Leaf scorch on Nerium oleander: blocked water-carrying tubes starve the leaf edges of water, leaving sharp brown bands.",
       photo1Credit: "Photo: Pompilid (CC BY-SA 3.0)",
       photo2Alt:
         "Olive trees with dry, withered foliage and bare shoots caused by Xylella fastidiosa dieback.",
@@ -1167,7 +1167,7 @@ export const compliance = {
       photo3Alt:
         "Close-up of a meadow froghopper (Philaenus spumarius), a common sap-feeding insect that spreads Xylella fastidiosa.",
       photo3Caption:
-        "Meadow froghopper (Philaenus spumarius), a common UK spittlebug and xylem feeder capable of spreading Xylella between hosts.",
+        "Meadow froghopper (Philaenus spumarius), a common UK spittlebug that feeds on plant sap and can spread Xylella between host plants.",
       photo3Credit: "Photo: Charles J. Sharp (CC BY-SA 4.0)",
       link1: "GOV.UK: Issuing plant passports to trade plants in Great Britain",
       link2: "GOV.UK: Regulated plants needing a UK Plant Passport",
@@ -1227,7 +1227,7 @@ export const compliance = {
     youveSaidNobodyKnowsWhatBatch:
       "You've said nobody knows what batch {traceabilityCode} cost.",
     filledInBotanicalNamesForAll: {
-      one: "Filled in botanical names for all {count} plant.",
+      one: "Filled in the botanical name for 1 plant.",
       other: "Filled in botanical names for all {count} plants.",
     },
     updatedPlants: {
@@ -1243,7 +1243,7 @@ export const compliance = {
     markedAsAXylellaHost: "{item} marked as a Xylella host.",
     markedAsNotAXylellaHost: "{item} marked as not a Xylella host.",
     confirmedNonHighRiskPlantsAs: {
-      one: "Confirmed {count} non-high-risk plant as not Xylella hosts.",
+      one: "Confirmed 1 non-high-risk plant as not a Xylella host.",
       other: "Confirmed {count} non-high-risk plants as not Xylella hosts.",
     },
     markedWhether1PlantIsA:
@@ -1323,11 +1323,11 @@ export const compliance = {
     dateReceived: "Date received",
     copyFromLabel: "Copy from label",
     supplierRecordSaysCheckTheLabel:
-      "Supplier record says {ppHintPartB} (check the label).",
+      "Saved supplier details say {ppHintPartB} (check the label).",
     lotNumber: "Lot number",
     eGGbOrNl: "e.g. GB or NL",
     batchRecordSaysCheckTheLabel:
-      "Batch record says {ppHintPartD} (check the label).",
+      "Saved batch details say {ppHintPartD} (check the label).",
     saveDateAsked: "Save date asked",
     savePassport: "Save passport",
     saveCount: "Save count",
@@ -1349,15 +1349,23 @@ export const compliance = {
     soldFrom: "Sold {what} from {labelCode}",
     recordedAsSoldTo: "Recorded {what} as sold to {issuedTo}.",
     goingTo: "Going to",
-    alsoTakeThesePlantsOffThe:
-      "Also take these {quantity} plants off the tray as sold",
+    alsoTakeThesePlantsOffThe: {
+      one: "Also take this 1 plant off the tray as sold",
+      other: "Also take these {count} plants off the tray as sold",
+    },
     issuePassport: "Issue passport",
     thePassportHasBeenIssued: "The passport has been issued.",
     printItToGoWithThe: "Print it to go with the plants. {saleNote}",
     printItToGoWithThe2: "Print it to go with the plants.",
     passportIssued: "Passport issued {issuedOn}",
-    plantsTo: "{quantity} plants to {issuedTo}, {issuedOn}",
-    plants: "{quantity} plants, {issuedOn}",
+    plantsTo: {
+      one: "1 plant to {issuedTo}, {issuedOn}",
+      other: "{count} plants to {issuedTo}, {issuedOn}",
+    },
+    plants: {
+      one: "1 plant, {issuedOn}",
+      other: "{count} plants, {issuedOn}",
+    },
     fromIssuedBy: "From {labelCode}, issued by {issuedBy}",
     from: "From {labelCode}",
     notUsed: "Not used",

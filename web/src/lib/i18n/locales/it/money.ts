@@ -525,7 +525,7 @@ export const money = {
     salesLoggedInHortiplannerOverThe:
       "Le vendite registrate in Hortiplanner negli ultimi 12 mesi ammontano a {rolling12Income}. Conta solo quello che è inserito qui, non i contanti o altre entrate dell'attività tenute altrove. Confronta il fatturato totale dell'attività con la soglia di registrazione IVA britannica di £90,000 e, se serve, parlane con il commercialista.",
     fromApril2027SoleTradersWith:
-      "Da aprile 2027 i lavoratori autonomi con entrate rilevanti superiori a £30,000 dovranno usare anche Making Tax Digital for Income Tax. Conserva i documenti fiscali e IVA per almeno 6 anni.",
+      "I lavoratori autonomi con entrate rilevanti superiori a £50,000 devono usare Making Tax Digital for Income Tax dal 6 aprile 2026, superiori a £30,000 dal 6 aprile 2027 e superiori a £20,000 dal 6 aprile 2028. Conserva i documenti fiscali e IVA per almeno 6 anni.",
     govUkRegisterForVat: "GOV.UK: registrarsi per l'IVA (in inglese)",
     govUkMakingTaxDigital: "GOV.UK: Making Tax Digital (in inglese)",
     ledgerViewOptions: "Opzioni del registro mensile",

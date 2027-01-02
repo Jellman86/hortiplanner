@@ -453,7 +453,7 @@ test("owner views Where we stand, emails checklist to Robin on a phone, and mana
   // Open Email this checklist composer and email Robin.
   await button(page, "Email this checklist").click();
   await page.getByLabel("Recipient name (optional)").fill("Robin");
-  await page.getByLabel("Email address(es)").fill("robin@example.com");
+  await page.getByLabel("Email addresses").fill("robin@example.com");
   await page
     .getByLabel("Personal note (optional)")
     .fill("Please check Lavender Hidcote before the inspector arrives.");

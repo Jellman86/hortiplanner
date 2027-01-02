@@ -20,6 +20,7 @@ export const settings = {
       "The AI assistant settings couldn't be loaded.",
     openroutersListOfModelsCouldntBe:
       "OpenRouter's list of models couldn't be fetched. Try again later.",
+    free: "free",
     under01AQuestion: "under 0.1¢ a question",
     aboutAQuestion: "about {each}¢ a question",
     thatKeyDoesntLookRightOpenrouter:
